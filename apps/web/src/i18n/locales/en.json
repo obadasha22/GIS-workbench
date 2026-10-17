@@ -1,0 +1,18 @@
+{
+  "appName": "Damascus Map Platform",
+  "tagline": "A shared map for Damascus and Rif Dimashq — Syrian AI Association",
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "pending": "Sign-in activates once the database is connected"
+  },
+  "home": {
+    "placeholder": "The map arrives in the next phase",
+    "phase": "Phase 0 — Foundation: structure, language and authentication"
+  },
+  "language": {
+    "switch": "العربية"
+  }
+}

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@fontsource-variable/noto-sans-arabic";
+
+@theme {
+  --font-sans: "Noto Sans Arabic Variable", system-ui, sans-serif;
+  --color-surface: #f7f5ef;
+  --color-ink: #26301f;
+  --color-primary: #33512e;
+  --color-primary-strong: #24401f;
+  --color-line: #d9d4c5;
+  --color-muted: #63715b;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
