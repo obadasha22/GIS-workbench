@@ -3,6 +3,7 @@ dist/
 .wrangler/
 .env
 .env.*
+.dev.vars
 !.env.example
 *.tsbuildinfo
 coverage/
@@ -10,3 +11,4 @@ test-results/
 playwright-report/
 .DS_Store
 *.log
+.neon

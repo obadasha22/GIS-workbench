@@ -9,4 +9,9 @@ describe("GET /healthz", () => {
     expect(body.ok).toBe(true);
     expect(body.service).toBe("damascus-api");
   });
+
+  it("reports database unavailability without bindings", async () => {
+    const res = await app.request("/healthz/db");
+    expect(res.status).toBe(503);
+  });
 });

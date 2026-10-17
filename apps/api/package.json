@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@damascus/shared": "workspace:*",
+    "@neondatabase/serverless": "^1.2.0",
     "hono": "^4.13.13"
   },
   "devDependencies": {
