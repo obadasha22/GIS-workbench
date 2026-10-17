@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import app from "./index";
+
+describe("GET /healthz", () => {
+  it("returns ok", async () => {
+    const res = await app.request("/healthz");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; service: string };
+    expect(body.ok).toBe(true);
+    expect(body.service).toBe("damascus-api");
+  });
+});

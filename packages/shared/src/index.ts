@@ -1,0 +1,7 @@
+import { z } from "zod";
+
+export const LOCALES = ["ar", "en"] as const;
+export const DEFAULT_LOCALE = "ar" as const;
+
+export const localeSchema = z.enum(LOCALES);
+export type Locale = z.infer<typeof localeSchema>;
