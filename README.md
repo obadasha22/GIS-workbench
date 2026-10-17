@@ -31,6 +31,7 @@
 pnpm install
 pnpm dev       # الواجهة على http://127.0.0.1:5173
 pnpm test      # اختبارات الوحدات
+pnpm e2e       # اختبارات قبول شاملة (E2E) بـ Playwright
 pnpm build     # بناء كل الحزم
 ```
 

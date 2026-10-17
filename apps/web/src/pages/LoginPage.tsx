@@ -26,36 +26,41 @@ export default function LoginPage() {
     setShowError(false);
     setShowNotice(false);
 
-    const result =
-      mode === "signUp"
-        ? await authClient.signUp.email({
-            name: email.split("@")[0] || email,
-            email,
-            password,
-          })
-        : await authClient.signIn.email({ email, password });
+    try {
+      const result =
+        mode === "signUp"
+          ? await authClient.signUp.email({
+              name: email.split("@")[0] || email,
+              email,
+              password,
+            })
+          : await authClient.signIn.email({ email, password });
 
-    if (result.error) {
+      if (result.error) {
+        setPending(false);
+        setShowError(true);
+        return;
+      }
+
+      const { data } = await authClient.getSession();
+      setPending(false);
+
+      if (data?.user) {
+        navigate("/");
+        return;
+      }
+
+      if (mode === "signUp") {
+        setShowNotice(true);
+        setMode("signIn");
+        return;
+      }
+
+      setShowError(true);
+    } catch {
       setPending(false);
       setShowError(true);
-      return;
     }
-
-    const { data } = await authClient.getSession();
-    setPending(false);
-
-    if (data?.user) {
-      navigate("/");
-      return;
-    }
-
-    if (mode === "signUp") {
-      setShowNotice(true);
-      setMode("signIn");
-      return;
-    }
-
-    setShowError(true);
   }
 
   function toggleMode(): void {
