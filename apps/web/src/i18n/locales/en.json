@@ -3,10 +3,19 @@
   "tagline": "A shared map for Damascus and Rif Dimashq — Syrian AI Association",
   "login": {
     "title": "Sign in",
+    "signUpTitle": "Create account",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
-    "pending": "Sign-in activates once the database is connected"
+    "submitSignUp": "Create account",
+    "toggleToSignUp": "No account? Create one",
+    "toggleToSignIn": "Have an account? Sign in",
+    "error": "Something went wrong. Check your details and try again.",
+    "loading": "Working…",
+    "verifyNote": "Account created. Check your email, then sign in."
+  },
+  "account": {
+    "signOut": "Sign out"
   },
   "home": {
     "placeholder": "The map arrives in the next phase",
