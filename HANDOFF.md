@@ -2,9 +2,9 @@
 
 Date: 2026-10-18 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `feat/syria-open-gis`; owner authorized branch push and preview deployment.
+Branch: `feat/syria-open-gis`; owner explicitly authorized publishing this work to `main`.
 
-Latest record: [Syria-only public GIS workspace](docs/handoffs/2026-10-18-06-syria-open-gis.md).
+Latest record: [Owner-approved main integration and collaborator access](docs/handoffs/2026-10-18-07-main-access.md).
 
 ## Current project state
 
@@ -20,8 +20,13 @@ Latest record: [Syria-only public GIS workspace](docs/handoffs/2026-10-18-06-syr
   grants, remote account changes or real shared saves occurred in this task.
 - The Syria workspace is deployed at
   https://damascus-gis-preview.double-h-design.workers.dev, Worker version
-  `ce2bf81d-ac7d-47d4-bda5-c7821296b1ee`. The authorized GitHub target is
-  `origin/feat/syria-open-gis`; main remains unchanged.
+  `ce2bf81d-ac7d-47d4-bda5-c7821296b1ee`. The owner now authorized a fast-forward
+  publication of the tested feature history to `origin/main`. This operation
+  adds documentation only; it does not deploy or apply the prepared migration.
+- GitHub confirms `yousefitesabbagh-ITE77` already has active repository write
+  access. The earlier Neon collaborator invitation is still awaiting acceptance;
+  no GIS project membership exists for him yet. The earlier Cloudflare invitation
+  grants editor access to the GIS preview; its acceptance was not rechecked here.
 - Previous records are immutable. Use pnpm in the platform; the historical
   prototype remains unchanged under `prototypes/damascus-gis`.
 
@@ -36,7 +41,7 @@ sync and advanced GIS/parcel workflows remain future work.
 ## Next agent
 
 Read the brief, AGENTS and latest linked record. Preserve both active worktrees.
-This delivery's feature-branch push and existing-preview deployment were authorized.
-Obtain separate approval for live SQL, other deployments or main changes. Validate
+This delivery's main publication was explicitly authorized in chat. Future main
+pushes, live SQL and deployments need their own owner approval. Validate
 live routes/map/tools after any subsequent change and update the handoff with actual
 results. Do not turn the protected API into anonymous shared writes.
