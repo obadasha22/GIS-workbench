@@ -39,7 +39,7 @@
   position: relative;
   min-height: 560px;
   height: 72vh;
-  background: #edf0ea;
+  background: #f8f4f0;
 }
 .gis-map-inner {
   position: absolute;
@@ -322,4 +322,11 @@
   .gis-toolbar h1 {
     font-size: 1.1rem;
   }
+}
+/* Credits stay expanded; on narrow maps they wrap beside the scale bar instead of over it. */
+.gis-map .maplibregl-ctrl-bottom-right {
+  max-width: calc(100% - 120px);
+}
+.gis-map .maplibregl-ctrl-scale {
+  direction: ltr;
 }
