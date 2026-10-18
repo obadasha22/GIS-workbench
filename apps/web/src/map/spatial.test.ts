@@ -2,23 +2,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { geometrySchema, type MapData } from "@damascus/shared";
-import {
-  countryBoundary,
-  exportGeoJSON,
-  measurement,
-  parseImport,
-  requireSyria,
-  normalizeDrawing,
-} from "./spatial";
-const country = JSON.parse(
-  readFileSync(new URL("../../public/data/syria-ADM0.geojson", import.meta.url), "utf8"),
-);
-const governorates = JSON.parse(
-  readFileSync(new URL("../../public/data/syria-ADM1.geojson", import.meta.url), "utf8"),
+import { exportGeoJSON, measurement, parseImport, normalizeDrawing } from "./spatial";
+const union = JSON.parse(
+  readFileSync(new URL("../../public/data/damascus-rif-union.geojson", import.meta.url), "utf8"),
 );
 vi.stubGlobal(
   "fetch",
-  vi.fn(async () => new Response(JSON.stringify(country))),
+  vi.fn(async () => new Response(JSON.stringify(union))),
 );
 const empty: MapData = { role: "editor", layers: [], features: [] };
 function collection(features: unknown[]) {
@@ -35,7 +25,7 @@ const point = {
     nullable: null,
   },
 };
-describe("Syria geography and import boundaries", () => {
+describe("drawing, import and measurement", () => {
   it("normalizes freehand placeholders while rejecting non-adjacent duplicates", () => {
     const drawn = normalizeDrawing({
       type: "Polygon",
@@ -66,31 +56,6 @@ describe("Syria geography and import boundaries", () => {
     });
     expect(geometrySchema.safeParse(repeated).success).toBe(false);
   });
-  it("bundles a detailed country and 14 governorates", async () => {
-    expect((await countryBoundary()).features).toHaveLength(1);
-    expect(country.features[0].geometry.coordinates[0].length).toBeGreaterThan(10000);
-    expect(governorates.features).toHaveLength(14);
-    expect(
-      new Set(
-        governorates.features.map(
-          (f: { properties: { shapeISO: string } }) => f.properties.shapeISO,
-        ),
-      ).size,
-    ).toBe(14);
-  });
-  it("accepts Syrian cities and rejects foreign coordinates", async () => {
-    for (const coordinates of [
-      [36.298, 33.5138],
-      [37.16, 36.2],
-      [40.14, 35.33],
-    ])
-      await expect(
-        requireSyria({ type: "Point", coordinates: [coordinates[0]!, coordinates[1]!] }),
-      ).resolves.toBeUndefined();
-    await expect(requireSyria({ type: "Point", coordinates: [35.5, 33.89] })).rejects.toThrow(
-      "outside_syria",
-    );
-  });
   it("round-trips all supported attributes and layer styling", async () => {
     const imported = await parseImport(collection([point]), empty, "Survey");
     const restored = await parseImport(JSON.stringify(exportGeoJSON(imported)), empty, "Restored");
@@ -106,7 +71,7 @@ describe("Syria geography and import boundaries", () => {
         empty,
         "Survey",
       ),
-    ).rejects.toThrow("outside_syria");
+    ).rejects.toThrow("outside_region");
     expect(empty.features).toHaveLength(0);
     await expect(
       parseImport(collection([{ ...point, properties: { nested: { data: 1 } } }]), empty, "Survey"),

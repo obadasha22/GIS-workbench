@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import { featureInputSchema, type MapData, type MapFeature } from "@damascus/shared";
 import { localMap } from "../lib/local-map";
-import { downloadFile, exportGeoJSON, parseImport, requireSyria } from "./spatial";
+import { downloadFile, exportGeoJSON, parseImport, requireRegion } from "./spatial";
 import type { MapHandle } from "./MapCanvas";
 
 export default function WorkspaceTools({
@@ -64,7 +64,7 @@ export default function WorkspaceTools({
           name: `${String(selected.properties.name ?? t("map.unnamed")).slice(0, 70)} · ${t(withBuffer ? "tools.buffer" : "tools.copy")}`,
         },
       });
-      await requireSyria(clean.geometry);
+      await requireRegion(clean.geometry);
       const id = crypto.randomUUID();
       await localMap.saveFeature(id, clean);
       onSelect(id);
@@ -105,7 +105,7 @@ export default function WorkspaceTools({
           disabled={disabled}
           onClick={() =>
             downloadFile(
-              "syria-workspace.geojson",
+              "damascus-rif-workspace.geojson",
               JSON.stringify(exportGeoJSON(data), null, 2),
               "application/geo+json",
             )
@@ -142,7 +142,7 @@ export default function WorkspaceTools({
           } catch (error) {
             setError(
               error instanceof Error &&
-                ["outside_syria", "payload_too_large", "map_limit", "boundary_failed"].includes(
+                ["outside_region", "payload_too_large", "map_limit", "boundary_failed"].includes(
                   error.message,
                 )
                 ? error.message
@@ -176,19 +176,6 @@ export default function WorkspaceTools({
           <button onClick={() => setPending(null)}>{t("map.cancel")}</button>
         </div>
       )}
-      <label>
-        {t("tools.basemap")}
-        <select
-          disabled={disabled}
-          onChange={(event) =>
-            canvas.current?.basemap(event.target.value === "raster" ? "raster" : "vector")
-          }
-          defaultValue="vector"
-        >
-          <option value="vector">{t("tools.vector")}</option>
-          <option value="raster">{t("tools.osm")}</option>
-        </select>
-      </label>
       <label className="gis-layer">
         <input
           type="checkbox"
@@ -209,12 +196,12 @@ export default function WorkspaceTools({
               type: "Point",
               coordinates: point,
             });
-            await requireSyria(geometry);
+            await requireRegion(geometry);
             if (geometry.type === "Point") canvas.current?.goTo(geometry.coordinates);
           } catch (error) {
             setError(
-              error instanceof Error && error.message === "outside_syria"
-                ? "outside_syria"
+              error instanceof Error && error.message === "outside_region"
+                ? "outside_region"
                 : "invalid_input",
             );
           }

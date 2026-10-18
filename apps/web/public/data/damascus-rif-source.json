@@ -1,0 +1,41 @@
+{
+  "title": "Syrian Arab Republic - Subnational Administrative Boundaries (COD-AB)",
+  "dataset": "https://data.humdata.org/dataset/cod-ab-syr",
+  "publisher": "OCHA Field Information Services Section (FISS)",
+  "contributor": "OCHA Syria (ROSC)",
+  "source": "United Nations Cartographic Section (UNCS) and partners",
+  "license": "CC BY-IGO 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0/igo/legalcode",
+  "datasetVersion": "v02",
+  "validOn": "2020-12-17",
+  "reviewed": "2024-04-01",
+  "resourceModified": "2026-01-26",
+  "retrieved": "2026-10-18",
+  "url": "https://data.humdata.org/dataset/356a63e9-90aa-4b9c-a938-58ef24469c00/resource/ab4b6f19-3854-4b2b-8f5c-b5dc474a4c0c/download/syr_admin_boundaries.geojson.zip",
+  "sha256": "448f0603d6c2866c095bf684ba7c7d3875656a3a145a7bba1cd5516ffcf7ee29",
+  "member": "syr_admin1.geojson",
+  "pcodes": {
+    "damascus": "SY01",
+    "rifDimashq": "SY03"
+  },
+  "notice": "Humanitarian administrative boundaries for operational use. Not a legal, cadastral or official determination of boundaries.",
+  "features": [
+    {
+      "pcode": "SY01",
+      "name_en": "Damascus",
+      "name_ar": "دمشق"
+    },
+    {
+      "pcode": "SY03",
+      "name_en": "Rural Damascus",
+      "name_ar": "ريف دمشق"
+    }
+  ],
+  "unionBbox": [
+    35.81552861000006,
+    32.66404023200005,
+    39.12533184800003,
+    34.241510392000066
+  ],
+  "generatedBy": "scripts/basemap/prepare-boundaries.mjs"
+}

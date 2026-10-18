@@ -2,3 +2,6 @@
 *.cmd text eol=crlf
 .githooks/* text eol=lf
 *.mjs text eol=lf
+*.pmtiles binary
+*.pbf binary
+*.png binary

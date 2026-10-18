@@ -1,9 +1,77 @@
 # Hosted GIS preview
 
-## Deployed Syria workspace
+## Current state
 
-The owner's latest request removes frontend sign-in, expands the viewport to
-Syria only and exposes the core GIS editor. Branch `feat/syria-open-gis` implements
+Branch `feat/damascus-rif-basemap` (delivered by pull request to `main`) limits the
+workspace to the Damascus and Rif Dimashq governorates and replaces the public
+OpenFreeMap/OSM basemaps with a self-hosted vector basemap. **It has not been
+deployed.** The preview URL below keeps serving the earlier Syria workspace until
+Obada deploys the merged `main`. At runtime the app requests nothing outside its own
+origin: tiles, style, glyphs, sprites and boundaries are all static assets.
+
+## Self-hosted basemap
+
+- `apps/web/basemap/damascus-rif.pmtiles` (committed, 9.86 MiB, 5,757 tiles z0-14,
+  OpenMapTiles schema) is the single source of the tiles; it is not deployed itself.
+- `pnpm dev` and `pnpm build` in `apps/web` first run
+  `scripts/basemap/unpack-tiles.mjs`. It writes gzip-compressed
+  `apps/web/public/basemap/tiles/{z}/{x}/{y}.pbf` and `tiles/index.json` (git-ignored,
+  byte-for-byte reproducible) and skips the work when the index matches the archive.
+- Static Assets ignore HTTP Range requests and answer missing paths with the SPA
+  page (HTML, status 200), so PMTiles cannot be read in the browser directly. The
+  style uses `basemap://{z}/{x}/{y}`; the app's MapLibre protocol checks the index,
+  returns an empty tile for anything not in it and gunzips the rest.
+- The Liberty style, sprites and Noto Sans glyphs are committed in
+  `apps/web/public/basemap`; glyph and sprite paths become absolute at runtime.
+- A production build has about 6,544 files (6,531 of them basemap) and 28 MB; the
+  largest file is the 2 MB script bundle. This fits the free plan's Static Assets
+  limits (20,000 files, 25 MiB per file). No R2, KV, bindings or secrets are used.
+
+## Rebuilding the basemap
+
+Only needed to refresh OpenStreetMap data, the clip or the style; deploying does not
+need it. Requirements: Node 24 with `pnpm install`, Java 21+, and either `osmium` on
+PATH or Docker Desktop running (the script then builds a local Debian `osmium-tool`
+image). Docker is a local build tool here, never part of hosting. Downloads (about
+1 GB) are pinned by SHA-256 and cached in the git-ignored `.cache/basemap`.
+
+1. Boundaries change only with a new COD-AB release:
+   `node scripts/basemap/prepare-boundaries.mjs` (see `docs/BOUNDARIES.md`).
+2. For newer OSM data, choose a dated Geofabrik Syria extract and deliberately
+   update `osm` (url, file, dataUntil, md5, sha256) in `scripts/basemap/sources.json`.
+3. `node scripts/basemap/build-basemap.mjs tiles`: clips the extract to the union
+   plus 2 km with osmium, runs Planetiler (OpenMapTiles, z0-14, `--languages=ar,en`),
+   copies the result to `apps/web/basemap/damascus-rif.pmtiles` and prints tiles per
+   zoom and the size (must stay under 25 MiB).
+4. `node scripts/basemap/build-basemap.mjs assets`: rewrites `style.json`, the
+   sprites and the 768 glyph files (real glyphs for every range used by the tiles).
+5. `pnpm dev` unpacks the new tiles. Check the map, run the repository checks and
+   `pnpm e2e`, then commit the archive and `apps/web/public/basemap` (the `tiles`
+   folder stays ignored) with a handoff record.
+
+## What Obada needs to deploy
+
+After the pull request is merged into `main` with the owner's approval, from a clean
+checkout of `main`:
+
+1. `pnpm install` (Node 24, pnpm 11). No Java, Docker or extra downloads.
+2. `pnpm test`, `pnpm typecheck` and `pnpm build` (the build unpacks the tiles);
+   optionally `pnpm e2e`.
+3. `pnpm deploy:preview` with his own Wrangler login. The first upload sends about
+   6,500 new asset files; later deploys upload only changed files.
+4. On the deployed URL, check: the map becomes ready with Arabic and English labels;
+   the browser's network panel shows only the preview origin;
+   `/basemap/tiles/index.json` returns JSON; `/basemap/tiles/14/9843/6571.pbf`
+   returns 200 with gzip bytes (starting `1f 8b`), not HTML; and
+   `/basemap/fonts/Noto%20Sans%20Regular/1536-1791.pbf` returns binary, not HTML.
+5. Record the new Worker version in a handoff.
+
+No new environment variables, bindings, secrets or SQL are required.
+
+## Previous deployment (Syria workspace)
+
+The owner's earlier request removed frontend sign-in, expanded the viewport to
+Syria only and exposed the core GIS editor. Branch `feat/syria-open-gis` implemented
 this with browser-local storage, no frontend Auth/API requests and bundled country
 and governorate boundaries. `build:preview` no longer requires Auth configuration.
 
@@ -17,8 +85,8 @@ Local edits are not sent to Neon or shared with teammates. Existing hosted sourc
 and local browser storage are separate; export/import GeoJSON to transfer work.
 
 Use the `preview` environment only for any approved deployment; never push main.
-Keep all boundary GeoJSON and provenance files in `apps/web/public/data` when
-packaging. The runtime adds no new external service beyond the existing basemaps.
+Keep the boundary GeoJSON, provenance and `basemap` files in `apps/web/public` when
+packaging.
 The following describes the earlier hosted/API preparation and is retained for
 future protected collaboration; its login/UI instructions are superseded above.
 
@@ -74,8 +142,8 @@ real PostGIS writes have not yet been executed or verified.
 
 ## Scope and remaining work
 
-The existing public basemap still depends on OpenFreeMap/OSM and internet access.
-Official administrative boundaries, imagery licensing, parcel ownership,
+The basemap and COD-AB boundaries are self-hosted; viewing still needs the app's
+own origin (no offline caching yet). Imagery licensing, parcel ownership,
 attachments, deletion workflows and offline sync remain outside this preview.
 The assigned boundary task is https://github.com/obadasha22/GIS/issues/1.
 Real iPhone/Safari and authenticated multi-user saves need separate verification.

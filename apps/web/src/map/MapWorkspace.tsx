@@ -10,7 +10,7 @@ import {
 import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
 import MapCanvas, { type MapHandle, type DrawKind } from "./MapCanvas";
 import WorkspaceTools from "./WorkspaceTools";
-import { requireSyria, measurement, exportGeoJSON, downloadFile } from "./spatial";
+import { requireRegion, measurement, exportGeoJSON, downloadFile } from "./spatial";
 import "./workspace.css";
 
 type Draft = {
@@ -136,7 +136,7 @@ export default function MapWorkspace() {
     try {
       const geometry = canvas.current?.geometry();
       if (!geometry) throw new Error("finish_drawing");
-      await requireSyria(geometry);
+      await requireRegion(geometry);
       const attributes: unknown = JSON.parse(fields);
       if (!attributes || typeof attributes !== "object" || Array.isArray(attributes))
         throw new Error("invalid_input");
@@ -171,7 +171,7 @@ export default function MapWorkspace() {
           : e instanceof Error && e.name === "ZodError"
             ? "invalid_geometry"
             : e instanceof Error &&
-                ["outside_syria", "boundary_failed", "invalid_input"].includes(e.message)
+                ["outside_region", "boundary_failed", "invalid_input"].includes(e.message)
               ? e.message
               : e instanceof SyntaxError
                 ? "invalid_input"
@@ -208,7 +208,7 @@ export default function MapWorkspace() {
   function exportFeatures() {
     if (data)
       downloadFile(
-        "syria-map.geojson",
+        "damascus-rif-map.geojson",
         JSON.stringify(exportGeoJSON(data), null, 2),
         "application/geo+json",
       );

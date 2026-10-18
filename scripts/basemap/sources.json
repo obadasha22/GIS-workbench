@@ -1,0 +1,106 @@
+{
+  "codAb": {
+    "title": "Syrian Arab Republic - Subnational Administrative Boundaries (COD-AB)",
+    "dataset": "https://data.humdata.org/dataset/cod-ab-syr",
+    "publisher": "OCHA Field Information Services Section (FISS)",
+    "contributor": "OCHA Syria (ROSC)",
+    "source": "United Nations Cartographic Section (UNCS) and partners",
+    "license": "CC BY-IGO 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/igo/legalcode",
+    "datasetVersion": "v02",
+    "validOn": "2020-12-17",
+    "reviewed": "2024-04-01",
+    "resourceModified": "2026-01-26",
+    "retrieved": "2026-10-18",
+    "url": "https://data.humdata.org/dataset/356a63e9-90aa-4b9c-a938-58ef24469c00/resource/ab4b6f19-3854-4b2b-8f5c-b5dc474a4c0c/download/syr_admin_boundaries.geojson.zip",
+    "file": "cod-ab/syr_admin_boundaries.geojson.zip",
+    "sha256": "448f0603d6c2866c095bf684ba7c7d3875656a3a145a7bba1cd5516ffcf7ee29",
+    "member": "syr_admin1.geojson",
+    "pcodes": {
+      "damascus": "SY01",
+      "rifDimashq": "SY03"
+    }
+  },
+  "osm": {
+    "title": "Geofabrik Syria extract (OpenStreetMap)",
+    "license": "ODbL 1.0",
+    "licenseUrl": "https://www.openstreetmap.org/copyright",
+    "dataUntil": "2026-10-17T20:20:51Z",
+    "url": "https://download.geofabrik.de/asia/syria-261017.osm.pbf",
+    "file": "geofabrik/syria-261017.osm.pbf",
+    "md5": "fdbef1c61de2d5d8295deefcfbed90fc",
+    "sha256": "eaee0eabd7462941f57c3f21f8b8adb164b2f4886c2cea2bfd94635fcf1746eb"
+  },
+  "planetiler": {
+    "version": "0.10.2",
+    "license": "Apache-2.0",
+    "url": "https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar",
+    "file": "planetiler/planetiler.jar",
+    "sha256": "f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d"
+  },
+  "planetilerSources": {
+    "water_polygons": {
+      "note": "Simplified ocean polygons; the region is inland, so the full 931 MB file adds nothing.",
+      "url": "https://osmdata.openstreetmap.de/download/simplified-water-polygons-split-3857.zip",
+      "file": "sources/simplified-water-polygons-split-3857.zip",
+      "sha256": "60f944f1a9e6165c0d910c4773b18d2d0674ac36112c353a230c2817fbf86d4e"
+    },
+    "natural_earth": {
+      "url": "https://naciscdn.org/naturalearth/packages/natural_earth_vector.sqlite.zip",
+      "file": "sources/natural_earth_vector.sqlite.zip",
+      "sha256": "375da61836d4779dffa8b87887bc4faa94dac77745ba0ee3914bd7cbedf40a02"
+    },
+    "lake_centerlines": {
+      "url": "https://dev.maptiler.download/geodata/omt/lake_centerline.shp.zip",
+      "file": "sources/lake_centerline.shp.zip",
+      "sha256": "56dd891eb6d23315c8176ef4f23f9ae6e152386403d7c7ab0aa54537c8ab16b1"
+    }
+  },
+  "style": {
+    "title": "OpenFreeMap Liberty (fork of OSM Liberty / OSM Bright)",
+    "repo": "hyperknot/openfreemap-styles",
+    "commit": "6e5361286c3e1eac7b7c89800ff63218297b5cfd",
+    "license": "BSD-3-Clause code; design CC BY 3.0 (OSM Bright) and CC BY 4.0 (OpenMapTiles); credit OpenMapTiles visibly",
+    "licenseUrl": "https://github.com/hyperknot/openfreemap-styles/blob/6e5361286c3e1eac7b7c89800ff63218297b5cfd/styles/liberty/LICENSE.md",
+    "url": "https://raw.githubusercontent.com/hyperknot/openfreemap-styles/6e5361286c3e1eac7b7c89800ff63218297b5cfd/styles/liberty/style.json",
+    "file": "style/style.json",
+    "sha256": "54ca57c9b921b0792b4166068bcfc2c32819c6bde30991d5cbe2c27237e77e87"
+  },
+  "sprites": {
+    "license": "Maki icons, CC0 1.0",
+    "files": [
+      {
+        "name": "ofm.json",
+        "url": "https://raw.githubusercontent.com/hyperknot/openfreemap-styles/6e5361286c3e1eac7b7c89800ff63218297b5cfd/sprites/sprites/ofm_f384/ofm.json",
+        "file": "style/sprites/ofm.json",
+        "sha256": "73e75e58d8c7bb62cc25d9d150660500552f4d04f6eac5efa4e236076773c356"
+      },
+      {
+        "name": "ofm.png",
+        "url": "https://raw.githubusercontent.com/hyperknot/openfreemap-styles/6e5361286c3e1eac7b7c89800ff63218297b5cfd/sprites/sprites/ofm_f384/ofm.png",
+        "file": "style/sprites/ofm.png",
+        "sha256": "8996a519d218dc5f98015267709dae272a77bb74ef0ecc5a0992dcf276c1be4c"
+      },
+      {
+        "name": "ofm@2x.json",
+        "url": "https://raw.githubusercontent.com/hyperknot/openfreemap-styles/6e5361286c3e1eac7b7c89800ff63218297b5cfd/sprites/sprites/ofm_f384/ofm@2x.json",
+        "file": "style/sprites/ofm@2x.json",
+        "sha256": "82a4aaeed2c5ce6e98553915754dbe394ee66fd9a2aacc4318d25cdd74e8730b"
+      },
+      {
+        "name": "ofm@2x.png",
+        "url": "https://raw.githubusercontent.com/hyperknot/openfreemap-styles/6e5361286c3e1eac7b7c89800ff63218297b5cfd/sprites/sprites/ofm_f384/ofm@2x.png",
+        "file": "style/sprites/ofm@2x.png",
+        "sha256": "3793faf7dc47960636e4b6b1039978fa6925e6c90a7cb49ef23b37e153635c9b"
+      }
+    ]
+  },
+  "glyphs": {
+    "title": "Noto Sans glyph PBFs used by OpenFreeMap",
+    "repo": "maplibre/demotiles",
+    "commit": "601ae60796ceceda2cbd2ed3d2ea92d17a84be4b",
+    "license": "SIL Open Font License 1.1 (Noto Sans)",
+    "fonts": ["Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"],
+    "urlTemplate": "https://raw.githubusercontent.com/maplibre/demotiles/601ae60796ceceda2cbd2ed3d2ea92d17a84be4b/font/{fontstack}/{range}.pbf"
+  }
+}

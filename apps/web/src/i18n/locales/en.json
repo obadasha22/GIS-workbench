@@ -1,6 +1,6 @@
 {
-  "appName": "Syria GIS",
-  "tagline": "Syria map workspace · OpenStreetMap data",
+  "appName": "Damascus & Rif Dimashq GIS",
+  "tagline": "Damascus and Rif Dimashq map workspace · OpenStreetMap data",
   "login": {
     "title": "Sign in",
     "signUpTitle": "Create account",
@@ -25,9 +25,9 @@
     "switch": "العربية"
   },
   "map": {
-    "title": "Syria GIS workspace",
-    "subtitle": "Draw, inspect and analyse Syria. Your work saves in this browser.",
-    "canvas": "Detailed map of Syria",
+    "title": "Damascus and Rif Dimashq GIS workspace",
+    "subtitle": "Draw, inspect and analyse Damascus and Rif Dimashq. Your work saves in this browser.",
+    "canvas": "Detailed map of Damascus and Rif Dimashq",
     "tools": "Layers and editing tools",
     "loading": "Loading the basemap…",
     "loadingData": "Loading the shared map…",
@@ -38,8 +38,7 @@
     "refresh": "Reload saved work",
     "export": "Export GeoJSON",
     "retry": "Retry",
-    "fallback": "Try OSM basemap",
-    "sourceFailed": "The map or Syria boundaries could not load. Check your connection and retry.",
+    "sourceFailed": "The basemap or the governorate boundaries could not load. Check your connection and retry.",
     "newLayer": "New layer",
     "editLayer": "Edit layer",
     "name": "Name",
@@ -65,7 +64,7 @@
     "adjustShape": "Drag the shape or its vertices, then save.",
     "accountId": "Ask the project owner to grant access to your account ID:",
     "conflictHelp": "Your draft is still open. Copy your notes before cancelling and refreshing the latest version. Nothing was overwritten.",
-    "limits": "Basemap requires internet. Browser storage is not shared or encrypted; keep backups. Boundary datasets: 2017, not cadastral surveys. Imagery, routing, offline basemaps and team sync are not included.",
+    "limits": "Browser storage is not shared or encrypted; keep backups. Boundaries: OCHA COD-AB, valid since 2020-12-17; humanitarian, not legal or cadastral. Imagery, routing, offline use and team sync are not included.",
     "draw": {
       "Point": "Add point",
       "LineString": "Draw line",
@@ -94,11 +93,11 @@
       "map_limit": "Workspace limit: 100 layers, 1,000 features and 4 MB of browser storage. Each import is limited to 20,000 vertices.",
       "payload_too_large": "Import files must be smaller than 2 MB.",
       "invalid_backup": "Import rejected. Use a GeoJSON FeatureCollection with points, lines or simple polygons (no holes or multipart geometry), up to 500 vertices per geometry, scalar properties only. No data was imported.",
-      "outside_syria": "Choose a location or geometry inside the supplied Syria boundary.",
-      "boundary_failed": "Syria boundary data could not load. Retry before editing.",
+      "outside_region": "Choose a location or geometry inside the Damascus or Rif Dimashq governorates.",
+      "boundary_failed": "Damascus and Rif Dimashq boundary data could not load. Retry before editing.",
       "location_failed": "Location is unavailable or permission was denied."
     },
-    "preview": "Syria GIS workspace",
+    "preview": "Damascus and Rif Dimashq GIS workspace",
     "previewNote": "Edits are saved in this browser."
   },
   "setup": {
@@ -113,7 +112,7 @@
     "defaultLayer": "Working layer",
     "undo": "Undo",
     "redo": "Redo",
-    "home": "All Syria",
+    "home": "All Damascus & Rif",
     "fit": "Fit features",
     "import": "Import GeoJSON",
     "imported": "Imported layer",
@@ -121,9 +120,6 @@
     "confirmImport": "Add features",
     "table": "Data table",
     "print": "Print map",
-    "basemap": "Basemap",
-    "vector": "Detailed streets · vector",
-    "osm": "OpenStreetMap · raster",
     "boundaries": "Governorate boundaries",
     "coordinates": "Longitude, latitude · WGS84",
     "go": "Go to coordinates",

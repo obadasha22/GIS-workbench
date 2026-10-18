@@ -8,7 +8,6 @@ import {
   LngLatBounds,
   setWorkerUrl,
   type GeoJSONSource,
-  type StyleSpecification,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import {
@@ -25,11 +24,33 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { geometrySchema, type Geometry, type MapFeature, type Layer } from "@damascus/shared";
 import { useTranslation } from "react-i18next";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { countryBoundary, SYRIA_BOUNDS, requireSyria, vertices, normalizeDrawing } from "./spatial";
-import type { FeatureCollection, Polygon, MultiPolygon } from "geojson";
+import {
+  REGION_BBOX,
+  governorateLabels,
+  governorates,
+  normalizeDrawing,
+  outsideMask,
+  regionBoundary,
+  regionCamera,
+  requireRegion,
+  vertices,
+} from "./spatial";
+import {
+  backgroundColor,
+  labelField,
+  loadBasemapStyle,
+  nameLayers,
+  registerBasemapProtocol,
+} from "./basemap";
 
 setWorkerUrl(workerUrl);
-const countryPadding = { top: 24, right: 24, bottom: 105, left: 54 };
+// Room for the zoom controls (top-left) and the scale bar and credits (bottom).
+const regionPadding = { top: 16, right: 16, bottom: 44, left: 56 };
+const governorateLayers = ["governorate-lines", "governorate-labels"];
+const boundaryAttribution =
+  '<a href="https://data.humdata.org/dataset/cod-ab-syr" target="_blank" rel="noopener">OCHA COD-AB</a> (CC BY-IGO 3.0)';
+const styleAttribution =
+  '<a href="https://github.com/hyperknot/openfreemap-styles" target="_blank" rel="noopener">Liberty</a>';
 export type DrawKind = Geometry["type"] | "Rectangle" | "Circle" | "Freehand";
 export interface MapHandle {
   begin(kind: DrawKind, feature?: MapFeature): void;
@@ -38,7 +59,6 @@ export interface MapHandle {
   home(): void;
   fitFeatures(): void;
   goTo(coordinates: [number, number]): void;
-  basemap(source: "vector" | "raster"): void;
   boundaries(visible: boolean): void;
 }
 type Props = {
@@ -61,11 +81,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const draftId = useRef<string | number | null>(null);
   const drawing = useRef(false);
   const boundariesVisible = useRef(true);
-  const view = useRef<{ center: [number, number]; zoom: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [source, setSource] = useState<"vector" | "raster">("vector");
   const [retry, setRetry] = useState(0);
+  const [labels, setLabels] = useState("");
   const sourceId = "shared-map-features";
   useImperativeHandle(
     ref,
@@ -110,7 +129,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         draw.current?.clear();
       },
       home() {
-        map.current?.fitBounds(SYRIA_BOUNDS, { padding: countryPadding, duration: 0 });
+        map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
       },
       fitFeatures() {
         const bounds = new LngLatBounds();
@@ -123,18 +142,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       goTo(coordinates) {
         map.current?.jumpTo({ center: coordinates, zoom: 16 });
       },
-      basemap(next) {
-        if (map.current) {
-          const center = map.current.getCenter();
-          view.current = { center: [center.lng, center.lat], zoom: map.current.getZoom() };
-        }
-        setSource(next);
-      },
       boundaries(visible) {
         boundariesVisible.current = visible;
         const m = map.current;
-        if (m?.getLayer("syria-governorates"))
-          m.setLayoutProperty("syria-governorates", "visibility", visible ? "visible" : "none");
+        for (const id of governorateLayers)
+          if (m?.getLayer(id)) m.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
       },
     }),
     [ready],
@@ -152,129 +164,95 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     current.current.onReady(false);
     async function start() {
       try {
-        let style: StyleSpecification;
-        if (source === "raster")
-          style = {
-            version: 8,
-            sources: {
-              osm: {
-                type: "raster",
-                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-                tileSize: 256,
-                maxzoom: 19,
-                attribution:
-                  '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-              },
-            },
-            layers: [{ id: "osm", type: "raster", source: "osm" }],
-          };
-        else {
-          fetchTimeout = setTimeout(() => controller.abort(), 20000);
-          const response = await fetch("https://tiles.openfreemap.org/styles/liberty", {
-            signal: controller.signal,
-          });
-          if (!response.ok) throw new Error("map_source_failed");
-          style = (await response.json()) as StyleSpecification;
-          clearTimeout(fetchTimeout);
-          for (const layer of style.layers)
-            if (
-              layer.type === "symbol" &&
-              layer.layout?.["text-field"] &&
-              JSON.stringify(layer.layout["text-field"]).includes("name")
-            ) {
-              layer.layout["text-field"] = [
-                "coalesce",
-                ["get", document.documentElement.lang === "ar" ? "name:ar" : "name:en"],
-                ["get", "name"],
-              ];
-            }
-        }
+        registerBasemapProtocol();
         fetchTimeout = setTimeout(() => controller.abort(), 20000);
-        const country = await countryBoundary();
-        const governoratesResponse = await fetch("/data/syria-ADM1.geojson", {
-          signal: controller.signal,
-        });
-        if (!governoratesResponse.ok) throw new Error("boundary_failed");
-        const governorates = (await governoratesResponse.json()) as FeatureCollection<
-          Polygon | MultiPolygon
-        >;
+        const [style, region, adm1] = await Promise.all([
+          loadBasemapStyle(i18n.language, controller.signal),
+          regionBoundary(),
+          governorates(),
+        ]);
         clearTimeout(fetchTimeout);
-        const holes = country.features.flatMap((feature) =>
-          feature.geometry.type === "Polygon"
-            ? [feature.geometry.coordinates[0]!]
-            : feature.geometry.coordinates.map((polygon) => polygon[0]!),
-        );
-        const mask: FeatureCollection<Polygon> = {
-          type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              properties: {},
-              geometry: {
-                type: "Polygon",
-                coordinates: [
-                  [
-                    [-180, -85],
-                    [180, -85],
-                    [180, 85],
-                    [-180, 85],
-                    [-180, -85],
-                  ],
-                  ...holes,
-                ],
-              },
-            },
-          ],
-        };
-        // Keep all foreign labels and features beneath the opaque country mask.
-        style.sources["syria-mask"] = { type: "geojson", data: mask };
-        style.sources["syria-country"] = {
+        const visibility = boundariesVisible.current ? "visible" : "none";
+        // The basemap is clipped to the region; a cover in the background colour hides the
+        // clipping buffer and ragged tile edges, so outside reads as plain background.
+        style.sources["region-mask"] = { type: "geojson", data: outsideMask(region) };
+        style.sources["region"] = { type: "geojson", data: region };
+        style.sources["governorates"] = {
           type: "geojson",
-          data: country,
-          attribution:
-            'Boundary: <a href="https://www.geoboundaries.org/">geoBoundaries / OSM</a> (2017); governorates: UNCS / OCHA (2017)',
+          data: adm1,
+          attribution: boundaryAttribution,
         };
-        style.sources["syria-admin"] = { type: "geojson", data: governorates };
+        style.sources["governorate-labels"] = { type: "geojson", data: governorateLabels(adm1) };
         style.layers.push(
           {
-            id: "syria-governorates",
+            id: "region-mask",
+            type: "fill",
+            source: "region-mask",
+            paint: { "fill-color": backgroundColor(style), "fill-opacity": 1 },
+          },
+          {
+            id: "governorate-lines",
             type: "line",
-            source: "syria-admin",
-            layout: { visibility: boundariesVisible.current ? "visible" : "none" },
+            source: "governorates",
+            layout: { visibility },
             paint: { "line-color": "#47766d", "line-width": 1.4, "line-dasharray": [4, 3] },
           },
           {
-            id: "syria-only-mask",
-            type: "fill",
-            source: "syria-mask",
-            paint: { "fill-color": "#edf0ea", "fill-opacity": 1 },
+            id: "region-outline",
+            type: "line",
+            source: "region",
+            paint: { "line-color": "#27645a", "line-width": 2 },
           },
           {
-            id: "syria-outline",
-            type: "line",
-            source: "syria-country",
-            paint: { "line-color": "#27645a", "line-width": 2 },
+            id: "governorate-labels",
+            type: "symbol",
+            source: "governorate-labels",
+            maxzoom: 11,
+            layout: {
+              visibility,
+              "text-field": labelField(i18n.language),
+              "text-font": ["Noto Sans Bold"],
+              "text-size": ["interpolate", ["linear"], ["zoom"], 6, 13, 10, 17],
+            },
+            paint: {
+              "text-color": "#27645a",
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 1.5,
+            },
           },
         );
         if (disposed || !container.current) return;
+        const camera = regionCamera(
+          REGION_BBOX,
+          container.current.clientWidth,
+          container.current.clientHeight,
+          regionPadding,
+        );
         instance = new Map({
           container: container.current,
           style,
-          ...(view.current
-            ? { center: view.current.center, zoom: view.current.zoom }
-            : { bounds: SYRIA_BOUNDS, fitBoundsOptions: { padding: countryPadding } }),
-          maxBounds: [
-            [31, 27],
-            [47, 43],
-          ],
-          minZoom: 5,
+          bounds: REGION_BBOX,
+          fitBoundsOptions: { padding: regionPadding },
+          ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
           maxZoom: 20,
+          attributionControl: { compact: false, customAttribution: styleAttribution },
           canvasContextAttributes: { preserveDrawingBuffer: true },
           dragRotate: false,
           pitchWithRotate: false,
           renderWorldCopies: false,
         });
         map.current = instance;
+        if (import.meta.env.DEV) window.__gisMap = instance;
+        // Keep the whole region reachable, and nothing beyond it, when the viewport changes.
+        instance.on("resize", () => {
+          const element = instance?.getContainer();
+          const next =
+            element &&
+            regionCamera(REGION_BBOX, element.clientWidth, element.clientHeight, regionPadding);
+          if (!next || !instance) return;
+          instance.setMinZoom(next.minZoom);
+          instance.setMaxBounds(next.maxBounds);
+        });
         instance.addControl(new NavigationControl({ showCompass: false }), "top-left");
         instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
         instance.addControl(new FullscreenControl(), "top-left");
@@ -284,12 +262,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         });
         instance.addControl(location, "top-left");
         location.on("geolocate", (event) => {
-          void requireSyria({
+          void requireRegion({
             type: "Point",
             coordinates: [event.coords.longitude, event.coords.latitude],
           }).catch(() => {
-            map.current?.fitBounds(SYRIA_BOUNDS, { padding: countryPadding, duration: 0 });
-            current.current.onError?.("outside_syria");
+            map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
+            current.current.onError?.("outside_region");
           });
         });
         location.on("error", () => current.current.onError?.("location_failed"));
@@ -366,8 +344,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           });
           draw.current = d;
           d.start();
-          instance.moveLayer("syria-only-mask");
-          instance.moveLayer("syria-outline");
           d.setMode("static");
           d.on("finish", (id) => {
             if (!drawing.current) return;
@@ -436,24 +412,16 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       draw.current?.stop();
       draw.current = null;
       map.current = null;
+      if (import.meta.env.DEV && window.__gisMap === instance) delete window.__gisMap;
       instance?.remove();
     };
-  }, [source, retry]);
+  }, [retry]);
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
-    for (const layer of m.getStyle().layers)
-      if (
-        layer.type === "symbol" &&
-        layer.layout?.["text-field"] &&
-        JSON.stringify(layer.layout["text-field"]).includes("name")
-      ) {
-        m.setLayoutProperty(layer.id, "text-field", [
-          "coalesce",
-          ["get", i18n.language === "ar" ? "name:ar" : "name:en"],
-          ["get", "name"],
-        ]);
-      }
+    for (const layer of nameLayers(m.getStyle().layers))
+      m.setLayoutProperty(layer.id, "text-field", labelField(i18n.language));
+    setLabels(i18n.language);
   }, [ready, i18n.language]);
   useEffect(() => {
     const data = map.current?.getSource<GeoJSONSource>(sourceId);
@@ -492,7 +460,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     });
   }, [props.selected, ready]);
   return (
-    <div className="gis-map" data-testid="map-canvas" data-ready={ready} data-scope="syria">
+    <div
+      className="gis-map"
+      data-testid="map-canvas"
+      data-ready={ready}
+      data-scope="damascus-rif"
+      data-labels={labels}
+    >
       <div ref={container} className="gis-map-inner" aria-label={t("map.canvas")} />
       {!ready && !failed && (
         <p className="gis-map-message" role="status">
@@ -510,11 +484,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           >
             {t("map.retry")}
           </button>
-          {source === "vector" && (
-            <button type="button" onClick={() => setSource("raster")}>
-              {t("map.fallback")}
-            </button>
-          )}
         </div>
       )}
     </div>

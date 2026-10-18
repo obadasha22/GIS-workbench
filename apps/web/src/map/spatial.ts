@@ -10,8 +10,10 @@ import {
 } from "@damascus/shared";
 import type {
   FeatureCollection,
+  Point,
   Polygon,
   MultiPolygon,
+  Position,
   Geometry as GeoJSONGeometry,
 } from "geojson";
 
@@ -30,23 +32,34 @@ export function normalizeDrawing(geometry: GeoJSONGeometry | undefined) {
   };
 }
 
-export const SYRIA_BOUNDS: [[number, number], [number, number]] = [
-  [35.6, 32.3],
-  [42.42, 37.36],
+/** Bounding box [west, south, east, north] of the Damascus + Rif Dimashq union (COD-AB). */
+export const REGION_BBOX: [number, number, number, number] = [
+  35.81552861000006, 32.66404023200005, 39.12533184800003, 34.241510392000066,
 ];
-let country: Promise<FeatureCollection<Polygon | MultiPolygon>> | undefined;
-export function countryBoundary() {
-  return (country ??= fetch("/data/syria-ADM0.geojson", { signal: AbortSignal.timeout(15000) })
-    .then(async (response) => {
-      if (!response.ok) throw new Error("boundary_failed");
-      // Bundled, versioned dataset, validated in boundary.test.mjs before delivery.
-      return (await response.json()) as FeatureCollection<Polygon | MultiPolygon>;
-    })
-    .catch(() => {
-      country = undefined;
-      throw new Error("boundary_failed");
-    }));
+export type Governorate = {
+  adm1_pcode: string;
+  adm1_name: string;
+  adm1_name1: string;
+  center_lat: number;
+  center_lon: number;
+};
+type Boundary<P = Record<string, unknown>> = FeatureCollection<Polygon | MultiPolygon, P>;
+function bundled<T>(path: string) {
+  let data: Promise<T> | undefined;
+  return () =>
+    (data ??= fetch(path, { signal: AbortSignal.timeout(15000) })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("boundary_failed");
+        // Bundled, versioned COD-AB data (docs/BOUNDARIES.md), checked in spatial.test.ts.
+        return (await response.json()) as T;
+      })
+      .catch(() => {
+        data = undefined;
+        throw new Error("boundary_failed");
+      }));
 }
+export const regionBoundary = bundled<Boundary>("/data/damascus-rif-union.geojson");
+export const governorates = bundled<Boundary<Governorate>>("/data/damascus-rif-adm1.geojson");
 export function vertices(geometry: Geometry): [number, number][] {
   return geometry.type === "Point"
     ? [geometry.coordinates]
@@ -54,15 +67,99 @@ export function vertices(geometry: Geometry): [number, number][] {
       ? geometry.coordinates
       : geometry.coordinates[0]!;
 }
-export async function requireSyria(geometry: Geometry) {
-  const boundary = await countryBoundary();
+/** Every vertex must lie inside the union; the boundary itself counts as inside. */
+export async function requireRegion(geometry: Geometry) {
+  const boundary = await regionBoundary();
   const points = vertices(geometry);
   if (
     !points.every((point) =>
       boundary.features.some((feature) => booleanPointInPolygon(point, feature)),
     )
   )
-    throw new Error("outside_syria");
+    throw new Error("outside_region");
+}
+/** Label points at the source's own centre coordinates, named in both languages. */
+export function governorateLabels(collection: Boundary<Governorate>): FeatureCollection<Point> {
+  return {
+    type: "FeatureCollection",
+    features: collection.features.map(({ properties }) => ({
+      type: "Feature",
+      properties: {
+        pcode: properties.adm1_pcode,
+        name: properties.adm1_name1,
+        "name:ar": properties.adm1_name1,
+        "name:en": properties.adm1_name,
+      },
+      geometry: { type: "Point", coordinates: [properties.center_lon, properties.center_lat] },
+    })),
+  };
+}
+/** Opaque cover for everything outside the region: the world minus the union. */
+export function outsideMask(region: Boundary): FeatureCollection<Polygon> {
+  const polygons = region.features.flatMap((feature) =>
+    feature.geometry.type === "Polygon"
+      ? [feature.geometry.coordinates]
+      : feature.geometry.coordinates,
+  );
+  const world: Position[] = [
+    [-180, -85],
+    [180, -85],
+    [180, 85],
+    [-180, 85],
+    [-180, -85],
+  ];
+  const polygon = (coordinates: Position[][]) => ({
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "Polygon" as const, coordinates },
+  });
+  return {
+    type: "FeatureCollection",
+    features: [
+      polygon([world, ...polygons.map((rings) => rings[0]!)]),
+      // Holes of the union are outside the region too.
+      ...polygons.flatMap((rings) => rings.slice(1).map((hole) => polygon([hole]))),
+    ],
+  };
+}
+export type Padding = { top: number; right: number; bottom: number; left: number };
+/**
+ * Camera limits for a viewport of the given size: the lowest zoom fits the whole region inside
+ * the padding (as fitBounds does), and the bounds are exactly that view. Portrait phones can
+ * therefore still see the full width, while no view ever leaves the region and its margin.
+ */
+export function regionCamera(
+  bbox: [number, number, number, number],
+  width: number,
+  height: number,
+  padding: Padding,
+) {
+  const innerWidth = width - padding.left - padding.right;
+  const innerHeight = height - padding.top - padding.bottom;
+  if (innerWidth <= 0 || innerHeight <= 0) return null;
+  const x = (lon: number) => (lon + 180) / 360;
+  const y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+  const lon = (mx: number) => mx * 360 - 180;
+  const lat = (my: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI;
+  const [west, south, east, north] = bbox;
+  // World size in pixels at which the region exactly fits inside the padded viewport.
+  const world = Math.min(innerWidth / (x(east) - x(west)), innerHeight / (y(south) - y(north)));
+  // The region is centred in the padded area; the padding extends the view on each side.
+  const cx = (x(west) + x(east)) / 2;
+  const cy = (y(north) + y(south)) / 2;
+  return {
+    minZoom: Math.log2(world / 512),
+    maxBounds: [
+      [
+        lon(cx - (innerWidth / 2 + padding.left) / world),
+        lat(cy + (innerHeight / 2 + padding.bottom) / world),
+      ],
+      [
+        lon(cx + (innerWidth / 2 + padding.right) / world),
+        lat(cy - (innerHeight / 2 + padding.top) / world),
+      ],
+    ] as [[number, number], [number, number]],
+  };
 }
 export function measurement(geometry: Geometry) {
   if (geometry.type === "Point") return { area: 0, length: 0 };
@@ -130,7 +227,7 @@ export async function parseImport(
     const geometry = geometrySchema.parse(item.geometry);
     totalVertices += vertices(geometry).length;
     if (totalVertices > 20000) throw new Error("map_limit");
-    await requireSyria(geometry);
+    await requireRegion(geometry);
     const props = item.properties ?? {};
     const metadata = item["gis:layer"];
     const layerName =

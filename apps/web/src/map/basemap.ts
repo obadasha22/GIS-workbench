@@ -1,0 +1,122 @@
+import {
+  addProtocol,
+  type ExpressionSpecification,
+  type LayerSpecification,
+  type StyleSpecification,
+} from "maplibre-gl";
+
+// Self-hosted basemap: the style uses "basemap://{z}/{x}/{y}" tiles that are read from the
+// unpacked static files. Static assets ignore Range requests (so PMTiles cannot be read
+// directly) and answer missing paths with the SPA page, hence the tile index.
+export type TileIndex = {
+  minzoom: number;
+  maxzoom: number;
+  tiles: Record<string, Record<string, [number, number][]>>;
+};
+
+let index: Promise<TileIndex> | undefined;
+export function tileIndex() {
+  return (index ??= fetch("/basemap/tiles/index.json")
+    .then(async (response) => {
+      if (!response.ok) throw new Error("basemap_failed");
+      return (await response.json()) as TileIndex;
+    })
+    .catch((error: unknown) => {
+      index = undefined;
+      throw error;
+    }));
+}
+
+export function hasTile(tiles: TileIndex, z: number, x: number, y: number) {
+  return tiles.tiles[z]?.[x]?.some(([from, to]) => y >= from && y <= to) ?? false;
+}
+
+/** Tiles are stored gzip-compressed; servers send the bytes as they are. */
+export async function decodeTile(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+  const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+  if (head[0] === 0x1f && head[1] === 0x8b)
+    return new Response(
+      new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer();
+  // An uncompressed vector tile is empty or starts with a layer (field 3, length-delimited).
+  if (bytes.byteLength === 0 || head[0] === 0x1a) return bytes;
+  throw new Error("basemap_tile_invalid");
+}
+
+let registered = false;
+export function registerBasemapProtocol() {
+  if (registered) return;
+  registered = true;
+  addProtocol("basemap", async (params, abortController) => {
+    const match = /^basemap:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
+    if (!match) throw new Error("basemap_tile_invalid");
+    const [z, x, y] = match.slice(1).map(Number) as [number, number, number];
+    // Tiles outside the clipped region do not exist; render them empty.
+    if (!hasTile(await tileIndex(), z, x, y)) return { data: new ArrayBuffer(0) };
+    const response = await fetch(`/basemap/tiles/${z}/${x}/${y}.pbf`, {
+      signal: abortController.signal,
+    });
+    if (!response.ok) throw new Error(`basemap_tile_${response.status}`);
+    return { data: await decodeTile(await response.arrayBuffer()) };
+  });
+}
+
+/** Arabic or English names with the local name as fallback. */
+export function labelField(language: string): ExpressionSpecification {
+  return ["coalesce", ["get", language === "ar" ? "name:ar" : "name:en"], ["get", "name"]];
+}
+
+/** Symbol layers that show a feature name (road shields that show `ref` are left alone). */
+export function nameLayers(layers: LayerSpecification[]) {
+  return layers.filter(
+    (layer) =>
+      layer.type === "symbol" &&
+      JSON.stringify(layer.layout?.["text-field"] ?? "").includes("name"),
+  );
+}
+
+export async function loadBasemapStyle(language: string, signal: AbortSignal) {
+  const [response] = await Promise.all([fetch("/basemap/style.json", { signal }), tileIndex()]);
+  if (!response.ok) throw new Error("basemap_failed");
+  const style = (await response.json()) as StyleSpecification;
+  // MapLibre needs absolute glyph/sprite URLs; concatenate so the {fontstack} and {range}
+  // placeholders are not percent-encoded by the URL constructor.
+  const absolute = (path: string) => (path.startsWith("/") ? `${location.origin}${path}` : path);
+  if (style.glyphs) style.glyphs = absolute(style.glyphs);
+  if (typeof style.sprite === "string") style.sprite = absolute(style.sprite);
+  style.layers = withoutOsmGovernorates(style.layers);
+  for (const layer of nameLayers(style.layers))
+    if (layer.type === "symbol")
+      layer.layout = { ...layer.layout, "text-field": labelField(language) };
+  return style;
+}
+
+/**
+ * Country and governorate lines and names come from COD-AB. OpenStreetMap's own versions
+ * (admin levels 2-4) were surveyed separately and would show as conflicting double lines
+ * near the edges, so they are dropped; district and sub-district lines (5-6) stay.
+ */
+export function withoutOsmGovernorates(layers: LayerSpecification[]): LayerSpecification[] {
+  return layers.flatMap((layer): LayerSpecification[] => {
+    if (layer.id === "boundary_2" || layer.id === "label_state") return [];
+    if (layer.id === "boundary_3" && layer.type === "line" && layer.filter)
+      // Liberty writes this filter as an expression, so it can be combined with another one.
+      return [
+        {
+          ...layer,
+          filter: [
+            "all",
+            layer.filter as ExpressionSpecification,
+            [">=", ["get", "admin_level"], 5],
+          ],
+        },
+      ];
+    return [layer];
+  });
+}
+
+export function backgroundColor(style: StyleSpecification) {
+  const layer = style.layers.find((item) => item.type === "background");
+  const color = layer?.type === "background" ? layer.paint?.["background-color"] : undefined;
+  return typeof color === "string" ? color : "#f8f4f0";
+}
