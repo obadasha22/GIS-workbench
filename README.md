@@ -9,14 +9,14 @@
 
 ## المعمارية (مُدارة بالكامل، بلا استضافة ذاتية)
 
-| الجزء | التقنية |
-|---|---|
-| الواجهة | React + TypeScript + Vite → Cloudflare Pages |
-| الخادم | Hono → Cloudflare Workers |
-| قاعدة البيانات | Neon Postgres + PostGIS |
-| الملفات والخريطة | Cloudflare R2 |
-| المصادقة | Better Auth (البيانات في Postgres الخاص بالمنصة) |
-| النشر | GitHub Actions |
+| الجزء            | التقنية                                          |
+| ---------------- | ------------------------------------------------ |
+| الواجهة          | React + TypeScript + Vite → Cloudflare Pages     |
+| الخادم           | Hono → Cloudflare Workers                        |
+| قاعدة البيانات   | Neon Postgres + PostGIS                          |
+| الملفات والخريطة | Cloudflare R2                                    |
+| المصادقة         | Better Auth (البيانات في Postgres الخاص بالمنصة) |
+| النشر            | GitHub Actions                                   |
 
 ## البنية
 
@@ -36,3 +36,15 @@ pnpm build     # بناء كل الحزم
 ```
 
 - لا حزم مدفوعة ولا خدمات مدفوعة في هذا المشروع.
+
+## AI handoffs and prototype reference
+
+Read [`HANDOFF.md`](HANDOFF.md) and `AGENTS.md` before editing. Each push needs a
+fresh record under `docs/handoffs/` and a summary update in its final commit.
+`pnpm install` installs the push hook; GitHub CI checks handoffs and local tests.
+See [hook instructions](.githooks/README.md) for scope and owner-approved main pushes.
+
+The earlier standalone app is preserved under
+[`prototypes/damascus-gis`](prototypes/damascus-gis/README.md). It is independent
+of the production platform; follow `docs/PROJECT_BRIEF.md` for selective reuse.
+The existing API, authentication, translation files and workspace remain in place.
