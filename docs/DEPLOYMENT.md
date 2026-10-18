@@ -4,10 +4,13 @@
 
 Branch `feat/damascus-rif-basemap` (delivered by pull request to `main`) limits the
 workspace to the Damascus and Rif Dimashq governorates and replaces the public
-OpenFreeMap/OSM basemaps with a self-hosted vector basemap. **It has not been
-deployed.** The preview URL below keeps serving the earlier Syria workspace until
-Obada deploys the merged `main`. At runtime the app requests nothing outside its own
-origin: tiles, style, glyphs, sprites and boundaries are all static assets.
+OpenFreeMap/OSM basemaps with a self-hosted vector basemap. **Deployed 2026-10-19**
+from merged main commit `ef853e57efb524417d424fb665e51b0c7048e4a9` to
+https://damascus-gis-preview.double-h-design.workers.dev, Worker version
+`4db5e695-e948-4c79-93da-44891b260538` (tag `git-ef853e5`). At runtime the app
+requests nothing outside its own origin: tiles, style, glyphs, sprites and
+boundaries are all static assets. The live entry script, tile index, sample tile,
+Arabic glyph file and governorate boundaries matched the built files exactly.
 
 ## Self-hosted basemap
 

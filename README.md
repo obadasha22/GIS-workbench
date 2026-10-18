@@ -1,10 +1,9 @@
 # Damascus and Rif Dimashq GIS
 
 A browser GIS editor without sign-in for the Damascus and Rif Dimashq governorates,
-on a self-hosted vector basemap. Branch `feat/damascus-rif-basemap` is delivered by
-pull request; the deployed preview
-(https://damascus-gis-preview.double-h-design.workers.dev) still shows the earlier
-Syria workspace until the merged `main` is deployed.
+on a self-hosted vector basemap. The changes from `feat/damascus-rif-basemap` are
+merged into `main` and live at
+https://damascus-gis-preview.double-h-design.workers.dev (deployed 2026-10-19).
 
 ## Current behaviour
 
