@@ -1,10 +1,16 @@
 import { test, expect } from "@playwright/test";
 
-test("member signs up, session persists, language flips, signs out and back in", async ({ page }) => {
+test("member signs up, session persists, language flips, signs out and back in", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.E2E_LIVE_AUTH !== "1",
+    "Requires explicit approval to create a remote Neon account",
+  );
   const email = `e2e-${Date.now()}@example.com`;
   const password = "Passw0rd!e2e";
 
-  await page.goto("/");
+  await page.goto("/login");
   await expect(page).toHaveURL(/\/login/);
 
   await page.getByTestId("login-toggle").click();

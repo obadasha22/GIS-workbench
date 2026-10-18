@@ -9,6 +9,8 @@
     "format:handoff": "prettier --check scripts .github .githooks/README.md AGENTS.md HANDOFF.md docs/HANDOFF_TEMPLATE.md docs/handoffs README.md package.json",
     "dev": "pnpm --filter @damascus/web dev",
     "build": "pnpm -r --if-present build",
+    "build:preview": "node scripts/build-preview.mjs",
+    "deploy:preview": "pnpm build:preview && pnpm --filter @damascus/api exec wrangler deploy --env preview",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "prettier --write .",

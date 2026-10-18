@@ -1,0 +1,228 @@
+.gis-workspace {
+  max-width: 1600px;
+  margin-inline: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: white;
+  overflow: hidden;
+}
+.gis-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-line);
+  flex-wrap: wrap;
+}
+.gis-toolbar h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.gis-toolbar p,
+.gis-footnote,
+.gis-feature-kind {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.gis-body {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+.gis-sidebar {
+  padding: 18px;
+  max-height: 72vh;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--color-line);
+}
+.gis-map {
+  position: relative;
+  min-height: 560px;
+  height: 72vh;
+  background: #edf0ea;
+}
+.gis-map-inner {
+  position: absolute;
+  inset: 0;
+}
+.gis-workspace button {
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 0.85rem;
+  min-height: 44px;
+  cursor: pointer;
+  background: white;
+}
+.gis-workspace button:hover:enabled {
+  background: var(--color-surface);
+}
+.gis-workspace button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.gis-workspace :focus-visible {
+  outline: 3px solid #597b45;
+  outline-offset: 3px;
+}
+.gis-workspace label {
+  display: block;
+  font-size: 0.85rem;
+  margin-block: 12px;
+}
+.gis-workspace input:not([type="checkbox"]):not([type="color"]),
+.gis-workspace select,
+.gis-workspace textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 5px;
+  min-height: 44px;
+  background: white;
+}
+.gis-workspace textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.gis-actions,
+.gis-draw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.gis-draw-tools {
+  margin-block: 15px;
+}
+.gis-role {
+  font-size: 0.8rem;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  padding: 7px 12px;
+  border-radius: 30px;
+}
+.gis-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  margin-block: 14px;
+}
+.gis-list {
+  list-style: none;
+  padding: 0;
+}
+.gis-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-line);
+  padding-block: 6px;
+}
+.gis-list li button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.gis-layer {
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-height: 44px;
+}
+.gis-layer input {
+  width: 20px;
+  height: 20px;
+}
+.gis-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.gis-selected {
+  background: #edf3e8;
+}
+.gis-error {
+  background: #fff4ed;
+  color: #7d3210;
+  border: 1px solid #dfb99c;
+  padding: 12px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.gis-notice {
+  background: #edf3e8;
+  color: #24401f;
+  padding: 10px;
+}
+.gis-form h2,
+.gis-details h2 {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.gis-form button[type="submit"] {
+  background: var(--color-primary);
+  color: white;
+}
+.gis-details {
+  margin-block: 20px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+.gis-details dt {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.gis-details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-bottom: 8px;
+}
+.gis-map-message {
+  position: absolute;
+  top: 18px;
+  inset-inline: 55px 12px;
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  z-index: 2;
+  max-width: 450px;
+}
+.gis-map-message button {
+  margin: 6px;
+}
+.gis-footnote {
+  margin-top: 20px;
+  line-height: 1.8;
+}
+.maplibregl-ctrl-attrib {
+  direction: ltr;
+}
+@media (max-width: 760px) {
+  .gis-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gis-map {
+    grid-row: 1;
+    min-height: 360px;
+    height: 50svh;
+  }
+  .gis-sidebar {
+    max-height: none;
+    border-inline-end: 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .gis-toolbar {
+    padding: 12px;
+  }
+  .gis-toolbar h1 {
+    font-size: 1.1rem;
+  }
+}

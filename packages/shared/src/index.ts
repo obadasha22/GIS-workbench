@@ -5,3 +5,4 @@ export const DEFAULT_LOCALE = "ar" as const;
 
 export const localeSchema = z.enum(LOCALES);
 export type Locale = z.infer<typeof localeSchema>;
+export * from "./map";

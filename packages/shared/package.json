@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@turf/area": "7.3.0",
+    "@turf/kinks": "7.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

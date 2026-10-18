@@ -14,6 +14,7 @@ export default function Shell() {
   }
 
   async function handleSignOut(): Promise<void> {
+    if (!window.dispatchEvent(new Event("gis-before-signout", { cancelable: true }))) return;
     await authClient.signOut();
     navigate("/login");
   }
@@ -55,7 +56,7 @@ export default function Shell() {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <main className="w-full flex-1 px-3 py-4 sm:px-5">
         <Outlet />
       </main>
       <footer className="border-t border-line py-4">
