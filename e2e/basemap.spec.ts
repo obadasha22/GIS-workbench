@@ -13,8 +13,11 @@ const REGION = {
   east: 39.12533184800003,
   north: 34.241510392000066,
 };
+// window.__gisMap only exists on the development server; hosted runs skip these checks.
+const hosted = Boolean(process.env.E2E_BASE_URL);
 
 test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page }) => {
+  test.skip(hosted, "inspects the development-only map handle");
   const tiles: { url: string; type: string; status: number }[] = [];
   page.on("response", (response) => {
     if (response.url().includes("/basemap/tiles/") && response.url().endsWith(".pbf"))
@@ -77,6 +80,7 @@ test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page 
 });
 
 test("map labels follow the interface language", async ({ page }) => {
+  test.skip(hosted, "inspects the development-only map handle");
   await page.goto("/");
   const canvas = page.getByTestId("map-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45000 });
