@@ -4,7 +4,7 @@ Date: 2026-10-18 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
 Delivery target: `main`, explicitly authorized by the owner in chat.
 
-Latest record: [Main integration and mandatory handoffs](docs/handoffs/2026-10-18-03-main-integration.md).
+Latest record: [Explicit pnpm dependency build policy](docs/handoffs/2026-10-18-04-pnpm-build-policy.md).
 
 ## Current project state
 
@@ -18,6 +18,10 @@ Latest record: [Main integration and mandatory handoffs](docs/handoffs/2026-10-1
 - Main now has per-push handoff instructions, automatic local hook installation,
   handoff tests and GitHub CI. Every outgoing tip must add a new linked root
   `docs/handoffs/` record and update this file; earlier records stay immutable.
+- The first main CI run passed the prototype job but stopped platform installation
+  because pnpm 11 requires explicit dependency build-script decisions. The workspace
+  now permits only the locked esbuild/workerd installers and denies core-js's
+  informational postinstall. Dependency versions and the lockfile stay unchanged.
 - Main pushes remain blocked unless the owner explicitly authorizes the exact
   outgoing commit. The one-shot local approval key must be removed after pushing.
 - CI reports violations after receipt; local hooks require setup in each clone.

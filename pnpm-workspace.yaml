@@ -1,3 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Explicit decisions for locked dependency lifecycle scripts (pnpm 11).
+allowBuilds:
+  core-js@3.50.0: false
+  esbuild@0.28.2: true
+  workerd@1.20261012.1: true
