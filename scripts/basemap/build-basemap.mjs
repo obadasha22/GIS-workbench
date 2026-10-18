@@ -1,23 +1,22 @@
 // Build the self-hosted Damascus + Rif Dimashq vector basemap.
 // Usage: node scripts/basemap/build-basemap.mjs <tiles|measure|assets|unpack>
-//   tiles    clip the pinned OSM extract to the buffered union with osmium, then run
-//            Planetiler (OpenMapTiles profile) into .cache/basemap/work/basemap.pmtiles
+//   tiles    clip the pinned OSM extract to the buffered union with osmium, run Planetiler
+//            (OpenMapTiles profile) and copy the result to apps/web/basemap/damascus-rif.pmtiles
 //   measure  report the archive size and tiles per zoom
 //   assets   write the self-hosted style, sprites and glyphs to apps/web/public/basemap
-//   unpack   write z/x/y tiles and their index to apps/web/public/basemap/tiles
-// Requires Java 21+ and either osmium on PATH or Docker. Run prepare-boundaries.mjs first.
+//   unpack   write z/x/y tiles and their index to apps/web/public/basemap/tiles (apps/web
+//            does this automatically before dev/build via unpack-tiles.mjs)
+// `tiles` requires Java 21+ and either osmium on PATH or Docker. Run prepare-boundaries.mjs
+// first. The archive and assets are committed; the unpacked tiles are not.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { open } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import buffer from "@turf/buffer";
-import { gzipSync } from "fflate";
 import { PMTiles } from "pmtiles";
-import { cache, dataDir, ensureSource, hashFile, log, root, sources } from "./lib.mjs";
+import { cache, dataDir, ensureSource, log, sources } from "./lib.mjs";
+import { archive, eachTile, fileSource, output, unpackTiles } from "./tiles.mjs";
 
 const work = join(cache, "work");
-const archive = join(work, "basemap.pmtiles");
-const output = join(root, "apps", "web", "public", "basemap");
 const MAXZOOM = 14;
 // Glyph ranges always shipped for Arabic/English labels: Latin, Greek/Cyrillic, Arabic and
 // its supplements and presentation forms, general punctuation and letter-like symbols.
@@ -124,53 +123,14 @@ async function tiles() {
       `--maxzoom=${MAXZOOM}`,
       "--languages=ar,en",
       `--tmpdir=${join(work, "tmp")}`,
-      `--output=${archive}`,
+      `--output=${join(work, "basemap.pmtiles")}`,
       "--force",
     ],
     { cwd: work },
   );
+  mkdirSync(dirname(archive), { recursive: true });
+  copyFileSync(join(work, "basemap.pmtiles"), archive);
   await measure();
-}
-
-/** Minimal pmtiles Source backed by a local file. */
-export async function fileSource(path) {
-  const handle = await open(path, "r");
-  return {
-    handle,
-    source: {
-      getKey: () => path,
-      async getBytes(offset, length) {
-        const data = Buffer.alloc(length);
-        const { bytesRead } = await handle.read(data, 0, length, offset);
-        return { data: data.buffer.slice(data.byteOffset, data.byteOffset + bytesRead) };
-      },
-    },
-  };
-}
-
-/** Visit every stored tile of the archive within its header bounds. */
-export async function eachTile(path, visit) {
-  const { handle, source } = await fileSource(path);
-  try {
-    const pmtiles = new PMTiles(source);
-    const header = await pmtiles.getHeader();
-    for (let z = header.minZoom; z <= header.maxZoom; z++) {
-      const n = 2 ** z;
-      const tx = (lon) => Math.min(n - 1, Math.floor(((lon + 180) / 360) * n));
-      const ty = (lat) => {
-        const r = (lat * Math.PI) / 180;
-        return Math.min(n - 1, Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n));
-      };
-      for (let x = tx(header.minLon); x <= tx(header.maxLon); x++)
-        for (let y = ty(header.maxLat); y <= ty(header.minLat); y++) {
-          const tile = await pmtiles.getZxy(z, x, y);
-          if (tile) await visit(z, x, y, tile.data);
-        }
-    }
-    return header;
-  } finally {
-    await handle.close();
-  }
 }
 
 async function measure() {
@@ -344,43 +304,11 @@ async function assets() {
   log(`wrote style, ${sources.sprites.files.length} sprite files and ${3 * 256} glyph files`);
 }
 
-async function unpack() {
-  const tilesDir = join(output, "tiles");
-  rmSync(tilesDir, { recursive: true, force: true });
-  const index = {};
-  let files = 0;
-  let bytes = 0;
-  const header = await eachTile(archive, (z, x, y, data) => {
-    const target = join(tilesDir, `${z}`, `${x}`, `${y}.pbf`);
-    mkdirSync(dirname(target), { recursive: true });
-    // mtime 0 keeps the gzip output byte-for-byte reproducible.
-    const gz = gzipSync(new Uint8Array(data), { level: 9, mtime: 0 });
-    writeFileSync(target, gz);
-    files++;
-    bytes += gz.byteLength;
-    const column = ((index[z] ??= {})[x] ??= []);
-    const last = column[column.length - 1];
-    if (last && last[1] === y - 1) last[1] = y;
-    else column.push([y, y]);
-  });
-  writeFileSync(
-    join(tilesDir, "index.json"),
-    `${JSON.stringify({
-      minzoom: header.minZoom,
-      maxzoom: header.maxZoom,
-      bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
-      archiveSha256: await hashFile(archive),
-      tiles: index,
-    })}\n`,
-  );
-  log(`unpacked ${files} tiles (${(bytes / 2 ** 20).toFixed(2)} MiB gzip) into ${tilesDir}`);
-}
-
 const command = process.argv[2];
 if (command === "tiles") await tiles();
 else if (command === "measure") await measure();
 else if (command === "assets") await assets();
-else if (command === "unpack") await unpack();
+else if (command === "unpack") await unpackTiles();
 else {
   console.error("Usage: node scripts/basemap/build-basemap.mjs <tiles|measure|assets|unpack>");
   process.exitCode = 2;
