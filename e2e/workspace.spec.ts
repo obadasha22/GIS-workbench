@@ -1,6 +1,8 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
-test("public Syria workspace, drawing, local persistence and legacy routes", async ({ page }) => {
+test("public Damascus and Rif workspace, drawing, local persistence and legacy routes", async ({
+  page,
+}) => {
   const failures: string[] = [];
   const authRequests: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
@@ -15,7 +17,7 @@ test("public Syria workspace, drawing, local persistence and legacy routes", asy
   await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-ready", "true", {
     timeout: 45000,
   });
-  await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-scope", "syria");
+  await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-scope", "damascus-rif");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await page.getByTestId("lang-toggle").click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
@@ -40,13 +42,16 @@ test("public Syria workspace, drawing, local persistence and legacy routes", asy
   await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-ready", "true", {
     timeout: 45000,
   });
-  await page.getByRole("button", { name: "All Syria", exact: true }).click();
+  await page.getByRole("button", { name: "All Damascus & Rif", exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
   expect(authRequests).toEqual([]);
   expect(failures).toEqual([]);
-  await page.screenshot({ path: test.info().outputPath("syria-workspace.png"), fullPage: true });
+  await page.screenshot({
+    path: test.info().outputPath("damascus-rif-workspace.png"),
+    fullPage: true,
+  });
 });
 
 test("GeoJSON import previews, preserves fields, rejects foreign data and supports undo", async ({
@@ -82,7 +87,16 @@ test("GeoJSON import previews, preserves fields, rejects foreign data and suppor
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
   await upload({ ...feature, geometry: { type: "Point", coordinates: [0, 0] } });
-  await expect(page.getByRole("alert")).toContainText("inside the supplied Syria boundary");
+  await expect(page.getByRole("alert")).toContainText(
+    "inside the Damascus or Rif Dimashq governorates",
+  );
+  await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
+  // Homs is in Syria but outside both governorates.
+  await upload({ ...feature, geometry: { type: "Point", coordinates: [36.7134, 34.7268] } });
+  await expect(page.getByRole("alert")).toContainText(
+    "inside the Damascus or Rif Dimashq governorates",
+  );
+  await expect(page.getByText(/^Preview: add/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
 });
 
