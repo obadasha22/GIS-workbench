@@ -7,8 +7,10 @@ import {
   type MapData,
   type MapFeature,
 } from "@damascus/shared";
-import { mapApi, mapError } from "../lib/map-api";
-import MapCanvas, { type MapHandle } from "./MapCanvas";
+import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
+import MapCanvas, { type MapHandle, type DrawKind } from "./MapCanvas";
+import WorkspaceTools from "./WorkspaceTools";
+import { requireSyria, measurement, exportGeoJSON, downloadFile } from "./spatial";
 import "./workspace.css";
 
 type Draft = {
@@ -18,7 +20,7 @@ type Draft = {
   geometry: Geometry | null;
   properties: MapFeature["properties"];
 };
-export default function MapWorkspace({ userId }: { userId: string }) {
+export default function MapWorkspace() {
   const { t } = useTranslation();
   const canvas = useRef<MapHandle>(null);
   const [data, setData] = useState<MapData | null>(null);
@@ -31,6 +33,9 @@ export default function MapWorkspace({ userId }: { userId: string }) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [fields, setFields] = useState("{}");
+  const [measuring, setMeasuring] = useState(false);
+  const [drawingKind, setDrawingKind] = useState<DrawKind>("Point");
   const [layerForm, setLayerForm] = useState<{
     id: string;
     name: string;
@@ -60,16 +65,11 @@ export default function MapWorkspace({ userId }: { userId: string }) {
         e.preventDefault();
       }
     };
-    const signout = (e: Event) => {
-      if ((dirty || saving) && (saving || !window.confirm(t("map.discard")))) e.preventDefault();
-    };
     window.addEventListener("beforeunload", protect);
-    window.addEventListener("gis-before-signout", signout);
     return () => {
       window.removeEventListener("beforeunload", protect);
-      window.removeEventListener("gis-before-signout", signout);
     };
-  }, [dirty, saving, t]);
+  }, [dirty, saving]);
   const layers = data?.layers ?? [];
   const features = data?.features ?? [];
   const selectedFeature = features.find((f) => f.id === selected);
@@ -78,7 +78,11 @@ export default function MapWorkspace({ userId }: { userId: string }) {
     [data, hidden],
   );
   const filtered = features.filter((f) =>
-    normalize(`${f.properties.name ?? ""} ${f.properties.notes ?? ""}`).includes(normalize(query)),
+    normalize(
+      Object.values(f.properties)
+        .map((value) => String(value ?? ""))
+        .join(" "),
+    ).includes(normalize(query)),
   );
   const busy = saving || loading;
   function normalize(value: string) {
@@ -87,14 +91,19 @@ export default function MapWorkspace({ userId }: { userId: string }) {
       .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
       .replace(/[أإآ]/g, "ا")
       .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
       .toLowerCase();
   }
-  function begin(kind: Geometry["type"], existing?: MapFeature) {
+  function begin(kind: DrawKind, existing?: MapFeature, measure = false) {
     const layerId =
       existing?.layerId ?? (layers.some((l) => l.id === activeLayer) ? activeLayer : layers[0]?.id);
     if (!layerId || !canEdit || dirty || busy) return;
     try {
       canvas.current?.begin(kind, existing);
+      setMeasuring(measure);
+      setDrawingKind(kind);
+      const { name: _name, notes: _notes, ...attributes } = existing?.properties ?? {};
+      setFields(JSON.stringify(attributes, null, 2));
       setHidden((ids) => ids.filter((id) => id !== layerId));
       setDraft(
         existing
@@ -126,10 +135,19 @@ export default function MapWorkspace({ userId }: { userId: string }) {
     setError("");
     try {
       const geometry = canvas.current?.geometry();
+      if (!geometry) throw new Error("finish_drawing");
+      await requireSyria(geometry);
+      const attributes: unknown = JSON.parse(fields);
+      if (!attributes || typeof attributes !== "object" || Array.isArray(attributes))
+        throw new Error("invalid_input");
       const input = featureInputSchema.parse({
         layerId: draft.layerId,
         geometry,
-        properties: draft.properties,
+        properties: {
+          ...attributes,
+          name: draft.properties.name ?? "",
+          notes: draft.properties.notes ?? "",
+        },
         version: draft.version,
       });
       if (!String(draft.properties.name ?? "").trim()) {
@@ -152,7 +170,12 @@ export default function MapWorkspace({ userId }: { userId: string }) {
           ? "finish_drawing"
           : e instanceof Error && e.name === "ZodError"
             ? "invalid_geometry"
-            : mapError(e),
+            : e instanceof Error &&
+                ["outside_syria", "boundary_failed", "invalid_input"].includes(e.message)
+              ? e.message
+              : e instanceof SyntaxError
+                ? "invalid_input"
+                : mapError(e),
       );
     } finally {
       setSaving(false);
@@ -183,33 +206,12 @@ export default function MapWorkspace({ userId }: { userId: string }) {
     }
   }
   function exportFeatures() {
-    const blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            type: "FeatureCollection",
-            features: features.map((f) => ({
-              type: "Feature",
-              id: f.id,
-              geometry: f.geometry,
-              properties: {
-                ...f.properties,
-                _gis_layer_name: layers.find((l) => l.id === f.layerId)?.name ?? "",
-              },
-            })),
-          },
-          null,
-          2,
-        ),
-      ],
-      { type: "application/geo+json" },
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "damascus-map.geojson";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (data)
+      downloadFile(
+        "syria-map.geojson",
+        JSON.stringify(exportGeoJSON(data), null, 2),
+        "application/geo+json",
+      );
   }
   const name = (f: MapFeature) => String(f.properties.name ?? t("map.unnamed"));
   return (
@@ -246,7 +248,7 @@ export default function MapWorkspace({ userId }: { userId: string }) {
               {error === "access_denied" && (
                 <>
                   <p>{t("map.accountId")}</p>
-                  <code dir="ltr">{userId}</code>
+                  <code dir="ltr">{t("tools.localBadge")}</code>
                 </>
               )}
               {error === "conflict" && <p>{t("map.conflictHelp")}</p>}
@@ -305,8 +307,27 @@ export default function MapWorkspace({ userId }: { userId: string }) {
                 void saveFeature();
               }}
             >
-              <h2>{t(draft.version ? "map.editFeature" : "map.newFeature")}</h2>
-              <p>{t(draft.geometry ? "map.adjustShape" : "map.drawHelp")}</p>
+              <h2>
+                {t(
+                  measuring
+                    ? "tools.measure"
+                    : draft.version
+                      ? "map.editFeature"
+                      : "map.newFeature",
+                )}
+              </h2>
+              <p>
+                {t(
+                  draft.geometry
+                    ? "map.adjustShape"
+                    : drawingKind === "Freehand"
+                      ? "tools.freehandHelp"
+                      : ["Rectangle", "Circle"].includes(drawingKind)
+                        ? "tools.shapeHelp"
+                        : "map.drawHelp",
+                )}
+              </p>
+              {draft.geometry && <Measurements geometry={draft.geometry} />}
               <label>
                 {t("map.name")}
                 <input
@@ -351,6 +372,19 @@ export default function MapWorkspace({ userId }: { userId: string }) {
                   ))}
                 </select>
               </label>
+              <details>
+                <summary>{t("tools.properties")}</summary>
+                <label>
+                  {t("tools.fieldsHelp")}
+                  <textarea
+                    dir="ltr"
+                    value={fields}
+                    maxLength={10000}
+                    onChange={(event) => setFields(event.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+              </details>
               <div className="gis-actions">
                 <button
                   type="submit"
@@ -435,7 +469,9 @@ export default function MapWorkspace({ userId }: { userId: string }) {
                 </select>
               </label>
               <div className="gis-draw-tools">
-                {(["Point", "LineString", "Polygon"] as const).map((kind) => (
+                {(
+                  ["Point", "LineString", "Polygon", "Rectangle", "Circle", "Freehand"] as const
+                ).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -446,6 +482,18 @@ export default function MapWorkspace({ userId }: { userId: string }) {
                     {t(`map.draw.${kind}`)}
                   </button>
                 ))}
+                <button
+                  disabled={!canEdit || busy || !ready || !layers.length}
+                  onClick={() => begin("LineString", undefined, true)}
+                >
+                  {t("tools.measureDistance")}
+                </button>
+                <button
+                  disabled={!canEdit || busy || !ready || !layers.length}
+                  onClick={() => begin("Polygon", undefined, true)}
+                >
+                  {t("tools.measureArea")}
+                </button>
               </div>
               <label>
                 {t("map.search")}
@@ -475,6 +523,7 @@ export default function MapWorkspace({ userId }: { userId: string }) {
               {selectedFeature && (
                 <div className="gis-details">
                   <h2>{name(selectedFeature)}</h2>
+                  <Measurements geometry={selectedFeature.geometry} />
                   <dl>
                     {Object.entries(selectedFeature.properties).map(([key, value]) => (
                       <div key={key}>
@@ -497,6 +546,20 @@ export default function MapWorkspace({ userId }: { userId: string }) {
               )}
             </>
           )}
+          {data && (
+            <WorkspaceTools
+              data={data}
+              selected={selectedFeature}
+              busy={busy || dirty || !ready}
+              canvas={canvas}
+              onSelect={setSelected}
+              onUpdate={(next) => {
+                setData(next);
+                setNotice("saved");
+                if (!next.features.some((feature) => feature.id === selected)) setSelected(null);
+              }}
+            />
+          )}
           <p className="gis-footnote">{t("map.limits")}</p>
         </aside>
         <MapCanvas
@@ -510,8 +573,42 @@ export default function MapWorkspace({ userId }: { userId: string }) {
           }}
           onCreated={(geometry) => setDraft((d) => (d ? { ...d, geometry } : null))}
           onReady={setReady}
+          onError={setError}
         />
       </div>
     </section>
+  );
+}
+
+function Measurements({ geometry }: { geometry: Geometry }) {
+  const { t, i18n } = useTranslation();
+  const stats = measurement(geometry);
+  const number = (value: number) =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+  return (
+    <dl className="gis-measurements">
+      {geometry.type === "Point" ? (
+        <>
+          <dt>{t("tools.coordinates")}</dt>
+          <dd dir="ltr">{geometry.coordinates.map((n) => n.toFixed(6)).join(", ")}</dd>
+        </>
+      ) : (
+        <>
+          <dt>{t(geometry.type === "Polygon" ? "tools.perimeter" : "tools.distance")}</dt>
+          <dd>
+            {number(stats.length)} {t("tools.meters")}
+          </dd>
+          {geometry.type === "Polygon" && (
+            <>
+              <dt>{t("tools.area")}</dt>
+              <dd>
+                {number(stats.area)} {t("tools.squareMeters")} · {number(stats.area / 1000)}{" "}
+                {t("tools.dunum")}
+              </dd>
+            </>
+          )}
+        </>
+      )}
+    </dl>
   );
 }

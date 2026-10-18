@@ -205,6 +205,103 @@
 .maplibregl-ctrl-attrib {
   direction: ltr;
 }
+.gis-workspace .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 0;
+}
+.gis-workspace .maplibregl-ctrl-attrib-button {
+  padding: 0;
+  min-height: 24px;
+  border: 0;
+}
+.gis-extra-tools {
+  margin-block: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+.gis-workspace input.gis-file {
+  display: none !important;
+}
+.gis-measurements {
+  padding: 12px;
+  margin-block: 12px;
+  background: #edf3e8;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.gis-measurements dt {
+  color: var(--color-muted);
+}
+.gis-measurements dd {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.gis-import-preview {
+  padding: 12px;
+  background: #edf3e8;
+  margin-block: 12px;
+}
+.gis-table-panel {
+  margin-block: 18px;
+}
+.gis-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  max-height: 380px;
+}
+.gis-table-scroll table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  width: 100%;
+}
+.gis-table-scroll td,
+.gis-table-scroll th {
+  text-align: start;
+  border: 1px solid var(--color-line);
+  padding: 6px;
+  vertical-align: top;
+}
+.gis-table-scroll pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 130px;
+}
+.gis-sidebar {
+  min-width: 0;
+}
+.gis-workspace details {
+  margin-block: 12px;
+}
+.gis-workspace summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 0.85rem;
+}
+.gis-workspace textarea[dir="ltr"] {
+  font-family: monospace;
+  font-size: 0.8rem;
+}
+@media print {
+  body > #root > div > header,
+  body > #root > div > footer,
+  .gis-sidebar,
+  .gis-toolbar .gis-actions,
+  .maplibregl-ctrl-top-left {
+    display: none !important;
+  }
+  .gis-body {
+    display: block;
+  }
+  .gis-map {
+    height: 75vh;
+    min-height: 500px;
+  }
+  .gis-workspace {
+    border: 0;
+  }
+}
 @media (max-width: 760px) {
   .gis-body {
     grid-template-columns: minmax(0, 1fr);

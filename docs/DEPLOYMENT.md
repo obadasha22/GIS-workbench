@@ -1,5 +1,27 @@
 # Hosted GIS preview
 
+## Deployed Syria workspace
+
+The owner's latest request removes frontend sign-in, expands the viewport to
+Syria only and exposes the core GIS editor. Branch `feat/syria-open-gis` implements
+this with browser-local storage, no frontend Auth/API requests and bundled country
+and governorate boundaries. `build:preview` no longer requires Auth configuration.
+
+The owner authorized deployment and a feature-branch push in chat on 2026-10-18.
+The URL below now serves the Syria workspace. Worker version:
+`ce2bf81d-ac7d-47d4-bda5-c7821296b1ee`. Deployment used Wrangler 4.151.1,
+the existing account/environment and strict remote-configuration checks.
+No live SQL or main push was performed for this update.
+The Worker API keeps its previous JWT/membership protection and remains unactivated.
+Local edits are not sent to Neon or shared with teammates. Existing hosted source
+and local browser storage are separate; export/import GeoJSON to transfer work.
+
+Use the `preview` environment only for any approved deployment; never push main.
+Keep all boundary GeoJSON and provenance files in `apps/web/public/data` when
+packaging. The runtime adds no new external service beyond the existing basemaps.
+The following describes the earlier hosted/API preparation and is retained for
+future protected collaboration; its login/UI instructions are superseded above.
+
 The owner selected Cloudflare + Neon, without Docker or locally hosted services.
 
 - Preview: https://damascus-gis-preview.double-h-design.workers.dev
