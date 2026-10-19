@@ -27,6 +27,7 @@ export { expect };
 export type DevMap = {
   getStyle(): { layers: { id: string; type: string; layout?: Record<string, unknown> }[] };
   getLayoutProperty(layer: string, name: string): unknown;
+  getSource(id: string): unknown;
   queryRenderedFeatures(options?: { layers?: string[] }): {
     source: string;
     layer: { id: string; type: string };

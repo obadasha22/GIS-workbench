@@ -78,10 +78,14 @@ describe("self-hosted basemap", () => {
   });
 
   it("ships a style that needs no external server", () => {
-    expect(Object.keys(committedStyle.sources)).toEqual(["openmaptiles"]);
+    expect(Object.keys(committedStyle.sources)).toEqual(["openmaptiles", "landcover-baseline"]);
     expect(committedStyle.sources.openmaptiles).toMatchObject({
       type: "vector",
       tiles: ["basemap://{z}/{x}/{y}"],
+    });
+    expect(committedStyle.sources["landcover-baseline"]).toMatchObject({
+      type: "geojson",
+      data: "/data/landcover/worldcover-2021-v200-100m.geojson",
     });
     expect(committedStyle.glyphs).toBe("/basemap/fonts/{fontstack}/{range}.pbf");
     expect(committedStyle.sprite).toBe("/basemap/sprites/ofm");
@@ -90,10 +94,28 @@ describe("self-hosted basemap", () => {
     );
     expect(attribution).toContain("OpenMapTiles");
     expect(attribution).toContain("OpenStreetMap contributors");
+    const landcoverAttribution = String(
+      (committedStyle.sources["landcover-baseline"] as { attribution?: string }).attribution,
+    );
+    expect(landcoverAttribution).toContain("ESA WorldCover");
+    expect(landcoverAttribution).toContain("CC BY 4.0");
     // Apart from the credit links, nothing in the style points at another host.
     const text = JSON.stringify({ ...committedStyle, sources: {} });
     expect(text).not.toMatch(/https?:\/\//);
     expect(backgroundColor(committedStyle)).toBe("#f8f4f0");
+    const ids = committedStyle.layers.map((layer) => layer.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "landcover-baseline",
+        "landcover_farmland",
+        "landcover_rock",
+        "landcover_scrub",
+        "landuse_commercial",
+        "landuse_industrial",
+        "landuse_university",
+      ]),
+    );
+    expect(ids).not.toContain("building-3d");
   });
 
   it("loads the style with absolute asset URLs and names in the UI language", async () => {

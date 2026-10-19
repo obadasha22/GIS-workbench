@@ -1,0 +1,80 @@
+{
+  "id": "worldcover-2021-v200-100m",
+  "title": "ESA WorldCover 2021 v200 generalized land-cover baseline",
+  "source": "ESA WorldCover 2021 v200 (10 m)",
+  "publisher": "European Space Agency (ESA) WorldCover project",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">\u00a9 ESA WorldCover project 2021</a> (CC BY 4.0)",
+  "vintage": "2021",
+  "version": "v200",
+  "sourceResolutionM": 10,
+  "outputResolutionDeg": 0.0009,
+  "outputResolutionMApprox": 84,
+  "resampling": "mode",
+  "simplification": "class-aware Douglas-Peucker; minimum 4 cells for land cover, 1 cell for water/wetland",
+  "classes": {
+    "10": "Tree cover",
+    "20": "Shrubland",
+    "30": "Grassland",
+    "40": "Cropland",
+    "50": "Built-up",
+    "60": "Bare / sparse vegetation",
+    "80": "Permanent water bodies",
+    "90": "Herbaceous wetland"
+  },
+  "classCells": {
+    "10": 17233,
+    "20": 7646,
+    "30": 324117,
+    "40": 165837,
+    "50": 52151,
+    "60": 2574867,
+    "80": 559,
+    "90": 673
+  },
+  "featureCount": 3942,
+  "vertexCount": 155226,
+  "droppedFragments": 23034,
+  "bytes": 6401270,
+  "sha256": "e6bb0dc079cac33b97f4f1a3b37da72684872870297f2c2cb1487080cf97086e",
+  "built": "2026-10-19",
+  "bounds": [
+    35.81552861000006,
+    32.66404023200005,
+    39.12533184800003,
+    34.241510392000066
+  ],
+  "union": "apps/web/public/data/damascus-rif-union.geojson",
+  "unionSha256": "7f61d361027b7b7a3c8c3cb97e0e25bad7eef4d52340274df34242161e038cc0",
+  "sources": [
+    {
+      "tile": "N33E033",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N33E033_Map.tif",
+      "file": "worldcover/ESA_WorldCover_10m_2021_v200_N33E033_Map.tif",
+      "bytes": 31235439,
+      "sha256": "61c0d2597683862ceb9ecd472c37d74d02a5563e37a696a3f32156d86efd6ecd"
+    },
+    {
+      "tile": "N33E036",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N33E036_Map.tif",
+      "file": "worldcover/ESA_WorldCover_10m_2021_v200_N33E036_Map.tif",
+      "bytes": 83997158,
+      "sha256": "d32692b1cae17f5f5a97186c2c33fa80196bd3672b8e53cacb4338d43bae40d7"
+    },
+    {
+      "tile": "N30E033",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E033_Map.tif",
+      "file": "worldcover/ESA_WorldCover_10m_2021_v200_N30E033_Map.tif",
+      "bytes": 50429555,
+      "sha256": "ebf8b8bde6240429c9246abc936f17a5219699f8315057410480f7ea89b59bae"
+    },
+    {
+      "tile": "N30E036",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E036_Map.tif",
+      "file": "worldcover/ESA_WorldCover_10m_2021_v200_N30E036_Map.tif",
+      "bytes": 27285369,
+      "sha256": "487ee45d8ce1fd4639452cd59c18b1523b20944330985851df9f48744b7e259f"
+    }
+  ]
+}

@@ -42,6 +42,7 @@ import {
   nameLayers,
   registerBasemapProtocol,
 } from "./basemap";
+import { runWhenVisible } from "./load-watchdog";
 
 setWorkerUrl(workerUrl);
 // Room for the zoom controls (top-left) and the scale bar and credits (bottom).
@@ -189,8 +190,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   useEffect(() => {
     let disposed = false;
     let instance: Map | undefined;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    let fetchTimeout: ReturnType<typeof setTimeout> | undefined;
+    let stopWatchdog: (() => void) | undefined;
+    let stopFetchTimer: (() => void) | undefined;
     let loaded = false;
     const controller = new AbortController();
     setReady(false);
@@ -199,13 +200,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     async function start() {
       try {
         registerBasemapProtocol();
-        fetchTimeout = setTimeout(() => controller.abort(), 20000);
+        stopFetchTimer = runWhenVisible(() => controller.abort(), 20000, document);
         const [style, region, adm1] = await Promise.all([
           loadBasemapStyle(i18n.language, controller.signal),
           regionBoundary(),
           governorates(),
         ]);
-        clearTimeout(fetchTimeout);
+        stopFetchTimer();
         const visibility = boundariesVisible.current ? "visible" : "none";
         // The basemap is clipped to the region; a cover in the background colour hides the
         // clipping buffer and ragged tile edges, so outside reads as plain background.
@@ -305,16 +306,26 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           });
         });
         location.on("error", () => current.current.onError?.("location_failed"));
-        timeout = setTimeout(() => {
-          if (!disposed) setFailed(true);
-        }, 25000);
-        instance.on("error", () => {
-          if (!disposed && !loaded) setFailed(true);
+        stopWatchdog = runWhenVisible(
+          () => {
+            if (!disposed && !loaded) setFailed(true);
+          },
+          25000,
+          document,
+        );
+        instance.on("error", (event) => {
+          if (disposed || loaded) return;
+          // The physical land-cover baseline is optional context; a missing file must not
+          // turn a working OSM basemap into a failure screen.
+          const sourceId = "sourceId" in event ? event.sourceId : undefined;
+          if (sourceId === "landcover-baseline") return;
+          stopWatchdog?.();
+          setFailed(true);
         });
         instance.on("load", () => {
           if (disposed || !instance) return;
           loaded = true;
-          clearTimeout(timeout);
+          stopWatchdog?.();
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -434,6 +445,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           current.current.onReady(true);
         });
       } catch {
+        stopFetchTimer?.();
+        stopWatchdog?.();
         if (!disposed) setFailed(true);
       }
     }
@@ -441,8 +454,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     return () => {
       disposed = true;
       controller.abort();
-      clearTimeout(fetchTimeout);
-      clearTimeout(timeout);
+      stopFetchTimer?.();
+      stopWatchdog?.();
       draw.current?.stop();
       draw.current = null;
       map.current = null;

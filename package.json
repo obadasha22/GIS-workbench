@@ -7,6 +7,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "test:handoff": "node --test scripts/check-handoff.test.mjs",
     "test:basemap": "node --test \"scripts/basemap/*.test.mjs\"",
+    "build:landcover": "node scripts/basemap/build-landcover.mjs",
     "format:handoff": "prettier --check scripts .github .githooks/README.md AGENTS.md HANDOFF.md docs/HANDOFF_TEMPLATE.md docs/handoffs README.md package.json",
     "dev": "pnpm --filter @damascus/web dev",
     "build": "pnpm -r --if-present build",

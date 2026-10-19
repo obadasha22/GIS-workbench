@@ -4,6 +4,7 @@ const hostedUrl = process.env.E2E_BASE_URL;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 90_000,
+  workers: 2,
   use: {
     baseURL: hostedUrl ?? "http://127.0.0.1:5173",
     trace: "retain-on-failure",

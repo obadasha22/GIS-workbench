@@ -36,6 +36,8 @@ test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page 
   for (const credit of [
     "OpenMapTiles",
     "OpenStreetMap contributors",
+    "ESA WorldCover",
+    "CC BY 4.0",
     "OCHA COD-AB",
     "CC BY-IGO 3.0",
     "Liberty",
@@ -77,6 +79,36 @@ test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page 
   await page
     .getByTestId("map-canvas")
     .screenshot({ path: test.info().outputPath("region-overview.png") });
+});
+
+test("renders the physical land-cover baseline in Eastern Ghouta and Zabadani", async ({
+  page,
+}) => {
+  test.skip(hosted, "inspects the development-only map handle");
+  await page.goto("/");
+  await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-ready", "true", {
+    timeout: 45000,
+  });
+  for (const [name, center] of [
+    ["ghouta", [36.462, 33.503]],
+    ["zabadani", [36.1, 33.725]],
+  ] as const) {
+    const visible = await page.evaluate(async (center) => {
+      const map = window.__gisMap!;
+      map.jumpTo({ center, zoom: 12 });
+      await new Promise<void>((resolve) => map.once("idle", resolve));
+      return {
+        source: map.getSource("landcover-baseline") !== undefined,
+        baseline: map.queryRenderedFeatures({ layers: ["landcover-baseline"] }).length,
+        farmland: map.queryRenderedFeatures({ layers: ["landcover_farmland"] }).length,
+      };
+    }, center);
+    expect(visible.source).toBe(true);
+    expect(visible.baseline, `${name} has no baseline features`).toBeGreaterThan(0);
+    await page
+      .getByTestId("map-canvas")
+      .screenshot({ path: test.info().outputPath(`${name}-landcover.png`) });
+  }
 });
 
 test("map labels follow the interface language", async ({ page }) => {

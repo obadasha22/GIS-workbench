@@ -28,7 +28,7 @@ function encode(layers) {
       length: features.length,
       feature: (i) => ({
         type: 3,
-        id: undefined,
+        id: features[i].id,
         properties: features[i].properties,
         extent: 4096,
         loadGeometry: () => features[i].rings,
@@ -49,20 +49,30 @@ function buildings(data) {
 const base = encode({
   water: [{ properties: { class: "lake" }, rings: [square(3000, 3000, 500)] }],
   building: [
-    { properties: { render_height: 5, render_min_height: 0 }, rings: [square(100, 100, 200)] },
+    {
+      id: 123,
+      properties: { render_height: 5, render_min_height: 0 },
+      rings: [square(100, 100, 200)],
+    },
   ],
 });
 const overture = encode({
   building: [
-    { properties: { "@geometry_source": "OpenStreetMap" }, rings: [square(100, 100, 200)] },
-    // Inside the OSM building: OSM wins.
-    { properties: { "@geometry_source": "Microsoft ML Buildings" }, rings: [square(150, 150, 50)] },
     {
-      properties: { "@geometry_source": "Microsoft ML Buildings" },
+      properties: { id: "osm-skip", "@geometry_source": "OpenStreetMap" },
+      rings: [square(100, 100, 200)],
+    },
+    // Inside the OSM building: OSM wins.
+    {
+      properties: { id: "nested", "@geometry_source": "Microsoft ML Buildings" },
+      rings: [square(150, 150, 50)],
+    },
+    {
+      properties: { id: "gap", "@geometry_source": "Microsoft ML Buildings" },
       rings: [square(1000, 1000, 80)],
     },
     {
-      properties: { "@geometry_source": "Microsoft ML Buildings", height: 12 },
+      properties: { id: "tall", "@geometry_source": "Microsoft ML Buildings", height: 12 },
       rings: [square(2000, 2000, 80)],
     },
   ],
@@ -70,12 +80,82 @@ const overture = encode({
 
 test("AI buildings fill gaps but never duplicate OSM buildings", () => {
   const { data, counts } = mergeTile(base, overture, 14);
-  assert.deepEqual(counts, { osm: 1, covered: 1, added: { microsoft: 2 } });
+  assert.deepEqual(counts, {
+    osm: 1,
+    covered: 1,
+    coveredCentroid: 1,
+    coveredOverlap: 0,
+    seamCovered: 0,
+    added: { microsoft: 2 },
+  });
   assert.deepEqual(buildings(data), [
-    { properties: { render_height: 5, render_min_height: 0, source: "osm" }, rings: 1 },
-    { properties: { render_height: 5, render_min_height: 0, source: "microsoft" }, rings: 1 },
-    { properties: { render_height: 12, render_min_height: 0, source: "microsoft" }, rings: 1 },
+    {
+      properties: {
+        render_height: 5,
+        render_min_height: 0,
+        source: "osm",
+        source_id: "osm:123",
+        height_source: "planetiler",
+        height_known: false,
+      },
+      rings: 1,
+    },
+    {
+      properties: {
+        render_height: 5,
+        render_min_height: 0,
+        height_known: false,
+        height_source: "fallback",
+        source: "microsoft",
+        source_id: "gap",
+      },
+      rings: 1,
+    },
+    {
+      properties: {
+        render_height: 12,
+        render_min_height: 0,
+        height_known: true,
+        height_source: "overture",
+        source: "microsoft",
+        source_id: "tall",
+      },
+      rings: 1,
+    },
   ]);
+});
+
+test("offset duplicates are caught by vertex overlap, not just centroids", () => {
+  const shifted = encode({
+    building: [
+      {
+        properties: { id: "offset", "@geometry_source": "Microsoft ML Buildings" },
+        rings: [square(280, 150, 80)],
+      },
+    ],
+  });
+  const { counts } = mergeTile(base, shifted, 14);
+  assert.equal(counts.covered, 1);
+  assert.equal(counts.coveredCentroid, 0);
+  assert.equal(counts.coveredOverlap, 1);
+  assert.deepEqual(counts.added, {});
+});
+
+test("clipped footprints at a tile seam use neighbour coverage", () => {
+  const empty = encode({ water: [{ properties: {}, rings: [square(0, 0, 10)] }] });
+  const clipped = encode({
+    building: [
+      {
+        properties: { id: "seam", "@geometry_source": "Microsoft ML Buildings" },
+        rings: [square(4000, 1000, 96)],
+      },
+    ],
+  });
+  const neighbour = square(0, 1000, 96).map(({ x, y }) => ({ x: x + 4096, y }));
+  const { counts } = mergeTile(empty, clipped, 14, [neighbour]);
+  assert.equal(counts.covered, 1);
+  assert.equal(counts.seamCovered, 1);
+  assert.deepEqual(counts.added, {});
 });
 
 test("other layers are copied byte for byte", () => {
@@ -85,10 +165,12 @@ test("other layers are copied byte for byte", () => {
   assert.deepEqual(after, before);
 });
 
-test("z13 buildings carry only their source, like Planetiler's z13 layer", () => {
+test("z13 buildings stay grouped and only carry source plus a representative id", () => {
   const { data } = mergeTile(base, overture, 13);
   const added = buildings(data).filter((feature) => feature.properties.source === "microsoft");
-  assert.deepEqual(added, [{ properties: { source: "microsoft" }, rings: 2 }]);
+  assert.deepEqual(added, [
+    { properties: { source: "microsoft", source_count: 2, source_id: "gap" }, rings: 2 },
+  ]);
 });
 
 test("merging an already merged tile changes nothing", () => {
@@ -107,11 +189,15 @@ test("the committed basemap includes AI buildings in Jaramana", async (t) => {
   const tile = await new PMTiles(source).getZxy(14, 9846, 6573);
   const layer = new VectorTile(new PbfReader(new Uint8Array(tile.data))).layers.building;
   let rings = 0;
+  let withId = 0;
   for (let i = 0; i < layer.length; i++) {
     const feature = layer.feature(i);
     assert.ok(feature.properties.source, "every building has a source");
+    assert.equal(typeof feature.properties.height_known, "boolean");
+    if (feature.properties.source_id) withId++;
     rings += feature.loadGeometry().length;
   }
   // 55 OSM buildings before the merge; Overture 2026-09-23.1 adds about 1,350.
   assert.ok(rings >= 1000, `expected at least 1,000 building rings, got ${rings}`);
+  assert.ok(withId > 0, "merged buildings preserve source ids");
 });

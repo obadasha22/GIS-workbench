@@ -30,6 +30,7 @@ const SOURCE_KEYS = {
 const GRID = 128;
 
 export function sourceKey(name) {
+  if (!name) return "unknown";
   return SOURCE_KEYS[name] ?? String(name).toLowerCase().split(/\s+/)[0];
 }
 
@@ -127,7 +128,7 @@ function contains(ring, { x, y }) {
   return inside;
 }
 
-/** Grid index of exterior rings answering "is this point inside any of them?". */
+/** Grid index of exterior rings; returns candidate rings intersecting a bounding box. */
 function coverage(rings) {
   const cells = new Map();
   const cell = (cx, cy) => `${cx},${cy}`;
@@ -149,19 +150,80 @@ function coverage(rings) {
         cells.get(key).push(ring);
       }
   }
-  return (point) =>
-    (cells.get(cell(Math.floor(point.x / GRID), Math.floor(point.y / GRID))) ?? []).some((ring) =>
-      contains(ring, point),
+  return (minX, minY, maxX, maxY) => {
+    const found = new Set();
+    for (let cx = Math.floor(minX / GRID); cx <= Math.floor(maxX / GRID); cx++)
+      for (let cy = Math.floor(minY / GRID); cy <= Math.floor(maxY / GRID); cy++)
+        for (const ring of cells.get(cell(cx, cy)) ?? []) found.add(ring);
+    return [...found];
+  };
+}
+
+function bboxOf(ring) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const { x, y } of ring) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function verticesInside(ring, polygon) {
+  let count = 0;
+  for (const point of ring) if (contains(polygon, point)) count++;
+  return count;
+}
+
+// Centroid-only matching misses offset duplicates. Requiring two interior vertices from
+// either ring keeps shared walls from being treated as duplicates while catching real
+// overlaps. This is deliberately an approximation, not a full polygon boolean.
+function overlaps(a, b) {
+  return verticesInside(a, b) >= 2 || verticesInside(b, a) >= 2;
+}
+
+function classification(query, footprint) {
+  const [minX, minY, maxX, maxY] = bboxOf(footprint);
+  const candidates = query(minX, minY, maxX, maxY);
+  if (candidates.some((ring) => contains(ring, centroid(footprint)))) return "centroid";
+  if (candidates.some((ring) => overlaps(footprint, ring))) return "overlap";
+  return undefined;
+}
+
+const SEAM = 32;
+
+// Overture tiles are clipped at tile edges. When a clipped footprint sits next to an OSM
+// ring in the neighbouring tile, centroid and vertex tests cannot see the match. This
+// conservative bounding-box check catches that seam case without touching footprints that
+// are wholly inside the tile.
+function seamHit(query, footprint) {
+  const [minX, minY, maxX, maxY] = bboxOf(footprint);
+  const clipped = minX <= 1 || minY <= 1 || maxX >= 4095 || maxY >= 4095;
+  if (!clipped) return false;
+  const candidates = query(minX - SEAM, minY - SEAM, maxX + SEAM, maxY + SEAM);
+  return candidates.some((ring) => {
+    const [a, b, c, d] = bboxOf(ring);
+    return (
+      Math.max(minX - SEAM, a) < Math.min(maxX + SEAM, c) &&
+      Math.max(minY - SEAM, b) < Math.min(maxY + SEAM, d)
     );
+  });
 }
 
 function heights(properties, detailed) {
   if (!detailed) return {};
   const floors = Number(properties.num_floors);
   const height = Number(properties.height);
+  const known = height > 0 || floors > 0;
   return {
     render_height: height > 0 ? height : floors > 0 ? floors * FLOOR_HEIGHT : DEFAULT_HEIGHT,
     render_min_height: Number(properties.min_height) > 0 ? Number(properties.min_height) : 0,
+    height_known: known,
+    height_source: known ? String(properties["@height_source"] ?? "overture") : "fallback",
   };
 }
 
@@ -170,8 +232,15 @@ function heights(properties, detailed) {
  * heights are written (z14, like Planetiler). Layers other than `building` are copied
  * byte-for-byte. Returns the new tile and counts of exterior rings.
  */
-export function mergeTile(base, overture, z) {
-  const counts = { osm: 0, covered: 0, added: {} };
+export function mergeTile(base, overture, z, neighborRings = []) {
+  const counts = {
+    osm: 0,
+    covered: 0,
+    coveredCentroid: 0,
+    coveredOverlap: 0,
+    seamCovered: 0,
+    added: {},
+  };
   const extra = overture && new VectorTile(new PbfReader(overture)).layers[LAYER];
   const fields = rawFields(base);
   const existing = fields.find((field) => field.name === LAYER);
@@ -179,6 +248,8 @@ export function mergeTile(base, overture, z) {
 
   const layer = existing && new VectorTile(new PbfReader(base)).layers[LAYER];
   const extent = layer?.extent ?? extra.extent;
+  if (neighborRings.length && extent !== 4096)
+    throw new Error(`Expected building extent 4096, got ${extent}`);
   const features = [];
   const osmRings = [];
   for (let i = 0; i < (layer?.length ?? 0); i++) {
@@ -191,14 +262,19 @@ export function mergeTile(base, overture, z) {
         osmRings.push(ring);
         counts.osm++;
       }
-    features.push({
-      id: feature.id,
-      properties: { ...feature.properties, source: "osm" },
-      rings,
-    });
+    const sourceId =
+      feature.properties.source_id ?? (feature.id === undefined ? undefined : `osm:${feature.id}`);
+    const properties = { ...feature.properties, source: "osm" };
+    if (z >= 14) {
+      if (sourceId !== undefined) properties.source_id = sourceId;
+      properties.height_source = "planetiler";
+      properties.height_known = false;
+    }
+    features.push({ id: feature.id, properties, rings });
   }
 
-  const covered = coverage(osmRings);
+  const local = coverage(osmRings);
+  const seam = coverage(neighborRings);
   const groups = new Map();
   const scale = extra ? extent / extra.extent : 1;
   for (let i = 0; i < (extra?.length ?? 0); i++) {
@@ -214,19 +290,49 @@ export function mergeTile(base, overture, z) {
         }
     const exterior = rings.filter((ring) => ringArea(ring) > 0);
     if (!exterior.length) continue;
-    const largest = exterior.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
-    if (covered(centroid(largest))) {
+    let match;
+    let seamMatch = false;
+    for (const ring of exterior) {
+      const localMatch = classification(local, ring);
+      if (localMatch) {
+        match = localMatch;
+        break;
+      }
+      if (seamHit(seam, ring)) {
+        match = "overlap";
+        seamMatch = true;
+        break;
+      }
+    }
+    if (match) {
       counts.covered += exterior.length;
+      if (match === "centroid") counts.coveredCentroid += exterior.length;
+      else counts.coveredOverlap += exterior.length;
+      if (seamMatch) counts.seamCovered += exterior.length;
       continue;
     }
     const source = sourceKey(origin);
+    const sourceId = feature.properties.id ?? feature.id;
     const properties = { ...heights(feature.properties, z >= 14), source };
-    const key = JSON.stringify(properties);
-    if (!groups.has(key)) groups.set(key, { id: undefined, properties, rings: [] });
-    groups.get(key).rings.push(...rings);
+    if (sourceId !== undefined) properties.source_id = sourceId;
+    if (z >= 14) {
+      // Detail tiles keep one feature per Overture UUID so identity survives overzoom.
+      features.push({ id: undefined, properties, rings });
+    } else {
+      const group = groups.get(source) ?? {
+        id: undefined,
+        properties: { source, source_count: 0 },
+        rings: [],
+      };
+      if (group.properties.source_id === undefined && sourceId !== undefined)
+        group.properties.source_id = sourceId;
+      group.properties.source_count += 1;
+      group.rings.push(...rings);
+      groups.set(source, group);
+    }
     counts.added[source] = (counts.added[source] ?? 0) + exterior.length;
   }
-  // Same-property buildings share one multipolygon feature, as Planetiler stores OSM ones.
+  // At z13 same-source buildings share one multipolygon feature, as Planetiler stores OSM ones.
   features.push(...groups.values());
 
   const encoded = fromVectorTileJs({
@@ -308,17 +414,62 @@ export async function mergeBuildings(input, output) {
     await handle.close();
   }
 
-  const totals = { osm: 0, covered: 0, added: {} };
+  const totals = {
+    osm: 0,
+    covered: 0,
+    coveredCentroid: 0,
+    coveredOverlap: 0,
+    seamCovered: 0,
+    added: {},
+  };
   const targets = tiles.filter((tile) => BUILDING_ZOOMS.has(tile.z));
+  const byKey = new Map(tiles.map((tile) => [`${tile.z}/${tile.x}/${tile.y}`, tile]));
+  const ringCache = new Map();
+
+  function exteriorRings(tile) {
+    const key = `${tile.z}/${tile.x}/${tile.y}`;
+    if (ringCache.has(key)) return ringCache.get(key);
+    const layer = new VectorTile(new PbfReader(tile.data)).layers[LAYER];
+    const rings = [];
+    if (layer) {
+      if (layer.extent !== 4096)
+        throw new Error(`Expected building extent 4096, got ${layer.extent}`);
+      for (let i = 0; i < layer.length; i++) {
+        const feature = layer.feature(i);
+        if (feature.properties.source !== undefined && feature.properties.source !== "osm")
+          continue;
+        for (const ring of feature.loadGeometry()) if (ringArea(ring) > 0) rings.push(ring);
+      }
+    }
+    ringCache.set(key, rings);
+    return rings;
+  }
+
+  function neighborRings(tile) {
+    const rings = [];
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1]) {
+        if (!dx && !dy) continue;
+        const neighbor = byKey.get(`${tile.z}/${tile.x + dx}/${tile.y + dy}`);
+        if (!neighbor) continue;
+        for (const ring of exteriorRings(neighbor))
+          rings.push(ring.map((point) => ({ x: point.x + dx * 4096, y: point.y + dy * 4096 })));
+      }
+    return rings;
+  }
+
   let done = 0;
   log(`merging Overture ${release} buildings into ${targets.length} tiles`);
   await pool(targets, 16, async (tile) => {
     const extra = await overtureTile(remote, release, tile);
-    const { data, counts } = mergeTile(tile.data, extra, tile.z);
+    const { data, counts } = mergeTile(tile.data, extra, tile.z, neighborRings(tile));
     tile.data = data;
     if (tile.z === 14) {
       totals.osm += counts.osm;
       totals.covered += counts.covered;
+      totals.coveredCentroid += counts.coveredCentroid;
+      totals.coveredOverlap += counts.coveredOverlap;
+      totals.seamCovered += counts.seamCovered;
       for (const [key, n] of Object.entries(counts.added))
         totals.added[key] = (totals.added[key] ?? 0) + n;
     }
@@ -331,7 +482,9 @@ export async function mergeBuildings(input, output) {
   });
   log(
     `z14 buildings: ${totals.osm} OSM, added ${JSON.stringify(totals.added)}, ` +
-      `${totals.covered} skipped as already in OSM`,
+      `${totals.covered} skipped as already in OSM ` +
+      `(${totals.coveredCentroid} centroid, ${totals.coveredOverlap} overlap, ` +
+      `${totals.seamCovered} seam)`,
   );
   return totals;
 }

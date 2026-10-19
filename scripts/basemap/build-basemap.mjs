@@ -19,6 +19,7 @@ import buffer from "@turf/buffer";
 import { PMTiles } from "pmtiles";
 import { mergeBuildings } from "./buildings.mjs";
 import { cache, dataDir, ensureSource, hashFile, log, sources } from "./lib.mjs";
+import { applyBasemapQuality } from "./style-quality.mjs";
 import { archive, eachTile, fileSource, output, unpackTiles } from "./tiles.mjs";
 
 const work = join(cache, "work");
@@ -313,13 +314,20 @@ async function assets() {
   };
   style.glyphs = "/basemap/fonts/{fontstack}/{range}.pbf";
   style.sprite = "/basemap/sprites/ofm";
-  writeFileSync(join(output, "style.json"), `${JSON.stringify(style)}\n`);
 
   for (const sprite of sources.sprites.files) {
     const path = await ensureSource(sprite);
     mkdirSync(join(output, "sprites"), { recursive: true });
     copyFileSync(path, join(output, "sprites", sprite.name));
   }
+  const iconKeys = Object.keys(
+    JSON.parse(readFileSync(join(output, "sprites", "ofm.json"), "utf8")),
+  );
+  applyBasemapQuality(style, {
+    iconKeys,
+    landcoverAttribution: sources.worldcover.attribution,
+  });
+  writeFileSync(join(output, "style.json"), `${JSON.stringify(style, null, 2)}\n`);
 
   // Ship real glyphs for the base ranges and every range used by strings in the tiles.
   const ranges = new Set(BASE_RANGES);

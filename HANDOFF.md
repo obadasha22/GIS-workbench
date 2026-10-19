@@ -2,9 +2,9 @@
 
 Date: 2026-10-19 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `feat/overture-buildings`, based on `feat/ui-modernization` (not pushed).
+Branch: `feat/basemap-quality`, based on `feat/overture-buildings` (not pushed).
 
-Latest record: [AI-detected buildings and a monthly refresh](docs/handoffs/2026-10-19-11-overture-buildings.md).
+Latest record: [Basemap quality repair](docs/handoffs/2026-10-19-12-basemap-quality.md).
 
 ## Current project state
 
@@ -18,26 +18,36 @@ Latest record: [AI-detected buildings and a monthly refresh](docs/handoffs/2026-
   tiles and read through MapLibre's `basemap://` protocol. The app requests nothing
   outside its origin.
 - Buildings at z13–14 are OpenStreetMap (139,369) plus AI-detected footprints from
-  Overture Maps / Microsoft (459,448), drawn alike; OSM wins where both exist and every
-  building has `source`. Google data is not used (Syria is a Google Maps Platform
-  prohibited territory). A monthly workflow opens a pull request with refreshed data.
-- The interface was redesigned into `Shell`, `ActionDock`, `WorkspacePanel`,
-  `FeatureInspector`, `MapControls` and `Toast` components (`feat/ui-modernization`),
-  with a light/dark theme that persists. All interface text comes from
-  `ar.json`/`en.json`; a unit test checks that every literal key used exists in both.
+  Overture Maps / Microsoft (456,394), drawn alike; OSM wins where both exist. Every
+  building has `source`; z14 also carries `source_id` and honest
+  `height_known`/`height_source`. Duplicate suppression uses centroid, vertex-overlap
+  and a tile-seam check. The archive is 30.17 MiB with 5,757 tiles. Google data is not
+  used (Syria is a Google Maps Platform prohibited territory). A monthly workflow opens
+  a pull request with refreshed data.
+- A physical land-cover baseline (ESA WorldCover 2021 v200, CC BY 4.0, ~84 m output
+  grid) is rendered under the OSM landcover/landuse layers in Ghouta, Zabadani and the
+  wider region; its committed GeoJSON is 6.4 MB and its provenance sidecar is checked.
+- The interface uses `Shell`, `ActionDock`, `WorkspacePanel`, `FeatureInspector`,
+  `MapControls` and `Toast`, with a light/dark theme that persists. All interface text
+  comes from `ar.json`/`en.json`; a unit test checks that every literal key used exists
+  in both. Map loading now uses a visibility-aware watchdog so a hidden tab cannot show
+  a false load error.
 - The deployed preview https://damascus-gis-preview.double-h-design.workers.dev
-  still serves the `ef853e5` build, without the redesign or the new buildings.
+  still serves the `ef853e5` build, without the redesign, the new buildings or this
+  basemap-quality work.
 
 ## Verification and limitations
 
-See the latest record. Types, unit tests (web 25, API 11, shared 6), basemap tests
-(8), production build, local desktop/mobile Chromium E2E, handoff tests and formatting
-passed. The monthly workflow has not run on GitHub yet. Real Safari/iPhone, Firefox
-and WebKit are unverified. Browser storage is local and unencrypted.
+See the latest record. Types, unit tests (web 29, API 11, shared 6), basemap tests
+(17), production build, local desktop/mobile Chromium E2E (14/14), handoff tests and
+formatting passed. The monthly workflow has not run on GitHub yet. Real Safari/iPhone,
+Firefox and WebKit are unverified, as is the Docker Planetiler fallback. Browser storage
+is local and unencrypted.
 
 ## Next agent
 
 Read the brief, AGENTS and the latest linked record. Open pull requests from
-`feat/ui-modernization` and then `feat/overture-buildings`; pushes to `main`,
-deployments and live SQL need separate owner approval. After any change, validate
-the map, drawing tools and both languages, and record actual results in a new handoff.
+`feat/ui-modernization`, then `feat/overture-buildings`, then `feat/basemap-quality`;
+pushes to `main`, deployments and live SQL need separate owner approval. After any
+change, validate the map, drawing tools and both languages, and record actual results in
+a new handoff.
