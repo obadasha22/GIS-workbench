@@ -16,6 +16,8 @@ unsimplified. These are humanitarian administrative boundaries, not legal, cadas
 official determinations of any boundary.
 
 The self-hosted basemap (`../basemap`, archive in `apps/web/basemap`) contains
-OpenStreetMap data (ODbL 1.0) in the OpenMapTiles schema, styled with Liberty. The map
-credits OpenMapTiles, OpenStreetMap contributors, OCHA COD-AB and Liberty. The earlier
+OpenStreetMap data (ODbL 1.0) in the OpenMapTiles schema, styled with Liberty, plus
+AI-detected building footprints from Overture Maps (Microsoft ML Buildings, ODbL 1.0) at
+zooms 13–14. The map credits OpenMapTiles, OpenStreetMap contributors, Overture Maps
+Foundation, Microsoft ML Buildings, OCHA COD-AB and Liberty. The earlier
 geoBoundaries Syria files (2017) were removed from this folder and remain in git history.

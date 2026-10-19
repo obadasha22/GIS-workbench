@@ -31,6 +31,17 @@
     "md5": "fdbef1c61de2d5d8295deefcfbed90fc",
     "sha256": "eaee0eabd7462941f57c3f21f8b8adb164b2f4886c2cea2bfd94635fcf1746eb"
   },
+  "overture": {
+    "title": "Overture Maps buildings (OpenStreetMap conflated with Microsoft ML Buildings and other open sources)",
+    "publisher": "Overture Maps Foundation",
+    "license": "ODbL 1.0",
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "attribution": "<a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noopener\">© Overture Maps Foundation</a> <a href=\"https://github.com/microsoft/GlobalMLBuildingFootprints\" target=\"_blank\" rel=\"noopener\">Microsoft ML Buildings</a>",
+    "note": "Only non-OSM buildings are taken, at z13-z14, where no OSM building covers their centroid. Microsoft reports 95.7% precision and 85.4% recall for the Middle East; imagery dates 2014-2024.",
+    "release": "2026-09-23.1",
+    "url": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-09-23.1/buildings.pmtiles",
+    "retrieved": "2026-10-19"
+  },
   "planetiler": {
     "version": "0.10.2",
     "license": "Apache-2.0",

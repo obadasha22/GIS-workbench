@@ -14,8 +14,12 @@ Arabic glyph file and governorate boundaries matched the built files exactly.
 
 ## Self-hosted basemap
 
-- `apps/web/basemap/damascus-rif.pmtiles` (committed, 9.86 MiB, 5,757 tiles z0-14,
+- `apps/web/basemap/damascus-rif.pmtiles` (committed, 17.42 MiB, 5,757 tiles z0-14,
   OpenMapTiles schema) is the single source of the tiles; it is not deployed itself.
+  Its z13–14 `building` layer holds 139,369 OSM buildings plus 459,448 AI-detected
+  footprints from Overture `2026-09-23.1` (Microsoft ML Buildings), merged by
+  `scripts/basemap/buildings.mjs`: an AI footprint is dropped when its centroid lies in
+  an OSM building, and every building has `source` (`osm`, `microsoft`, ...).
 - `pnpm dev` and `pnpm build` in `apps/web` first run
   `scripts/basemap/unpack-tiles.mjs`. It writes gzip-compressed
   `apps/web/public/basemap/tiles/{z}/{x}/{y}.pbf` and `tiles/index.json` (git-ignored,
@@ -26,31 +30,47 @@ Arabic glyph file and governorate boundaries matched the built files exactly.
   returns an empty tile for anything not in it and gunzips the rest.
 - The Liberty style, sprites and Noto Sans glyphs are committed in
   `apps/web/public/basemap`; glyph and sprite paths become absolute at runtime.
-- A production build has about 6,544 files (6,531 of them basemap) and 28 MB; the
+- A production build has about 6,544 files (6,531 of them basemap) and 35 MB; the
   largest file is the 2 MB script bundle. This fits the free plan's Static Assets
   limits (20,000 files, 25 MiB per file). No R2, KV, bindings or secrets are used.
 
 ## Rebuilding the basemap
 
-Only needed to refresh OpenStreetMap data, the clip or the style; deploying does not
-need it. Requirements: Node 24 with `pnpm install`, Java 21+, and either `osmium` on
-PATH or Docker Desktop running (the script then builds a local Debian `osmium-tool`
-image). Docker is a local build tool here, never part of hosting. Downloads (about
+Only needed to refresh OpenStreetMap or Overture data, the clip or the style;
+deploying does not need it. The monthly workflow below does it automatically.
+Requirements: Node 24 with `pnpm install`; Java 21+ or Docker Desktop (Planetiler then
+runs in `eclipse-temurin:21-jre`); and `osmium` on PATH or Docker (the script then
+builds a local Debian `osmium-tool` image). Docker is a local build tool here, never part of hosting. Downloads (about
 1 GB) are pinned by SHA-256 and cached in the git-ignored `.cache/basemap`.
 
 1. Boundaries change only with a new COD-AB release:
    `node scripts/basemap/prepare-boundaries.mjs` (see `docs/BOUNDARIES.md`).
-2. For newer OSM data, choose a dated Geofabrik Syria extract and deliberately
-   update `osm` (url, file, dataUntil, md5, sha256) in `scripts/basemap/sources.json`.
+2. For newer data, `node scripts/basemap/update-sources.mjs` points `osm` at the
+   newest dated Geofabrik Syria extract (downloaded, MD5-checked, SHA-256 pinned) and
+   `overture` at the newest Overture release (`--dry-run` only reports).
 3. `node scripts/basemap/build-basemap.mjs tiles`: clips the extract to the union
    plus 2 km with osmium, runs Planetiler (OpenMapTiles, z0-14, `--languages=ar,en`),
-   copies the result to `apps/web/basemap/damascus-rif.pmtiles` and prints tiles per
-   zoom and the size (must stay under 25 MiB).
+   merges the Overture buildings into z13–14, writes
+   `apps/web/basemap/damascus-rif.pmtiles` and prints tiles per zoom, the size and
+   buildings by source. It fails when the archive passes 45 MiB, a tile passes 1 MiB
+   or there are more than 19,000 tiles. `build-basemap.mjs buildings` re-merges a new
+   Overture release into the committed archive without rebuilding OSM.
 4. `node scripts/basemap/build-basemap.mjs assets`: rewrites `style.json`, the
    sprites and the 768 glyph files (real glyphs for every range used by the tiles).
 5. `pnpm dev` unpacks the new tiles. Check the map, run the repository checks and
    `pnpm e2e`, then commit the archive and `apps/web/public/basemap` (the `tiles`
    folder stays ignored) with a handoff record.
+
+## Monthly refresh
+
+`.github/workflows/basemap-refresh.yml` runs on the 5th of each month (or on demand
+from the Actions tab). When Geofabrik or Overture has newer data it rebuilds the
+basemap, runs `test:basemap`, `test`, `typecheck`, `build`, `test:handoff` and E2E
+(E2E is reported, not blocking), writes a handoff record and opens a pull request
+from `bot/basemap-<date>`. It never pushes to `main` or deploys. One-time setup:
+Settings > Actions > General > "Allow GitHub Actions to create pull requests".
+Pull requests opened with `GITHUB_TOKEN` do not start `verify.yml`; the workflow runs
+those checks itself.
 
 ## What Obada needs to deploy
 

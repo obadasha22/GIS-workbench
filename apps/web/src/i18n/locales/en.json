@@ -65,7 +65,7 @@
     "adjustShape": "Drag the shape or its vertices, then save.",
     "accountId": "Ask the project owner to grant access to your account ID:",
     "conflictHelp": "Your draft is still open. Copy your notes before cancelling and refreshing the latest version. Nothing was overwritten.",
-    "limits": "Browser storage is not shared or encrypted; keep backups. Boundaries: OCHA COD-AB, valid since 2020-12-17; humanitarian, not legal or cadastral. Imagery, routing, offline use and team sync are not included.",
+    "limits": "Browser storage is not shared or encrypted; keep backups. Boundaries: OCHA COD-AB, valid since 2020-12-17; humanitarian, not legal or cadastral. Many buildings are AI-detected (Microsoft, via Overture Maps) from 2014–2024 imagery and unverified: some may since be gone, and new ones may be missing. Imagery, routing, offline use and team sync are not included.",
     "draw": {
       "Point": "Add point",
       "LineString": "Draw line",

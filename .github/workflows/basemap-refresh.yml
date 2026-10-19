@@ -1,0 +1,93 @@
+name: Monthly basemap refresh
+
+# Rebuilds the basemap from the newest Geofabrik Syria extract and Overture buildings, runs
+# the platform checks, then opens a pull request with a handoff record. It never pushes to
+# main and never deploys; the owner reviews, merges and deploys. Pull requests opened with
+# GITHUB_TOKEN do not trigger verify.yml, so the checks run here.
+# Requires: Settings > Actions > General > "Allow GitHub Actions to create pull requests".
+
+on:
+  schedule:
+    # The 5th of each month, after Overture's monthly release.
+    - cron: "0 3 5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: basemap-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install osmium
+        run: sudo apt-get update && sudo apt-get install --yes osmium-tool
+      - run: pnpm install --frozen-lockfile
+
+      - name: Point the sources at the newest data
+        id: sources
+        run: node scripts/basemap/update-sources.mjs
+
+      - name: Rebuild the basemap
+        if: steps.sources.outputs.changed == 'true'
+        run: |
+          node scripts/basemap/build-basemap.mjs tiles
+          node scripts/basemap/build-basemap.mjs assets
+
+      - name: Verify
+        if: steps.sources.outputs.changed == 'true'
+        run: |
+          pnpm run test:basemap
+          pnpm test
+          pnpm typecheck
+          pnpm build
+          pnpm run test:handoff
+
+      - name: End-to-end tests
+        id: e2e
+        if: steps.sources.outputs.changed == 'true'
+        # Reported in the pull request instead of blocking it: E2E has no CI baseline yet.
+        continue-on-error: true
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+
+      - name: Open a pull request
+        if: steps.sources.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E_OUTCOME: ${{ steps.e2e.outcome }}
+        run: |
+          branch="bot/basemap-$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$branch"
+          node scripts/basemap/refresh-handoff.mjs "$branch" "$RUNNER_TEMP/pr-body.md"
+          pnpm exec prettier --write HANDOFF.md docs/handoffs scripts/basemap/sources.json
+          pnpm run format:handoff
+          git add HANDOFF.md docs/handoffs scripts/basemap/sources.json \
+            apps/web/basemap/damascus-rif.pmtiles apps/web/public/basemap/style.json
+          git commit --message "Refresh the basemap with the newest OSM and Overture data"
+          node --input-type=module --eval "
+            import { checkUpdate } from './scripts/check-handoff.mjs';
+            checkUpdate({ before: '$(git rev-parse origin/main)', after: '$(git rev-parse HEAD)',
+              ref: 'refs/heads/$branch', pullRequest: true });"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Monthly basemap refresh $(date -u +%Y-%m-%d)" --body-file "$RUNNER_TEMP/pr-body.md"

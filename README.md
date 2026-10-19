@@ -10,8 +10,10 @@ https://damascus-gis-preview.double-h-design.workers.dev (deployed 2026-10-19).
 - Arabic/English UI with RTL/LTR; map names follow the UI language. The map is
   clipped to the two governorates (OCHA COD-AB boundaries): outside is plain
   background and the camera stays inside the region. Street, building and POI
-  detail is OpenStreetMap data in the OpenMapTiles schema with the Liberty style,
-  served from this app's own origin with no external requests.
+  detail is OpenStreetMap data in the OpenMapTiles schema with the Liberty style, plus
+  AI-detected building footprints (Microsoft, via Overture Maps) where OSM has none,
+  served from this app's own origin with no external requests. A monthly workflow
+  opens a pull request with refreshed data.
 - Draw and edit points, lines, polygons, rectangles, circles and freehand areas.
 - Layers with colours and visibility; names, notes, extra scalar JSON attributes,
   Arabic search, selection, duplication, deletion and 20-step undo/redo.

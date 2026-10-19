@@ -6,6 +6,7 @@
   "scripts": {
     "prepare": "node scripts/install-hooks.mjs",
     "test:handoff": "node --test scripts/check-handoff.test.mjs",
+    "test:basemap": "node --test \"scripts/basemap/*.test.mjs\"",
     "format:handoff": "prettier --check scripts .github .githooks/README.md AGENTS.md HANDOFF.md docs/HANDOFF_TEMPLATE.md docs/handoffs README.md package.json",
     "dev": "pnpm --filter @damascus/web dev",
     "build": "pnpm -r --if-present build",
@@ -17,10 +18,13 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "@maplibre/vt-pbf": "^4.3.2",
     "@playwright/test": "^1.64.1",
     "@turf/boolean-point-in-polygon": "7.3.0",
     "@turf/buffer": "7.3.0",
     "fflate": "^0.8.3",
+    "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2"

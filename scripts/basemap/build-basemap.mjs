@@ -1,19 +1,24 @@
 // Build the self-hosted Damascus + Rif Dimashq vector basemap.
-// Usage: node scripts/basemap/build-basemap.mjs <tiles|measure|assets|unpack>
-//   tiles    clip the pinned OSM extract to the buffered union with osmium, run Planetiler
-//            (OpenMapTiles profile) and copy the result to apps/web/basemap/damascus-rif.pmtiles
-//   measure  report the archive size and tiles per zoom
+// Usage: node scripts/basemap/build-basemap.mjs <tiles|buildings|measure|assets|unpack>
+//   tiles     clip the pinned OSM extract to the buffered union with osmium, run Planetiler
+//             (OpenMapTiles profile), merge Overture buildings (see buildings.mjs) and write
+//             apps/web/basemap/damascus-rif.pmtiles
+//   buildings merge the pinned Overture release into the committed archive again, without
+//             rebuilding OSM (merging is idempotent)
+//   measure   report the archive size, tiles per zoom and buildings by source, and fail when
+//             the archive breaks the size or file-count limits
 //   assets   write the self-hosted style, sprites and glyphs to apps/web/public/basemap
 //   unpack   write z/x/y tiles and their index to apps/web/public/basemap/tiles (apps/web
 //            does this automatically before dev/build via unpack-tiles.mjs)
-// `tiles` requires Java 21+ and either osmium on PATH or Docker. Run prepare-boundaries.mjs
-// first. The archive and assets are committed; the unpacked tiles are not.
+// `tiles` requires Java 21+ or Docker, and osmium on PATH or Docker. Run
+// prepare-boundaries.mjs first. The archive and assets are committed; the unpacked tiles are not.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import buffer from "@turf/buffer";
 import { PMTiles } from "pmtiles";
-import { cache, dataDir, ensureSource, log, sources } from "./lib.mjs";
+import { mergeBuildings } from "./buildings.mjs";
+import { cache, dataDir, ensureSource, hashFile, log, sources } from "./lib.mjs";
 import { archive, eachTile, fileSource, output, unpackTiles } from "./tiles.mjs";
 
 const work = join(cache, "work");
@@ -26,6 +31,11 @@ const BASE_RANGES = [
 // Small margin so features crossing the edge are kept; the map's edge mask hides the rest.
 const CLIP_BUFFER_KM = 2;
 const OSMIUM_IMAGE = "damascus-gis-osmium:trixie";
+const JAVA_IMAGE = "eclipse-temurin:21-jre";
+// GitHub warns above 50 MB per file; Static Assets allow 20,000 files including fonts and app.
+const MAX_ARCHIVE_MIB = 45;
+const MAX_TILE_MIB = 1;
+const MAX_TILES = 19_000;
 
 function run(command, args, options = {}) {
   log(`$ ${command} ${args.join(" ")}`);
@@ -37,6 +47,12 @@ function run(command, args, options = {}) {
 function available(command, args) {
   const result = spawnSync(command, args, { stdio: "ignore" });
   return !result.error && result.status === 0;
+}
+
+function javaVersion() {
+  const result = spawnSync("java", ["--version"], { encoding: "utf8" });
+  if (result.error || result.status !== 0) return 0;
+  return Number(/(d+)(?:.d+)*/.exec(result.stdout)?.[1] ?? 0);
 }
 
 function writeClip() {
@@ -106,30 +122,50 @@ async function tiles() {
   const extra = {};
   for (const [name, source] of Object.entries(sources.planetilerSources))
     extra[name] = await ensureSource(source);
-  if (!available("java", ["--version"])) throw new Error("Java 21+ is required for Planetiler");
+  const docker = javaVersion() < 21;
+  if (docker && !available("docker", ["version"]))
+    throw new Error("Planetiler needs Java 21+ on PATH or a running Docker");
   writeClip();
   clipOsm(osm);
-  run(
-    "java",
-    [
-      "-Xmx6g",
-      "-jar",
-      jar,
-      `--osm_path=${join(work, "region.osm.pbf")}`,
-      `--water_polygons_path=${extra.water_polygons}`,
-      `--natural_earth_path=${extra.natural_earth}`,
-      `--lake_centerlines_path=${extra.lake_centerlines}`,
-      `--polygon=${join(work, "clip.poly")}`,
-      `--maxzoom=${MAXZOOM}`,
-      "--languages=ar,en",
-      `--tmpdir=${join(work, "tmp")}`,
-      `--output=${join(work, "basemap.pmtiles")}`,
-      "--force",
-    ],
-    { cwd: work },
-  );
-  mkdirSync(dirname(archive), { recursive: true });
-  copyFileSync(join(work, "basemap.pmtiles"), archive);
+  // Inside Docker the cache is mounted at /data, so every path is rewritten relative to it.
+  const path = (file) => (docker ? `/data/${relative(cache, file).replaceAll("\\", "/")}` : file);
+  const args = [
+    "-Xmx6g",
+    "-jar",
+    path(jar),
+    `--osm_path=${path(join(work, "region.osm.pbf"))}`,
+    `--water_polygons_path=${path(extra.water_polygons)}`,
+    `--natural_earth_path=${path(extra.natural_earth)}`,
+    `--lake_centerlines_path=${path(extra.lake_centerlines)}`,
+    `--polygon=${path(join(work, "clip.poly"))}`,
+    `--maxzoom=${MAXZOOM}`,
+    "--languages=ar,en",
+    `--tmpdir=${path(join(work, "tmp"))}`,
+    `--output=${path(join(work, "basemap.pmtiles"))}`,
+    "--force",
+  ];
+  if (docker)
+    run("docker", [
+      "run",
+      "--rm",
+      "--volume",
+      `${cache}:/data`,
+      "--workdir",
+      "/data/work",
+      JAVA_IMAGE,
+      "java",
+      ...args,
+    ]);
+  else run("java", args, { cwd: work });
+  await mergeBuildings(join(work, "basemap.pmtiles"), archive);
+  await measure();
+}
+
+async function buildings() {
+  mkdirSync(work, { recursive: true });
+  const input = join(work, "committed.pmtiles");
+  copyFileSync(archive, input);
+  await mergeBuildings(input, archive);
   await measure();
 }
 
@@ -142,7 +178,9 @@ async function measure() {
   });
   const total = Object.values(perZoom).reduce((a, b) => a + b, 0);
   const size = statSync(archive).size;
-  log(`archive ${(size / 2 ** 20).toFixed(2)} MiB (${size} bytes), limit 25 MiB per file`);
+  log(
+    `archive ${(size / 2 ** 20).toFixed(2)} MiB (${size} bytes), sha256 ${await hashFile(archive)}`,
+  );
   log(
     `tiles ${total} (${(bytes / 2 ** 20).toFixed(2)} MiB of tile data); per zoom ${JSON.stringify(perZoom)}`,
   );
@@ -158,6 +196,17 @@ async function measure() {
       .map(([b, t]) => `${t}=${(b / 1024).toFixed(0)}KiB`)
       .join(" ")}`,
   );
+  const { handle, source } = await fileSource(archive);
+  const metadata = await new PMTiles(source).getMetadata().finally(() => handle.close());
+  if (metadata.building_sources)
+    log(
+      `z14 buildings (exterior rings): ${JSON.stringify(metadata.building_sources)} from Overture ${metadata.overture_release}`,
+    );
+  const problems = [];
+  if (size > MAX_ARCHIVE_MIB * 2 ** 20) problems.push(`archive is over ${MAX_ARCHIVE_MIB} MiB`);
+  if (largest[0][0] > MAX_TILE_MIB * 2 ** 20) problems.push(`a tile is over ${MAX_TILE_MIB} MiB`);
+  if (total > MAX_TILES) problems.push(`${total} tiles exceed ${MAX_TILES}`);
+  if (problems.length) throw new Error(`Basemap limits exceeded: ${problems.join("; ")}`);
 }
 
 function varint(value) {
@@ -233,6 +282,7 @@ function attribution() {
   return [
     '<a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>',
     '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
+    sources.overture.attribution,
   ].join(" ");
 }
 
@@ -306,10 +356,13 @@ async function assets() {
 
 const command = process.argv[2];
 if (command === "tiles") await tiles();
+else if (command === "buildings") await buildings();
 else if (command === "measure") await measure();
 else if (command === "assets") await assets();
 else if (command === "unpack") await unpackTiles();
 else {
-  console.error("Usage: node scripts/basemap/build-basemap.mjs <tiles|measure|assets|unpack>");
+  console.error(
+    "Usage: node scripts/basemap/build-basemap.mjs <tiles|buildings|measure|assets|unpack>",
+  );
   process.exitCode = 2;
 }

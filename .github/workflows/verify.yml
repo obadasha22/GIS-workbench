@@ -27,6 +27,7 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm run test:basemap
       - run: pnpm run test:handoff
       - run: pnpm run format:handoff
   prototype:
