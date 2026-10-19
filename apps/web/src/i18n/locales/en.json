@@ -22,7 +22,8 @@
     "phase": "Phase 0 — Foundation: structure, language and authentication"
   },
   "language": {
-    "switch": "العربية"
+    "switch": "العربية",
+    "short": "عربي"
   },
   "map": {
     "title": "Damascus and Rif Dimashq GIS workspace",
@@ -98,7 +99,21 @@
       "location_failed": "Location is unavailable or permission was denied."
     },
     "preview": "Damascus and Rif Dimashq GIS workspace",
-    "previewNote": "Edits are saved in this browser."
+    "previewNote": "Edits are saved in this browser.",
+    "select": "Select and pan",
+    "controls": "Map controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetBearing": "Point the map north",
+    "locateMe": "Show my location",
+    "homeView": "Show the whole region",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "showLayer": "Show layer",
+    "hideLayer": "Hide layer",
+    "deleted": "Feature deleted. You can undo this change.",
+    "undone": "Change undone.",
+    "redone": "Change redone."
   },
   "setup": {
     "title": "Project setup needed",
@@ -144,6 +159,21 @@
     "squareMeters": "m²",
     "dunum": "dunum (1,000 m²)",
     "freehandHelp": "Press and drag to trace the area, then release to finish.",
-    "shapeHelp": "Click to set the start, then click again to set the size."
+    "shapeHelp": "Click to set the start, then click again to set the size.",
+    "undoLast": "Undo last change",
+    "redoLast": "Redo last change",
+    "zoomTo": "Zoom to feature",
+    "copyCoordinates": "Copy",
+    "copied": "Copied",
+    "removeProperty": "Remove attribute",
+    "propertyKey": "Attribute name (e.g. population, status)",
+    "propertyValue": "Value",
+    "expandPanel": "Expand panel",
+    "collapsePanel": "Collapse panel",
+    "dismiss": "Dismiss"
+  },
+  "theme": {
+    "dark": "Switch to dark mode",
+    "light": "Switch to light mode"
   }
 }

@@ -60,7 +60,12 @@ export interface MapHandle {
   fitFeatures(): void;
   goTo(coordinates: [number, number]): void;
   boundaries(visible: boolean): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  resetBearing(): void;
+  locate(): void;
 }
+
 type Props = {
   features: MapFeature[];
   layers: Layer[];
@@ -147,6 +152,35 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         const m = map.current;
         for (const id of governorateLayers)
           if (m?.getLayer(id)) m.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+      },
+      zoomIn() {
+        map.current?.zoomIn();
+      },
+      zoomOut() {
+        map.current?.zoomOut();
+      },
+      resetBearing() {
+        map.current?.resetNorthPitch({ duration: 300 });
+      },
+      locate() {
+        if (!navigator.geolocation) {
+          current.current.onError?.("location_failed");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+            void requireRegion({ type: "Point", coordinates: coords })
+              .then(() => {
+                map.current?.flyTo({ center: coords, zoom: 15 });
+              })
+              .catch(() => {
+                current.current.onError?.("outside_region");
+              });
+          },
+          () => current.current.onError?.("location_failed"),
+          { enableHighAccuracy: true, timeout: 10000 },
+        );
       },
     }),
     [ready],

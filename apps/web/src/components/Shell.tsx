@@ -1,42 +1,74 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
+import { Globe, Sun, Moon } from "lucide-react";
 import { applyLocale, storedLocale, type Locale } from "../i18n";
+import { applyTheme, storedTheme } from "../lib/theme";
 
 export default function Shell() {
   const { t } = useTranslation();
+  const [isDark, setIsDark] = useState(() => storedTheme() === "dark");
 
   function toggleLocale(): void {
     const next: Locale = storedLocale() === "ar" ? "en" : "ar";
     applyLocale(next);
   }
 
+  function toggleTheme(): void {
+    const next = !isDark;
+    setIsDark(next);
+    applyTheme(next ? "dark" : "light");
+  }
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-white/70">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-6 rounded-full bg-primary" />
-            <strong className="text-lg">{t("appName")}</strong>
+    <div className="relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
+      {/* Top Glass Header Bar */}
+      <header className="glass-panel z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
+        <div className="flex items-center gap-2.5">
+          <div
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center rounded-lg bg-primary text-white shadow-sm shadow-primary/30"
+          >
+            <span className="font-bold text-xs tracking-tight">GIS</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted">{t("tools.localBadge")}</span>
-            <button
-              type="button"
-              data-testid="lang-toggle"
-              onClick={toggleLocale}
-              className="rounded border border-line px-3 py-1.5 text-sm hover:bg-surface"
-            >
-              {t("language.switch")}
-            </button>
+          <div>
+            <span className="text-xs md:text-sm font-bold text-ink leading-tight block">
+              {t("appName")}
+            </span>
+            <span className="hidden sm:inline-block text-[10px] text-ink-muted">
+              {t("tools.localBadge")}
+            </span>
           </div>
         </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={t(isDark ? "theme.light" : "theme.dark")}
+            aria-label={t(isDark ? "theme.light" : "theme.dark")}
+            className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-elevated hover:text-ink transition-colors"
+          >
+            {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="lang-toggle"
+            onClick={toggleLocale}
+            title={t("language.switch")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface transition-colors active:scale-95 shadow-xs"
+          >
+            <Globe className="size-3.5 text-primary" />
+            <span>{t("language.short")}</span>
+          </button>
+        </div>
       </header>
-      <main className="w-full flex-1 px-3 py-4 sm:px-5">
+
+      {/* Main Workspace / Route Container */}
+      <main className="relative flex-1 md:overflow-hidden">
         <Outlet />
       </main>
-      <footer className="border-t border-line py-4">
-        <p className="mx-auto w-full max-w-5xl px-4 text-sm text-muted">{t("tagline")}</p>
-      </footer>
     </div>
   );
 }

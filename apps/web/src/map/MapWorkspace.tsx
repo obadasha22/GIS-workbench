@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import buffer from "@turf/buffer";
 import {
   featureInputSchema,
   type Geometry,
@@ -7,10 +8,14 @@ import {
   type MapData,
   type MapFeature,
 } from "@damascus/shared";
-import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
+import { localMap as mapApi, localMapError as mapError, localMap } from "../lib/local-map";
 import MapCanvas, { type MapHandle, type DrawKind } from "./MapCanvas";
-import WorkspaceTools from "./WorkspaceTools";
-import { requireRegion, measurement, exportGeoJSON, downloadFile } from "./spatial";
+import ActionDock from "../components/ActionDock";
+import MapControls from "../components/MapControls";
+import WorkspacePanel from "../components/WorkspacePanel";
+import FeatureInspector from "../components/FeatureInspector";
+import ToastContainer, { type ToastMessage } from "../components/Toast";
+import { requireRegion, measurement } from "./spatial";
 import "./workspace.css";
 
 type Draft = {
@@ -20,45 +25,68 @@ type Draft = {
   geometry: Geometry | null;
   properties: MapFeature["properties"];
 };
+
 export default function MapWorkspace() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const canvas = useRef<MapHandle>(null);
   const [data, setData] = useState<MapData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [fields, setFields] = useState("{}");
   const [measuring, setMeasuring] = useState(false);
   const [drawingKind, setDrawingKind] = useState<DrawKind>("Point");
+  const [tableOpen, setTableOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [layerForm, setLayerForm] = useState<{
     id: string;
     name: string;
     color: string;
     version: number;
   } | null>(null);
+
   const dirty = draft !== null || layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
+
+  function addToast(type: ToastMessage["type"], message: string) {
+    setToasts((prev) => [...prev, { id: crypto.randomUUID(), type, message }]);
+  }
+
+  function errorText(code: string) {
+    return t(`map.errors.${code}`, { defaultValue: t("map.errors.storage_unavailable") });
+  }
+
+  function removeToast(id: string) {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setData(await mapApi.load());
+      const loaded = await mapApi.load();
+      setData(loaded);
+      if (loaded.layers.length > 0 && !activeLayer) {
+        setActiveLayer(loaded.layers[0]!.id);
+      }
     } catch (e) {
-      setError(mapError(e));
+      const msg = mapError(e);
+      setError(msg);
+      addToast("error", errorText(msg));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeLayer, t]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
       if (dirty || saving) {
@@ -70,30 +98,19 @@ export default function MapWorkspace() {
       window.removeEventListener("beforeunload", protect);
     };
   }, [dirty, saving]);
+
   const layers = data?.layers ?? [];
   const features = data?.features ?? [];
   const selectedFeature = features.find((f) => f.id === selected);
+  const selectedLayer = layers.find((l) => l.id === selectedFeature?.layerId);
+
   const visible = useMemo(
     () => (data?.features ?? []).filter((f) => !hidden.includes(f.layerId)),
     [data, hidden],
   );
-  const filtered = features.filter((f) =>
-    normalize(
-      Object.values(f.properties)
-        .map((value) => String(value ?? ""))
-        .join(" "),
-    ).includes(normalize(query)),
-  );
+
   const busy = saving || loading;
-  function normalize(value: string) {
-    return value
-      .normalize("NFKD")
-      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-      .replace(/[أإآ]/g, "ا")
-      .replace(/ى/g, "ي")
-      .replace(/ة/g, "ه")
-      .toLowerCase();
-  }
+
   function begin(kind: DrawKind, existing?: MapFeature, measure = false) {
     const layerId =
       existing?.layerId ?? (layers.some((l) => l.id === activeLayer) ? activeLayer : layers[0]?.id);
@@ -116,12 +133,13 @@ export default function MapWorkspace() {
               properties: { name: "", notes: "" },
             },
       );
-      setNotice("");
       setError("");
     } catch {
       setError("map_not_ready");
+      addToast("error", t("map.errors.map_not_ready"));
     }
   }
+
   function cancel() {
     if (saving || (dirty && !window.confirm(t("map.discard")))) return;
     canvas.current?.cancel();
@@ -129,7 +147,9 @@ export default function MapWorkspace() {
     setLayerForm(null);
     setError("");
   }
-  async function saveFeature() {
+
+  async function saveFeature(e?: React.FormEvent) {
+    if (e) e.preventDefault();
     if (!draft || !canEdit) return;
     setSaving(true);
     setError("");
@@ -152,6 +172,7 @@ export default function MapWorkspace() {
       });
       if (!String(draft.properties.name ?? "").trim()) {
         setError("name_required");
+        addToast("warning", t("map.errors.name_required"));
         return;
       }
       const saved = await mapApi.saveFeature(draft.id, input);
@@ -163,9 +184,9 @@ export default function MapWorkspace() {
       canvas.current?.cancel();
       setDraft(null);
       setSelected(saved.id);
-      setNotice("saved");
+      addToast("success", t("map.saved"));
     } catch (e) {
-      setError(
+      const errCode =
         e instanceof Error && e.message === "finish_drawing"
           ? "finish_drawing"
           : e instanceof Error && e.name === "ZodError"
@@ -175,13 +196,16 @@ export default function MapWorkspace() {
               ? e.message
               : e instanceof SyntaxError
                 ? "invalid_input"
-                : mapError(e),
-      );
+                : mapError(e);
+      setError(errCode);
+      addToast("error", errorText(errCode));
     } finally {
       setSaving(false);
     }
   }
-  async function saveLayer() {
+
+  async function saveLayer(e: React.FormEvent) {
+    e.preventDefault();
     if (!layerForm || !canEdit) return;
     setSaving(true);
     setError("");
@@ -198,370 +222,85 @@ export default function MapWorkspace() {
       );
       setActiveLayer(saved.id);
       setLayerForm(null);
-      setNotice("saved");
+      addToast("success", t("map.saved"));
     } catch (e) {
-      setError(mapError(e));
+      const msg = mapError(e);
+      setError(msg);
+      addToast("error", errorText(msg));
     } finally {
       setSaving(false);
     }
   }
-  function exportFeatures() {
-    if (data)
-      downloadFile(
-        "damascus-rif-map.geojson",
-        JSON.stringify(exportGeoJSON(data), null, 2),
-        "application/geo+json",
-      );
+
+  async function duplicateFeature(withBuffer: boolean, radius = 100) {
+    if (!selectedFeature) return;
+    try {
+      const result = withBuffer
+        ? buffer(selectedFeature.geometry, radius, { units: "meters", steps: 16 })
+        : undefined;
+      const geometry = result?.geometry ?? selectedFeature.geometry;
+      if (withBuffer && (!result || geometry.type !== "Polygon"))
+        throw new Error("invalid_geometry");
+      const clean = featureInputSchema.parse({
+        layerId: selectedFeature.layerId,
+        geometry,
+        version: 0,
+        properties: {
+          ...selectedFeature.properties,
+          name: `${String(selectedFeature.properties.name ?? t("map.unnamed")).slice(0, 70)} · ${t(withBuffer ? "tools.buffer" : "tools.copy")}`,
+        },
+      });
+      await requireRegion(clean.geometry);
+      const id = crypto.randomUUID();
+      await mapApi.saveFeature(id, clean);
+      const updated = await mapApi.load();
+      setData(updated);
+      setSelected(id);
+      addToast("success", t("map.saved"));
+    } catch (e) {
+      const errCode = e instanceof Error ? e.message : "invalid_geometry";
+      addToast("error", errorText(errCode));
+    }
   }
-  const name = (f: MapFeature) => String(f.properties.name ?? t("map.unnamed"));
+
+  async function deleteFeature(id: string) {
+    if (!data) return;
+    try {
+      const updated = await mapApi.replace({
+        ...data,
+        features: data.features.filter((f) => f.id !== id),
+      });
+      setData(updated);
+      setSelected(null);
+      addToast("info", t("map.deleted"));
+    } catch (e) {
+      const msg = mapError(e);
+      addToast("error", errorText(msg));
+    }
+  }
+
+  function updateProperties(properties: Record<string, unknown>) {
+    if (!selectedFeature) return;
+    const clean = featureInputSchema.parse({
+      layerId: selectedFeature.layerId,
+      geometry: selectedFeature.geometry,
+      version: selectedFeature.version,
+      properties,
+    });
+    void mapApi.saveFeature(selectedFeature.id, clean).then((saved) => {
+      setData((current) =>
+        current
+          ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
+          : current,
+      );
+      addToast("success", t("map.saved"));
+    });
+  }
+
   return (
     <section className="gis-workspace" data-testid="map-workspace">
-      <div className="gis-toolbar">
-        <div>
-          <h1>{t("map.title")}</h1>
-          <p>{t("map.subtitle")}</p>
-        </div>
-        <div className="gis-actions">
-          <span className="gis-role">{t(canEdit ? "map.editor" : "map.viewer")}</span>
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={busy || dirty}
-            data-testid="map-refresh"
-          >
-            {t("map.refresh")}
-          </button>
-          <button type="button" onClick={exportFeatures} disabled={!data || busy}>
-            {t("map.export")}
-          </button>
-        </div>
-      </div>
-      <div className="gis-body">
-        <aside className="gis-sidebar" aria-label={t("map.tools")}>
-          {loading && <p role="status">{t("map.loadingData")}</p>}
-          {error && (
-            <div className="gis-error" role="alert" data-testid="map-error">
-              <p>
-                {t(`map.errors.${error}`, { defaultValue: t("map.errors.storage_unavailable") })}
-              </p>
-              {error === "setup_required" && <p>{t("setup.api")}</p>}
-              {error === "access_denied" && (
-                <>
-                  <p>{t("map.accountId")}</p>
-                  <code dir="ltr">{t("tools.localBadge")}</code>
-                </>
-              )}
-              {error === "conflict" && <p>{t("map.conflictHelp")}</p>}
-            </div>
-          )}
-          {notice && (
-            <p role="status" className="gis-notice">
-              {t(`map.${notice}`)}
-            </p>
-          )}
-          {data?.role === "viewer" && <p>{t("map.readOnly")}</p>}
-          {layerForm ? (
-            <form
-              className="gis-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void saveLayer();
-              }}
-            >
-              <h2>{t(layerForm.version ? "map.editLayer" : "map.newLayer")}</h2>
-              <label>
-                {t("map.name")}
-                <input
-                  autoFocus
-                  required
-                  maxLength={100}
-                  value={layerForm.name}
-                  onChange={(e) => setLayerForm({ ...layerForm, name: e.target.value })}
-                  disabled={saving}
-                  data-testid="layer-name"
-                />
-              </label>
-              <label>
-                {t("map.color")}
-                <input
-                  type="color"
-                  value={layerForm.color}
-                  onChange={(e) => setLayerForm({ ...layerForm, color: e.target.value })}
-                  disabled={saving}
-                />
-              </label>
-              <div className="gis-actions">
-                <button type="submit" disabled={saving} data-testid="layer-save">
-                  {t(saving ? "map.saving" : "map.save")}
-                </button>
-                <button type="button" onClick={cancel} disabled={saving}>
-                  {t("map.cancel")}
-                </button>
-              </div>
-            </form>
-          ) : draft ? (
-            <form
-              className="gis-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void saveFeature();
-              }}
-            >
-              <h2>
-                {t(
-                  measuring
-                    ? "tools.measure"
-                    : draft.version
-                      ? "map.editFeature"
-                      : "map.newFeature",
-                )}
-              </h2>
-              <p>
-                {t(
-                  draft.geometry
-                    ? "map.adjustShape"
-                    : drawingKind === "Freehand"
-                      ? "tools.freehandHelp"
-                      : ["Rectangle", "Circle"].includes(drawingKind)
-                        ? "tools.shapeHelp"
-                        : "map.drawHelp",
-                )}
-              </p>
-              {draft.geometry && <Measurements geometry={draft.geometry} />}
-              <label>
-                {t("map.name")}
-                <input
-                  required
-                  maxLength={100}
-                  value={String(draft.properties.name ?? "")}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      properties: { ...draft.properties, name: e.target.value },
-                    })
-                  }
-                  disabled={saving}
-                  data-testid="feature-name"
-                />
-              </label>
-              <label>
-                {t("map.notes")}
-                <textarea
-                  maxLength={10000}
-                  value={String(draft.properties.notes ?? "")}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      properties: { ...draft.properties, notes: e.target.value },
-                    })
-                  }
-                  disabled={saving}
-                />
-              </label>
-              <label>
-                {t("map.layer")}
-                <select
-                  value={draft.layerId}
-                  onChange={(e) => setDraft({ ...draft, layerId: e.target.value })}
-                  disabled={saving}
-                >
-                  {layers.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <details>
-                <summary>{t("tools.properties")}</summary>
-                <label>
-                  {t("tools.fieldsHelp")}
-                  <textarea
-                    dir="ltr"
-                    value={fields}
-                    maxLength={10000}
-                    onChange={(event) => setFields(event.target.value)}
-                    disabled={saving}
-                  />
-                </label>
-              </details>
-              <div className="gis-actions">
-                <button
-                  type="submit"
-                  disabled={saving || !draft.geometry}
-                  data-testid="feature-save"
-                >
-                  {t(saving ? "map.saving" : "map.save")}
-                </button>
-                <button type="button" onClick={cancel} disabled={saving}>
-                  {t("map.cancel")}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <div className="gis-section-heading">
-                <h2>
-                  {t("map.layers")} ({layers.length})
-                </h2>
-                <button
-                  type="button"
-                  disabled={!canEdit || busy || layers.length >= 100}
-                  onClick={() => {
-                    setLayerForm({
-                      id: crypto.randomUUID(),
-                      name: "",
-                      color: "#33512e",
-                      version: 0,
-                    });
-                    setNotice("");
-                  }}
-                  data-testid="new-layer"
-                >
-                  + {t("map.newLayer")}
-                </button>
-              </div>
-              {!layers.length && data && <p>{t("map.emptyLayers")}</p>}
-              <ul className="gis-list">
-                {layers.map((l: Layer) => (
-                  <li key={l.id}>
-                    <label className="gis-layer">
-                      <input
-                        type="checkbox"
-                        checked={!hidden.includes(l.id)}
-                        onChange={() =>
-                          setHidden((ids) =>
-                            ids.includes(l.id) ? ids.filter((id) => id !== l.id) : [...ids, l.id],
-                          )
-                        }
-                      />
-                      <span className="gis-swatch" style={{ background: l.color }} />
-                      <span>{l.name}</span>
-                    </label>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={`${t("map.editLayer")}: ${l.name}`}
-                        onClick={() => {
-                          setLayerForm(l);
-                          setNotice("");
-                        }}
-                      >
-                        {t("map.edit")}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <label>
-                {t("map.drawingLayer")}
-                <select
-                  value={activeLayer || layers[0]?.id || ""}
-                  onChange={(e) => setActiveLayer(e.target.value)}
-                  disabled={!canEdit || busy || !layers.length}
-                >
-                  {layers.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="gis-draw-tools">
-                {(
-                  ["Point", "LineString", "Polygon", "Rectangle", "Circle", "Freehand"] as const
-                ).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    disabled={!canEdit || busy || !ready || !layers.length}
-                    onClick={() => begin(kind)}
-                    data-testid={`draw-${kind}`}
-                  >
-                    {t(`map.draw.${kind}`)}
-                  </button>
-                ))}
-                <button
-                  disabled={!canEdit || busy || !ready || !layers.length}
-                  onClick={() => begin("LineString", undefined, true)}
-                >
-                  {t("tools.measureDistance")}
-                </button>
-                <button
-                  disabled={!canEdit || busy || !ready || !layers.length}
-                  onClick={() => begin("Polygon", undefined, true)}
-                >
-                  {t("tools.measureArea")}
-                </button>
-              </div>
-              <label>
-                {t("map.search")}
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-              </label>
-              <h2 className="gis-section-heading">
-                {t("map.features")} ({features.length})
-              </h2>
-              {!features.length && data && <p>{t("map.emptyFeatures")}</p>}
-              <ul className="gis-list">
-                {filtered.map((f) => (
-                  <li key={f.id} className={selected === f.id ? "gis-selected" : ""}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHidden((ids) => ids.filter((id) => id !== f.layerId));
-                        setSelected(f.id);
-                      }}
-                      data-testid="feature-item"
-                    >
-                      {name(f)}
-                    </button>
-                    <span className="gis-feature-kind">{t(`map.kinds.${f.geometry.type}`)}</span>
-                  </li>
-                ))}
-              </ul>
-              {selectedFeature && (
-                <div className="gis-details">
-                  <h2>{name(selectedFeature)}</h2>
-                  <Measurements geometry={selectedFeature.geometry} />
-                  <dl>
-                    {Object.entries(selectedFeature.properties).map(([key, value]) => (
-                      <div key={key}>
-                        <dt>
-                          {key === "name" ? t("map.name") : key === "notes" ? t("map.notes") : key}
-                        </dt>
-                        <dd>{String(value ?? "")}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <button
-                    type="button"
-                    disabled={!canEdit || busy || !ready}
-                    onClick={() => begin(selectedFeature.geometry.type, selectedFeature)}
-                    data-testid="edit-feature"
-                  >
-                    {t("map.editFeature")}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          {data && (
-            <WorkspaceTools
-              data={data}
-              selected={selectedFeature}
-              busy={busy || dirty || !ready}
-              canvas={canvas}
-              onSelect={setSelected}
-              onUpdate={(next) => {
-                setData(next);
-                setNotice("saved");
-                if (!next.features.some((feature) => feature.id === selected)) setSelected(null);
-              }}
-            />
-          )}
-          <p className="gis-footnote">{t("map.limits")}</p>
-        </aside>
+      {/* 1. Map Canvas, Top Action Dock, and Map Controls container */}
+      <div className="relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0">
         <MapCanvas
           ref={canvas}
           features={visible}
@@ -573,42 +312,215 @@ export default function MapWorkspace() {
           }}
           onCreated={(geometry) => setDraft((d) => (d ? { ...d, geometry } : null))}
           onReady={setReady}
-          onError={setError}
+          onError={(err) => {
+            setError(err);
+            addToast("error", errorText(err));
+          }}
         />
-      </div>
-    </section>
-  );
-}
 
-function Measurements({ geometry }: { geometry: Geometry }) {
-  const { t, i18n } = useTranslation();
-  const stats = measurement(geometry);
-  const number = (value: number) =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
-  return (
-    <dl className="gis-measurements">
-      {geometry.type === "Point" ? (
-        <>
-          <dt>{t("tools.coordinates")}</dt>
-          <dd dir="ltr">{geometry.coordinates.map((n) => n.toFixed(6)).join(", ")}</dd>
-        </>
-      ) : (
-        <>
-          <dt>{t(geometry.type === "Polygon" ? "tools.perimeter" : "tools.distance")}</dt>
-          <dd>
-            {number(stats.length)} {t("tools.meters")}
-          </dd>
-          {geometry.type === "Polygon" && (
-            <>
-              <dt>{t("tools.area")}</dt>
-              <dd>
-                {number(stats.area)} {t("tools.squareMeters")} · {number(stats.area / 1000)}{" "}
-                {t("tools.dunum")}
-              </dd>
-            </>
-          )}
-        </>
+        {/* 2. Floating Top Action Dock */}
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 md:top-4 z-30">
+          <ActionDock
+            activeKind={draft ? drawingKind : null}
+            measuring={measuring}
+            canEdit={Boolean(canEdit)}
+            canUndo={mapApi.canUndo}
+            canRedo={mapApi.canRedo}
+            disabled={busy || !ready || !layers.length}
+            onBeginDraw={(kind, measure) => begin(kind, undefined, measure)}
+            onCancelDraw={cancel}
+            onUndo={() =>
+              void mapApi
+                .history("undo")
+                .then((updated) => {
+                  setData(updated);
+                  addToast("info", t("map.undone"));
+                })
+                .catch((e) => addToast("error", errorText(mapError(e))))
+            }
+            onRedo={() =>
+              void mapApi
+                .history("redo")
+                .then((updated) => {
+                  setData(updated);
+                  addToast("info", t("map.redone"));
+                })
+                .catch((e) => addToast("error", errorText(mapError(e))))
+            }
+          />
+        </div>
+
+        {/* 3. Floating Bottom Navigation Controls */}
+        <div className="absolute bottom-4 end-4 md:bottom-6 md:end-6 z-20">
+          <MapControls
+            onZoomIn={() => canvas.current?.zoomIn()}
+            onZoomOut={() => canvas.current?.zoomOut()}
+            onResetBearing={() => canvas.current?.resetBearing()}
+            onLocateMe={() => canvas.current?.locate()}
+            onFitFeatures={() => canvas.current?.fitFeatures()}
+            onHome={() => canvas.current?.home()}
+            onToggleBoundaries={(v) => canvas.current?.boundaries(v)}
+            hasFeatures={features.length > 0}
+            disabled={!ready}
+          />
+        </div>
+      </div>
+
+      {/* 3. Floating Start Workspace Panel */}
+      {data && (
+        <WorkspacePanel
+          data={data}
+          selectedId={selected}
+          busy={busy || !ready}
+          canEdit={Boolean(canEdit)}
+          hiddenLayers={hidden}
+          activeLayer={activeLayer}
+          canvas={canvas}
+          onSelectFeature={(id) => {
+            setSelected(id);
+            if (id) {
+              const feat = features.find((f) => f.id === id);
+              if (feat?.geometry.type === "Point") {
+                canvas.current?.goTo(feat.geometry.coordinates as [number, number]);
+              }
+            }
+          }}
+          onToggleLayerHidden={(layerId) =>
+            setHidden((ids) =>
+              ids.includes(layerId) ? ids.filter((id) => id !== layerId) : [...ids, layerId],
+            )
+          }
+          onChangeActiveLayer={setActiveLayer}
+          onUpdateData={(next) => {
+            setData(next);
+            addToast("success", t("map.saved"));
+            if (!next.features.some((f) => f.id === selected)) setSelected(null);
+          }}
+          onOpenTable={() => setTableOpen(true)}
+          onEditLayer={(l) => setLayerForm(l)}
+          onStartNewLayer={() =>
+            setLayerForm({
+              id: crypto.randomUUID(),
+              name: "",
+              color: "#4f46e5",
+              version: 0,
+            })
+          }
+          draft={draft}
+          saving={saving}
+          onSaveDraft={saveFeature}
+          onCancelDraft={cancel}
+          onChangeDraft={setDraft}
+          fields={fields}
+          onChangeFields={setFields}
+          selectedFeature={selectedFeature}
+          selectedLayer={selectedLayer}
+          onCloseInspector={() => setSelected(null)}
+          onEditGeometry={() =>
+            selectedFeature && begin(selectedFeature.geometry.type, selectedFeature)
+          }
+          onDuplicateFeature={(buf) => selectedFeature && void duplicateFeature(buf)}
+          onDeleteFeature={() => selectedFeature && void deleteFeature(selectedFeature.id)}
+          onUpdateProperties={updateProperties}
+          onZoomToFeature={() => {
+            if (!selectedFeature) return;
+            if (selectedFeature.geometry.type === "Point") {
+              canvas.current?.goTo(selectedFeature.geometry.coordinates as [number, number]);
+            } else {
+              canvas.current?.fitFeatures();
+            }
+          }}
+        />
       )}
-    </dl>
+
+      {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel) */}
+      {selectedFeature && !draft && !layerForm && (
+        <div className="hidden md:block fixed md:top-15 md:end-4 md:w-96 z-40">
+          <FeatureInspector
+            feature={selectedFeature}
+            layerName={selectedLayer?.name}
+            layerColor={selectedLayer?.color}
+            canEdit={Boolean(canEdit)}
+            disabled={busy}
+            onClose={() => setSelected(null)}
+            onEditGeometry={() => begin(selectedFeature.geometry.type, selectedFeature)}
+            onDuplicate={(buf) => void duplicateFeature(buf)}
+            onDelete={() => void deleteFeature(selectedFeature.id)}
+            onUpdateProperties={updateProperties}
+            onZoomTo={() => {
+              if (selectedFeature.geometry.type === "Point") {
+                canvas.current?.goTo(selectedFeature.geometry.coordinates as [number, number]);
+              } else {
+                canvas.current?.fitFeatures();
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {/* 6. Layer Creation / Edit Modal */}
+      {layerForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
+            <h2 className="text-base font-semibold text-ink">
+              {t(layerForm.version ? "map.editLayer" : "map.newLayer")}
+            </h2>
+            <form onSubmit={saveLayer} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  {t("map.name")}
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={50}
+                  value={layerForm.name}
+                  onChange={(e) => setLayerForm({ ...layerForm, name: e.target.value })}
+                  disabled={saving}
+                  className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  {t("map.color")}
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    value={layerForm.color}
+                    onChange={(e) => setLayerForm({ ...layerForm, color: e.target.value })}
+                    disabled={saving}
+                    className="size-10 cursor-pointer rounded-lg border border-line p-1 bg-surface-elevated"
+                  />
+                  <span className="font-mono text-xs text-ink uppercase">{layerForm.color}</span>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
+                <button
+                  type="button"
+                  onClick={cancel}
+                  disabled={saving}
+                  className="rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                >
+                  {t("map.cancel")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong"
+                >
+                  {t("map.save")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 9. Floating Feedback Toasts */}
+      <ToastContainer toasts={toasts} onDismiss={removeToast} />
+    </section>
   );
 }
