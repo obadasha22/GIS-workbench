@@ -1,10 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   Map,
-  NavigationControl,
   ScaleControl,
-  FullscreenControl,
-  GeolocateControl,
   LngLatBounds,
   setWorkerUrl,
   type GeoJSONSource,
@@ -38,6 +35,7 @@ import {
 } from "./spatial";
 import {
   backgroundColor,
+  deferGeoJsonSources,
   labelField,
   loadBasemapStyle,
   nameLayers,
@@ -46,7 +44,7 @@ import {
 import { runWhenVisible } from "./load-watchdog";
 
 setWorkerUrl(workerUrl);
-// Room for the zoom controls (top-left) and the scale bar and credits (bottom).
+// Margins kept when framing the whole region; the camera limits are derived from them.
 const regionPadding = { top: 16, right: 16, bottom: 44, left: 56 };
 // Every COD-AB boundary layer follows the boundaries toggle.
 const boundaryLayers = [
@@ -68,6 +66,8 @@ const optionalSources = new Set([
   "neighbourhoods",
   "admin-labels",
 ]);
+// Context that only draws when zoomed in; loaded on demand (see deferGeoJsonSources).
+const deferredSources = ["gazetteer", "subdistricts", "neighbourhoods"];
 // Damascus is a single district and sub-district identical to the governorate outline.
 const outsideDamascus: ["!=", ["get", string], string] = ["!=", ["get", "adm1_pcode"], "SY01"];
 const boundaryAttribution =
@@ -98,6 +98,8 @@ type Props = {
   onCreated(geometry: Geometry): void;
   onReady(ready: boolean): void;
   onError?(message: string): void;
+  /** Height in pixels of the scale bar and credits, so overlays can stay clear of them. */
+  onCreditsResize?(height: number): void;
 };
 export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const { t, i18n } = useTranslation();
@@ -214,6 +216,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     let instance: Map | undefined;
     let stopWatchdog: (() => void) | undefined;
     let stopFetchTimer: (() => void) | undefined;
+    let credits: ResizeObserver | undefined;
     let loaded = false;
     const controller = new AbortController();
     setReady(false);
@@ -352,6 +355,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             },
           },
         );
+        const deferred = deferGeoJsonSources(style, deferredSources);
         if (disposed || !container.current) return;
         const camera = regionCamera(
           REGION_BBOX,
@@ -366,7 +370,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           fitBoundsOptions: { padding: regionPadding },
           ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
           maxZoom: 20,
+          // Credits stay expanded: OpenStreetMap and the other sources must always be visible.
           attributionControl: { compact: false, customAttribution: styleAttribution },
+          locale: {
+            "Map.Title": t("map.canvas"),
+            "AttributionControl.ToggleAttribution": t("map.credits"),
+          },
           canvasContextAttributes: { preserveDrawingBuffer: true },
           dragRotate: false,
           pitchWithRotate: false,
@@ -384,24 +393,27 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.setMinZoom(next.minZoom);
           instance.setMaxBounds(next.maxBounds);
         });
-        instance.addControl(new NavigationControl({ showCompass: false }), "top-left");
-        instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
-        instance.addControl(new FullscreenControl(), "top-left");
-        const location = new GeolocateControl({
-          trackUserLocation: false,
-          positionOptions: { enableHighAccuracy: true, timeout: 10000 },
+        // Zoom, location and full screen are MapControls; the scale bar joins the credits in
+        // one corner (workspace.css places it), above them.
+        instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-right");
+        const corner = instance.getContainer().querySelector(".maplibregl-ctrl-bottom-right");
+        if (corner) {
+          credits = new ResizeObserver(() =>
+            current.current.onCreditsResize?.(corner.getBoundingClientRect().height),
+          );
+          credits.observe(corner);
+        }
+        const loadDeferred = () => {
+          const zoom = instance?.getZoom() ?? 0;
+          for (const [id, { url, zoom: at }] of deferred)
+            if (zoom >= at) {
+              instance?.getSource<GeoJSONSource>(id)?.setData(url);
+              deferred.delete(id);
+            }
+        };
+        instance.on("zoom", () => {
+          if (loaded) loadDeferred();
         });
-        instance.addControl(location, "top-left");
-        location.on("geolocate", (event) => {
-          void requireRegion({
-            type: "Point",
-            coordinates: [event.coords.longitude, event.coords.latitude],
-          }).catch(() => {
-            map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
-            current.current.onError?.("outside_region");
-          });
-        });
-        location.on("error", () => current.current.onError?.("location_failed"));
         stopWatchdog = runWhenVisible(
           () => {
             if (!disposed && !loaded) setFailed(true);
@@ -420,6 +432,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           if (disposed || !instance) return;
           loaded = true;
           stopWatchdog?.();
+          loadDeferred();
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -550,6 +563,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       controller.abort();
       stopFetchTimer?.();
       stopWatchdog?.();
+      credits?.disconnect();
       draw.current?.stop();
       draw.current = null;
       map.current = null;
@@ -562,6 +576,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     if (!ready || !m) return;
     for (const layer of nameLayers(m.getStyle().layers))
       m.setLayoutProperty(layer.id, "text-field", labelField(i18n.language));
+    // MapLibre reads its own UI strings once, when the map is created.
+    m.getCanvas().setAttribute("aria-label", t("map.canvas"));
+    const toggle = m.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
+    toggle?.setAttribute("title", t("map.credits"));
+    toggle?.setAttribute("aria-label", t("map.credits"));
     setLabels(i18n.language);
   }, [ready, i18n.language]);
   useEffect(() => {

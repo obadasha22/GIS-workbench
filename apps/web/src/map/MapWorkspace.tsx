@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
@@ -33,6 +33,7 @@ export default function MapWorkspace() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
+  const [credits, setCredits] = useState(0);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -312,6 +313,7 @@ export default function MapWorkspace() {
           }}
           onCreated={(geometry) => setDraft((d) => (d ? { ...d, geometry } : null))}
           onReady={setReady}
+          onCreditsResize={setCredits}
           onError={(err) => {
             setError(err);
             addToast("error", errorText(err));
@@ -319,7 +321,7 @@ export default function MapWorkspace() {
         />
 
         {/* 2. Floating Top Action Dock */}
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 md:top-4 z-30">
+        <div className="gis-dock">
           <ActionDock
             activeKind={draft ? drawingKind : null}
             measuring={measuring}
@@ -351,7 +353,10 @@ export default function MapWorkspace() {
         </div>
 
         {/* 3. Floating Bottom Navigation Controls */}
-        <div className="absolute bottom-4 end-4 md:bottom-6 md:end-6 z-20">
+        <div
+          className="absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
+          style={{ "--gis-credits": `${Math.round(credits)}px` } as CSSProperties}
+        >
           <MapControls
             onZoomIn={() => canvas.current?.zoomIn()}
             onZoomOut={() => canvas.current?.zoomOut()}
