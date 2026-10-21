@@ -16,6 +16,7 @@ const {
   nameLayers,
   registerBasemapProtocol,
   backgroundColor,
+  deferGeoJsonSources,
 } = await import("./basemap");
 
 const committedStyle = JSON.parse(
@@ -167,5 +168,26 @@ describe("self-hosted basemap", () => {
     }
     expect(labelField("ar")).toEqual(["coalesce", ["get", "name:ar"], ["get", "name"]]);
     expect(labelField("en")).toEqual(["coalesce", ["get", "name:en"], ["get", "name"]]);
+  });
+
+  it("defers zoomed-in context until one zoom level before it draws", () => {
+    const style = structuredClone(committedStyle);
+    style.sources.inline = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
+    style.layers.push({ id: "inline-points", type: "circle", source: "inline", minzoom: 12 });
+    const deferred = deferGeoJsonSources(style, ["gazetteer", "landcover-baseline", "inline"]);
+    // Place names start at z11; the land-cover baseline draws at every zoom and stays.
+    expect([...deferred]).toEqual([
+      ["gazetteer", { url: "/data/geonames-places.geojson", zoom: 10 }],
+    ]);
+    expect(style.sources.gazetteer).toMatchObject({
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+    expect(String((style.sources.gazetteer as { attribution?: string }).attribution)).toMatch(
+      /GeoNames/,
+    );
+    expect(style.sources["landcover-baseline"]).toEqual(
+      committedStyle.sources["landcover-baseline"],
+    );
   });
 });

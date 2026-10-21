@@ -68,6 +68,9 @@ def rounded(value):
         return round(value, 5)
     if isinstance(value, (list, tuple)):
         return [rounded(item) for item in value]
+    # shapely's mapping() returns a dict; without this branch nothing was rounded.
+    if isinstance(value, dict):
+        return {key: rounded(item) for key, item in value.items()}
     return value
 
 

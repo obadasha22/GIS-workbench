@@ -101,6 +101,30 @@ export function withoutOsmAdminLines(layers: LayerSpecification[]): LayerSpecifi
   return layers.filter((layer) => !dropped.has(layer.id));
 }
 
+export type DeferredSource = { url: string; zoom: number };
+
+/**
+ * GeoJSON sources whose layers only draw when zoomed in start empty, so the first view
+ * downloads and parses less. Each is loaded one zoom level before its first layer appears.
+ * Sources drawn at every zoom, or with inline data, are left alone.
+ */
+export function deferGeoJsonSources(style: StyleSpecification, ids: readonly string[]) {
+  const deferred = new Map<string, DeferredSource>();
+  for (const id of ids) {
+    const source = style.sources[id];
+    if (source?.type !== "geojson" || typeof source.data !== "string") continue;
+    const minzoom = Math.min(
+      ...style.layers
+        .filter((layer) => "source" in layer && layer.source === id)
+        .map((layer) => layer.minzoom ?? 0),
+    );
+    if (!Number.isFinite(minzoom) || minzoom <= 1) continue;
+    deferred.set(id, { url: source.data, zoom: minzoom - 1 });
+    style.sources[id] = { ...source, data: { type: "FeatureCollection", features: [] } };
+  }
+  return deferred;
+}
+
 export function backgroundColor(style: StyleSpecification) {
   const layer = style.layers.find((item) => item.type === "background");
   const color = layer?.type === "background" ? layer.paint?.["background-color"] : undefined;
