@@ -1,5 +1,7 @@
 // Extract the Damascus and Rif Dimashq governorates (ADM1) from the pinned OCHA COD-AB
 // release, without simplification, and build their union for clipping and validation.
+// The same archive also gives their districts (ADM2), sub-districts (ADM3) and the OCHA
+// neighbourhood areas, written unsimplified for display.
 // Usage: node scripts/basemap/prepare-boundaries.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -21,6 +23,43 @@ const keep = [
   "area_sqkm",
   "center_lat",
   "center_lon",
+];
+
+// Lower levels inside the two governorates. Counts are pinned so a changed release stops the
+// script for review instead of silently adding or dropping areas.
+const lowerLevels = [
+  {
+    key: "adm2",
+    pcode: "adm2_pcode",
+    en: "adm2_name",
+    ar: "adm2_name1",
+    expected: 10,
+    keep: ["adm1_pcode", "area_sqkm", "center_lat", "center_lon", "valid_on", "version"],
+  },
+  {
+    key: "adm3",
+    pcode: "adm3_pcode",
+    en: "adm3_name",
+    ar: "adm3_name1",
+    expected: 37,
+    keep: [
+      "adm2_pcode",
+      "adm1_pcode",
+      "area_sqkm",
+      "center_lat",
+      "center_lon",
+      "valid_on",
+      "version",
+    ],
+  },
+  {
+    key: "neighbourhoods",
+    pcode: "neighborhoodpcode",
+    en: "neighborhoodname_en",
+    ar: "neighborhoodname_ar",
+    expected: 100,
+    keep: ["adm4_pcode", "adm3_pcode", "adm1_pcode", "area_sqkm", "date", "validon", "version"],
+  },
 ];
 
 function fail(message) {
@@ -88,11 +127,16 @@ function exactUnion(damascus, rif) {
 }
 
 const zip = await ensureSource(source);
-const files = unzipSync(readFileSync(zip), { filter: (file) => file.name === source.member });
-if (!files[source.member]) fail(`${source.member} missing from the archive`);
-const collection = JSON.parse(strFromU8(files[source.member]));
-if (collection.crs?.properties?.name !== "urn:ogc:def:crs:OGC:1.3:CRS84")
-  fail(`unexpected CRS ${JSON.stringify(collection.crs)}`);
+const members = [source.member, ...Object.values(source.members)];
+const files = unzipSync(readFileSync(zip), { filter: (file) => members.includes(file.name) });
+function read(member) {
+  if (!files[member]) fail(`${member} missing from the archive`);
+  const parsed = JSON.parse(strFromU8(files[member]));
+  if (parsed.crs?.properties?.name !== "urn:ogc:def:crs:OGC:1.3:CRS84")
+    fail(`${member} has unexpected CRS ${JSON.stringify(parsed.crs)}`);
+  return parsed;
+}
+const collection = read(source.member);
 
 const order = [source.pcodes.damascus, source.pcodes.rifDimashq];
 const selected = order.map((pcode) => {
@@ -112,11 +156,58 @@ const selected = order.map((pcode) => {
 
 const union = exactUnion(selected[0].geometry, selected[1].geometry);
 const bounds = bbox([union]);
+
+// Each feature keeps its P-code, the source names as `name`/`name:ar`/`name:en` (the map's
+// label convention) and a few source fields; geometry is unchanged.
+const lower = Object.fromEntries(
+  lowerLevels.map((level) => {
+    const member = source.members[level.key];
+    const features = read(member)
+      .features.filter((feature) => order.includes(feature.properties?.adm1_pcode))
+      .map((feature) => {
+        const properties = feature.properties;
+        const pcode = properties[level.pcode];
+        // A few source names carry stray underscores ("الحرية_ عش الورور").
+        const clean = (name) => name?.replaceAll("_", " ").replace(/\s+/g, " ").trim();
+        const en = clean(properties[level.en]);
+        const ar = clean(properties[level.ar]);
+        if (!pcode) fail(`${member} has a feature without ${level.pcode}`);
+        if (!en || !/[؀-ۿ]/.test(ar ?? "")) fail(`${pcode} lacks English/Arabic names`);
+        checkGeometry(pcode, feature.geometry);
+        return {
+          type: "Feature",
+          properties: {
+            pcode,
+            name: ar,
+            "name:ar": ar,
+            "name:en": en,
+            ...Object.fromEntries(level.keep.map((key) => [key, properties[key] ?? null])),
+          },
+          geometry: feature.geometry,
+        };
+      })
+      .sort((a, b) => a.properties.pcode.localeCompare(b.properties.pcode));
+    if (features.length !== level.expected)
+      fail(`expected ${level.expected} ${level.key} features, found ${features.length}`);
+    if (new Set(features.map((feature) => feature.properties.pcode)).size !== features.length)
+      fail(`duplicate ${level.key} P-codes`);
+    return [level.key, features];
+  }),
+);
+
 const outputs = {
   adm1: join(dataDir, "damascus-rif-adm1.geojson"),
   union: join(dataDir, "damascus-rif-union.geojson"),
+  adm2: join(dataDir, "damascus-rif-adm2.geojson"),
+  adm3: join(dataDir, "damascus-rif-adm3.geojson"),
+  neighbourhoods: join(dataDir, "damascus-rif-neighbourhoods.geojson"),
   provenance: join(dataDir, "damascus-rif-source.json"),
 };
+for (const level of lowerLevels)
+  writeFileSync(
+    outputs[level.key],
+    `${JSON.stringify({ type: "FeatureCollection", features: lower[level.key] })}\n`,
+  );
 writeFileSync(
   outputs.adm1,
   `${JSON.stringify({ type: "FeatureCollection", features: selected })}\n`,
@@ -151,6 +242,16 @@ writeFileSync(
         name_en: properties.adm1_name,
         name_ar: properties.adm1_name1,
       })),
+      lowerLevels: Object.fromEntries(
+        lowerLevels.map((level) => [
+          level.key,
+          {
+            member: source.members[level.key],
+            file: relative(dataDir, outputs[level.key]).replaceAll("\\", "/"),
+            count: lower[level.key].length,
+          },
+        ]),
+      ),
       unionBbox: bounds,
       generatedBy: "scripts/basemap/prepare-boundaries.mjs",
     },

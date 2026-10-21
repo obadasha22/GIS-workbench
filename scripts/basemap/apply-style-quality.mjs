@@ -13,6 +13,7 @@ const iconKeys = Object.keys(JSON.parse(readFileSync(join(output, "sprites", "of
 applyBasemapQuality(style, {
   iconKeys,
   landcoverAttribution: sources.worldcover.attribution,
+  placesAttribution: sources.geonames.attribution,
 });
 writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);
 log(`applied quality overrides to ${path}`);

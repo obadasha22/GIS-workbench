@@ -69,13 +69,26 @@ project also calls it Rif Dimashq.
 Union bounding box (west, south, east, north):
 `35.81552861000006, 32.66404023200005, 39.12533184800003, 34.241510392000066`.
 
+## Districts, sub-districts and neighbourhoods
+
+The same pinned archive also provides `syr_admin2.geojson`, `syr_admin3.geojson` and
+`syr_neighborhoods.geojson`. The script keeps the features whose `adm1_pcode` is `SY01` or
+`SY03`, checks their rings and Arabic/English names, removes stray underscores from names,
+and fails unless it finds exactly **10 districts, 37 sub-districts and 100 neighbourhood
+areas** (a changed release must be reviewed). Geometry is unsimplified. Damascus is a single
+district and sub-district identical to the governorate, so only Rif Dimashq's units are drawn
+and labelled. The neighbourhood areas are dated 2016 and cover mostly Damascus city.
+
 ## How the platform uses it
 
 - **Basemap clipping:** the OSM extract is clipped to the union buffered by 2 km
   (`scripts/basemap/build-basemap.mjs`); the buffer keeps features that cross the edge.
 - **Display:** an edge mask in the background colour covers everything outside the union,
   so the buffer and ragged tile edges are never visible. The camera is limited to the union
-  bounding box plus a margin. Both governorate outlines are drawn with Arabic/English names.
+  bounding box plus a margin. Both governorate outlines are drawn with Arabic/English names,
+  with district lines from z7, sub-district lines from z9 and neighbourhood outlines from z13,
+  all under the boundaries toggle. OpenStreetMap's own admin lines (levels 2–6) are hidden so
+  no line is drawn twice; disputed lines stay.
 - **Validation:** saved, edited and imported geometries must have every vertex inside the
   union (boundary included).
 

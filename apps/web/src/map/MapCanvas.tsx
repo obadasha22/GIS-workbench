@@ -8,6 +8,7 @@ import {
   LngLatBounds,
   setWorkerUrl,
   type GeoJSONSource,
+  type SymbolLayerSpecification,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import {
@@ -47,7 +48,28 @@ import { runWhenVisible } from "./load-watchdog";
 setWorkerUrl(workerUrl);
 // Room for the zoom controls (top-left) and the scale bar and credits (bottom).
 const regionPadding = { top: 16, right: 16, bottom: 44, left: 56 };
-const governorateLayers = ["governorate-lines", "governorate-labels"];
+// Every COD-AB boundary layer follows the boundaries toggle.
+const boundaryLayers = [
+  "neighbourhood-lines",
+  "subdistrict-lines",
+  "district-lines",
+  "governorate-lines",
+  "neighbourhood-labels",
+  "subdistrict-labels",
+  "district-labels",
+  "governorate-labels",
+];
+// Optional context: a missing file must not turn a working OSM basemap into a failure screen.
+const optionalSources = new Set([
+  "landcover-baseline",
+  "gazetteer",
+  "districts",
+  "subdistricts",
+  "neighbourhoods",
+  "admin-labels",
+]);
+// Damascus is a single district and sub-district identical to the governorate outline.
+const outsideDamascus: ["!=", ["get", string], string] = ["!=", ["get", "adm1_pcode"], "SY01"];
 const boundaryAttribution =
   '<a href="https://data.humdata.org/dataset/cod-ab-syr" target="_blank" rel="noopener">OCHA COD-AB</a> (CC BY-IGO 3.0)';
 const styleAttribution =
@@ -151,7 +173,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       boundaries(visible) {
         boundariesVisible.current = visible;
         const m = map.current;
-        for (const id of governorateLayers)
+        for (const id of boundaryLayers)
           if (m?.getLayer(id)) m.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
       },
       zoomIn() {
@@ -218,12 +240,79 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           attribution: boundaryAttribution,
         };
         style.sources["governorate-labels"] = { type: "geojson", data: governorateLabels(adm1) };
+        for (const [id, file] of [
+          ["districts", "damascus-rif-adm2"],
+          ["subdistricts", "damascus-rif-adm3"],
+          ["neighbourhoods", "damascus-rif-neighbourhoods"],
+          ["admin-labels", "damascus-rif-admin-labels"],
+        ] as const)
+          style.sources[id] = {
+            type: "geojson",
+            data: `/data/${file}.geojson`,
+            attribution: boundaryAttribution,
+          };
+        // District, sub-district and neighbourhood names, sized from minzoom to minzoom + 3.
+        const adminLabel = (
+          level: string,
+          minzoom: number,
+          font: string,
+          [small, large]: [number, number],
+          color: string,
+        ): SymbolLayerSpecification => ({
+          id: `${level}-labels`,
+          type: "symbol",
+          source: "admin-labels",
+          minzoom,
+          filter: ["==", ["get", "level"], level],
+          layout: {
+            visibility,
+            "text-field": labelField(i18n.language),
+            "text-font": [font],
+            "text-size": ["interpolate", ["linear"], ["zoom"], minzoom, small, minzoom + 3, large],
+            "text-max-width": 8,
+          },
+          paint: { "text-color": color, "text-halo-color": "#ffffff", "text-halo-width": 1.4 },
+        });
         style.layers.push(
           {
             id: "region-mask",
             type: "fill",
             source: "region-mask",
             paint: { "fill-color": backgroundColor(style), "fill-opacity": 1 },
+          },
+          {
+            id: "neighbourhood-lines",
+            type: "line",
+            source: "neighbourhoods",
+            minzoom: 13,
+            layout: { visibility },
+            paint: { "line-color": "#9a8f84", "line-width": 0.8, "line-dasharray": [2, 2] },
+          },
+          {
+            id: "subdistrict-lines",
+            type: "line",
+            source: "subdistricts",
+            minzoom: 9,
+            filter: outsideDamascus,
+            layout: { visibility },
+            paint: {
+              "line-color": "#6f948b",
+              "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 1.2],
+              "line-dasharray": [1, 2],
+            },
+          },
+          {
+            id: "district-lines",
+            type: "line",
+            source: "districts",
+            minzoom: 7,
+            filter: outsideDamascus,
+            layout: { visibility },
+            paint: {
+              "line-color": "#47766d",
+              "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.8, 12, 1.6],
+              "line-dasharray": [3, 2],
+            },
           },
           {
             id: "governorate-lines",
@@ -238,6 +327,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             source: "region",
             paint: { "line-color": "#27645a", "line-width": 2 },
           },
+          // Pushed before the governorate names, so those win any label collision.
+          adminLabel("neighbourhood", 12.5, "Noto Sans Regular", [11, 14], "#6b5d52"),
+          {
+            ...adminLabel("subdistrict", 10, "Noto Sans Regular", [11, 13], "#3f6b62"),
+            maxzoom: 13,
+          },
+          { ...adminLabel("district", 8, "Noto Sans Bold", [11, 14], "#47766d"), maxzoom: 11 },
           {
             id: "governorate-labels",
             type: "symbol",
@@ -315,10 +411,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         );
         instance.on("error", (event) => {
           if (disposed || loaded) return;
-          // The physical land-cover baseline is optional context; a missing file must not
-          // turn a working OSM basemap into a failure screen.
           const sourceId = "sourceId" in event ? event.sourceId : undefined;
-          if (sourceId === "landcover-baseline") return;
+          if (typeof sourceId === "string" && optionalSources.has(sourceId)) return;
           stopWatchdog?.();
           setFailed(true);
         });

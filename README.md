@@ -14,6 +14,9 @@ https://damascus-gis-preview.double-h-design.workers.dev (deployed 2026-10-19).
   AI-detected building footprints (Microsoft, via Overture Maps) where OSM has none,
   served from this app's own origin with no external requests. A monthly workflow
   opens a pull request with refreshed data.
+- District, sub-district and neighbourhood boundaries and names come from OCHA COD-AB;
+  about 5,500 GeoNames names that OSM lacks (villages, neighbourhoods, mountains, wadis,
+  springs, named land, heritage sites, farms) are labelled under the OSM labels.
 - Draw and edit points, lines, polygons, rectangles, circles and freehand areas.
 - Layers with colours and visibility; names, notes, extra scalar JSON attributes,
   Arabic search, selection, duplication, deletion and 20-step undo/redo.

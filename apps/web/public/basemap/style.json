@@ -20,6 +20,11 @@
       "type": "geojson",
       "data": "/data/landcover/worldcover-2021-v200-100m.geojson",
       "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">© ESA WorldCover project 2021</a> (CC BY 4.0)"
+    },
+    "gazetteer": {
+      "type": "geojson",
+      "data": "/data/geonames-places.geojson",
+      "attribution": "<a href=\"https://www.geonames.org/\" target=\"_blank\" rel=\"noopener\">GeoNames</a> (CC BY 4.0)"
     }
   },
   "sprite": "/basemap/sprites/ofm",
@@ -167,7 +172,6 @@
       "source": "openmaptiles",
       "source-layer": "landuse",
       "minzoom": 12,
-      "maxzoom": 15,
       "filter": [
         "==",
         [
@@ -4160,7 +4164,6 @@
       "source": "openmaptiles",
       "source-layer": "building",
       "minzoom": 13,
-      "maxzoom": 14,
       "paint": {
         "fill-color": "hsl(30,9%,76%)",
         "fill-outline-color": [
@@ -4178,6 +4181,31 @@
           16,
           "hsl(30,8%,52%)"
         ]
+      }
+    },
+    {
+      "id": "housenumber",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "housenumber",
+      "minzoom": 17,
+      "layout": {
+        "text-field": [
+          "to-string",
+          [
+            "get",
+            "housenumber"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 10
+      },
+      "paint": {
+        "text-color": "hsl(30,8%,38%)",
+        "text-halo-color": "hsla(0,0%,100%,0.8)",
+        "text-halo-width": 1
       }
     },
     {
@@ -4381,6 +4409,331 @@
           12,
           3
         ]
+      }
+    },
+    {
+      "id": "gazetteer-locality",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 11,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "locality"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          11,
+          14,
+          14
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#333",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "gazetteer-neighbourhood",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 13,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "neighbourhood"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13,
+          11,
+          16,
+          13
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#5b5550",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "gazetteer-terrain",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 12,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "terrain"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          10,
+          15,
+          12
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#7d5f3e",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "gazetteer-water",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 13,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "water"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13,
+          10,
+          16,
+          12
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#3d74a6",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "gazetteer-heritage",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 14,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "heritage"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          10,
+          17,
+          12
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#8b4a2b",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "gazetteer-area",
+      "type": "symbol",
+      "source": "gazetteer",
+      "minzoom": 14,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "area",
+          "farm"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          10,
+          17,
+          12
+        ],
+        "text-max-width": 8,
+        "text-padding": 4
+      },
+      "paint": {
+        "text-color": "#6f7350",
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2
       }
     },
     {
@@ -4588,7 +4941,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "poi",
-      "minzoom": 17,
+      "minzoom": 16,
       "filter": [
         "all",
         [
@@ -4999,7 +5352,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "poi",
-      "minzoom": 16,
+      "minzoom": 15,
       "filter": [
         "all",
         [
@@ -5418,7 +5771,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "poi",
-      "minzoom": 15,
+      "minzoom": 14,
       "filter": [
         "all",
         [
@@ -5913,7 +6266,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "transportation_name",
-      "minzoom": 15.5,
+      "minzoom": 15,
       "filter": [
         "==",
         [
@@ -5983,7 +6336,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "transportation_name",
-      "minzoom": 15,
+      "minzoom": 14,
       "filter": [
         "all",
         [
@@ -6554,9 +6907,11 @@
             "zoom"
           ],
           8,
-          9,
+          10,
           12,
-          10
+          12,
+          15,
+          14
         ],
         "text-transform": "uppercase"
       },

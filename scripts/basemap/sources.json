@@ -16,6 +16,11 @@
     "file": "cod-ab/syr_admin_boundaries.geojson.zip",
     "sha256": "448f0603d6c2866c095bf684ba7c7d3875656a3a145a7bba1cd5516ffcf7ee29",
     "member": "syr_admin1.geojson",
+    "members": {
+      "adm2": "syr_admin2.geojson",
+      "adm3": "syr_admin3.geojson",
+      "neighbourhoods": "syr_neighborhoods.geojson"
+    },
     "pcodes": {
       "damascus": "SY01",
       "rifDimashq": "SY03"
@@ -78,6 +83,20 @@
         "sha256": "487ee45d8ce1fd4639452cd59c18b1523b20944330985851df9f48744b7e259f"
       }
     ]
+  },
+  "geonames": {
+    "title": "GeoNames gazetteer, Syria country file",
+    "publisher": "GeoNames",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "<a href=\"https://www.geonames.org/\" target=\"_blank\" rel=\"noopener\">GeoNames</a> (CC BY 4.0)",
+    "note": "Upstream regenerates SY.zip daily, so a fresh download fails this checksum on purpose: review the diff, then re-pin. Positions are single gazetteer points (wadis, ridges and areas have no extent) and are not surveyed.",
+    "lastModified": "2026-10-20T01:54:02Z",
+    "retrieved": "2026-10-20",
+    "url": "https://download.geonames.org/export/dump/SY.zip",
+    "file": "geonames/SY.zip",
+    "sha256": "7c3e2e6515fb8f5a8d4547284606147d60994c8e35d4d141e477f674566fbca2",
+    "member": "SY.txt"
   },
   "planetiler": {
     "version": "0.10.2",

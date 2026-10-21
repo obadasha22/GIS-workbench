@@ -326,6 +326,7 @@ async function assets() {
   applyBasemapQuality(style, {
     iconKeys,
     landcoverAttribution: sources.worldcover.attribution,
+    placesAttribution: sources.geonames.attribution,
   });
   writeFileSync(join(output, "style.json"), `${JSON.stringify(style, null, 2)}\n`);
 

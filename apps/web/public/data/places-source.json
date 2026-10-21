@@ -1,0 +1,42 @@
+{
+  "notice": "Gazetteer and humanitarian names for orientation. Points are not surveyed positions or extents, and names are not official determinations.",
+  "adminLabels": {
+    "source": "OCHA COD-AB (see damascus-rif-source.json)",
+    "districts": 9,
+    "subdistricts": 36,
+    "neighbourhoods": 89,
+    "neighbourhoodsShownByOsm": 11
+  },
+  "geonames": {
+    "title": "GeoNames gazetteer, Syria country file",
+    "publisher": "GeoNames",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "<a href=\"https://www.geonames.org/\" target=\"_blank\" rel=\"noopener\">GeoNames</a> (CC BY 4.0)",
+    "note": "Upstream regenerates SY.zip daily, so a fresh download fails this checksum on purpose: review the diff, then re-pin. Positions are single gazetteer points (wadis, ridges and areas have no extent) and are not surveyed.",
+    "lastModified": "2026-10-20T01:54:02Z",
+    "retrieved": "2026-10-20",
+    "url": "https://download.geonames.org/export/dump/SY.zip",
+    "sha256": "7c3e2e6515fb8f5a8d4547284606147d60994c8e35d4d141e477f674566fbca2",
+    "member": "SY.txt",
+    "rowsInRegionWithSupportedKind": 5959,
+    "kept": 5477,
+    "byKind": {
+      "neighbourhood": 93,
+      "locality": 322,
+      "terrain": 1685,
+      "water": 1825,
+      "area": 1004,
+      "heritage": 352,
+      "farm": 196
+    },
+    "dropped": {
+      "sameNameInOsm": 354,
+      "sameNameInCodAb": 71,
+      "crowdingAnOsmPlace": 49,
+      "repeated": 8
+    }
+  },
+  "osmArchiveSha256": "8f1ccdb8d0671010a35de5c76ccbc3d0a3474015dffd2d32de2e563e4c7c8241",
+  "generatedBy": "scripts/basemap/build-places.mjs"
+}

@@ -78,7 +78,18 @@ describe("self-hosted basemap", () => {
   });
 
   it("ships a style that needs no external server", () => {
-    expect(Object.keys(committedStyle.sources)).toEqual(["openmaptiles", "landcover-baseline"]);
+    expect(Object.keys(committedStyle.sources)).toEqual([
+      "openmaptiles",
+      "landcover-baseline",
+      "gazetteer",
+    ]);
+    expect(committedStyle.sources.gazetteer).toMatchObject({
+      type: "geojson",
+      data: "/data/geonames-places.geojson",
+    });
+    expect(
+      String((committedStyle.sources.gazetteer as { attribution?: string }).attribution),
+    ).toMatch(/GeoNames.*CC BY 4\.0/);
     expect(committedStyle.sources.openmaptiles).toMatchObject({
       type: "vector",
       tiles: ["basemap://{z}/{x}/{y}"],
@@ -142,17 +153,17 @@ describe("self-hosted basemap", () => {
         "to-string",
         ["get", "ref"],
       ]);
-      // Country and governorate lines/names come from COD-AB, not OpenStreetMap.
+      // Country, governorate, district and sub-district lines/names come from COD-AB, not
+      // OpenStreetMap; disputed lines stay.
       const ids = style.layers.map((layer) => layer.id);
       expect(ids).not.toContain("boundary_2");
+      expect(ids).not.toContain("boundary_3");
       expect(ids).not.toContain("label_state");
-      const districts = style.layers.find((layer) => layer.id === "boundary_3");
-      expect(districts && "filter" in districts && districts.filter).toEqual([
-        "all",
-        (committedStyle.layers.find((layer) => layer.id === "boundary_3") as { filter: unknown })
-          .filter,
-        [">=", ["get", "admin_level"], 5],
-      ]);
+      expect(ids).toContain("boundary_disputed");
+      // GeoNames labels switch language like every other name.
+      expect(named.map((layer) => layer.id)).toEqual(
+        expect.arrayContaining(["gazetteer-locality", "gazetteer-terrain", "gazetteer-water"]),
+      );
     }
     expect(labelField("ar")).toEqual(["coalesce", ["get", "name:ar"], ["get", "name"]]);
     expect(labelField("en")).toEqual(["coalesce", ["get", "name:en"], ["get", "name"]]);

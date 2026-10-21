@@ -14,6 +14,11 @@
   "url": "https://data.humdata.org/dataset/356a63e9-90aa-4b9c-a938-58ef24469c00/resource/ab4b6f19-3854-4b2b-8f5c-b5dc474a4c0c/download/syr_admin_boundaries.geojson.zip",
   "sha256": "448f0603d6c2866c095bf684ba7c7d3875656a3a145a7bba1cd5516ffcf7ee29",
   "member": "syr_admin1.geojson",
+  "members": {
+    "adm2": "syr_admin2.geojson",
+    "adm3": "syr_admin3.geojson",
+    "neighbourhoods": "syr_neighborhoods.geojson"
+  },
   "pcodes": {
     "damascus": "SY01",
     "rifDimashq": "SY03"
@@ -31,6 +36,23 @@
       "name_ar": "ريف دمشق"
     }
   ],
+  "lowerLevels": {
+    "adm2": {
+      "member": "syr_admin2.geojson",
+      "file": "damascus-rif-adm2.geojson",
+      "count": 10
+    },
+    "adm3": {
+      "member": "syr_admin3.geojson",
+      "file": "damascus-rif-adm3.geojson",
+      "count": 37
+    },
+    "neighbourhoods": {
+      "member": "syr_neighborhoods.geojson",
+      "file": "damascus-rif-neighbourhoods.geojson",
+      "count": 100
+    }
+  },
   "unionBbox": [
     35.81552861000006,
     32.66404023200005,

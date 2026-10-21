@@ -84,7 +84,7 @@ export async function loadBasemapStyle(language: string, signal: AbortSignal) {
   const absolute = (path: string) => (path.startsWith("/") ? `${location.origin}${path}` : path);
   if (style.glyphs) style.glyphs = absolute(style.glyphs);
   if (typeof style.sprite === "string") style.sprite = absolute(style.sprite);
-  style.layers = withoutOsmGovernorates(style.layers);
+  style.layers = withoutOsmAdminLines(style.layers);
   for (const layer of nameLayers(style.layers))
     if (layer.type === "symbol")
       layer.layout = { ...layer.layout, "text-field": labelField(language) };
@@ -92,27 +92,13 @@ export async function loadBasemapStyle(language: string, signal: AbortSignal) {
 }
 
 /**
- * Country and governorate lines and names come from COD-AB. OpenStreetMap's own versions
- * (admin levels 2-4) were surveyed separately and would show as conflicting double lines
- * near the edges, so they are dropped; district and sub-district lines (5-6) stay.
+ * Country, governorate, district and sub-district lines and names come from COD-AB.
+ * OpenStreetMap's own versions (admin levels 2-6) were surveyed separately and would show as
+ * conflicting double lines, so they are dropped. Disputed lines stay.
  */
-export function withoutOsmGovernorates(layers: LayerSpecification[]): LayerSpecification[] {
-  return layers.flatMap((layer): LayerSpecification[] => {
-    if (layer.id === "boundary_2" || layer.id === "label_state") return [];
-    if (layer.id === "boundary_3" && layer.type === "line" && layer.filter)
-      // Liberty writes this filter as an expression, so it can be combined with another one.
-      return [
-        {
-          ...layer,
-          filter: [
-            "all",
-            layer.filter as ExpressionSpecification,
-            [">=", ["get", "admin_level"], 5],
-          ],
-        },
-      ];
-    return [layer];
-  });
+export function withoutOsmAdminLines(layers: LayerSpecification[]): LayerSpecification[] {
+  const dropped = new Set(["boundary_2", "boundary_3", "label_state"]);
+  return layers.filter((layer) => !dropped.has(layer.id));
 }
 
 export function backgroundColor(style: StyleSpecification) {

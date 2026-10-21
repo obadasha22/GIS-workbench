@@ -6,6 +6,42 @@ const LANDCOVER_BASELINE_ID = "landcover-baseline";
 const LANDCOVER_BASELINE_DATA = "/data/landcover/worldcover-2021-v200-100m.geojson";
 const BUILDING_3D_ID = "building-3d";
 const BUILDING_ID = "building";
+const HOUSENUMBER_ID = "housenumber";
+const GAZETTEER_ID = "gazetteer";
+const GAZETTEER_DATA = "/data/geonames-places.geojson";
+
+// GeoNames names that OSM lacks (scripts/basemap/build-places.mjs). Settlements in upright
+// type, nature and land in italics, coloured like the features they name.
+export const GAZETTEER_LAYERS = [
+  { kinds: ["locality"], minzoom: 11, font: "Noto Sans Regular", size: [11, 14], color: "#333" },
+  {
+    kinds: ["neighbourhood"],
+    minzoom: 13,
+    font: "Noto Sans Regular",
+    size: [11, 13],
+    color: "#5b5550",
+  },
+  { kinds: ["terrain"], minzoom: 12, font: "Noto Sans Italic", size: [10, 12], color: "#7d5f3e" },
+  { kinds: ["water"], minzoom: 13, font: "Noto Sans Italic", size: [10, 12], color: "#3d74a6" },
+  { kinds: ["heritage"], minzoom: 14, font: "Noto Sans Italic", size: [10, 12], color: "#8b4a2b" },
+  {
+    kinds: ["area", "farm"],
+    minzoom: 14,
+    font: "Noto Sans Italic",
+    size: [10, 12],
+    color: "#6f7350",
+  },
+].map((spec) => ({ ...spec, id: `${GAZETTEER_ID}-${spec.kinds[0]}` }));
+
+// Liberty's zoom thresholds suit densely mapped cities. OSM in Damascus and Rif Dimashq is
+// sparse (few named streets, ~22k POIs), so names and POIs appear one zoom earlier.
+export const DETAIL_MINZOOM = {
+  poi_r1: 14,
+  poi_r7: 15,
+  poi_r20: 16,
+  "highway-name-minor": 14,
+  "highway-name-path": 15,
+};
 
 // POI classes present in the regional tiles that have no sprite of their own. Map them to
 // the closest bundled Maki icon instead of letting MapLibre warn on every rendered feature.
@@ -226,7 +262,6 @@ function addLanduseDetail(style) {
       source: "openmaptiles",
       "source-layer": "landuse",
       minzoom: 12,
-      maxzoom: 15,
       filter: ["==", ["get", "class"], "residential"],
       paint: { "fill-color": "hsla(35,45%,87%,0.32)" },
     });
@@ -267,6 +302,9 @@ function updateBuildings(style) {
   removeLayers(style, [BUILDING_3D_ID]);
   const building = layer(style, BUILDING_ID);
   if (!building) return;
+  // Liberty stops this fill at z14 because the removed extrusion took over from there; keeping
+  // that cap leaves every street-level zoom without a single building.
+  delete building.maxzoom;
   building.paint = {
     "fill-color": "hsl(30,9%,76%)",
     "fill-outline-color": [
@@ -283,18 +321,95 @@ function updateBuildings(style) {
   };
 }
 
+function revealDetail(style) {
+  for (const [id, minzoom] of Object.entries(DETAIL_MINZOOM)) {
+    const target = layer(style, id);
+    if (target) target.minzoom = minzoom;
+  }
+  // Suburb, neighbourhood and quarter names were 9-10 px, too small to read at city zooms.
+  const other = layer(style, "label_other");
+  if (other)
+    other.layout = {
+      ...other.layout,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 12, 15, 14],
+    };
+  // The tiles carry house numbers but Liberty here had no layer for them. The text field has no
+  // `name`, so the UI language switch leaves it alone.
+  removeLayers(style, [HOUSENUMBER_ID]);
+  insertAfter(style, BUILDING_ID, {
+    id: HOUSENUMBER_ID,
+    type: "symbol",
+    source: "openmaptiles",
+    "source-layer": "housenumber",
+    minzoom: 17,
+    layout: {
+      "text-field": ["to-string", ["get", "housenumber"]],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 10,
+    },
+    paint: {
+      "text-color": "hsl(30,8%,38%)",
+      "text-halo-color": "hsla(0,0%,100%,0.8)",
+      "text-halo-width": 1,
+    },
+  });
+}
+
+function addGazetteer(style, attribution) {
+  removeLayers(
+    style,
+    GAZETTEER_LAYERS.map((spec) => spec.id),
+  );
+  style.sources[GAZETTEER_ID] = { type: "geojson", data: GAZETTEER_DATA, attribution };
+  // At the start of the label stack: above every fill and line (so buildings never cover the
+  // text) and below every OSM label (so OSM names, POIs and road names win any collision).
+  const at = style.layers.findLastIndex((item) => item.type !== "symbol") + 1;
+  style.layers.splice(
+    at,
+    0,
+    ...GAZETTEER_LAYERS.map(({ id, kinds, minzoom, font, size, color }) => ({
+      id,
+      type: "symbol",
+      source: GAZETTEER_ID,
+      minzoom,
+      filter: ["match", ["get", "kind"], kinds, true, false],
+      layout: {
+        "text-field": ["coalesce", ["get", "name:ar"], ["get", "name"]],
+        "text-font": [font],
+        "text-size": ["interpolate", ["linear"], ["zoom"], minzoom, size[0], minzoom + 3, size[1]],
+        "text-max-width": 8,
+        "text-padding": 4,
+      },
+      paint: {
+        "text-color": color,
+        "text-halo-color": "hsla(0,0%,100%,0.85)",
+        "text-halo-width": 1.2,
+      },
+    })),
+  );
+}
+
 /**
  * Apply the map-quality overrides in place. `iconKeys` are the committed sprite keys, so
  * the POI expression never asks for an icon that is not bundled. Idempotent.
  */
-export function applyBasemapQuality(style, { iconKeys, landcoverAttribution }) {
+export function applyBasemapQuality(style, { iconKeys, landcoverAttribution, placesAttribution }) {
   if (!Array.isArray(iconKeys) || iconKeys.length === 0)
     throw new Error("applyBasemapQuality needs the bundled sprite keys");
   if (landcoverAttribution) addLandcoverBaseline(style, landcoverAttribution);
   else delete style.sources[LANDCOVER_BASELINE_ID];
+  if (placesAttribution) addGazetteer(style, placesAttribution);
+  else {
+    removeLayers(
+      style,
+      GAZETTEER_LAYERS.map((spec) => spec.id),
+    );
+    delete style.sources[GAZETTEER_ID];
+  }
   addLandcoverDetail(style);
   addLanduseDetail(style);
   updateBuildings(style);
+  revealDetail(style);
   const iconImage = poiIconExpression(iconKeys);
   for (const id of POI_LAYERS) {
     const poi = layer(style, id);

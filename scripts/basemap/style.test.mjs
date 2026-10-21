@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sources } from "./lib.mjs";
-import { applyBasemapQuality, poiIconExpression } from "./style-quality.mjs";
+import {
+  applyBasemapQuality,
+  DETAIL_MINZOOM,
+  GAZETTEER_LAYERS,
+  poiIconExpression,
+} from "./style-quality.mjs";
 import { output } from "./tiles.mjs";
 
 const stylePath = join(output, "style.json");
@@ -100,6 +105,65 @@ test("buildings are opaque 2D fills without the translucent extrusion", () => {
   assert.equal(building.paint["fill-opacity"], undefined);
 });
 
+test("buildings and residential areas stay visible at street zooms", () => {
+  const committed = style();
+  const find = (id) => committed.layers.find((layer) => layer.id === id);
+  assert.equal(find("building").minzoom, 13);
+  assert.equal(find("building").maxzoom, undefined, "buildings vanish above the cap");
+  assert.equal(find("landuse_residential_detail").maxzoom, undefined);
+});
+
+test("names, POIs and house numbers appear at the sparse-data thresholds", () => {
+  const committed = style();
+  const find = (id) => committed.layers.find((layer) => layer.id === id);
+  for (const [id, minzoom] of Object.entries(DETAIL_MINZOOM))
+    assert.equal(find(id).minzoom, minzoom, `${id} minzoom`);
+  const housenumber = find("housenumber");
+  assert.equal(housenumber["source-layer"], "housenumber");
+  assert.equal(housenumber.minzoom, 17);
+  // The UI rewrites any symbol whose text field mentions a name; house numbers must not match.
+  assert.doesNotMatch(JSON.stringify(housenumber.layout["text-field"]), /name/);
+  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
+  assert.ok(index("housenumber") > index("building"), "house numbers draw above the buildings");
+});
+
+test("GeoNames labels sit between the shapes and the OSM labels", () => {
+  const committed = style();
+  const ids = committed.layers.map((layer) => layer.id);
+  const gazetteer = GAZETTEER_LAYERS.map(({ id }) => ids.indexOf(id));
+  assert.ok(
+    gazetteer.every((at) => at >= 0),
+    "a GeoNames layer is missing",
+  );
+  const lastShape = committed.layers.findLastIndex((layer) => layer.type !== "symbol");
+  assert.ok(Math.min(...gazetteer) > lastShape, "a fill or line would cover GeoNames labels");
+  for (const id of ["label_other", "label_village", "poi_r1", "highway-name-minor"])
+    assert.ok(Math.max(...gazetteer) < ids.indexOf(id), `GeoNames labels would beat ${id}`);
+  assert.deepEqual(committed.sources.gazetteer, {
+    type: "geojson",
+    data: "/data/geonames-places.geojson",
+    attribution: sources.geonames.attribution,
+  });
+  const kinds = GAZETTEER_LAYERS.flatMap((spec) => spec.kinds).sort();
+  assert.deepEqual(kinds, [
+    "area",
+    "farm",
+    "heritage",
+    "locality",
+    "neighbourhood",
+    "terrain",
+    "water",
+  ]);
+  for (const { id } of GAZETTEER_LAYERS) {
+    const layer = committed.layers.find((item) => item.id === id);
+    assert.match(
+      JSON.stringify(layer.layout["text-field"]),
+      /name/,
+      `${id} skips the language switch`,
+    );
+  }
+});
+
 test("road shields guard optional ref fields", () => {
   const committed = style();
   for (const id of ["highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us"]) {
@@ -110,18 +174,15 @@ test("road shields guard optional ref fields", () => {
   }
 });
 
-test("quality overrides are idempotent", () => {
-  const first = style();
-  const iconKeys = Object.keys(sprites);
-  applyBasemapQuality(first, {
-    iconKeys,
+test("quality overrides are idempotent and reproduce the committed style", () => {
+  const options = {
+    iconKeys: Object.keys(sprites),
     landcoverAttribution: sources.worldcover.attribution,
-  });
-  const second = JSON.parse(JSON.stringify(first));
-  applyBasemapQuality(second, {
-    iconKeys,
-    landcoverAttribution: sources.worldcover.attribution,
-  });
+    placesAttribution: sources.geonames.attribution,
+  };
+  const first = applyBasemapQuality(style(), options);
+  assert.deepEqual(first, style());
+  const second = applyBasemapQuality(JSON.parse(JSON.stringify(first)), options);
   assert.deepEqual(second, first);
 });
 
