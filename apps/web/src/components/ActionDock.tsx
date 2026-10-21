@@ -66,7 +66,7 @@ export default function ActionDock({
     <div
       role="toolbar"
       aria-label={t("tools.workspace")}
-      className="glass-pill pointer-events-auto flex items-center gap-1 rounded-2xl p-1.5 shadow-xl transition-all duration-200"
+      className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-xl transition-all duration-200 [scrollbar-width:none] *:shrink-0"
     >
       {/* Select / Default Pointer Mode */}
       <button

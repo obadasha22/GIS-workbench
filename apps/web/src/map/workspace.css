@@ -9,10 +9,14 @@
   background: var(--color-surface);
 }
 
+/* Fill the space under the header; 100vh pushed the map's bottom edge, with the scale
+   bar and credits, below the screen. */
 @media (min-width: 768px) {
   .gis-workspace {
-    width: 100vw;
-    height: 100vh;
+    position: absolute;
+    inset: 0;
+    width: auto;
+    min-height: 0;
     overflow: hidden;
   }
 }
@@ -103,9 +107,67 @@
   line-height: 1.5;
 }
 
+/* Drawing toolbar: centred over the map and scrolling sideways when the screen is narrower
+   than its buttons; on wider screens centred in the space beside the workspace panel
+   (24rem wide, 1rem from the edge). */
+.gis-dock {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  transform: translateX(-50%);
+}
+
+@media (min-width: 768px) {
+  .gis-dock {
+    top: 1rem;
+    left: calc(50% + 12.5rem);
+    max-width: calc(100% - 27rem);
+  }
+
+  [dir="rtl"] .gis-dock {
+    left: calc(50% - 12.5rem);
+  }
+}
+
+/* Credits and scale bar share MapLibre's bottom-right container. Phones have no side panel,
+   so it sits on the start side, opposite the map controls; wider screens keep the start side
+   for the workspace panel, so it sits under the controls (MapWorkspace lifts them above it)
+   and wraps before reaching the panel. The credits and scale are set left-to-right, so the
+   gap to the map edge is the container's padding, which follows the page direction. */
+.gis-map .maplibregl-ctrl-bottom-right {
+  right: auto;
+  inset-inline-start: 0;
+  max-width: calc(100% - 4.5rem);
+  padding-inline-start: 0.5rem;
+}
+
+.gis-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  float: inline-start;
+  margin: 0 0 0.375rem;
+}
+
+@media (min-width: 768px) {
+  .gis-map .maplibregl-ctrl-bottom-right {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    max-width: calc(100% - 26rem);
+    padding-inline-start: 0;
+    padding-inline-end: 1.5rem;
+  }
+
+  .gis-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+    float: inline-end;
+  }
+}
+
 /* MapLibre controls styling */
 .maplibregl-ctrl-attrib {
   direction: ltr;
+  font-size: 0.6875rem;
+  line-height: 1.35;
   background: var(--color-surface-card) !important;
   color: var(--color-ink-muted) !important;
   border-radius: 8px !important;
@@ -124,11 +186,6 @@
   border-top: none !important;
   border-radius: 0 0 4px 4px !important;
   font-family: var(--font-sans) !important;
-}
-
-/* Hide default MapLibre top-left navigation controls since MapControls handles them floating */
-.maplibregl-ctrl-top-left {
-  display: none !important;
 }
 
 .gis-workspace input.gis-file {

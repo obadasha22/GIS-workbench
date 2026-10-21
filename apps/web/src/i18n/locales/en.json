@@ -29,6 +29,7 @@
     "title": "Damascus and Rif Dimashq GIS workspace",
     "subtitle": "Draw, inspect and analyse Damascus and Rif Dimashq. Your work saves in this browser.",
     "canvas": "Detailed map of Damascus and Rif Dimashq",
+    "credits": "Map credits",
     "tools": "Layers and editing tools",
     "loading": "Loading the basemap…",
     "loadingData": "Loading the shared map…",
