@@ -2,7 +2,17 @@
 
 ## Current state
 
-Branch `feat/damascus-rif-basemap` (delivered by pull request to `main`) limits the
+**Deployed 2026-10-21** from `main` commit `eb4cf94c7c9d5980ab3190aaa13f9b9cafd4c784`
+(pull request #3) to https://damascus-gis-preview.double-h-design.workers.dev, Worker
+version `fb30bc17-9255-435e-a35c-0bf4c7f6b184` (tag `git-eb4cf94`), with Wrangler
+4.151.1 and the same bindings as before. It serves the interface redesign, the Overture
+buildings, the land-cover baseline, the districts, neighbourhoods and place names, and the
+deploy-readiness fixes. The live entry script, tile index, sample tile, glyph file and
+land-cover checksum matched the build; the app requested nothing outside its origin.
+See `docs/handoffs/2026-10-21-15-preview-deploy-and-quarterly-refresh.md`.
+
+The first self-hosted basemap: branch `feat/damascus-rif-basemap` (delivered by pull
+request to `main`) limits the
 workspace to the Damascus and Rif Dimashq governorates and replaces the public
 OpenFreeMap/OSM basemaps with a self-hosted vector basemap. **Deployed 2026-10-19**
 from merged main commit `ef853e57efb524417d424fb665e51b0c7048e4a9` to
@@ -14,9 +24,9 @@ Arabic glyph file and governorate boundaries matched the built files exactly.
 
 ## Self-hosted basemap
 
-- `apps/web/basemap/damascus-rif.pmtiles` (committed, 17.42 MiB, 5,757 tiles z0-14,
+- `apps/web/basemap/damascus-rif.pmtiles` (committed, 30.17 MiB, 5,757 tiles z0-14,
   OpenMapTiles schema) is the single source of the tiles; it is not deployed itself.
-  Its z13–14 `building` layer holds 139,369 OSM buildings plus 459,448 AI-detected
+  Its z13–14 `building` layer holds 139,369 OSM buildings plus 456,394 AI-detected
   footprints from Overture `2026-09-23.1` (Microsoft ML Buildings), merged by
   `scripts/basemap/buildings.mjs`: an AI footprint is dropped when its centroid lies in
   an OSM building, and every building has `source` (`osm`, `microsoft`, ...).
@@ -37,7 +47,7 @@ Arabic glyph file and governorate boundaries matched the built files exactly.
 ## Rebuilding the basemap
 
 Only needed to refresh OpenStreetMap or Overture data, the clip or the style;
-deploying does not need it. The monthly workflow below does it automatically.
+deploying does not need it. The refresh workflow below does it automatically.
 Requirements: Node 24 with `pnpm install`; Java 21+ or Docker Desktop (Planetiler then
 runs in `eclipse-temurin:21-jre`); and `osmium` on PATH or Docker (the script then
 builds a local Debian `osmium-tool` image). Docker is a local build tool here, never part of hosting. Downloads (about
@@ -61,10 +71,13 @@ builds a local Debian `osmium-tool` image). Docker is a local build tool here, n
    `pnpm e2e`, then commit the archive and `apps/web/public/basemap` (the `tiles`
    folder stays ignored) with a handoff record.
 
-## Monthly refresh
+## Quarterly refresh
 
-`.github/workflows/basemap-refresh.yml` runs on the 5th of each month (or on demand
-from the Actions tab). When Geofabrik or Overture has newer data it rebuilds the
+`.github/workflows/basemap-refresh.yml` runs on the 5th of January, April, July and
+October (or on demand from the Actions tab). It was monthly until 2026-10-21; every
+refresh commits a new ~30 MiB archive that git cannot delta-compress, so quarterly runs
+keep the repository's growth to about 120 MiB a year. If the repository passes about
+500 MiB, move the archive to checksum-pinned GitHub Release assets instead. When Geofabrik or Overture has newer data it rebuilds the
 basemap, runs `test:basemap`, `test`, `typecheck`, `build`, `test:handoff` and E2E
 (E2E is reported, not blocking), writes a handoff record and opens a pull request
 from `bot/basemap-<date>`. It never pushes to `main` or deploys. One-time setup:
