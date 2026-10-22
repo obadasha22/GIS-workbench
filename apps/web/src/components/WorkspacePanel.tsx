@@ -23,7 +23,13 @@ import {
   Redo2,
   X,
 } from "lucide-react";
-import type { Layer, MapData, MapFeature, Geometry } from "@damascus/shared";
+import {
+  foldName,
+  type Layer,
+  type MapData,
+  type MapFeature,
+  type Geometry,
+} from "@damascus/shared";
 import { localMap } from "../lib/local-map";
 import {
   downloadFile,
@@ -78,9 +84,12 @@ interface WorkspacePanelProps {
   onDeleteFeature?: () => void;
   onUpdateProperties?: (properties: Record<string, unknown>) => void;
   onZoomToFeature?: () => void;
+  /** The panel element, so the map can keep its framing clear of it. */
+  ref?: React.Ref<HTMLElement>;
 }
 
 export default function WorkspacePanel({
+  ref,
   data,
   selectedId,
   busy,
@@ -115,7 +124,6 @@ export default function WorkspacePanel({
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const [coordinates, setCoordinates] = useState("36.298, 33.5138");
   const [radius, setRadius] = useState(100);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
@@ -159,38 +167,13 @@ export default function WorkspacePanel({
     }
   }
 
-  function normalize(value: string) {
-    return value
-      .normalize("NFKD")
-      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-      .replace(/[أإآ]/g, "ا")
-      .replace(/ى/g, "ي")
-      .replace(/ة/g, "ه")
-      .toLowerCase();
-  }
-
   const filteredFeatures = features.filter((f) =>
-    normalize(
+    foldName(
       Object.values(f.properties)
         .map((value) => String(value ?? ""))
         .join(" "),
-    ).includes(normalize(query)),
+    ).includes(foldName(query)),
   );
-
-  function handleGoTo() {
-    const parts = coordinates.split(",").map((p) => Number(p.trim()));
-    const lon = parts[0];
-    const lat = parts[1];
-    if (
-      parts.length === 2 &&
-      lon !== undefined &&
-      lat !== undefined &&
-      !Number.isNaN(lon) &&
-      !Number.isNaN(lat)
-    ) {
-      canvas.current?.goTo([lon, lat]);
-    }
-  }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -219,6 +202,7 @@ export default function WorkspacePanel({
 
   return (
     <aside
+      ref={ref}
       aria-label={t("map.tools")}
       className={`glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl max-md:rounded-none shadow-lg md:shadow-2xl transition-all duration-300 ${
         collapsed ? "md:w-16" : "md:w-80 md:sm:w-96"
@@ -731,29 +715,6 @@ export default function WorkspacePanel({
                   )}
                 </div>
               )}
-
-              {/* Jump to coordinates */}
-              <div className="rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">
-                <label className="block text-xs font-semibold text-ink-muted">
-                  {t("tools.coordinates")}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={coordinates}
-                    onChange={(e) => setCoordinates(e.target.value)}
-                    className="flex-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleGoTo}
-                    className="rounded-lg bg-surface-elevated border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all"
-                  >
-                    {t("tools.go")}
-                  </button>
-                </div>
-              </div>
 
               {/* Buffer radius slider */}
               <div className="rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">

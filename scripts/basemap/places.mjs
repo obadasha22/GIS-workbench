@@ -6,6 +6,7 @@ import { VectorTile } from "@mapbox/vector-tile";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { gunzipSync } from "fflate";
 import { PbfReader } from "pbf";
+import { foldName } from "../../packages/shared/src/search.ts";
 
 // GeoNames feature class.code -> map kind. Unlisted codes (streets, admin units, mosques,
 // schools, hotels, embassies, military sites...) are left to OSM and COD-AB.
@@ -55,17 +56,9 @@ export const CROWD_RADIUS = 300;
 
 const ARABIC = /[؀-ۿ]/;
 
-/** Spelling-insensitive key: drops diacritics, articles, hamza/alef/taa-marbuta variants. */
+/** Spelling-insensitive key: the shared folding (see search.ts) without articles or spaces. */
 export function normalizeName(text) {
-  return String(text ?? "")
-    .normalize("NFKD")
-    .replace(/[̀-ًͯ-ٰٟـ]/g, "")
-    .replace(/[آأإٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/ؤ/g, "و")
-    .replace(/ئ/g, "ي")
-    .toLowerCase()
+  return foldName(String(text ?? ""))
     .replace(/(^|[\s'’‘-])(al|el|an|ar|as|ash|at|ad|az|adh)[\s'’‘-]+/g, "$1")
     .replace(/(^|\s)ال/g, "$1")
     .replace(/[^\p{L}\p{N}]/gu, "");

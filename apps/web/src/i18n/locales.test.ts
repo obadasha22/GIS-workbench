@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PLACE_KINDS } from "@damascus/shared";
 import ar from "./locales/ar.json";
 import en from "./locales/en.json";
 
@@ -47,5 +48,15 @@ describe("locales", () => {
     const keys = usedKeys();
     expect(keys.length).toBeGreaterThan(50);
     expect(keys.filter((key) => !defined.has(key))).toEqual([]);
+  });
+
+  it("name every searchable place kind and source", () => {
+    const defined = new Set(leafKeys(en));
+    const keys = [
+      ...PLACE_KINDS.map((kind) => `search.kinds.${kind}`),
+      ...["ocha", "osm", "geonames"].map((source) => `search.sources.${source}`),
+    ];
+    expect(keys.filter((key) => !defined.has(key))).toEqual([]);
+    expect(Object.keys(en.search.kinds)).toHaveLength(PLACE_KINDS.length);
   });
 });

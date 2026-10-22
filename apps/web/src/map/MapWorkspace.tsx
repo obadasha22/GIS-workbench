@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
@@ -9,14 +18,33 @@ import {
   type MapFeature,
 } from "@damascus/shared";
 import { localMap as mapApi, localMapError as mapError, localMap } from "../lib/local-map";
-import MapCanvas, { type MapHandle, type DrawKind } from "./MapCanvas";
+import MapCanvas, { type AreaLevel, type MapHandle, type DrawKind } from "./MapCanvas";
 import ActionDock from "../components/ActionDock";
 import MapControls from "../components/MapControls";
 import WorkspacePanel from "../components/WorkspacePanel";
 import FeatureInspector from "../components/FeatureInspector";
+import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
-import { requireRegion, measurement } from "./spatial";
+import { HeaderSlot } from "../components/header-slot";
+import { requireRegion, measurement, type Padding } from "./spatial";
+import { placeZoom, type Place } from "./place-search";
 import "./workspace.css";
+
+const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
+const noInset: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * The part of the map a floating panel covers, as padding on its side. On phones the panel
+ * sits below the map and covers nothing.
+ */
+function coveredBy(map: DOMRect, panel: DOMRect | undefined): Padding {
+  if (!panel || panel.width === 0 || panel.top >= map.bottom || panel.bottom <= map.top)
+    return noInset;
+  if (panel.bottom - panel.top < map.height / 2) return noInset;
+  return panel.left - map.left < map.right - panel.right
+    ? { ...noInset, left: Math.max(0, Math.round(panel.right - map.left)) }
+    : { ...noInset, right: Math.max(0, Math.round(map.right - panel.left)) };
+}
 
 type Draft = {
   id: string;
@@ -53,6 +81,65 @@ export default function MapWorkspace() {
   const dirty = draft !== null || layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
+  const headerSlot = useContext(HeaderSlot);
+  const mapArea = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [inset, setInset] = useState<Padding>(noInset);
+  const hasPanel = data !== null;
+
+  // Frame and centre the map beside the floating panel; it changes width when collapsed and
+  // changes side with the language.
+  useEffect(() => {
+    const area = mapArea.current;
+    if (!area) return;
+    const measure = () => {
+      const next = coveredBy(area.getBoundingClientRect(), panel.current?.getBoundingClientRect());
+      setInset((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    if (panel.current) observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, [hasPanel, i18n.language]);
+
+  function showPlace(place: Place) {
+    const level = place.pcode && AREA_LEVELS.has(place.kind) ? (place.kind as AreaLevel) : null;
+    canvas.current?.showPlace({
+      point: place.point,
+      ...(place.bbox && { bbox: place.bbox }),
+      ...(level && place.pcode && { area: { level, pcode: place.pcode } }),
+      zoom: placeZoom(place.kind),
+      title: place.name,
+      details: [
+        place.otherName,
+        [t(`search.kinds.${place.kind}`), place.context].filter(Boolean).join(" · "),
+        t(`search.sources.${place.source}`),
+      ].filter((line): line is string => Boolean(line)),
+    });
+  }
+
+  function showCoordinates(point: [number, number]) {
+    const format = new Intl.NumberFormat(i18n.language, {
+      minimumFractionDigits: 5,
+      maximumFractionDigits: 5,
+      useGrouping: false,
+    });
+    requireRegion({ type: "Point", coordinates: point })
+      .then(() =>
+        canvas.current?.showPlace({
+          point,
+          zoom: 16,
+          title: `${format.format(point[1])}${i18n.language === "ar" ? "، " : ", "}${format.format(point[0])}`,
+          details: [t("search.coordinates")],
+        }),
+      )
+      .catch((e: unknown) => {
+        const code =
+          e instanceof Error && e.message === "outside_region" ? e.message : "boundary_failed";
+        addToast("error", errorText(code));
+      });
+  }
 
   function addToast(type: ToastMessage["type"], message: string) {
     setToasts((prev) => [...prev, { id: crypto.randomUUID(), type, message }]);
@@ -301,13 +388,28 @@ export default function MapWorkspace() {
   return (
     <section className="gis-workspace" data-testid="map-workspace">
       {/* 1. Map Canvas, Top Action Dock, and Map Controls container */}
-      <div className="relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0">
+      {headerSlot &&
+        createPortal(
+          <PlaceSearch
+            disabled={!ready}
+            near={() => canvas.current?.center()}
+            onPlace={showPlace}
+            onCoordinates={showCoordinates}
+            onClear={() => canvas.current?.clearPlace()}
+          />,
+          headerSlot,
+        )}
+      <div
+        ref={mapArea}
+        className="relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0"
+      >
         <MapCanvas
           ref={canvas}
           features={visible}
           layers={layers}
           selected={selected}
           editing={draft?.version ? draft.id : null}
+          inset={inset}
           onSelect={(id) => {
             if (!dirty && !saving) setSelected(id);
           }}
@@ -374,6 +476,7 @@ export default function MapWorkspace() {
       {/* 3. Floating Start Workspace Panel */}
       {data && (
         <WorkspacePanel
+          ref={panel}
           data={data}
           selectedId={selected}
           busy={busy || !ready}

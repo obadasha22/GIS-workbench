@@ -1,9 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   Map,
+  Marker,
+  Popup,
   ScaleControl,
   LngLatBounds,
   setWorkerUrl,
+  type FilterSpecification,
   type GeoJSONSource,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
@@ -32,6 +35,7 @@ import {
   regionCamera,
   requireRegion,
   vertices,
+  type Padding,
 } from "./spatial";
 import {
   backgroundColor,
@@ -46,6 +50,17 @@ import { runWhenVisible } from "./load-watchdog";
 setWorkerUrl(workerUrl);
 // Margins kept when framing the whole region; the camera limits are derived from them.
 const regionPadding = { top: 16, right: 16, bottom: 44, left: 56 };
+const noInset: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
+// Outlines of a searched area, by level: its source and the property holding the pcode.
+const searchAreas = {
+  governorate: ["governorates", "adm1_pcode"],
+  district: ["districts", "pcode"],
+  subdistrict: ["subdistricts", "pcode"],
+  neighbourhood: ["neighbourhoods", "pcode"],
+} as const;
+export type AreaLevel = keyof typeof searchAreas;
+const matchNothing: FilterSpecification = ["==", ["get", "pcode"], ""];
+const searchColor = "#ea580c";
 // Every COD-AB boundary layer follows the boundaries toggle.
 const boundaryLayers = [
   "neighbourhood-lines",
@@ -75,6 +90,15 @@ const boundaryAttribution =
 const styleAttribution =
   '<a href="https://github.com/hyperknot/openfreemap-styles" target="_blank" rel="noopener">Liberty</a>';
 export type DrawKind = Geometry["type"] | "Rectangle" | "Circle" | "Freehand";
+/** A search result to show: a pin at `point`, or the outline of an administrative area. */
+export type PlaceView = {
+  point: [number, number];
+  bbox?: [number, number, number, number];
+  area?: { level: AreaLevel; pcode: string };
+  zoom: number;
+  title: string;
+  details: string[];
+};
 export interface MapHandle {
   begin(kind: DrawKind, feature?: MapFeature): void;
   geometry(): Geometry;
@@ -87,6 +111,10 @@ export interface MapHandle {
   zoomOut(): void;
   resetBearing(): void;
   locate(): void;
+  /** The centre of the visible map, beside any panel over it. */
+  center(): [number, number] | undefined;
+  showPlace(place: PlaceView): void;
+  clearPlace(): void;
 }
 
 type Props = {
@@ -94,6 +122,8 @@ type Props = {
   layers: Layer[];
   selected: string | null;
   editing: string | null;
+  /** Pixels of the map hidden by panels on each side; framing and centring use the rest. */
+  inset?: Padding;
   onSelect(id: string): void;
   onCreated(geometry: Geometry): void;
   onReady(ready: boolean): void;
@@ -101,6 +131,45 @@ type Props = {
   /** Height in pixels of the scale bar and credits, so overlays can stay clear of them. */
   onCreditsResize?(height: number): void;
 };
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Fit the camera limits to the part of the map that panels leave visible (`inset`). The map
+ * keeps its place on screen, or, while it still shows the whole region, frames it again.
+ */
+function applyInset(map: Map, inset: Padding, rehome: boolean) {
+  const element = map.getContainer();
+  const width = element.clientWidth - inset.left - inset.right;
+  const height = element.clientHeight - inset.top - inset.bottom;
+  const camera = regionCamera(REGION_BBOX, width, height, regionPadding);
+  if (!camera) return;
+  if (rehome) map.setPadding(inset);
+  else
+    map.jumpTo({
+      center: map.unproject([inset.left + width / 2, inset.top + height / 2]),
+      padding: inset,
+    });
+  map.setMinZoom(camera.minZoom);
+  map.setMaxBounds(camera.maxBounds);
+  if (rehome) map.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
+}
+
+/** The card shown for a search result; text only, so names cannot inject markup. */
+function placeCard(place: PlaceView) {
+  const card = document.createElement("div");
+  card.className = "gis-place-card";
+  const title = document.createElement("strong");
+  title.textContent = place.title;
+  card.append(title);
+  for (const text of place.details) {
+    const line = document.createElement("span");
+    line.textContent = text;
+    card.append(line);
+  }
+  for (const child of card.children) child.setAttribute("dir", "auto");
+  return card;
+}
 export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -115,13 +184,32 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [labels, setLabels] = useState("");
+  // True until the camera leaves the whole-region view, which panel changes then keep framed.
+  const homed = useRef(true);
+  const loadSource = useRef<(id: string) => void>(undefined);
+  const pinned = useRef<{ marker?: Marker; popup?: Popup }>({});
+  const [place, setPlace] = useState("");
+  const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
+  function clearResult() {
+    const m = map.current;
+    pinned.current.marker?.remove();
+    pinned.current.popup?.remove();
+    pinned.current = {};
+    for (const level of Object.keys(searchAreas))
+      for (const id of [`search-${level}-fill`, `search-${level}-line`])
+        if (m?.getLayer(id)) m.setFilter(id, matchNothing);
+    setPlace("");
+  }
   useImperativeHandle(
     ref,
     () => ({
       begin(kind, feature) {
         const d = draw.current;
         if (!d || !ready) throw new Error("map_not_ready");
+        // A search pin must not catch the clicks that draw, even right on top of it.
+        pinned.current.popup?.remove();
+        pinned.current.marker?.getElement().style.setProperty("pointer-events", "none");
         d.setMode("static");
         d.clear();
         draftId.current = null;
@@ -157,8 +245,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         draftId.current = null;
         draw.current?.setMode("static");
         draw.current?.clear();
+        pinned.current.marker?.getElement().style.removeProperty("pointer-events");
       },
       home() {
+        homed.current = true;
         map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
       },
       fitFeatures() {
@@ -166,11 +256,60 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         current.current.features.forEach((feature) =>
           vertices(feature.geometry).forEach((point) => bounds.extend(point)),
         );
-        if (!bounds.isEmpty())
-          map.current?.fitBounds(bounds, { padding: 60, maxZoom: 17, duration: 0 });
+        if (bounds.isEmpty()) return;
+        homed.current = false;
+        map.current?.fitBounds(bounds, { padding: 60, maxZoom: 17, duration: 0 });
       },
       goTo(coordinates) {
+        homed.current = false;
         map.current?.jumpTo({ center: coordinates, zoom: 16 });
+      },
+      center() {
+        const centre = map.current?.getCenter();
+        return centre && [centre.lng, centre.lat];
+      },
+      showPlace(view) {
+        const m = map.current;
+        if (!m) return;
+        clearResult();
+        const popup = new Popup({
+          offset: view.area ? 8 : 32,
+          maxWidth: "280px",
+          focusAfterOpen: false,
+          className: "gis-place-popup",
+        })
+          .setLngLat(view.point)
+          .setDOMContent(placeCard(view));
+        if (view.area) {
+          const [source, property] = searchAreas[view.area.level];
+          loadSource.current?.(source);
+          for (const id of [`search-${view.area.level}-fill`, `search-${view.area.level}-line`])
+            if (m.getLayer(id)) m.setFilter(id, ["==", ["get", property], view.area.pcode]);
+          pinned.current = { popup: popup.addTo(m) };
+        } else {
+          // Closing the card keeps the pin; the pin reopens it. Clearing the search removes both.
+          const marker = new Marker({ color: searchColor })
+            .setLngLat(view.point)
+            .setPopup(popup)
+            .addTo(m);
+          marker.togglePopup();
+          // MapLibre keeps the UI strings of the language the map started in.
+          marker.getElement().setAttribute("aria-label", t("search.pin"));
+          pinned.current = { marker, popup };
+        }
+        popup
+          .getElement()
+          ?.querySelector(".maplibregl-popup-close-button")
+          ?.setAttribute("aria-label", t("tools.dismiss"));
+        homed.current = false;
+        const duration = reducedMotion() ? 0 : undefined;
+        if (view.bbox) m.fitBounds(view.bbox, { padding: 40, maxZoom: 16, duration });
+        else if (duration === 0) m.jumpTo({ center: view.point, zoom: view.zoom });
+        else m.flyTo({ center: view.point, zoom: view.zoom });
+        setPlace(view.title);
+      },
+      clearPlace() {
+        clearResult();
       },
       boundaries(visible) {
         boundariesVisible.current = visible;
@@ -197,6 +336,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
             void requireRegion({ type: "Point", coordinates: coords })
               .then(() => {
+                homed.current = false;
                 map.current?.flyTo({ center: coords, zoom: 15 });
               })
               .catch(() => {
@@ -356,6 +496,25 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           },
         );
         const deferred = deferGeoJsonSources(style, deferredSources);
+        // Search outlines come after the deferral, so they never load zoomed-in data at start-up;
+        // showPlace loads a source when a result needs it.
+        for (const [level, [source]] of Object.entries(searchAreas))
+          style.layers.push(
+            {
+              id: `search-${level}-fill`,
+              type: "fill",
+              source,
+              filter: matchNothing,
+              paint: { "fill-color": searchColor, "fill-opacity": 0.08 },
+            },
+            {
+              id: `search-${level}-line`,
+              type: "line",
+              source,
+              filter: matchNothing,
+              paint: { "line-color": searchColor, "line-width": 3 },
+            },
+          );
         if (disposed || !container.current) return;
         const camera = regionCamera(
           REGION_BBOX,
@@ -375,6 +534,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           locale: {
             "Map.Title": t("map.canvas"),
             "AttributionControl.ToggleAttribution": t("map.credits"),
+            "Marker.Title": t("search.pin"),
+            "Popup.Close": t("tools.dismiss"),
           },
           canvasContextAttributes: { preserveDrawingBuffer: true },
           dragRotate: false,
@@ -383,16 +544,24 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         });
         map.current = instance;
         if (import.meta.env.DEV) window.__gisMap = instance;
+        homed.current = true;
+        applyInset(instance, current.current.inset ?? noInset, true);
         // Keep the whole region reachable, and nothing beyond it, when the viewport changes.
         instance.on("resize", () => {
-          const element = instance?.getContainer();
-          const next =
-            element &&
-            regionCamera(REGION_BBOX, element.clientWidth, element.clientHeight, regionPadding);
-          if (!next || !instance) return;
-          instance.setMinZoom(next.minZoom);
-          instance.setMaxBounds(next.maxBounds);
+          if (instance) applyInset(instance, current.current.inset ?? noInset, homed.current);
         });
+        // Dragging, zooming and keys move the map away from the whole-region view; MapLibre also
+        // passes window resizes as the original event, and those keep it.
+        instance.on("movestart", (event) => {
+          const cause = "originalEvent" in event ? event.originalEvent : undefined;
+          if (cause && cause.type !== "resize") homed.current = false;
+        });
+        loadSource.current = (id) => {
+          const entry = deferred.get(id);
+          if (!entry) return;
+          instance?.getSource<GeoJSONSource>(id)?.setData(entry.url);
+          deferred.delete(id);
+        };
         // Zoom, location and full screen are MapControls; the scale bar joins the credits in
         // one corner (workspace.css places it), above them.
         instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-right");
@@ -567,6 +736,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       draw.current?.stop();
       draw.current = null;
       map.current = null;
+      loadSource.current = undefined;
+      pinned.current = {};
       if (import.meta.env.DEV && window.__gisMap === instance) delete window.__gisMap;
       instance?.remove();
     };
@@ -613,12 +784,16 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           ? feature.geometry.coordinates
           : feature.geometry.coordinates[0]!;
     coords.forEach((p) => bounds.extend(p));
+    homed.current = false;
     map.current?.fitBounds(bounds, {
       padding: 80,
       maxZoom: 16,
-      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500,
+      duration: reducedMotion() ? 0 : 500,
     });
   }, [props.selected, ready]);
+  useEffect(() => {
+    if (map.current) applyInset(map.current, inset, homed.current);
+  }, [inset.top, inset.right, inset.bottom, inset.left]);
   return (
     <div
       className="gis-map"
@@ -626,6 +801,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       data-ready={ready}
       data-scope="damascus-rif"
       data-labels={labels}
+      data-place={place || undefined}
     >
       <div ref={container} className="gis-map-inner" aria-label={t("map.canvas")} />
       {!ready && !failed && (

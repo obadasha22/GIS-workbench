@@ -4,10 +4,12 @@ import { Outlet } from "react-router";
 import { Globe, Sun, Moon } from "lucide-react";
 import { applyLocale, storedLocale, type Locale } from "../i18n";
 import { applyTheme, storedTheme } from "../lib/theme";
+import { HeaderSlot } from "./header-slot";
 
 export default function Shell() {
   const { t } = useTranslation();
   const [isDark, setIsDark] = useState(() => storedTheme() === "dark");
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
 
   function toggleLocale(): void {
     const next: Locale = storedLocale() === "ar" ? "en" : "ar";
@@ -23,25 +25,28 @@ export default function Shell() {
   return (
     <div className="relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
       {/* Top Glass Header Bar */}
-      <header className="glass-panel z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
-        <div className="flex items-center gap-2.5">
+      <header className="glass-panel relative z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex size-7 items-center justify-center rounded-lg bg-primary text-white shadow-sm shadow-primary/30"
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm shadow-primary/30"
           >
             <span className="font-bold text-xs tracking-tight">GIS</span>
           </div>
-          <div>
-            <span className="text-xs md:text-sm font-bold text-ink leading-tight block">
+          <div className="min-w-0">
+            <span className="block truncate text-xs md:text-sm font-bold text-ink leading-tight">
               {t("appName")}
             </span>
-            <span className="hidden sm:inline-block text-[10px] text-ink-muted">
+            <span className="hidden lg:inline-block text-[10px] text-ink-muted">
               {t("tools.localBadge")}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        {/* Page controls, such as the map's place search */}
+        <div ref={setSlot} className="flex min-w-0 flex-1 justify-end px-2 md:justify-center" />
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
@@ -67,7 +72,9 @@ export default function Shell() {
 
       {/* Main Workspace / Route Container */}
       <main className="relative flex-1 md:overflow-hidden">
-        <Outlet />
+        <HeaderSlot.Provider value={slot}>
+          <Outlet />
+        </HeaderSlot.Provider>
       </main>
     </div>
   );

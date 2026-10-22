@@ -191,3 +191,69 @@
 .gis-workspace input.gis-file {
   display: none !important;
 }
+
+/* Place search result card; the close button sits at the end of the reading direction. */
+.gis-place-popup .maplibregl-popup-content {
+  padding: 10px 12px;
+  padding-inline-end: 28px;
+  background: var(--color-surface-elevated);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow);
+  font-family: var(--font-sans);
+}
+
+.gis-place-popup .maplibregl-popup-close-button {
+  right: auto;
+  inset-inline-end: 4px;
+  top: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--color-ink-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.gis-place-popup .maplibregl-popup-close-button:hover {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.gis-place-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.gis-place-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.gis-place-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--color-surface-elevated);
+}
+
+.gis-place-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.gis-place-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.gis-place-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--color-surface-elevated);
+}
+
+.gis-place-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--color-surface-elevated);
+}
+
+.gis-place-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--color-surface-elevated);
+}
+
+.gis-place-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.gis-place-card strong {
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.gis-place-card span {
+  color: var(--color-ink-muted);
+}
