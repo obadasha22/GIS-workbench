@@ -57,7 +57,7 @@ const changes = `- OpenStreetMap data: ${was.osm.dataUntil} -> ${now.osm.dataUnt
 - z14 buildings: OSM ${count(before.buildings?.osm)} -> ${count(after.buildings?.osm)}; AI-detected
   ${count(added(before.buildings))} -> ${count(added(after.buildings))}.`;
 
-const content = `# Handoff: monthly basemap refresh ${date}
+const content = `# Handoff: basemap refresh ${date}
 
 Branch: \`${branch}\`. Author/agent: GitHub Actions (\`basemap-refresh\` workflow, ${run}).
 
@@ -85,9 +85,9 @@ desktop and mobile): ${e2e}. No visual review or real-device check was done.
 const summary = readFileSync(join(root, "HANDOFF.md"), "utf8")
   .replace(/^Date: .*$/m, `Date: ${date} (UTC, automated).`)
   .replace(/^Branch: .*$/m, `Branch: \`${branch}\`, opened by the basemap-refresh workflow.`)
-  .replace(/^Latest record: .*$/m, `Latest record: [Monthly basemap refresh ${date}](${record}).`);
+  .replace(/^Latest record: .*$/m, `Latest record: [Basemap refresh ${date}](${record}).`);
 
-const body = `Automated monthly basemap refresh.\n\n${changes}\n\nChecks passed in ${run}; E2E: ${e2e}.\nHandoff record: \`${record}\`.\n`;
+const body = `Automated basemap refresh.\n\n${changes}\n\nChecks passed in ${run}; E2E: ${e2e}.\nHandoff record: \`${record}\`.\n`;
 if (dryRun) {
   process.stdout.write(`${record}\n\n${content}\n---\n${body}`);
 } else {

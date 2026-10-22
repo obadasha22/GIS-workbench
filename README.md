@@ -12,8 +12,8 @@ https://damascus-gis-preview.double-h-design.workers.dev (deployed 2026-10-19).
   background and the camera stays inside the region. Street, building and POI
   detail is OpenStreetMap data in the OpenMapTiles schema with the Liberty style, plus
   AI-detected building footprints (Microsoft, via Overture Maps) where OSM has none,
-  served from this app's own origin with no external requests. A monthly workflow
-  opens a pull request with refreshed data.
+  served from this app's own origin with no external requests. A workflow every three
+  months opens a pull request with refreshed data.
 - District, sub-district and neighbourhood boundaries and names come from OCHA COD-AB;
   about 5,500 GeoNames names that OSM lacks (villages, neighbourhoods, mountains, wadis,
   springs, named land, heritage sites, farms) are labelled under the OSM labels.
