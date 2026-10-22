@@ -64,25 +64,34 @@ describe("drawing, import and measurement", () => {
     expect(restored.layers[0]?.color).toBe(imported.layers[0]?.color);
     expect(empty.features).toHaveLength(0);
   });
-  it("rejects a mixed invalid import atomically", async () => {
-    await expect(
-      parseImport(
-        collection([point, { ...point, geometry: { type: "Point", coordinates: [0, 0] } }]),
-        empty,
-        "Survey",
-      ),
-    ).rejects.toThrow("outside_region");
+  it("rejects a mixed invalid import atomically, naming the feature at fault", async () => {
+    const outside = parseImport(
+      collection([point, { ...point, geometry: { type: "Point", coordinates: [0, 0] } }]),
+      empty,
+      "Survey",
+    );
+    await expect(outside).rejects.toThrow("import_outside");
+    await expect(outside).rejects.toMatchObject({ values: { feature: 2 } });
     expect(empty.features).toHaveLength(0);
     await expect(
       parseImport(collection([{ ...point, properties: { nested: { data: 1 } } }]), empty, "Survey"),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ message: "import_properties", values: { feature: 1 } });
     await expect(
       parseImport(
         collection([{ ...point, geometry: { type: "MultiPoint", coordinates: [[36.3, 33.5]] } }]),
         empty,
         "Survey",
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ message: "import_geometry", values: { feature: 1 } });
+  });
+  it("says why a file is not importable at all", async () => {
+    await expect(parseImport("not json", empty, "Survey")).rejects.toThrow("import_format");
+    await expect(parseImport('{"type":"Feature"}', empty, "Survey")).rejects.toThrow(
+      "import_format",
+    );
+    await expect(
+      parseImport(collection(Array.from({ length: 1001 }, () => point)), empty, "Survey"),
+    ).rejects.toMatchObject({ message: "import_count", values: { count: 1001, existing: 0 } });
   });
   it("keeps empty layers and user attributes that look like metadata", async () => {
     const imported = await parseImport(

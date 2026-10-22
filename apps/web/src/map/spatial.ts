@@ -10,12 +10,23 @@ import {
 } from "@damascus/shared";
 import type {
   FeatureCollection,
+  LineString,
   Point,
   Polygon,
   MultiPolygon,
   Position,
   Geometry as GeoJSONGeometry,
 } from "geojson";
+
+/** A rejected import. The message is the translation key under `map.errors`; `values` fill it. */
+export class ImportError extends Error {
+  constructor(
+    code: string,
+    readonly values: Record<string, number> = {},
+  ) {
+    super(code);
+  }
+}
 
 export function normalizeDrawing(geometry: GeoJSONGeometry | undefined) {
   if (geometry?.type !== "Polygon") return geometry;
@@ -161,7 +172,11 @@ export function regionCamera(
     ] as [[number, number], [number, number]],
   };
 }
-export function measurement(geometry: Geometry) {
+/**
+ * Length in metres (a line's length, a polygon's perimeter) and area in square metres. Also
+ * takes shapes still being drawn, which may have too few vertices to save.
+ */
+export function measurement(geometry: Point | LineString | Polygon) {
   if (geometry.type === "Point") return { area: 0, length: 0 };
   const line =
     geometry.type === "Polygon"
@@ -195,17 +210,26 @@ export async function parseImport(
   fallbackName: string,
 ): Promise<MapData> {
   if (new Blob([text]).size > 2_000_000) throw new Error("payload_too_large");
-  const input: unknown = JSON.parse(text);
+  let input: unknown;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    throw new ImportError("import_format");
+  }
   if (
     !input ||
     typeof input !== "object" ||
     !("type" in input) ||
     input.type !== "FeatureCollection" ||
     !("features" in input) ||
-    !Array.isArray(input.features) ||
-    input.features.length + base.features.length > 1000
+    !Array.isArray(input.features)
   )
-    throw new Error("invalid_backup");
+    throw new ImportError("import_format");
+  if (input.features.length + base.features.length > 1000)
+    throw new ImportError("import_count", {
+      count: input.features.length,
+      existing: base.features.length,
+    });
   const next = structuredClone(base);
   const now = new Date().toISOString();
   if ("gis:layers" in input) {
@@ -221,13 +245,20 @@ export async function parseImport(
   }
   let totalVertices = 0;
   // Validate every feature before producing an atomic, reviewable import.
-  for (const item of input.features) {
+  for (const [index, item] of input.features.entries()) {
+    const feature = index + 1;
     if (!item || typeof item !== "object" || item.type !== "Feature")
-      throw new Error("invalid_backup");
-    const geometry = geometrySchema.parse(item.geometry);
+      throw new ImportError("import_format");
+    const parsed = geometrySchema.safeParse(item.geometry);
+    if (!parsed.success) throw new ImportError("import_geometry", { feature });
+    const geometry = parsed.data;
     totalVertices += vertices(geometry).length;
     if (totalVertices > 20000) throw new Error("map_limit");
-    await requireRegion(geometry);
+    await requireRegion(geometry).catch((error: unknown) => {
+      throw error instanceof Error && error.message === "outside_region"
+        ? new ImportError("import_outside", { feature })
+        : error;
+    });
     const props = item.properties ?? {};
     const metadata = item["gis:layer"];
     const layerName =
@@ -247,13 +278,15 @@ export async function parseImport(
       layer = { id: crypto.randomUUID(), name: layerName, color, version: 1, updatedAt: now };
       next.layers.push(layer);
     }
-    const clean = featureInputSchema.parse({
+    const clean = featureInputSchema.safeParse({
       layerId: layer.id,
       geometry,
       properties: props,
       version: 1,
     });
-    next.features.push({ ...clean, id: crypto.randomUUID(), updatedAt: now });
+    // The layer and geometry are already valid, so what fails here is the attributes.
+    if (!clean.success) throw new ImportError("import_properties", { feature });
+    next.features.push({ ...clean.data, id: crypto.randomUUID(), updatedAt: now });
     if (next.features.length % 20 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
   }
   return next;

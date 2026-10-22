@@ -24,7 +24,11 @@ import {
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { geometrySchema, type Geometry, type MapFeature, type Layer } from "@damascus/shared";
 import { useTranslation } from "react-i18next";
+import type { i18n as I18n } from "i18next";
+import type { Geometry as GeoJSONGeometry, LineString, Polygon } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
+import MeasurementSummary from "../components/MeasurementSummary";
+import { identify, type Identified } from "./identify";
 import {
   REGION_BBOX,
   governorateLabels,
@@ -164,7 +168,7 @@ function applyInset(map: Map, inset: Padding, rehome: boolean) {
 }
 
 /** The card shown for a search result; text only, so names cannot inject markup. */
-function placeCard(place: PlaceView) {
+function placeCard(place: Pick<PlaceView, "title" | "details">) {
   const card = document.createElement("div");
   card.className = "gis-place-card";
   const title = document.createElement("strong");
@@ -177,6 +181,31 @@ function placeCard(place: PlaceView) {
   }
   for (const child of card.children) child.setAttribute("dir", "auto");
   return card;
+}
+
+/** Title and lines of the card for a clicked basemap feature, in the current language. */
+function identifyCard(found: Identified, point: [number, number], i18n: I18n) {
+  const known = found.kinds.find((kind) => i18n.exists(`identify.kinds.${kind}`));
+  const kind = known ? i18n.t(`identify.kinds.${known}`) : found.kinds[0]!.replaceAll("_", " ");
+  const format = new Intl.NumberFormat(i18n.language, {
+    minimumFractionDigits: 5,
+    maximumFractionDigits: 5,
+    useGrouping: false,
+  });
+  const separator = i18n.language === "ar" ? "، " : ", ";
+  return {
+    title: found.name ?? kind,
+    details: [
+      [found.name && kind, found.ref].filter(Boolean).join(" · "),
+      i18n.t(`identify.sources.${found.source}`),
+      `${format.format(point[1])}${separator}${format.format(point[0])}`,
+    ].filter(Boolean),
+  };
+}
+
+/** The shape being drawn or edited, when it has a length or area to show. */
+function measurable(geometry: GeoJSONGeometry | undefined | null): LineString | Polygon | null {
+  return geometry?.type === "LineString" || geometry?.type === "Polygon" ? geometry : null;
 }
 export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const { t, i18n } = useTranslation();
@@ -197,8 +226,23 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const loadSource = useRef<(id: string) => void>(undefined);
   const pinned = useRef<{ marker?: Marker; popup?: Popup }>({});
   const [place, setPlace] = useState("");
+  // The card for a clicked basemap feature, and its title for tests and assistive tools.
+  const identified = useRef<Popup | null>(null);
+  const [identifiedTitle, setIdentifiedTitle] = useState("");
+  // The shape being drawn or edited, for the live measurement; updated once per frame.
+  const [sketch, setSketch] = useState<LineString | Polygon | null>(null);
+  const sketchFrame = useRef(0);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
+  function showSketch(geometry: GeoJSONGeometry | undefined | null) {
+    cancelAnimationFrame(sketchFrame.current);
+    sketchFrame.current = requestAnimationFrame(() => setSketch(measurable(geometry)));
+  }
+  function clearIdentified() {
+    identified.current?.remove();
+    identified.current = null;
+    setIdentifiedTitle("");
+  }
   function clearResult() {
     const m = map.current;
     pinned.current.marker?.remove();
@@ -218,6 +262,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         // A search pin must not catch the clicks that draw, even right on top of it.
         pinned.current.popup?.remove();
         pinned.current.marker?.getElement().style.setProperty("pointer-events", "none");
+        clearIdentified();
+        showSketch(feature?.geometry);
         d.setMode("static");
         d.clear();
         draftId.current = null;
@@ -253,6 +299,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         draftId.current = null;
         draw.current?.setMode("static");
         draw.current?.clear();
+        showSketch(null);
         pinned.current.marker?.getElement().style.removeProperty("pointer-events");
       },
       home() {
@@ -280,6 +327,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         const m = map.current;
         if (!m) return;
         clearResult();
+        clearIdentified();
         const popup = new Popup({
           offset: view.area ? 8 : 32,
           maxWidth: "280px",
@@ -656,6 +704,43 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "circle-stroke-width": 2,
             },
           });
+          // Names of your own features: beside points, along lines, inside areas. Added after the
+          // basemap labels, so they are placed first when labels collide.
+          const featureLabel: SymbolLayerSpecification["layout"] = {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 12,
+            "text-max-width": 10,
+          };
+          const featureLabelPaint = {
+            "text-color": "#1e293b",
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 1.6,
+          };
+          instance.addLayer({
+            id: "area-labels",
+            type: "symbol",
+            source: sourceId,
+            filter: ["==", ["geometry-type"], "Polygon"],
+            layout: featureLabel,
+            paint: featureLabelPaint,
+          });
+          instance.addLayer({
+            id: "line-labels",
+            type: "symbol",
+            source: sourceId,
+            filter: ["==", ["geometry-type"], "LineString"],
+            layout: { ...featureLabel, "symbol-placement": "line" },
+            paint: featureLabelPaint,
+          });
+          instance.addLayer({
+            id: "point-labels",
+            type: "symbol",
+            source: sourceId,
+            filter: ["==", ["geometry-type"], "Point"],
+            layout: { ...featureLabel, "text-anchor": "top", "text-offset": [0, 0.8] },
+            paint: featureLabelPaint,
+          });
           const d = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map: instance, coordinatePrecision: 7 }),
             modes: [
@@ -718,15 +803,21 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                 }
                 d.setMode("select");
                 d.selectFeature(id);
+                showSketch(parsed.data);
                 current.current.onCreated(parsed.data);
               }
             });
           });
           d.on("change", () => {
-            if (drawing.current || draftId.current === null) return;
-            const parsed = geometrySchema.safeParse(
-              d.getSnapshotFeature(draftId.current)?.geometry,
-            );
+            if (drawing.current) {
+              // While drawing, the shape is the only line or polygon; the rest are guide points.
+              showSketch(d.getSnapshot().find((f) => f.geometry.type !== "Point")?.geometry);
+              return;
+            }
+            if (draftId.current === null) return;
+            const geometry = d.getSnapshotFeature(draftId.current)?.geometry;
+            showSketch(geometry);
+            const parsed = geometrySchema.safeParse(geometry);
             if (parsed.success) current.current.onCreated(parsed.data);
           });
           instance.on("click", (event) => {
@@ -734,8 +825,49 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             const item = instance.queryRenderedFeatures(event.point, {
               layers: ["points", "lines", "areas"],
             })[0];
-            if (typeof item?.properties.id === "string")
+            if (typeof item?.properties.id === "string") {
+              clearIdentified();
               current.current.onSelect(item.properties.id);
+              return;
+            }
+            // Anything else: say what the basemap shows there, or close the last card.
+            const { x, y } = event.point;
+            const found = identify(
+              instance
+                .queryRenderedFeatures([
+                  [x - 6, y - 6],
+                  [x + 6, y + 6],
+                ])
+                .map((hit) => ({
+                  source: hit.source,
+                  sourceLayer: hit.sourceLayer,
+                  properties: hit.properties,
+                })),
+              i18n.language,
+            );
+            clearIdentified();
+            if (!found) return;
+            const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+            const card = identifyCard(found, point, i18n);
+            const popup = new Popup({
+              maxWidth: "280px",
+              focusAfterOpen: false,
+              className: "gis-place-popup gis-identify-popup",
+            })
+              .setLngLat(point)
+              .setDOMContent(placeCard(card))
+              .addTo(instance);
+            popup
+              .getElement()
+              ?.querySelector(".maplibregl-popup-close-button")
+              ?.setAttribute("aria-label", i18n.t("tools.dismiss"));
+            popup.on("close", () => {
+              if (identified.current !== popup) return;
+              identified.current = null;
+              setIdentifiedTitle("");
+            });
+            identified.current = popup;
+            setIdentifiedTitle(card.title);
           });
           setFailed(false);
           setReady(true);
@@ -759,6 +891,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       map.current = null;
       loadSource.current = undefined;
       pinned.current = {};
+      identified.current = null;
+      cancelAnimationFrame(sketchFrame.current);
       if (import.meta.env.DEV && window.__gisMap === instance) delete window.__gisMap;
       instance?.remove();
     };
@@ -773,6 +907,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     const toggle = m.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
     toggle?.setAttribute("title", t("map.credits"));
     toggle?.setAttribute("aria-label", t("map.credits"));
+    // A card in the old language would mislead; a new click brings it back in the new one.
+    clearIdentified();
     setLabels(i18n.language);
   }, [ready, i18n.language]);
   useEffect(() => {
@@ -788,6 +924,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           geometry: f.geometry,
           properties: {
             id: f.id,
+            name: String(f.properties.name ?? ""),
             color: props.layers.find((l) => l.id === f.layerId)?.color ?? "#33512e",
             selected: props.selected === f.id,
           },
@@ -823,8 +960,14 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       data-scope="damascus-rif"
       data-labels={labels}
       data-place={place || undefined}
+      data-identified={identifiedTitle || undefined}
     >
       <div ref={container} className="gis-map-inner" aria-label={t("map.canvas")} />
+      {sketch && (
+        <div className="gis-readout glass-pill" data-testid="measure-readout">
+          <MeasurementSummary geometry={sketch} inline />
+        </div>
+      )}
       {!ready && !failed && (
         <p className="gis-map-message" role="status">
           {t("map.loading")}
