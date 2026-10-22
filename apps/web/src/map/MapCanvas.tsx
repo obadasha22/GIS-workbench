@@ -114,6 +114,8 @@ export interface MapHandle {
   /** The centre of the visible map, beside any panel over it. */
   center(): [number, number] | undefined;
   showPlace(place: PlaceView): void;
+  /** New text for the shown result's card, such as after a language switch; the map stays. */
+  relabelPlace(place: PlaceView): void;
   clearPlace(): void;
 }
 
@@ -136,7 +138,9 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 
 /**
  * Fit the camera limits to the part of the map that panels leave visible (`inset`). The map
- * keeps its place on screen, or, while it still shows the whole region, frames it again.
+ * keeps its place on screen, or, while it still shows the whole region, frames it again. When
+ * the panel moves to the other side (a language switch), what was in the middle of the visible
+ * part stays there instead of going under the panel.
  */
 function applyInset(map: Map, inset: Padding, rehome: boolean) {
   const element = map.getContainer();
@@ -144,10 +148,14 @@ function applyInset(map: Map, inset: Padding, rehome: boolean) {
   const height = element.clientHeight - inset.top - inset.bottom;
   const camera = regionCamera(REGION_BBOX, width, height, regionPadding);
   if (!camera) return;
+  const { left = 0, right = 0 } = map.getPadding();
+  const moved = (left > 0 && inset.right > 0) || (right > 0 && inset.left > 0);
   if (rehome) map.setPadding(inset);
   else
     map.jumpTo({
-      center: map.unproject([inset.left + width / 2, inset.top + height / 2]),
+      center: moved
+        ? map.getCenter()
+        : map.unproject([inset.left + width / 2, inset.top + height / 2]),
       padding: inset,
     });
   map.setMinZoom(camera.minZoom);
@@ -308,6 +316,18 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         else m.flyTo({ center: view.point, zoom: view.zoom });
         setPlace(view.title);
       },
+      relabelPlace(view) {
+        const { marker, popup } = pinned.current;
+        if (!popup) return;
+        const card = placeCard(view);
+        // New content brings a new close button, also while the card is closed.
+        popup.setDOMContent(card);
+        card.parentElement
+          ?.querySelector(".maplibregl-popup-close-button")
+          ?.setAttribute("aria-label", t("tools.dismiss"));
+        marker?.getElement().setAttribute("aria-label", t("search.pin"));
+        setPlace(view.title);
+      },
       clearPlace() {
         clearResult();
       },
@@ -348,7 +368,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         );
       },
     }),
-    [ready],
+    // `t` changes with the language; the card and pin labels need the current one.
+    [ready, t],
   );
 
   useEffect(() => {

@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import type { PlaceKind } from "@damascus/shared";
 import {
+  inLanguage,
   loadPlaceIndex,
   parseCoordinates,
   searchPlaces,
@@ -145,7 +146,18 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
     setExpanded(false);
   }
 
+  // A chosen place's name in the field follows a language switch, as its card on the map does.
+  const chosen = useRef<Place | null>(null);
+  useEffect(() => {
+    const place = chosen.current;
+    if (!place) return;
+    const next = inLanguage(place, i18n.language);
+    chosen.current = next;
+    setQuery((text) => (text === place.name ? next.name : text));
+  }, [i18n.language]);
+
   function choose(option: Option) {
+    chosen.current = option.type === "place" ? option.place : null;
     if (option.type === "coordinates") onCoordinates(option.point);
     else {
       onPlace(option.place);
@@ -156,6 +168,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
   }
 
   function clear() {
+    chosen.current = null;
     setQuery("");
     setOpen(false);
     onClear();
@@ -192,6 +205,8 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
       ref={root}
       className="flex w-full justify-end md:max-w-md"
       onBlur={(event) => {
+        // Switching to another window or app keeps the search as it was.
+        if (!document.hasFocus()) return;
         if (!root.current?.contains(event.relatedTarget as Node | null)) collapse();
       }}
     >
@@ -263,7 +278,9 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
           )}
 
           {panel && (
-            <div className="glass-panel absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl p-1 shadow-2xl">
+            // Opaque: a see-through panel inside the blurred top bar shows the map controls
+            // under it unblurred.
+            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-surface-elevated p-1 shadow-2xl">
               {status === "loading" && options.length === 0 && (
                 <p className="flex items-center gap-2 px-3 py-2 text-xs text-ink-muted">
                   <LoaderCircle className="size-3.5 animate-spin" />
@@ -299,7 +316,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
                       onMouseMove={() => setActive(i)}
                       onClick={() => !disabled && choose(option)}
                       className={`flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 ${
-                        i === active ? "bg-primary/10" : "hover:bg-surface-elevated"
+                        i === active ? "bg-primary/10" : "hover:bg-surface"
                       }`}
                     >
                       <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />

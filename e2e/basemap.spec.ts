@@ -48,11 +48,16 @@ test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page 
     // Try to leave the region and zoom out beyond it; the camera limits must hold.
     map.jumpTo({ center: [45, 40], zoom: 0 });
     await new Promise<void>((resolve) => map.once("idle", resolve));
-    const bounds = map.getBounds();
+    // The part of the map beside the side panel (its padding); under the panel, on wider
+    // screens, the map may run past the camera bounds.
+    const { top, right, bottom, left } = map.getPadding();
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const southWest = map.unproject([left, height - bottom]);
+    const northEast = map.unproject([width - right, top]);
     return {
       zoom: map.getZoom(),
       minZoom: map.getMinZoom(),
-      view: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+      view: [southWest.lng, southWest.lat, northEast.lng, northEast.lat],
       max: map.getMaxBounds()!.toArray().flat(),
       governorates: map
         .queryRenderedFeatures({ layers: ["governorate-labels"] })

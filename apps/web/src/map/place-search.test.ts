@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PLACE_KINDS } from "@damascus/shared";
 import { REGION_BBOX } from "./spatial";
-import { parseCoordinates, preparePlaceIndex, searchPlaces } from "./place-search";
+import { inLanguage, parseCoordinates, preparePlaceIndex, searchPlaces } from "./place-search";
 
 const file = JSON.parse(
   readFileSync(new URL("../../public/data/search-index.json", import.meta.url), "utf8"),
@@ -69,6 +69,9 @@ describe("place search over the committed index", () => {
     expect(arabic?.context).toContain("ناحية جرمانا");
     expect(english).toMatchObject({ name: "Jaramana", otherName: "جرمانا" });
     expect(english?.context).toContain("Jaramana Sub-district");
+    // A shown result is renamed when the interface language changes.
+    expect(inLanguage(arabic!, "en")).toEqual(english);
+    expect(inLanguage(english!, "ar")).toEqual(arabic);
   });
 
   it("returns nothing for an empty or article-only query", () => {

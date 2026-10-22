@@ -21,9 +21,10 @@ export type IndexedPlace = {
   c?: number;
   s: "ocha" | "osm" | "geonames";
 };
+type Context = { ar: string; en: string };
 type IndexFile = {
   version: number;
-  contexts: { ar: string; en: string }[];
+  contexts: Context[];
   places: IndexedPlace[];
 };
 
@@ -39,6 +40,8 @@ export type Place = {
   /** COD-AB pcode of an administrative area or OCHA neighbourhood, for its outline. */
   pcode?: string;
   source: IndexedPlace["s"];
+  /** The index entry and its context in both languages, to name the place in another one. */
+  origin: { entry: IndexedPlace; context?: Context };
 };
 
 export type PlaceIndex = {
@@ -76,11 +79,10 @@ export function loadPlaceIndex(): Promise<PlaceIndex> {
 
 const kindOrder = new Map<PlaceKind, number>(PLACE_KINDS.map((kind, i) => [kind, i]));
 
-function present(index: PlaceIndex, place: IndexedPlace, language: string): Place {
+function present(place: IndexedPlace, context: Context | undefined, language: string): Place {
   const arabic = language === "ar";
   const name = (arabic ? (place.ar ?? place.en) : (place.en ?? place.ar)) ?? "";
   const other = arabic ? place.en : place.ar;
-  const context = place.c === undefined ? undefined : index.contexts[place.c];
   return {
     kind: place.k,
     name,
@@ -90,7 +92,13 @@ function present(index: PlaceIndex, place: IndexedPlace, language: string): Plac
     ...(place.b && { bbox: place.b }),
     ...(place.id && { pcode: place.id }),
     source: place.s,
+    origin: { entry: place, ...(context && { context }) },
   };
+}
+
+/** The same place named in another interface language. */
+export function inLanguage(place: Place, language: string): Place {
+  return present(place.origin.entry, place.origin.context, language);
 }
 
 /**
@@ -124,7 +132,10 @@ export function searchPlaces(
   hits.sort(
     (a, b) => a.rank - b.rank || a.kind - b.kind || a.distance - b.distance || a.length - b.length,
   );
-  return hits.slice(0, limit).map(({ i }) => present(index, index.places[i]!, language));
+  return hits.slice(0, limit).map(({ i }) => {
+    const place = index.places[i]!;
+    return present(place, place.c === undefined ? undefined : index.contexts[place.c], language);
+  });
 }
 
 /** Zoom for showing a point result, by kind; areas are framed by their outline instead. */

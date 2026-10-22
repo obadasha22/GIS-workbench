@@ -18,7 +18,12 @@ import {
   type MapFeature,
 } from "@damascus/shared";
 import { localMap as mapApi, localMapError as mapError, localMap } from "../lib/local-map";
-import MapCanvas, { type AreaLevel, type MapHandle, type DrawKind } from "./MapCanvas";
+import MapCanvas, {
+  type AreaLevel,
+  type MapHandle,
+  type DrawKind,
+  type PlaceView,
+} from "./MapCanvas";
 import ActionDock from "../components/ActionDock";
 import MapControls from "../components/MapControls";
 import WorkspacePanel from "../components/WorkspacePanel";
@@ -27,7 +32,7 @@ import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
 import { requireRegion, measurement, type Padding } from "./spatial";
-import { placeZoom, type Place } from "./place-search";
+import { inLanguage, placeZoom, type Place } from "./place-search";
 import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
@@ -103,9 +108,12 @@ export default function MapWorkspace() {
     return () => observer.disconnect();
   }, [hasPanel, i18n.language]);
 
-  function showPlace(place: Place) {
+  // The search result on the map, kept so that its card follows a language switch.
+  const result = useRef<{ place: Place } | { point: [number, number] } | null>(null);
+
+  function placeView(place: Place): PlaceView {
     const level = place.pcode && AREA_LEVELS.has(place.kind) ? (place.kind as AreaLevel) : null;
-    canvas.current?.showPlace({
+    return {
       point: place.point,
       ...(place.bbox && { bbox: place.bbox }),
       ...(level && place.pcode && { area: { level, pcode: place.pcode } }),
@@ -116,30 +124,56 @@ export default function MapWorkspace() {
         [t(`search.kinds.${place.kind}`), place.context].filter(Boolean).join(" · "),
         t(`search.sources.${place.source}`),
       ].filter((line): line is string => Boolean(line)),
-    });
+    };
   }
 
-  function showCoordinates(point: [number, number]) {
+  function pointView(point: [number, number]): PlaceView {
     const format = new Intl.NumberFormat(i18n.language, {
       minimumFractionDigits: 5,
       maximumFractionDigits: 5,
       useGrouping: false,
     });
+    return {
+      point,
+      zoom: 16,
+      title: `${format.format(point[1])}${i18n.language === "ar" ? "، " : ", "}${format.format(point[0])}`,
+      details: [t("search.coordinates")],
+    };
+  }
+
+  function showPlace(place: Place) {
+    result.current = { place };
+    canvas.current?.showPlace(placeView(place));
+  }
+
+  function showCoordinates(point: [number, number]) {
     requireRegion({ type: "Point", coordinates: point })
-      .then(() =>
-        canvas.current?.showPlace({
-          point,
-          zoom: 16,
-          title: `${format.format(point[1])}${i18n.language === "ar" ? "، " : ", "}${format.format(point[0])}`,
-          details: [t("search.coordinates")],
-        }),
-      )
+      .then(() => {
+        result.current = { point };
+        canvas.current?.showPlace(pointView(point));
+      })
       .catch((e: unknown) => {
         const code =
           e instanceof Error && e.message === "outside_region" ? e.message : "boundary_failed";
         addToast("error", errorText(code));
       });
   }
+
+  function clearPlace() {
+    result.current = null;
+    canvas.current?.clearPlace();
+  }
+
+  useEffect(() => {
+    const shown = result.current;
+    if (!shown) return;
+    if ("point" in shown) canvas.current?.relabelPlace(pointView(shown.point));
+    else {
+      const place = inLanguage(shown.place, i18n.language);
+      result.current = { place };
+      canvas.current?.relabelPlace(placeView(place));
+    }
+  }, [i18n.language]);
 
   function addToast(type: ToastMessage["type"], message: string) {
     setToasts((prev) => [...prev, { id: crypto.randomUUID(), type, message }]);
@@ -395,7 +429,7 @@ export default function MapWorkspace() {
             near={() => canvas.current?.center()}
             onPlace={showPlace}
             onCoordinates={showCoordinates}
-            onClear={() => canvas.current?.clearPlace()}
+            onClear={clearPlace}
           />,
           headerSlot,
         )}

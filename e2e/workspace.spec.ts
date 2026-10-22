@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, goToCoordinates } from "./fixtures";
 
 test("public Damascus and Rif workspace, drawing, local persistence and legacy routes", async ({
   page,
@@ -25,7 +25,7 @@ test("public Damascus and Rif workspace, drawing, local persistence and legacy r
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await page.getByRole("button", { name: "Go to coordinates", exact: true }).click();
+  await goToCoordinates(page);
   await page.getByTestId("draw-Point").click();
   const canvas = page.locator(".maplibregl-canvas");
   const box = await canvas.boundingBox();
@@ -109,7 +109,7 @@ test("rectangle, circle and freehand save as measurable polygons", async ({ page
     timeout: 45000,
   });
   for (const [index, kind] of ["Rectangle", "Circle", "Freehand"].entries()) {
-    await page.getByRole("button", { name: "Go to coordinates", exact: true }).click();
+    await goToCoordinates(page);
     await page.getByTestId(`draw-${kind}`).click();
     const canvas = page.locator(".maplibregl-canvas");
     await canvas.scrollIntoViewIfNeeded();
