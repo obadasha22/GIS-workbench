@@ -9,6 +9,7 @@
     "test:basemap": "node --test \"scripts/basemap/*.test.mjs\"",
     "build:landcover": "node scripts/basemap/build-landcover.mjs",
     "build:places": "node scripts/basemap/prepare-boundaries.mjs && node scripts/basemap/build-places.mjs && node scripts/basemap/build-search.mjs",
+    "build:overture-places": "node scripts/basemap/build-overture-places.mjs",
     "build:search": "node scripts/basemap/build-search.mjs",
     "format:handoff": "prettier --check scripts .github .githooks/README.md AGENTS.md HANDOFF.md docs/HANDOFF_TEMPLATE.md docs/handoffs README.md package.json",
     "dev": "pnpm --filter @damascus/web dev",

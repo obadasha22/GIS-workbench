@@ -47,6 +47,17 @@
     "url": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-09-23.1/buildings.pmtiles",
     "retrieved": "2026-10-19"
   },
+  "overturePlaces": {
+    "title": "Overture Maps places (mostly Meta place pages; Microsoft and other providers)",
+    "publisher": "Overture Maps Foundation",
+    "license": "CDLA-Permissive-2.0 (records under any other licence, such as Foursquare's Apache-2.0, are left out)",
+    "licenseUrl": "https://cdla.dev/permissive-2-0/",
+    "attribution": "<a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noopener\">© Overture Maps Foundation</a> places (Meta, CDLA Permissive 2.0)",
+    "note": "Same release as the buildings. Only businesses and facilities with confidence >= 0.5 are kept, as name, kind and point; phones, emails, websites and social links are dropped. Overture deletes release files 60 days after publishing, so the extract is committed.",
+    "release": "2026-09-23.1",
+    "url": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-09-23.1/places.pmtiles",
+    "retrieved": "2026-10-24"
+  },
   "worldcover": {
     "title": "ESA WorldCover 2021 v200 (10 m)",
     "publisher": "European Space Agency (ESA) WorldCover project",

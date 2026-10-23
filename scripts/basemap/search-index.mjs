@@ -1,10 +1,15 @@
-// Searchable places for the map's place search: OCHA units, OpenStreetMap places, landmarks
-// and selected points of interest from the committed basemap, and the committed GeoNames
-// names. Pure helpers here; build-search.mjs writes the index.
+// Searchable places for the map's place search: OCHA units, OpenStreetMap places, landmarks,
+// facilities and businesses from the committed basemap, the committed GeoNames names and the
+// committed Overture places extract. Pure helpers here; build-search.mjs writes the index.
 import { VectorTile } from "@mapbox/vector-tile";
 import { gunzipSync } from "fflate";
 import { PbfReader } from "pbf";
-import { foldName, PLACE_KINDS, prepareName } from "../../packages/shared/src/search.ts";
+import {
+  BUSINESS_KINDS,
+  foldName,
+  PLACE_KINDS,
+  prepareName,
+} from "../../packages/shared/src/search.ts";
 import { distanceMetres } from "./places.mjs";
 
 const ARABIC = /[؀-ۿ]/;
@@ -19,13 +24,26 @@ const PLACE = {
   quarter: "neighbourhood",
   neighbourhood: "neighbourhood",
 };
-// OpenMapTiles poi class (and subclass) -> kind. Shops, food, lodging and the like stay out.
+// OpenMapTiles poi class (and subclass, "*" for any other) -> kind. Stops, ATMs, parking,
+// dormitories and the like stay out.
 const POI = {
-  hospital: { hospital: "hospital" },
+  hospital: { hospital: "hospital", clinic: "clinic" },
+  doctors: "clinic",
+  dentist: "clinic",
+  pharmacy: "pharmacy",
   school: { school: "school" },
   college: "university",
   place_of_worship: { muslim: "mosque", christian: "church", "": "worship" },
-  office: { government: "government" },
+  office: {
+    government: "government",
+    diplomatic: "government",
+    ngo: "organization",
+    association: "organization",
+    political_party: "organization",
+    financial: "bank",
+    educational_institution: null,
+    "*": "business",
+  },
   town_hall: "government",
   police: "police",
   castle: "heritage",
@@ -35,6 +53,35 @@ const POI = {
   cemetery: "cemetery",
   bus: { bus_station: "station" },
   railway: { station: "station" },
+  restaurant: "restaurant",
+  fast_food: "restaurant",
+  cafe: "cafe",
+  ice_cream: "cafe",
+  beer: "cafe",
+  bar: { nightclub: "entertainment", "*": "cafe" },
+  lodging: { dormitory: null, alpine_hut: null, "*": "hotel" },
+  bank: "bank",
+  fuel: "fuel",
+  grocery: "shop",
+  bakery: "shop",
+  butcher: "shop",
+  clothing_store: "shop",
+  alcohol_shop: "shop",
+  shop: { travel_agency: "business", copyshop: "business", beauty: "business", "*": "shop" },
+  car: { car_repair: "business", "*": "shop" },
+  hairdresser: "business",
+  laundry: "business",
+  veterinary: "business",
+  sports_centre: "sport",
+  stadium: "sport",
+  swimming_pool: "sport",
+  pitch: "sport",
+  cinema: "entertainment",
+  theatre: "entertainment",
+  art_gallery: "entertainment",
+  zoo: "entertainment",
+  theme_park: "entertainment",
+  water_park: "entertainment",
 };
 // GeoNames codes -> kinds; the label build already sorted rows into its seven kinds.
 const GEONAMES_CODE = {
@@ -74,7 +121,8 @@ export function osmKind(layer, properties) {
   if (layer === "aerodrome_label") return "airport";
   if (layer !== "poi") return null;
   const rule = POI[type];
-  return typeof rule === "string" ? rule : (rule?.[subclass] ?? null);
+  if (typeof rule === "string" || !rule) return rule ?? null;
+  return Object.hasOwn(rule, subclass) ? rule[subclass] : (rule["*"] ?? null);
 }
 
 /** A usable spelling: at least two letters and not one letter repeated (OSM has "ggggg"). */
@@ -149,27 +197,40 @@ function group(kind) {
     ["nature", NATURE],
     ["land", LAND],
     ["heritage", HERITAGE],
+    ["business", BUSINESS_KINDS],
   ])
     if (kinds.has(kind)) return name;
   return kind;
 }
 // Two same-named entries closer than this (metres) are one place. Settlement points differ
-// most between sources; buildings are small.
-const RADIUS = { settlement: 2500, nature: 2000, land: 1000, heritage: 500 };
+// most between sources; buildings are small, and a business moves between pages and maps.
+const RADIUS = { settlement: 2500, nature: 2000, land: 1000, heritage: 500, business: 250 };
+
+// Words a business name may carry or leave out, in folded form: "مطعم المير" is "المير".
+const BUSINESS_WORDS = new Set([
+  ...["مطعم", "مطاعم", "مقهي", "كافيه", "كافي", "صيدليه", "فندق", "مصرف", "بنك", "شركه"],
+  ...["مؤسسه", "محل", "محلات", "مركز", "عياده", "سوبرماركت", "مول", "معرض", "مكتب"],
+  ...["restaurant", "cafe", "coffee", "pharmacy", "hotel", "bank", "company", "co", "shop"],
+  ...["store", "center", "centre", "clinic", "market", "supermarket", "mall", "office"],
+]);
 
 /**
  * Match keys as search sees names (so مشفى and مستشفى meet), plus for Arabic a consonant
  * skeleton of at least three letters for spelling variants. Latin skeletons are too loose to
- * merge on: Zahreh and Zohour are neighbours.
+ * merge on: Zahreh and Zohour are neighbours. A business also gets its name without generic
+ * words, keyed by kind so that "مطعم الشام" never meets "صيدلية الشام".
  */
-function searchKeys(names) {
+function searchKeys(names, kind) {
   const keys = new Set();
   for (const name of names) {
     if (!name) continue;
-    const { compact, skeletons } = prepareName(name);
+    const { tokens, compact, skeletons } = prepareName(name);
     if (!compact) continue;
     keys.add(compact);
     if (ARABIC.test(compact) && skeletons.join("").length >= 3) keys.add(`~${skeletons.join(" ")}`);
+    if (!BUSINESS_KINDS.has(kind)) continue;
+    const bare = tokens.filter((token) => !BUSINESS_WORDS.has(token)).join("");
+    if (bare.length >= 3) keys.add(`${kind}:${bare}`);
   }
   return keys;
 }
@@ -210,7 +271,7 @@ export function mergePlaces(candidates) {
   let merged = 0;
   for (const candidate of candidates) {
     if (!PLACE_KINDS.includes(candidate.kind)) throw new Error(`unknown kind ${candidate.kind}`);
-    const keys = searchKeys([candidate.ar, candidate.en, ...(candidate.alt ?? [])]);
+    const keys = searchKeys([candidate.ar, candidate.en, ...(candidate.alt ?? [])], candidate.kind);
     const unit = UNITS.has(candidate.kind);
     const twin =
       !unit &&

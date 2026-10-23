@@ -1,7 +1,8 @@
 name: Quarterly basemap refresh
 
-# Rebuilds the basemap from the newest Geofabrik Syria extract and Overture buildings, and
-# the place search index from it, runs the platform checks, then opens a pull request with
+# Rebuilds the basemap from the newest Geofabrik Syria extract and Overture buildings, the
+# Overture places extract, and the place search index from them, runs the platform checks,
+# then opens a pull request with
 # a handoff record. It never pushes to main and never deploys; the owner reviews, merges
 # and deploys. Pull requests opened with GITHUB_TOKEN do not trigger verify.yml, so the
 # checks run here.
@@ -54,10 +55,14 @@ jobs:
           node scripts/basemap/build-basemap.mjs tiles
           node scripts/basemap/build-basemap.mjs assets
 
+      - name: Extract the Overture places
+        if: steps.sources.outputs.changed == 'true'
+        run: node scripts/basemap/build-overture-places.mjs
+
       - name: Rebuild the place search index
         if: steps.sources.outputs.changed == 'true'
-        # From the new archive and the committed boundaries and GeoNames names. Not
-        # `pnpm build:places`: GeoNames has to be downloaded and pinned again by hand.
+        # From the new archive, the Overture extract and the committed boundaries and GeoNames
+        # names. Not `pnpm build:places`: GeoNames has to be downloaded and pinned again by hand.
         run: node scripts/basemap/build-search.mjs
 
       - name: Verify
@@ -93,7 +98,7 @@ jobs:
           pnpm run format:handoff
           git add HANDOFF.md docs/handoffs scripts/basemap/sources.json \
             apps/web/basemap/damascus-rif.pmtiles apps/web/public/basemap/style.json \
-            apps/web/public/data/search-index.json
+            apps/web/basemap/overture-places.json apps/web/public/data/search-index.json
           git commit --message "Refresh the basemap with the newest OSM and Overture data"
           node --input-type=module --eval "
             import { checkUpdate } from './scripts/check-handoff.mjs';

@@ -1,12 +1,14 @@
 // Build the place-search index (apps/web/public/data/search-index.json) from committed files
-// only: the COD-AB boundaries and labels, the GeoNames names and the OSM names in the basemap
-// archive. It downloads nothing, so the basemap refresh can rebuild it with new tiles.
+// only: the COD-AB boundaries and labels, the GeoNames names, the OSM names in the basemap
+// archive and the Overture places extract. It downloads nothing, so the basemap refresh can
+// rebuild it with new tiles.
 // Usage: node scripts/basemap/build-search.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { FACILITY_KINDS, PLACE_KINDS } from "../../packages/shared/src/search.ts";
 import { bbox, dataDir, hashFile, log, root } from "./lib.mjs";
+import { extract } from "./overture-places.mjs";
 import { interiorPoint } from "./places.mjs";
 import { geonamesKind, mergePlaces, osmPlaces } from "./search-index.mjs";
 import { archive, eachTile } from "./tiles.mjs";
@@ -150,6 +152,16 @@ const geonames = gazetteer.map(({ properties: p, geometry }) => ({
 const unknown = geonames.filter((place) => !place.kind);
 if (unknown.length) throw new Error(`unmapped GeoNames codes: ${unknown.map((p) => p.id)}`);
 
+// Businesses and facilities from Overture, after everything else, so OSM always wins.
+const overture = JSON.parse(readFileSync(extract, "utf8")).places.map((p) => ({
+  kind: p.kind,
+  ar: p.ar,
+  en: p.en,
+  point: p.point,
+  source: "overture",
+  id: p.id,
+}));
+
 // Priority: the map's own names (OSM places and landmarks) before the gazetteer, and
 // facilities last, so a hospital named after its town never stands in for the town.
 const rank = (place) =>
@@ -157,14 +169,16 @@ const rank = (place) =>
     ? 0
     : place.source === "geonames"
       ? 2
-      : FACILITY_KINDS.has(place.kind)
-        ? 3
-        : 1;
+      : place.source === "overture"
+        ? 4
+        : FACILITY_KINDS.has(place.kind)
+          ? 3
+          : 1;
 const order = (a, b) =>
   rank(a) - rank(b) ||
   PLACE_KINDS.indexOf(a.kind) - PLACE_KINDS.indexOf(b.kind) ||
   String(a.key ?? a.id ?? a.pcode).localeCompare(String(b.key ?? b.id ?? b.pcode));
-const candidates = [...units, ...quarters, ...osm.values(), ...geonames].sort(order);
+const candidates = [...units, ...quarters, ...osm.values(), ...geonames, ...overture].sort(order);
 for (const place of candidates)
   if (place.kind !== "governorate") place.context ??= contextAt(place.point);
 
@@ -177,13 +191,14 @@ writeFileSync(
   `${JSON.stringify({
     version: 1,
     notice:
-      "Place names for search and orientation. GeoNames points are gazetteer positions, not surveyed; OCHA boundaries are humanitarian, not legal.",
+      "Place names for search and orientation. GeoNames points are gazetteer positions, not surveyed; OCHA boundaries are humanitarian, not legal; Overture business listings may be out of date.",
     generatedBy: "scripts/basemap/build-search.mjs",
     osmArchiveSha256: await hashFile(archive),
+    overtureExtractSha256: await hashFile(extract),
     counts: {
       places: kept.length,
       merged,
-      bySource: count("s", ["ocha", "osm", "geonames"]),
+      bySource: count("s", ["ocha", "osm", "geonames", "overture"]),
       byKind: count("k", PLACE_KINDS),
     },
     contexts,

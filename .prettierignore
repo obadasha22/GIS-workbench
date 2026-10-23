@@ -1,3 +1,4 @@
 # Generated map data, kept byte-for-byte as produced by scripts/basemap.
 apps/web/public/basemap/
 apps/web/public/data/*.geojson
+apps/web/basemap/*.json

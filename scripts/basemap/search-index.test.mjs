@@ -5,22 +5,33 @@ import test from "node:test";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { PLACE_KINDS } from "../../packages/shared/src/search.ts";
 import { dataDir, hashFile } from "./lib.mjs";
+import { extract } from "./overture-places.mjs";
 import { geonamesKind, mergePlaces, osmKind, osmNamesOf } from "./search-index.mjs";
 import { archive } from "./tiles.mjs";
 
 const read = (name) => JSON.parse(readFileSync(join(dataDir, name), "utf8"));
 
-test("OSM features become search kinds, shops and food do not", () => {
+test("OSM features become search kinds, businesses included, stops and ATMs not", () => {
   assert.equal(osmKind("place", { class: "town" }), "town");
   assert.equal(osmKind("place", { class: "suburb" }), "neighbourhood");
   assert.equal(osmKind("place", { class: "state" }), null);
   assert.equal(osmKind("poi", { class: "hospital", subclass: "hospital" }), "hospital");
-  assert.equal(osmKind("poi", { class: "hospital", subclass: "clinic" }), null);
+  assert.equal(osmKind("poi", { class: "hospital", subclass: "clinic" }), "clinic");
+  assert.equal(osmKind("poi", { class: "hospital", subclass: "nursing_home" }), null);
   assert.equal(osmKind("poi", { class: "place_of_worship", subclass: "muslim" }), "mosque");
   assert.equal(osmKind("poi", { class: "place_of_worship", subclass: "christian" }), "church");
   assert.equal(osmKind("poi", { class: "bus", subclass: "bus_stop" }), null);
   assert.equal(osmKind("poi", { class: "bus", subclass: "bus_station" }), "station");
-  assert.equal(osmKind("poi", { class: "restaurant", subclass: "restaurant" }), null);
+  assert.equal(osmKind("poi", { class: "restaurant", subclass: "restaurant" }), "restaurant");
+  assert.equal(osmKind("poi", { class: "shop", subclass: "mobile_phone" }), "shop");
+  assert.equal(osmKind("poi", { class: "shop", subclass: "travel_agency" }), "business");
+  assert.equal(osmKind("poi", { class: "office", subclass: "company" }), "business");
+  assert.equal(osmKind("poi", { class: "office", subclass: "ngo" }), "organization");
+  assert.equal(osmKind("poi", { class: "office", subclass: "educational_institution" }), null);
+  assert.equal(osmKind("poi", { class: "lodging", subclass: "hotel" }), "hotel");
+  assert.equal(osmKind("poi", { class: "lodging", subclass: "dormitory" }), null);
+  assert.equal(osmKind("poi", { class: "atm", subclass: "atm" }), null);
+  assert.equal(osmKind("poi", { class: "parking", subclass: "parking" }), null);
   assert.equal(osmKind("mountain_peak", { class: "peak" }), "mountain");
 });
 
@@ -84,7 +95,43 @@ test("duplicates merge into the first source; units and other kinds stay apart",
   assert.equal(kept[1].en, "Qaboun");
   assert.deepEqual(kept[4].alt, ["مستشفى دوما"]);
   assert.equal(kept[1].id, "N1");
-  assert.throws(() => mergePlaces([{ kind: "shop", ar: "x", point: at(36, 33) }]), /unknown kind/);
+  assert.throws(
+    () => mergePlaces([{ kind: "bakery", ar: "x", point: at(36, 33) }]),
+    /unknown kind/,
+  );
+});
+
+test("an Overture business merges into the OSM one nearby, never into another trade", () => {
+  const at = (lon, lat) => [lon, lat];
+  const { kept, merged } = mergePlaces([
+    { kind: "restaurant", ar: "المير", point: at(36.3, 33.5), source: "osm" },
+    { kind: "pharmacy", ar: "صيدلية الشام", point: at(36.31, 33.5), source: "osm" },
+    // Overture calls it a café and adds the trade word; 150 m away it is the same place.
+    {
+      kind: "restaurant",
+      ar: "مطعم المير",
+      en: "Almeer Restaurant",
+      point: at(36.3016, 33.5),
+      source: "overture",
+    },
+    { kind: "cafe", ar: "المير", point: at(36.3, 33.501), source: "overture" },
+    // Same bare name, another trade: a restaurant next to the pharmacy is a different place.
+    { kind: "restaurant", ar: "مطعم الشام", point: at(36.3101, 33.5), source: "overture" },
+    // The same restaurant name 1 km away is another branch.
+    { kind: "restaurant", ar: "مطعم المير", point: at(36.311, 33.508), source: "overture" },
+  ]);
+  assert.equal(merged, 2);
+  assert.deepEqual(
+    kept.map((p) => [p.k, p.ar, p.s]),
+    [
+      ["restaurant", "المير", "osm"],
+      ["pharmacy", "صيدلية الشام", "osm"],
+      ["restaurant", "مطعم الشام", "overture"],
+      ["restaurant", "مطعم المير", "overture"],
+    ],
+  );
+  assert.equal(kept[0].en, "Almeer Restaurant");
+  assert.deepEqual(kept[0].alt, ["مطعم المير"]);
 });
 
 test("the committed index matches the committed basemap and stays inside the region", async () => {
@@ -92,6 +139,8 @@ test("the committed index matches the committed basemap and stays inside the reg
   const region = read("damascus-rif-union.geojson").features[0];
   assert.equal(index.version, 1);
   assert.equal(index.osmArchiveSha256, await hashFile(archive));
+  assert.equal(index.overtureExtractSha256, await hashFile(extract));
+  assert.ok(index.counts.bySource.overture > 0);
   assert.equal(index.counts.places, index.places.length);
   for (const place of index.places) {
     assert.ok(PLACE_KINDS.includes(place.k), place.k);

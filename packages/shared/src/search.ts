@@ -98,12 +98,39 @@ export const PLACE_KINDS = [
   "worship",
   "school",
   "police",
+  "hotel",
+  "restaurant",
+  "cafe",
+  "pharmacy",
+  "clinic",
+  "bank",
+  "fuel",
+  "shop",
+  "sport",
+  "entertainment",
+  "organization",
+  "business",
   "area",
   "farm",
   "well",
   "terrain",
 ] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
+/** Businesses and the services people look up by name, from OSM and Overture places. */
+export const BUSINESS_KINDS: ReadonlySet<PlaceKind> = new Set<PlaceKind>([
+  "hotel",
+  "restaurant",
+  "cafe",
+  "pharmacy",
+  "clinic",
+  "bank",
+  "fuel",
+  "shop",
+  "sport",
+  "entertainment",
+  "organization",
+  "business",
+]);
 /** Buildings and facilities, which search lists after places of the same name. */
 export const FACILITY_KINDS: ReadonlySet<PlaceKind> = new Set<PlaceKind>([
   "museum",
@@ -118,6 +145,7 @@ export const FACILITY_KINDS: ReadonlySet<PlaceKind> = new Set<PlaceKind>([
   "worship",
   "school",
   "police",
+  ...BUSINESS_KINDS,
 ]);
 
 export type PreparedName = { tokens: string[]; compact: string; skeletons: string[] };
