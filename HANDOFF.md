@@ -1,11 +1,12 @@
 # GIS platform handoff
 
-Date: 2026-10-22 (Asia/Damascus).
+Date: 2026-10-24 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `feat/place-search`, based on `main` (`3132224`), not pushed.
+Branch: `feat/overture-places`, based on `feat/place-search` (`c2d112c`, pull request #5,
+open), not pushed.
 
 Latest record:
-[Place search over boundaries, places and landmarks](docs/handoffs/2026-10-22-16-place-search.md).
+[Businesses in the place search from OSM and Overture Maps](docs/handoffs/2026-10-24-18-overture-places.md).
 
 `main` (`3132224`) holds the interface redesign, the Overture buildings, the
 basemap-quality work, the street-level detail and place names (these reached `main`
@@ -30,8 +31,9 @@ chat.
   Overture Maps / Microsoft (456,394), drawn alike; OSM wins where both exist. Every
   building has `source`; z14 also carries `source_id` and honest
   `height_known`/`height_source`. Duplicate suppression uses centroid, vertex-overlap
-  and a tile-seam check. The archive is 30.17 MiB with 5,757 tiles. Google data is not
-  used (Syria is a Google Maps Platform prohibited territory). A workflow opens a pull
+  and a tile-seam check. The archive is 30.17 MiB with 5,757 tiles. The platform is
+  independent of Google Maps (owner's decision, 2026-10-24): no scraping, links or data
+  from it; its terms forbid bulk downloads and other map datasets. A workflow opens a pull
   request with refreshed data every three months (5 January, April, July, October) or on
   demand; on this branch it also rebuilds the place search index. It was monthly until
   2026-10-21, but each refresh adds ~30 MiB to the repository.
@@ -48,10 +50,14 @@ chat.
   neighbourhoods, terrain, water, named land, heritage sites and farms — sit below every
   OSM label; names OSM or OCHA already show nearby are dropped. `pnpm build:places`
   rebuilds them and the boundary files.
-- On this branch, a place search sits in the top bar (an icon on phones). It covers
-  COD-AB areas and OCHA neighbourhoods, OSM places and landmarks, and GeoNames names:
-  8,306 places in `search-index.json`, built from committed files by `pnpm build:search`
-  and fetched on first use (945 KB raw, about 195 KB gzip). It matches Arabic and Latin
+- A place search sits in the top bar (an icon on phones, on `feat/place-search`). It
+  covers COD-AB areas and OCHA neighbourhoods, OSM places, landmarks and (on this branch)
+  businesses, GeoNames names, and businesses from Overture Maps places (mostly Meta pages,
+  CDLA Permissive 2.0; name, kind and point only, no contact details), which merge into an
+  OSM entry with the same name nearby: 15,502 places in `search-index.json`, built from
+  committed files (including `apps/web/basemap/overture-places.json`) by
+  `pnpm build:search` and fetched on first use (1.67 MB raw, about 361 KB gzip). Overture
+  places are not drawn on the map yet. It matches Arabic and Latin
   spellings through `packages/shared/src/search.ts`, which the feature filter and the
   label build share. A result shows a pin or an area outline with a card that follows the
   language. Typed coordinates replaced the panel's coordinate box. Streets are not
@@ -75,10 +81,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest record. Types, unit tests (web 41, API 11, shared 12), basemap tests (33),
-production build (6,553 files) and local desktop/mobile Chromium E2E (16/16, now with the
-Chromium build Playwright 1.64.1 expects) passed, as did handoff tests and formatting. The
-search was checked in a desktop and phone-sized Chromium in both languages and themes. The
+See the latest record. Types, unit tests (web 42, API 11, shared 12), basemap tests (41),
+production build (6,553 files) and local desktop/mobile Chromium E2E (16/16) passed, as did
+handoff tests and formatting. The business search was checked in the built-in Chromium in
+Arabic (narrow) and English (1280×800). The
 refresh workflow has not run on GitHub yet; it needs the repository setting that lets
 GitHub Actions create pull requests, which only an admin can change. Real Safari/iPhone,
 Firefox and WebKit are unverified, as is the Docker Planetiler fallback. Browser storage is
@@ -86,8 +92,9 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS and the latest linked record. `feat/place-search` needs the owner's
-approval before it is pushed; then open a pull request to `main`, and the colleague deploys
-after it merges. Pushes to `main`, deployments and live SQL need separate owner approval.
+Read the brief, AGENTS and the latest linked record. `feat/overture-places` needs the
+owner's approval before it is pushed; then open a pull request with base
+`feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
+after it merges. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
