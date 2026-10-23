@@ -10,7 +10,7 @@ import { FACILITY_KINDS, PLACE_KINDS } from "../../packages/shared/src/search.ts
 import { bbox, dataDir, hashFile, log, root } from "./lib.mjs";
 import { extract } from "./overture-places.mjs";
 import { interiorPoint } from "./places.mjs";
-import { geonamesKind, mergePlaces, osmPlaces } from "./search-index.mjs";
+import { geonamesKind, mergePlaces, osmPlaces, withoutAreaPages } from "./search-index.mjs";
 import { archive, eachTile } from "./tiles.mjs";
 
 const readJson = (name) => JSON.parse(readFileSync(join(dataDir, name), "utf8"));
@@ -153,7 +153,7 @@ const unknown = geonames.filter((place) => !place.kind);
 if (unknown.length) throw new Error(`unmapped GeoNames codes: ${unknown.map((p) => p.id)}`);
 
 // Businesses and facilities from Overture, after everything else, so OSM always wins.
-const overture = JSON.parse(readFileSync(extract, "utf8")).places.map((p) => ({
+const listings = JSON.parse(readFileSync(extract, "utf8")).places.map((p) => ({
   kind: p.kind,
   ar: p.ar,
   en: p.en,
@@ -161,6 +161,8 @@ const overture = JSON.parse(readFileSync(extract, "utf8")).places.map((p) => ({
   source: "overture",
   id: p.id,
 }));
+const overture = withoutAreaPages(listings, [...units, ...quarters, ...osm.values(), ...geonames]);
+log(`${listings.length - overture.length} Overture pages named after a nearby place dropped`);
 
 // Priority: the map's own names (OSM places and landmarks) before the gazetteer, and
 // facilities last, so a hospital named after its town never stands in for the town.

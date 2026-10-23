@@ -175,7 +175,7 @@
   },
   "search": {
     "label": "Search places",
-    "placeholder": "Search a neighbourhood, village or mountain, or enter coordinates",
+    "placeholder": "Search a neighbourhood, village, shop or restaurant, or enter coordinates",
     "shortcut": "Press / to search",
     "clear": "Clear search",
     "close": "Close search",
@@ -191,7 +191,8 @@
     "sources": {
       "ocha": "Source: OCHA COD-AB · humanitarian, not legal boundaries",
       "osm": "Source: OpenStreetMap",
-      "geonames": "Source: GeoNames · approximate position"
+      "geonames": "Source: GeoNames · approximate position",
+      "overture": "Source: Overture Maps (Meta pages) · may be out of date; approximate position"
     },
     "kinds": {
       "governorate": "Governorate",
@@ -223,7 +224,19 @@
       "cemetery": "Cemetery",
       "mosque": "Mosque",
       "church": "Church",
-      "worship": "Place of worship"
+      "worship": "Place of worship",
+      "hotel": "Hotel or lodging",
+      "restaurant": "Restaurant",
+      "cafe": "Café",
+      "pharmacy": "Pharmacy",
+      "clinic": "Clinic or medical centre",
+      "bank": "Bank or financial service",
+      "fuel": "Fuel station",
+      "shop": "Shop or market",
+      "sport": "Sport and fitness",
+      "entertainment": "Entertainment and arts",
+      "organization": "Association or organization",
+      "business": "Company or service"
     }
   },
   "theme": {

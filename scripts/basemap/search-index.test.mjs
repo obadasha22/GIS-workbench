@@ -6,7 +6,13 @@ import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { PLACE_KINDS } from "../../packages/shared/src/search.ts";
 import { dataDir, hashFile } from "./lib.mjs";
 import { extract } from "./overture-places.mjs";
-import { geonamesKind, mergePlaces, osmKind, osmNamesOf } from "./search-index.mjs";
+import {
+  geonamesKind,
+  mergePlaces,
+  osmKind,
+  osmNamesOf,
+  withoutAreaPages,
+} from "./search-index.mjs";
 import { archive } from "./tiles.mjs";
 
 const read = (name) => JSON.parse(readFileSync(join(dataDir, name), "utf8"));
@@ -98,6 +104,25 @@ test("duplicates merge into the first source; units and other kinds stay apart",
   assert.throws(
     () => mergePlaces([{ kind: "bakery", ar: "x", point: at(36, 33) }]),
     /unknown kind/,
+  );
+});
+
+test("Overture pages named only after a nearby place are not businesses", () => {
+  const places = [
+    { kind: "neighbourhood", ar: "باب توما", en: "Bab Touma", point: [36.3155, 33.5108] },
+    { kind: "hospital", ar: "مشفى الشامي", point: [36.29, 33.52] },
+  ];
+  const listings = [
+    { kind: "organization", ar: "باب توما", en: "Bab Touma", point: [36.3013, 33.4993] },
+    { kind: "cafe", en: "Bab Touma Café", point: [36.3127, 33.5124] },
+    // Far from the neighbourhood, the same name is just a name.
+    { kind: "shop", ar: "باب توما", point: [36.6, 33.9] },
+    // Only settlements and areas count, not facilities.
+    { kind: "clinic", ar: "مشفى الشامي", point: [36.2901, 33.52] },
+  ];
+  assert.deepEqual(
+    withoutAreaPages(listings, places).map((p) => p.en ?? p.ar),
+    ["Bab Touma Café", "باب توما", "مشفى الشامي"],
   );
 });
 

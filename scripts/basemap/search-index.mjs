@@ -206,12 +206,14 @@ function group(kind) {
 // most between sources; buildings are small, and a business moves between pages and maps.
 const RADIUS = { settlement: 2500, nature: 2000, land: 1000, heritage: 500, business: 250 };
 
-// Words a business name may carry or leave out, in folded form: "مطعم المير" is "المير".
+// Words a business name may carry or leave out, in folded form: "مطعم المير" is "المير", and
+// "Four Seasons Hotel Damascus" is "Four Seasons Hotel".
 const BUSINESS_WORDS = new Set([
   ...["مطعم", "مطاعم", "مقهي", "كافيه", "كافي", "صيدليه", "فندق", "مصرف", "بنك", "شركه"],
   ...["مؤسسه", "محل", "محلات", "مركز", "عياده", "سوبرماركت", "مول", "معرض", "مكتب"],
   ...["restaurant", "cafe", "coffee", "pharmacy", "hotel", "bank", "company", "co", "shop"],
   ...["store", "center", "centre", "clinic", "market", "supermarket", "mall", "office"],
+  ...["دمشق", "بدمشق", "سوريا", "سوريه", "damascus", "syria"],
 ]);
 
 /**
@@ -257,6 +259,24 @@ function pointGrid() {
       return found;
     },
   };
+}
+
+/**
+ * Overture listings named only after a settlement or area within `radius` metres ("باب توما",
+ * "Sergaya"): pages about the place, not businesses in it. Returns the others.
+ */
+export function withoutAreaPages(listings, places, radius = 5000) {
+  const grid = pointGrid();
+  for (const place of places)
+    if (SETTLEMENT.has(place.kind) || UNITS.has(place.kind) || LAND.has(place.kind))
+      grid.add({
+        point: place.point,
+        keys: searchKeys([place.ar, place.en, ...(place.alt ?? [])]),
+      });
+  return listings.filter((listing) => {
+    const names = [listing.ar, listing.en].filter(Boolean).map((name) => prepareName(name).compact);
+    return !grid.near(listing.point, radius).some((entry) => names.some((n) => entry.keys.has(n)));
+  });
 }
 
 /**

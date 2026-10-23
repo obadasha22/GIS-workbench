@@ -19,7 +19,7 @@ export type IndexedPlace = {
   b?: [number, number, number, number];
   id?: string;
   c?: number;
-  s: "ocha" | "osm" | "geonames";
+  s: "ocha" | "osm" | "geonames" | "overture";
 };
 type Context = { ar: string; en: string };
 type IndexFile = {

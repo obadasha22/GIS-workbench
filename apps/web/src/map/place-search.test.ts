@@ -55,7 +55,25 @@ describe("place search over the committed index", () => {
     expect(search("Saydnaya", "en")[0]).toMatchObject({ kind: "town", name: "Sidnaya" });
     expect(search("Maaloula", "en")[0]).toMatchObject({ kind: "village", name: "Ma'loula" });
     expect(search("Qudsaya", "en")[0]).toMatchObject({ kind: "town" });
-    expect(search("Bab Touma", "en").map((p) => p.name)).toEqual(["Bab Touma"]);
+    // The neighbourhood, then shops named after it; never a look-alike such as Batmi.
+    const babTouma = search("Bab Touma", "en");
+    expect(babTouma[0]).toMatchObject({ name: "Bab Touma", kind: "neighbourhood" });
+    for (const place of babTouma) expect(place.name).toMatch(/bab ?to?u?ma/i);
+  });
+
+  it("finds businesses, OSM's first and Overture's where OSM has none", () => {
+    expect(search("Four Seasons", "en")[0]).toMatchObject({ kind: "hotel", source: "osm" });
+    // Overture's "فندق شيراتون - دمشق" merged into the OSM hotel instead of listing twice.
+    const sheraton = search("فندق شيراتون");
+    expect(sheraton[0]).toMatchObject({ kind: "hotel", source: "osm", name: "فندق شيراتون" });
+    expect(sheraton.filter((p) => p.name.includes("دمشق"))).toEqual([]);
+    expect(search("Casa De Lena", "en")[0]).toMatchObject({
+      kind: "restaurant",
+      source: "overture",
+      otherName: "بيت الحطب",
+    });
+    // A business named after a town never comes before the town.
+    expect(search("جرمانا")[0]?.kind).not.toBe("shop");
   });
 
   it("does not return look-alikes with other letters", () => {

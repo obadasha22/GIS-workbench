@@ -54,7 +54,7 @@ describe("locales", () => {
     const defined = new Set(leafKeys(en));
     const keys = [
       ...PLACE_KINDS.map((kind) => `search.kinds.${kind}`),
-      ...["ocha", "osm", "geonames"].map((source) => `search.sources.${source}`),
+      ...["ocha", "osm", "geonames", "overture"].map((source) => `search.sources.${source}`),
     ];
     expect(keys.filter((key) => !defined.has(key))).toEqual([]);
     expect(Object.keys(en.search.kinds)).toHaveLength(PLACE_KINDS.length);

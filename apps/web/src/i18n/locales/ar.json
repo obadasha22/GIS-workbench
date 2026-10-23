@@ -175,7 +175,7 @@
   },
   "search": {
     "label": "البحث عن مكان",
-    "placeholder": "ابحث عن حي أو قرية أو جبل، أو أدخل إحداثيات",
+    "placeholder": "ابحث عن حي أو قرية أو محل أو مطعم، أو أدخل إحداثيات",
     "shortcut": "اضغط / للبحث",
     "clear": "مسح البحث",
     "close": "إغلاق البحث",
@@ -191,7 +191,8 @@
     "sources": {
       "ocha": "المصدر: OCHA COD-AB · حدود إنسانية وليست قانونية",
       "osm": "المصدر: OpenStreetMap",
-      "geonames": "المصدر: GeoNames · الموقع تقريبي"
+      "geonames": "المصدر: GeoNames · الموقع تقريبي",
+      "overture": "المصدر: Overture Maps (صفحات Meta) · قد يكون قديماً، والموقع تقريبي"
     },
     "kinds": {
       "governorate": "محافظة",
@@ -223,7 +224,19 @@
       "cemetery": "مقبرة",
       "mosque": "جامع",
       "church": "كنيسة",
-      "worship": "دار عبادة"
+      "worship": "دار عبادة",
+      "hotel": "فندق أو نُزُل",
+      "restaurant": "مطعم",
+      "cafe": "مقهى",
+      "pharmacy": "صيدلية",
+      "clinic": "عيادة أو مركز طبي",
+      "bank": "مصرف أو خدمة مالية",
+      "fuel": "محطة وقود",
+      "shop": "محل أو سوق",
+      "sport": "رياضة ولياقة",
+      "entertainment": "ترفيه وفنون",
+      "organization": "جمعية أو منظمة",
+      "business": "شركة أو خدمة"
     }
   },
   "theme": {
