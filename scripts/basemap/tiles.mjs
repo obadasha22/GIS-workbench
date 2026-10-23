@@ -1,12 +1,12 @@
 // Shared PMTiles helpers for the basemap scripts. Only pmtiles and fflate are needed, so
 // apps/web can unpack tiles before dev/build without the Planetiler toolchain.
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { gzipSync } from "fflate";
+import { gunzipSync, gzipSync } from "fflate";
 import { PMTiles, zxyToTileId } from "pmtiles";
-import { hashFile, log, root } from "./lib.mjs";
+import { cache, hashFile, log, root } from "./lib.mjs";
 
 // The committed archive is the single source of the served tiles.
 export const archive = join(root, "apps", "web", "basemap", "damascus-rif.pmtiles");
@@ -52,6 +52,48 @@ export async function eachTile(path, visit) {
   } finally {
     await handle.close();
   }
+}
+
+export function decompress(data) {
+  const bytes = new Uint8Array(data);
+  return bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
+}
+
+export async function retry(task) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await task();
+    } catch (error) {
+      if (attempt >= 6) throw error;
+      await new Promise((wait) => setTimeout(wait, 2000 * attempt));
+    }
+  }
+}
+
+/**
+ * A remote archive's tile from the cache folder `dir` (relative to the basemap cache), fetched
+ * with an HTTP range request when missing. Missing tiles are cached as empty files.
+ */
+export async function cachedTile(remote, dir, { z, x, y }) {
+  const file = join(cache, dir, `${z}`, `${x}`, `${y}.mvt`);
+  if (existsSync(file)) {
+    const cached = readFileSync(file);
+    return cached.length ? new Uint8Array(cached) : undefined;
+  }
+  const tile = await retry(() => remote.getZxy(z, x, y));
+  const data = tile ? decompress(tile.data) : new Uint8Array();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, data);
+  return data.length ? data : undefined;
+}
+
+export async function pool(items, limit, work) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (next < items.length) await work(items[next++]);
+    }),
+  );
 }
 
 const HEADER_BYTES = 127;

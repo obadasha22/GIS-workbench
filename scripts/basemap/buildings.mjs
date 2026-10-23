@@ -4,15 +4,13 @@
 // centroid, so newer OSM tracing always wins. Every building carries `source` ("osm",
 // "microsoft", ...); the style draws them alike. Merging is idempotent: buildings added by an
 // earlier run are replaced, not duplicated.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { VectorTile } from "@mapbox/vector-tile";
 import { fromVectorTileJs } from "@maplibre/vt-pbf";
-import { gunzipSync } from "fflate";
 import { PbfReader } from "pbf";
 import { PMTiles } from "pmtiles";
-import { cache, log, sources } from "./lib.mjs";
-import { eachTile, fileSource, writeArchive } from "./tiles.mjs";
+import { log, sources } from "./lib.mjs";
+import { cachedTile, eachTile, fileSource, pool, writeArchive } from "./tiles.mjs";
 
 // The style draws buildings from z13 (merged footprints) and extrudes them from z14.
 export const BUILDING_ZOOMS = new Set([13, 14]);
@@ -356,45 +354,6 @@ export function mergeTile(base, overture, z, neighborRings = []) {
   return { data: concat([...kept, encoded]), counts };
 }
 
-function decompress(data) {
-  const bytes = new Uint8Array(data);
-  return bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
-}
-
-async function retry(task) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await task();
-    } catch (error) {
-      if (attempt >= 6) throw error;
-      await new Promise((wait) => setTimeout(wait, 2000 * attempt));
-    }
-  }
-}
-
-/** Overture tile from the local cache, fetched with an HTTP range request when missing. */
-async function overtureTile(remote, release, { z, x, y }) {
-  const file = join(cache, "overture", release, `${z}`, `${x}`, `${y}.mvt`);
-  if (existsSync(file)) {
-    const cached = readFileSync(file);
-    return cached.length ? new Uint8Array(cached) : undefined;
-  }
-  const tile = await retry(() => remote.getZxy(z, x, y));
-  const data = tile ? decompress(tile.data) : new Uint8Array();
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, data);
-  return data.length ? data : undefined;
-}
-
-async function pool(items, limit, work) {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: limit }, async () => {
-      while (next < items.length) await work(items[next++]);
-    }),
-  );
-}
-
 /**
  * Write `output`: the tiles of `input` with Overture buildings merged into z13–z14.
  * Returns z14 counts of exterior rings by source.
@@ -461,7 +420,7 @@ export async function mergeBuildings(input, output) {
   let done = 0;
   log(`merging Overture ${release} buildings into ${targets.length} tiles`);
   await pool(targets, 16, async (tile) => {
-    const extra = await overtureTile(remote, release, tile);
+    const extra = await cachedTile(remote, join("overture", release), tile);
     const { data, counts } = mergeTile(tile.data, extra, tile.z, neighborRings(tile));
     tile.data = data;
     if (tile.z === 14) {
