@@ -159,6 +159,24 @@ test("an Overture business merges into the OSM one nearby, never into another tr
   assert.deepEqual(kept[0].alt, ["مطعم المير"]);
 });
 
+test("Latin spelling variants merge for nearby facilities of one kind only", () => {
+  const at = (lon, lat) => [lon, lat];
+  const { kept, merged } = mergePlaces([
+    { kind: "mosque", ar: "الجامع الأموي", en: "Omayyad Mosque", point: at(36.3, 33.5) },
+    { kind: "neighbourhood", en: "Zahreh", point: at(36.31, 33.5) },
+    { kind: "mosque", en: "Umayyad Mosque", point: at(36.301, 33.5), source: "overture" },
+    // Another kind with the same skeleton, and two settlements, stay apart.
+    { kind: "school", en: "Omayyad School", point: at(36.3005, 33.5) },
+    { kind: "neighbourhood", en: "Zohour", point: at(36.3101, 33.5) },
+  ]);
+  assert.equal(merged, 1);
+  assert.deepEqual(kept[0].alt, ["Umayyad Mosque"]);
+  assert.deepEqual(
+    kept.map((p) => p.en),
+    ["Omayyad Mosque", "Zahreh", "Omayyad School", "Zohour"],
+  );
+});
+
 test("the committed index matches the committed basemap and stays inside the region", async () => {
   const index = read("search-index.json");
   const region = read("damascus-rif-union.geojson").features[0];

@@ -78,6 +78,15 @@ test("place search finds Arabic and English names, outlines areas and reads coor
   ).toBeVisible();
   await expect(canvas).toHaveAttribute("data-place", "Bab Touma");
 
+  // A business only Overture Maps lists is found, pinned and credited to its source.
+  field = await placeSearch(page);
+  await field.fill("Casa De Lena");
+  await expect(options.first()).toContainText("Restaurant");
+  await field.press("Enter");
+  await expect(canvas).toHaveAttribute("data-place", "Casa De Lena");
+  await expect(card).toContainText("Overture Maps");
+  await expect(pin).toHaveCount(1);
+
   // Clearing the search removes the result from the map.
   await placeSearch(page);
   await page.getByRole("button", { name: "Clear search", exact: true }).click();

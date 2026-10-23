@@ -6,6 +6,7 @@ import { gunzipSync } from "fflate";
 import { PbfReader } from "pbf";
 import {
   BUSINESS_KINDS,
+  FACILITY_KINDS,
   foldName,
   PLACE_KINDS,
   prepareName,
@@ -219,8 +220,10 @@ const BUSINESS_WORDS = new Set([
 /**
  * Match keys as search sees names (so مشفى and مستشفى meet), plus for Arabic a consonant
  * skeleton of at least three letters for spelling variants. Latin skeletons are too loose to
- * merge on: Zahreh and Zohour are neighbours. A business also gets its name without generic
- * words, keyed by kind so that "مطعم الشام" never meets "صيدلية الشام".
+ * merge places on (Zahreh and Zohour are neighbours), but a facility's Latin skeleton is kept
+ * by kind, for the few hundred metres facilities merge over: Umayyad and Omayyad Mosque. A
+ * business also gets its name without generic words, keyed by kind so that "مطعم الشام" never
+ * meets "صيدلية الشام".
  */
 function searchKeys(names, kind) {
   const keys = new Set();
@@ -229,7 +232,11 @@ function searchKeys(names, kind) {
     const { tokens, compact, skeletons } = prepareName(name);
     if (!compact) continue;
     keys.add(compact);
-    if (ARABIC.test(compact) && skeletons.join("").length >= 3) keys.add(`~${skeletons.join(" ")}`);
+    const skeleton = skeletons.join(" ");
+    if (ARABIC.test(compact)) {
+      if (skeletons.join("").length >= 3) keys.add(`~${skeleton}`);
+    } else if (FACILITY_KINDS.has(kind) && skeletons.join("").length >= 4)
+      keys.add(`${kind}~${skeleton}`);
     if (!BUSINESS_KINDS.has(kind)) continue;
     const bare = tokens.filter((token) => !BUSINESS_WORDS.has(token)).join("");
     if (bare.length >= 3) keys.add(`${kind}:${bare}`);
