@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { Layers } from "lucide-react";
+import {
+  MAP_LAYER_IDS,
+  getMapLayerState,
+  setMapLayer,
+  subscribeMapLayers,
+} from "../map/map-layers";
+
+const PANEL_ID = "map-layers-panel";
+
+export default function MapLayersMenu() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const layers = useSyncExternalStore(subscribeMapLayers, getMapLayerState);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        (panelRef.current?.contains(target) || buttonRef.current?.contains(target))
+      ) {
+        return;
+      }
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        title={t("map.basemapLayers.title")}
+        aria-label={t("map.basemapLayers.title")}
+        aria-expanded={open}
+        aria-controls={PANEL_ID}
+        data-testid="layers-toggle"
+        onClick={() => setOpen((value) => !value)}
+        className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
+          open
+            ? "bg-primary/10 text-primary"
+            : "text-ink hover:bg-surface-elevated active:bg-line/40"
+        }`}
+      >
+        <Layers className="size-4" />
+      </button>
+      {open && (
+        <div
+          ref={panelRef}
+          id={PANEL_ID}
+          role="group"
+          aria-label={t("map.basemapLayers.title")}
+          className="glass-panel absolute end-full me-2 top-0 w-56 max-w-[calc(100vw-5rem)] rounded-xl p-2 shadow-lg"
+        >
+          <h2 className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">
+            {t("map.basemapLayers.title")}
+          </h2>
+          <ul className="flex flex-col">
+            {MAP_LAYER_IDS.map((id, index) => (
+              <li key={id}>
+                {index > 0 && <div className="h-px w-full bg-line/60" aria-hidden="true" />}
+                <label className="flex cursor-pointer items-center gap-2.5 px-2 py-2 text-sm text-ink transition-colors hover:bg-surface-elevated">
+                  <input
+                    type="checkbox"
+                    data-testid={`layer-${id}`}
+                    checked={layers[id]}
+                    onChange={(event) => setMapLayer(id, event.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  {t(`map.basemapLayers.${id}`)}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}

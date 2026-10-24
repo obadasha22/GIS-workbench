@@ -46,6 +46,8 @@ import {
   registerBasemapProtocol,
 } from "./basemap";
 import { runWhenVisible } from "./load-watchdog";
+import { installMapLayers, updateMapLayerLabels } from "./map-layers";
+import { installMapTheme } from "./map-theme";
 
 setWorkerUrl(workerUrl);
 // Margins kept when framing the whole region; the camera limits are derived from them.
@@ -377,6 +379,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     let stopWatchdog: (() => void) | undefined;
     let stopFetchTimer: (() => void) | undefined;
     let credits: ResizeObserver | undefined;
+    let stopMapLayers: (() => void) | undefined;
+    let stopMapTheme: (() => void) | undefined;
     let loaded = false;
     const controller = new AbortController();
     setReady(false);
@@ -622,6 +626,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           loaded = true;
           stopWatchdog?.();
           loadDeferred();
+          stopMapTheme = installMapTheme(instance);
+          stopMapLayers = installMapLayers(instance, () => ({
+            unit: i18n.t("map.basemapLayers.metres"),
+            locale: i18n.language,
+          }));
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -753,6 +762,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       stopFetchTimer?.();
       stopWatchdog?.();
       credits?.disconnect();
+      stopMapLayers?.();
+      stopMapTheme?.();
       draw.current?.stop();
       draw.current = null;
       map.current = null;
@@ -767,6 +778,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     if (!ready || !m) return;
     for (const layer of nameLayers(m.getStyle().layers))
       m.setLayoutProperty(layer.id, "text-field", labelField(i18n.language));
+    updateMapLayerLabels(m);
     // MapLibre reads its own UI strings once, when the map is created.
     m.getCanvas().setAttribute("aria-label", t("map.canvas"));
     const toggle = m.getContainer().querySelector(".maplibregl-ctrl-attrib-button");

@@ -11,6 +11,7 @@ import {
   Expand,
   Shrink,
 } from "lucide-react";
+import MapLayersMenu from "./MapLayersMenu";
 
 interface MapControlsProps {
   onZoomIn: () => void;
@@ -137,6 +138,11 @@ export default function MapControls({
             </button>
           </>
         )}
+      </div>
+
+      {/* Map layers */}
+      <div className="glass-panel relative flex flex-col rounded-xl shadow-lg">
+        <MapLayersMenu />
       </div>
 
       {/* Toggles */}

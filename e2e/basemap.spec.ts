@@ -86,7 +86,7 @@ test("self-hosted basemap stays inside Damascus and Rif Dimashq", async ({ page 
     .screenshot({ path: test.info().outputPath("region-overview.png") });
 });
 
-test("renders the physical land-cover baseline in Eastern Ghouta and Zabadani", async ({
+test("renders the land-cover and terrain rasters in Eastern Ghouta and Zabadani", async ({
   page,
 }) => {
   test.skip(hosted, "inspects the development-only map handle");
@@ -98,18 +98,27 @@ test("renders the physical land-cover baseline in Eastern Ghouta and Zabadani", 
     ["ghouta", [36.462, 33.503]],
     ["zabadani", [36.1, 33.725]],
   ] as const) {
-    const visible = await page.evaluate(async (center) => {
+    const state = await page.evaluate(async (center) => {
       const map = window.__gisMap!;
       map.jumpTo({ center, zoom: 12 });
       await new Promise<void>((resolve) => map.once("idle", resolve));
+      // Raster layers have no features to query; the tiles they fetched prove they drew.
+      const fetched = (kind: string) =>
+        performance
+          .getEntriesByType("resource")
+          .filter((entry) => entry.name.includes(`/basemap/${kind}/`)).length;
       return {
-        source: map.getSource("landcover-baseline") !== undefined,
-        baseline: map.queryRenderedFeatures({ layers: ["landcover-baseline"] }).length,
-        farmland: map.queryRenderedFeatures({ layers: ["landcover_farmland"] }).length,
+        landcover: map.isSourceLoaded("landcover-raster"),
+        terrain: map.isSourceLoaded("terrain-dem"),
+        landcoverVisible: map.getLayoutProperty("landcover-baseline", "visibility") !== "none",
+        landcoverTiles: fetched("landcover"),
+        terrainTiles: fetched("terrain"),
       };
     }, center);
-    expect(visible.source).toBe(true);
-    expect(visible.baseline, `${name} has no baseline features`).toBeGreaterThan(0);
+    expect(state.landcover && state.terrain, `${name} rasters did not load`).toBe(true);
+    expect(state.landcoverVisible).toBe(true);
+    expect(state.landcoverTiles, `${name} fetched no land-cover tiles`).toBeGreaterThan(0);
+    expect(state.terrainTiles, `${name} fetched no terrain tiles`).toBeGreaterThan(0);
     await page
       .getByTestId("map-canvas")
       .screenshot({ path: test.info().outputPath(`${name}-landcover.png`) });

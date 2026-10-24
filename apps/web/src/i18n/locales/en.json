@@ -51,6 +51,14 @@
     "cancel": "Cancel",
     "discard": "Discard your unsaved changes?",
     "layers": "Layers",
+    "basemapLayers": {
+      "title": "Map layers",
+      "terrain": "Terrain shading",
+      "landcover": "Land cover",
+      "contours": "Contour lines",
+      "buildings3d": "3D buildings",
+      "metres": "m"
+    },
     "features": "Features",
     "layer": "Layer",
     "drawingLayer": "Draw in layer",

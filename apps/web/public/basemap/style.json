@@ -7685,27 +7685,27 @@
         "hillshade-highlight-color": "rgba(255,255,255,0.06)"
       },
       "landcover-baseline": {
-        "raster-brightness-max": 0.42,
+        "raster-brightness-max": 0.3,
         "raster-saturation": -0.35
       },
       "park": {
-        "fill-color": "#22302a",
-        "fill-outline-color": "#33413a"
+        "fill-color": "#33433a",
+        "fill-outline-color": "#3f4f45"
       },
       "park_outline": {
-        "line-color": "#33413a"
+        "line-color": "#3f4f45"
       },
       "landcover_grass": {
-        "fill-color": "#22302a"
+        "fill-color": "#36443a"
       },
       "landcover_wood": {
-        "fill-color": "#243426"
+        "fill-color": "#344632"
       },
       "landcover_scrub": {
-        "fill-color": "#27332b"
+        "fill-color": "#3a4436"
       },
       "landcover_farmland": {
-        "fill-color": "#262a24"
+        "fill-color": "#3c3f33"
       },
       "landcover_sand": {
         "fill-color": "#33312b"
@@ -7717,10 +7717,10 @@
         "fill-color": "#394249"
       },
       "landuse_residential": {
-        "fill-color": "#22272c"
+        "fill-color": "#33373b"
       },
       "landuse_residential_detail": {
-        "fill-color": "#22272c"
+        "fill-color": "#33373b"
       },
       "landuse_commercial": {
         "fill-color": "#26292e"

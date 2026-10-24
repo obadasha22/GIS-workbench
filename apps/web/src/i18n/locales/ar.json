@@ -51,6 +51,14 @@
     "cancel": "إلغاء",
     "discard": "هل تريد تجاهل التعديلات غير المحفوظة؟",
     "layers": "الطبقات",
+    "basemapLayers": {
+      "title": "طبقات الخريطة",
+      "terrain": "تظليل التضاريس",
+      "landcover": "الغطاء الأرضي",
+      "contours": "خطوط الكنتور",
+      "buildings3d": "مبانٍ ثلاثية الأبعاد",
+      "metres": "م"
+    },
     "features": "العناصر",
     "layer": "الطبقة",
     "drawingLayer": "الرسم في طبقة",

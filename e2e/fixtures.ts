@@ -55,7 +55,9 @@ export async function goToCoordinates(
 export type DevMap = {
   getStyle(): { layers: { id: string; type: string; layout?: Record<string, unknown> }[] };
   getLayoutProperty(layer: string, name: string): unknown;
+  getPaintProperty(layer: string, name: string): unknown;
   getSource(id: string): unknown;
+  isSourceLoaded(id: string): boolean;
   queryRenderedFeatures(options?: { layers?: string[] }): {
     source: string;
     layer: { id: string; type: string };
