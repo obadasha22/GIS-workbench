@@ -2,11 +2,12 @@
 
 Date: 2026-10-24 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `feat/overture-places`, based on `feat/place-search` (`c2d112c`, pull request #5,
-open), not pushed.
+Branch: `obada/map-overhaul`, based on `feat/overture-places` (local), which is based on
+`feat/place-search` (`c2d112c`, pull request #5, open); neither is pushed.
 
 Latest record:
-[Businesses in the place search from OSM and Overture Maps](docs/handoffs/2026-10-24-18-overture-places.md).
+[Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
+Previous: [Businesses in the place search](docs/handoffs/2026-10-24-18-overture-places.md).
 
 `main` (`3132224`) holds the interface redesign, the Overture buildings, the
 basemap-quality work, the street-level detail and place names (these reached `main`
@@ -37,10 +38,17 @@ chat.
   request with refreshed data every three months (5 January, April, July, October) or on
   demand; on this branch it also rebuilds the place search index. It was monthly until
   2026-10-21, but each refresh adds ~30 MiB to the repository.
-- A physical land-cover baseline (ESA WorldCover 2021 v200, CC BY 4.0, ~84 m output
-  grid) is rendered under the OSM landcover/landuse layers in Ghouta, Zabadani and the
-  wider region; its committed GeoJSON is 3.5 MB (coordinates rounded to five decimals) and
-  its provenance sidecar records its size and checksum.
+- Land cover is ESA WorldCover 2021 v200 (CC BY 4.0) rendered from its 10 m tiles into soft
+  512 px WebP raster tiles (z6–z11, `apps/web/basemap/landcover.pmtiles`, 1.11 MiB) under the
+  OSM land cover and land use; the old ~100 m GeoJSON baseline is gone. Shaded relief comes
+  from Tilezen Terrain Tiles (SRTM, GMTED2010, ETOPO1; `terrain.pmtiles`, 7.09 MiB, z5–z11).
+  Both are built once (`pnpm build:landcover`, `pnpm build:terrain`), unpacked with the
+  basemap before dev and build, and read through `basemap://`; they are not in the refresh.
+- A "Map layers" menu in the map controls switches terrain shading, land cover, contour
+  lines (maplibre-contour from the terrain tiles, loaded on first use) and 3D buildings
+  (real heights where known, 6 m otherwise); the choice is saved in the browser. The basemap
+  follows the dark theme without reloading the style (owner request, 2026-10-24, on
+  `obada/map-overhaul`).
 - Buildings, residential areas, POIs and street names now draw at street zoom (the
   building layer was capped at z14); house numbers show from z17.
 - COD-AB also provides the 10 districts, 37 sub-districts and 100 OCHA neighbourhood
@@ -64,9 +72,11 @@ chat.
   searchable yet.
 - On screens 768 px and wider, the map frames the region in the part the side panel leaves
   visible, and the camera limits follow that part (on this branch).
-- Start-up loads the land cover, the governorates, the districts and the admin labels.
+- Start-up loads the governorates, the districts and the admin labels; land cover and
+  relief are tiles.
   Place names, sub-districts and neighbourhoods load one zoom level before they draw (z10,
-  z8, z12). The first phone view fetches about 4.1 MB of GeoJSON, against 9.6 MB before.
+  z8, z12). The first phone view fetches about 0.8 MB of map data on `obada/map-overhaul`
+  (about 4.1 MB of GeoJSON before it, 9.6 MB before that).
 - The credits and the scale bar share one corner, away from the map controls and the side
   panel, and stay expanded. The drawing toolbar scrolls sideways on phones.
 - The interface uses `Shell`, `ActionDock`, `WorkspacePanel`, `FeatureInspector`,
@@ -81,10 +91,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest record. Types, unit tests (web 42, API 11, shared 12), basemap tests (41),
-production build (6,553 files) and local desktop/mobile Chromium E2E (16/16) passed, as did
-handoff tests and formatting. The business search was checked in the built-in Chromium in
-Arabic (narrow) and English (1280×800). The
+See the latest record. Types, unit tests (web 53, API 11, shared 12), basemap tests (49),
+MapLibre style validation, production build (7,221 files) and local desktop/mobile Chromium
+E2E (18/18) passed, as did handoff tests and formatting. The map was checked in the built-in
+Chromium in light and dark, Arabic and English, at 375 px and desktop width. The
 refresh workflow has not run on GitHub yet; it needs the repository setting that lets
 GitHub Actions create pull requests, which only an admin can change. Real Safari/iPhone,
 Firefox and WebKit are unverified, as is the Docker Planetiler fallback. Browser storage is
@@ -95,6 +105,7 @@ local and unencrypted.
 Read the brief, AGENTS and the latest linked record. `feat/overture-places` needs the
 owner's approval before it is pushed; then open a pull request with base
 `feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after it merges. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
+after it merges. `obada/map-overhaul` (the map overhaul) sits on top of `feat/overture-places`
+and also needs the owner's approval before it is pushed. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
