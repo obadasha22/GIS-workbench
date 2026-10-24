@@ -504,6 +504,23 @@
       }
     },
     {
+      "id": "landcover_sand",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "filter": [
+        "==",
+        [
+          "get",
+          "class"
+        ],
+        "sand"
+      ],
+      "paint": {
+        "fill-color": "#efe5cd"
+      }
+    },
+    {
       "id": "hillshade",
       "type": "hillshade",
       "source": "terrain-dem",
@@ -686,23 +703,6 @@
       ],
       "paint": {
         "fill-color": "#a9cde1"
-      }
-    },
-    {
-      "id": "landcover_sand",
-      "type": "fill",
-      "source": "openmaptiles",
-      "source-layer": "landcover",
-      "filter": [
-        "==",
-        [
-          "get",
-          "class"
-        ],
-        "sand"
-      ],
-      "paint": {
-        "fill-color": "#efe5cd"
       }
     },
     {

@@ -456,6 +456,12 @@ function addTerrain(style) {
     attribution: sources.terrain?.attribution ?? TERRAIN_ATTRIBUTION_FALLBACK,
   };
   removeLayers(style, [HILLSHADE_ID]);
+  // Liberty draws sand after water for beaches; here sand is inland desert and needs the relief.
+  const sand = layer(style, "landcover_sand");
+  if (sand) {
+    removeLayers(style, [sand.id]);
+    insertBefore(style, "waterway_tunnel", sand);
+  }
   insertBefore(style, "waterway_tunnel", {
     id: HILLSHADE_ID,
     type: "hillshade",

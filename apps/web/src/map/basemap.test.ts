@@ -81,8 +81,9 @@ describe("self-hosted basemap", () => {
   it("ships a style that needs no external server", () => {
     expect(Object.keys(committedStyle.sources)).toEqual([
       "openmaptiles",
-      "landcover-baseline",
       "gazetteer",
+      "terrain-dem",
+      "landcover-raster",
     ]);
     expect(committedStyle.sources.gazetteer).toMatchObject({
       type: "geojson",
@@ -95,9 +96,13 @@ describe("self-hosted basemap", () => {
       type: "vector",
       tiles: ["basemap://{z}/{x}/{y}"],
     });
-    expect(committedStyle.sources["landcover-baseline"]).toMatchObject({
-      type: "geojson",
-      data: "/data/landcover/worldcover-2021-v200-100m.geojson",
+    expect(committedStyle.sources["landcover-raster"]).toMatchObject({
+      type: "raster",
+      tiles: ["basemap://landcover/{z}/{x}/{y}"],
+    });
+    expect(committedStyle.sources["terrain-dem"]).toMatchObject({
+      type: "raster-dem",
+      tiles: ["basemap://terrain/{z}/{x}/{y}"],
     });
     expect(committedStyle.glyphs).toBe("/basemap/fonts/{fontstack}/{range}.pbf");
     expect(committedStyle.sprite).toBe("/basemap/sprites/ofm");
@@ -107,14 +112,14 @@ describe("self-hosted basemap", () => {
     expect(attribution).toContain("OpenMapTiles");
     expect(attribution).toContain("OpenStreetMap contributors");
     const landcoverAttribution = String(
-      (committedStyle.sources["landcover-baseline"] as { attribution?: string }).attribution,
+      (committedStyle.sources["landcover-raster"] as { attribution?: string }).attribution,
     );
     expect(landcoverAttribution).toContain("ESA WorldCover");
     expect(landcoverAttribution).toContain("CC BY 4.0");
     // Apart from the credit links, nothing in the style points at another host.
     const text = JSON.stringify({ ...committedStyle, sources: {} });
     expect(text).not.toMatch(/https?:\/\//);
-    expect(backgroundColor(committedStyle)).toBe("#f8f4f0");
+    expect(backgroundColor(committedStyle)).toBe("#f4f0e8");
     const ids = committedStyle.layers.map((layer) => layer.id);
     expect(ids).toEqual(
       expect.arrayContaining([
@@ -125,9 +130,23 @@ describe("self-hosted basemap", () => {
         "landuse_commercial",
         "landuse_industrial",
         "landuse_university",
+        "hillshade",
+        "building-3d",
       ]),
     );
-    expect(ids).not.toContain("building-3d");
+  });
+
+  it("serves terrain rasters unchanged through basemap://", async () => {
+    registerBasemapProtocol();
+    const load = protocols.get("basemap") as AddProtocolAction;
+    const raster = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x12, 0x34, 0x56, 0x78]);
+    const requests = serve({
+      "/basemap/terrain/11/1230/817.webp": new Blob([raster]),
+    });
+    const params = (url: string) => ({ url, type: "arrayBuffer" as const });
+    const found = await load(params("basemap://terrain/11/1230/817"), new AbortController());
+    expect([...new Uint8Array(found.data as ArrayBuffer)]).toEqual([...raster]);
+    expect(requests).toEqual(["/basemap/terrain/11/1230/817.webp"]);
   });
 
   it("loads the style with absolute asset URLs and names in the UI language", async () => {
@@ -174,8 +193,8 @@ describe("self-hosted basemap", () => {
     const style = structuredClone(committedStyle);
     style.sources.inline = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
     style.layers.push({ id: "inline-points", type: "circle", source: "inline", minzoom: 12 });
-    const deferred = deferGeoJsonSources(style, ["gazetteer", "landcover-baseline", "inline"]);
-    // Place names start at z11; the land-cover baseline draws at every zoom and stays.
+    const deferred = deferGeoJsonSources(style, ["gazetteer", "landcover-raster", "inline"]);
+    // Place names start at z11; raster sources are not GeoJSON and stay as they are.
     expect([...deferred]).toEqual([
       ["gazetteer", { url: "/data/geonames-places.geojson", zoom: 10 }],
     ]);
@@ -186,8 +205,6 @@ describe("self-hosted basemap", () => {
     expect(String((style.sources.gazetteer as { attribution?: string }).attribution)).toMatch(
       /GeoNames/,
     );
-    expect(style.sources["landcover-baseline"]).toEqual(
-      committedStyle.sources["landcover-baseline"],
-    );
+    expect(style.sources["landcover-raster"]).toEqual(committedStyle.sources["landcover-raster"]);
   });
 });

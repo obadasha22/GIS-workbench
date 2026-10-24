@@ -93,15 +93,14 @@ test("committed style renders farmland, rock, scrub and landuse context", () => 
   assert.equal(find("landcover_rock").filter[2], "rock");
 });
 
-test("buildings are opaque 2D fills without the translucent extrusion", () => {
+test("buildings keep an opaque 2D fill while the 3D extrusion stays hidden", () => {
   const committed = style();
-  assert.equal(
-    committed.layers.find((layer) => layer.id === "building-3d"),
-    undefined,
-  );
+  const extrusion = committed.layers.find((layer) => layer.id === "building-3d");
+  assert.equal(extrusion.type, "fill-extrusion");
+  assert.equal(extrusion.layout.visibility, "none");
   const building = committed.layers.find((layer) => layer.id === "building");
   assert.equal(building.type, "fill");
-  assert.equal(building.paint["fill-color"], "hsl(30,9%,76%)");
+  assert.equal(building.paint["fill-color"], "#ddd7cd");
   assert.equal(building.paint["fill-opacity"], undefined);
 });
 
@@ -174,21 +173,144 @@ test("road shields guard optional ref fields", () => {
   }
 });
 
-test("quality overrides are idempotent and reproduce the committed style", () => {
+test("baseline metadata names the pinned source", () => {
+  const committed = style();
+  assert.match(committed.metadata["gis:landcover"], /WorldCover 2021 v200/);
+  assert.match(committed.sources["landcover-raster"].attribution, /esa-worldcover/);
+  assert.equal(sources.worldcover.version, "v200");
+});
+
+test("land-cover and terrain sources are bounded same-origin rasters", () => {
+  const committed = style();
+  const landcover = committed.sources["landcover-raster"];
+  assert.equal(landcover.type, "raster");
+  assert.equal(landcover.tileSize, 512);
+  assert.equal(landcover.minzoom, 6);
+  assert.equal(landcover.maxzoom, 11);
+  assert.deepEqual(landcover.tiles, ["basemap://landcover/{z}/{x}/{y}"]);
+
+  const terrain = committed.sources["terrain-dem"];
+  assert.equal(terrain.type, "raster-dem");
+  assert.equal(terrain.encoding, "terrarium");
+  assert.equal(terrain.tileSize, 256);
+  assert.equal(terrain.minzoom, 5);
+  assert.equal(terrain.maxzoom, 11);
+  assert.deepEqual(terrain.tiles, ["basemap://terrain/{z}/{x}/{y}"]);
+
+  for (const source of [landcover, terrain]) {
+    assert.equal(source.bounds.length, 4);
+    assert.ok(source.bounds.every(Number.isFinite), "raster bounds must be finite numbers");
+  }
+
+  for (const source of Object.values(committed.sources)) {
+    for (const url of source.tiles ?? []) {
+      assert.ok(url.startsWith("basemap://"), `source tile URL points outside the app: ${url}`);
+    }
+  }
+});
+
+test("quality layers keep their required drawing order", () => {
+  const committed = style();
+  const layers = committed.layers;
+  const index = (id) => layers.findIndex((layer) => layer.id === id);
+  const background = index("background");
+  const baseline = index("landcover-baseline");
+  const hillshade = index("hillshade");
+  const waterwayTunnel = index("waterway_tunnel");
+  const shadow = index("building-shadow");
+  const building = index("building");
+  const building3d = index("building-3d");
+
+  assert.equal(baseline, background + 1, "the raster baseline must follow the background");
+  assert.ok(hillshade < waterwayTunnel, "hillshade must draw below waterways");
+
+  const landcoverAndLanduseFills = layers
+    .filter(
+      (layer) =>
+        layer.type === "fill" &&
+        (layer.id.startsWith("landcover_") || layer.id.startsWith("landuse_")),
+    )
+    .map((layer) => index(layer.id));
+  assert.ok(
+    landcoverAndLanduseFills.every((at) => at < hillshade),
+    "hillshade must draw above every land-cover and land-use fill",
+  );
+
+  assert.equal(shadow + 1, building, "the building shadow must sit immediately below buildings");
+  assert.ok(building3d > building, "the 3D extrusion must follow the flat building fill");
+  assert.equal(layers[building3d].type, "fill-extrusion");
+  assert.equal(layers[building3d].layout.visibility, "none");
+});
+
+test("dark-theme overrides target existing layers and valid paint properties", () => {
+  const committed = style();
+  const layers = new Map(committed.layers.map((layer) => [layer.id, layer]));
+  const paintPrefixes = {
+    background: ["background-"],
+    fill: ["fill-"],
+    line: ["line-"],
+    symbol: ["text-", "icon-"],
+    raster: ["raster-"],
+    hillshade: ["hillshade-"],
+    "fill-extrusion": ["fill-extrusion-"],
+  };
+
+  for (const [id, overrides] of Object.entries(committed.metadata["gis:dark"])) {
+    const layer = layers.get(id);
+    assert.ok(layer, `dark override names missing layer ${id}`);
+    const prefixes = paintPrefixes[layer.type];
+    assert.ok(prefixes, `dark override names unsupported layer type ${layer.type}`);
+    for (const property of Object.keys(overrides)) {
+      assert.ok(
+        prefixes.some((prefix) => property.startsWith(prefix)),
+        `${id}.${property} is not a ${layer.type} paint property`,
+      );
+    }
+  }
+});
+
+test("quality overrides reproduce the committed style idempotently", () => {
+  const committed = style();
   const options = {
     iconKeys: Object.keys(sprites),
     landcoverAttribution: sources.worldcover.attribution,
     placesAttribution: sources.geonames.attribution,
   };
-  const first = applyBasemapQuality(style(), options);
-  assert.deepEqual(first, style());
-  const second = applyBasemapQuality(JSON.parse(JSON.stringify(first)), options);
-  assert.deepEqual(second, first);
+  const first = applyBasemapQuality(structuredClone(committed), options);
+  assert.deepEqual(first, committed);
+  const second = applyBasemapQuality(structuredClone(first), options);
+  assert.deepEqual(second, committed);
 });
 
-test("baseline metadata names the pinned source", () => {
+test("zoom expression stops are strictly ascending", () => {
   const committed = style();
-  assert.match(committed.metadata["gis:landcover"], /WorldCover 2021 v200/);
-  assert.match(committed.sources["landcover-baseline"].attribution, /esa-worldcover/);
-  assert.equal(sources.worldcover.version, "v200");
+  const failures = [];
+
+  function visit(node, path) {
+    if (!Array.isArray(node)) {
+      if (node && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) visit(value, `${path}.${key}`);
+      }
+      return;
+    }
+
+    if (node[0] === "interpolate" && node[2]?.[0] === "zoom") {
+      const stops = node.slice(3).filter((_, index) => index % 2 === 0);
+      for (let index = 1; index < stops.length; index++) {
+        if (!(stops[index] > stops[index - 1]))
+          failures.push(`${path}: ${stops[index - 1]} then ${stops[index]}`);
+      }
+    } else if (node[0] === "step" && node[1]?.[0] === "zoom") {
+      const stops = node.slice(3).filter((_, index) => index % 2 === 0);
+      for (let index = 1; index < stops.length; index++) {
+        if (!(stops[index] > stops[index - 1]))
+          failures.push(`${path}: ${stops[index - 1]} then ${stops[index]}`);
+      }
+    }
+
+    node.forEach((value, index) => visit(value, `${path}[${index}]`));
+  }
+
+  visit(committed.layers, "layers");
+  assert.deepEqual(failures, [], `non-ascending zoom stops:\n${failures.join("\n")}`);
 });
