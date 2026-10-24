@@ -33,8 +33,8 @@ export default function MapLayersMenu() {
       ) {
         return;
       }
+      // Leave focus where the user clicked (the search field, the map); only Esc returns it.
       setOpen(false);
-      buttonRef.current?.focus();
     }
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
