@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { PMTiles } from "pmtiles";
-import { fileSource, writeArchive } from "./tiles.mjs";
+import { PMTiles, zxyToTileId } from "pmtiles";
+import {
+  fileSource,
+  tileArchives,
+  tilePath,
+  tileRange,
+  tilesInRange,
+  unpackTiles,
+  writeArchive,
+} from "./tiles.mjs";
 
 const header = {
   minZoom: 0,
@@ -22,6 +30,12 @@ function fixture(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "damascus-pmtiles-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return path.join(dir, "test.pmtiles");
+}
+
+function folder(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "damascus-unpacked-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 async function read(t, file) {
@@ -44,6 +58,7 @@ test("tiles, header and metadata survive a round trip", async (t) => {
   assert.equal(stored.minZoom, 0);
   assert.equal(stored.maxZoom, 14);
   assert.equal(stored.tileCompression, 2);
+  assert.equal(stored.tileType, 1);
   assert.equal(stored.clustered, true);
   assert.ok(Math.abs(stored.minLon - header.minLon) < 1e-6);
   assert.ok(Math.abs(stored.centerLat - header.centerLat) < 1e-6);
@@ -87,4 +102,108 @@ test("large archives use leaf directories and store repeated tiles once", async 
     const found = await archive.getZxy(12, 2400 + x, 1640);
     assert.equal(new TextDecoder().decode(found.data), "same");
   }
+});
+
+test("tileRange covers the bounding box with no holes or duplicates", () => {
+  const bbox = [35.816, 32.664, 39.125, 34.242];
+  let previous = 0;
+  for (let zoom = 5; zoom <= 11; zoom++) {
+    const range = tileRange(bbox, zoom);
+    assert.equal(range.count, range.width * range.height, `z${zoom} count`);
+    assert.ok(range.count >= previous, `z${zoom} shrank`);
+    assert.equal(range.width, range.maxX - range.minX + 1);
+    assert.equal(range.height, range.maxY - range.minY + 1);
+    const ids = new Set();
+    const keys = new Set();
+    for (const tile of tilesInRange(range)) {
+      assert.ok(tile.x >= range.minX && tile.x <= range.maxX, `z${zoom} x outside`);
+      assert.ok(tile.y >= range.minY && tile.y <= range.maxY, `z${zoom} y outside`);
+      ids.add(zxyToTileId(tile.z, tile.x, tile.y));
+      keys.add(`${tile.z}/${tile.x}/${tile.y}`);
+    }
+    assert.equal(keys.size, range.count, `z${zoom} has a hole`);
+    assert.equal(ids.size, range.count, `z${zoom} tile ids are not unique`);
+    previous = range.count;
+  }
+});
+
+test("tileRange includes both tiles when an edge lands on a boundary", () => {
+  const edges = tileRange([-180, -85.05112878, 0, 85.05112878], 1);
+  assert.deepEqual(
+    [edges.minX, edges.maxX, edges.minY, edges.maxY],
+    [0, 1, 0, 1],
+    "both halves of the world at z1",
+  );
+  assert.equal(edges.count, 4);
+
+  const point = tileRange([0, 0, 0, 0], 1);
+  assert.deepEqual([point.minX, point.minY, point.count], [1, 1, 1]);
+  assert.throws(() => tileRange([1, 0, 0, 1], 1), /Invalid bounding box/);
+});
+
+test("each archive unpacks to its own folder and extension", () => {
+  assert.deepEqual(
+    {
+      extension: tileArchives.basemap.extension,
+      gzip: tileArchives.basemap.gzip,
+      required: tileArchives.basemap.required,
+    },
+    { extension: "pbf", gzip: true, required: true },
+  );
+  for (const name of ["landcover", "terrain"]) {
+    assert.equal(tileArchives[name].extension, "webp", `${name} extension`);
+    assert.equal(tileArchives[name].gzip, false, `${name} is not gzipped`);
+    assert.equal(tileArchives[name].required, false, `${name} is optional`);
+    assert.equal(tileArchives[name].dir, path.join(path.dirname(tileArchives.basemap.dir), name));
+  }
+  assert.match(tilePath("basemap", 6, 38, 25), /6[\\/]38[\\/]25\.pbf$/);
+  assert.match(
+    tilePath("landcover", 6, 38, 25),
+    /basemap[\\/]landcover[\\/]6[\\/]38[\\/]25\.webp$/,
+  );
+  assert.match(tilePath("terrain", 5, 19, 12), /basemap[\\/]terrain[\\/]5[\\/]19[\\/]12\.webp$/);
+  assert.throws(() => tilePath("contours", 1, 0, 0), /Unknown tile archive/);
+});
+
+test("raster archives store raw WebP and unpack without gzip", async (t) => {
+  const file = fixture(t);
+  const dir = folder(t);
+  const rasterHeader = {
+    minZoom: 1,
+    maxZoom: 1,
+    minLon: -180,
+    minLat: -85.05112878,
+    maxLon: 180,
+    maxLat: 85.05112878,
+    centerZoom: 1,
+    centerLon: 0,
+    centerLat: 0,
+  };
+  const first = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]);
+  const second = new Uint8Array([0x52, 0x49, 0x46, 0x46, 5, 6, 7, 8]);
+  writeArchive(
+    file,
+    [
+      { z: 1, x: 0, y: 0, data: first },
+      { z: 1, x: 1, y: 0, data: second },
+    ],
+    {
+      header: rasterHeader,
+      metadata: { name: "test-raster", format: "webp" },
+      tileType: "webp",
+      tileCompression: "none",
+    },
+  );
+  const archive = await read(t, file);
+  const stored = await archive.getHeader();
+  assert.equal(stored.tileType, 4);
+  assert.equal(stored.tileCompression, 1);
+  assert.deepEqual(new Uint8Array((await archive.getZxy(1, 0, 0)).data), first);
+
+  await unpackTiles(file, dir, { extension: "webp", gzip: false });
+  assert.deepEqual(new Uint8Array(readFileSync(path.join(dir, "1", "0", "0.webp"))), first);
+  assert.deepEqual(new Uint8Array(readFileSync(path.join(dir, "1", "1", "0.webp"))), second);
+  const index = JSON.parse(readFileSync(path.join(dir, "index.json"), "utf8"));
+  assert.equal(index.count, 2);
+  assert.equal(index.archiveSha256.length, 64);
 });

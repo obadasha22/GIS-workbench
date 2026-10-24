@@ -74,7 +74,6 @@ const boundaryLayers = [
 ];
 // Optional context: a missing file must not turn a working OSM basemap into a failure screen.
 const optionalSources = new Set([
-  "landcover-baseline",
   "gazetteer",
   "districts",
   "subdistricts",

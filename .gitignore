@@ -13,5 +13,7 @@ playwright-report/
 *.log
 .neon
 .cache/
-# Unpacked from apps/web/basemap/damascus-rif.pmtiles before dev/build.
+# Unpacked from apps/web/basemap/*.pmtiles before dev/build.
 apps/web/public/basemap/tiles/
+apps/web/public/basemap/landcover/
+apps/web/public/basemap/terrain/

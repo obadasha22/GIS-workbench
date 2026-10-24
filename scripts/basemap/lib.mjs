@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import {
   createReadStream,
   existsSync,
@@ -19,6 +20,26 @@ export const dataDir = join(root, "apps", "web", "public", "data");
 
 export function log(message) {
   process.stdout.write(`[basemap] ${message}\n`);
+}
+
+/**
+ * Python with numpy and rasterio: an explicit environment override, the cache's local
+ * virtualenv, or an interpreter on PATH. Returns undefined when none is usable.
+ */
+export function pythonRuntime() {
+  const explicit = process.env.WORLDCOVER_PYTHON ?? process.env.BASEMAP_PYTHON;
+  if (explicit) return explicit;
+  const venv = join(
+    cache,
+    "pyenv",
+    process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+  );
+  if (existsSync(venv)) return venv;
+  for (const name of process.platform === "win32" ? ["py", "python"] : ["python3", "python"]) {
+    const probe = spawnSync(name, ["-c", "import numpy, rasterio"], { stdio: "ignore" });
+    if (!probe.error && probe.status === 0) return name;
+  }
+  return undefined;
 }
 
 export function hashFile(path, algorithm = "sha256") {

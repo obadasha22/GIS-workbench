@@ -1,19 +1,37 @@
 {
-  "id": "worldcover-2021-v200-100m",
-  "title": "ESA WorldCover 2021 v200 generalized land-cover baseline",
-  "source": "ESA WorldCover 2021 v200 (10 m)",
-  "publisher": "European Space Agency (ESA) WorldCover project",
-  "license": "CC BY 4.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">\u00a9 ESA WorldCover project 2021</a> (CC BY 4.0)",
-  "vintage": "2021",
-  "version": "v200",
-  "sourceResolutionM": 10,
-  "outputResolutionDeg": 0.0009,
-  "outputResolutionMApprox": 84,
-  "resampling": "mode",
-  "simplification": "class-aware Douglas-Peucker; minimum 4 cells for land cover, 1 cell for water/wetland",
-  "classes": {
+  "id": "worldcover-2021-v200-raster",
+  "title": "ESA WorldCover 2021 v200 raster land-cover tiles",
+  "archive": "apps/web/basemap/landcover.pmtiles",
+  "archiveBytes": 1168674,
+  "archiveSha256": "db01f6e3e811cf1b76cd93854466b9acb9709b5b62602a1b32d464233965defc",
+  "format": "webp",
+  "tileSize": 512,
+  "zooms": [
+    6,
+    11
+  ],
+  "minzoom": 6,
+  "maxzoom": 11,
+  "count": 333,
+  "bytes": 1180050,
+  "quality": 80,
+  "bounds": [
+    35.815529,
+    32.66404,
+    39.125332,
+    34.24151
+  ],
+  "palette": {
+    "10": "#b5d19a",
+    "20": "#c9d5a3",
+    "30": "#d5e2b2",
+    "40": "#e7e0b4",
+    "50": "#dcd5ca",
+    "60": "#ece2cb",
+    "80": "#a9cde1",
+    "90": "#bcd8ca"
+  },
+  "classNames": {
     "10": "Tree cover",
     "20": "Shrubland",
     "30": "Grassland",
@@ -23,30 +41,12 @@
     "80": "Permanent water bodies",
     "90": "Herbaceous wetland"
   },
-  "classCells": {
-    "10": 17233,
-    "20": 7646,
-    "30": 324117,
-    "40": 165837,
-    "50": 52151,
-    "60": 2574867,
-    "80": 559,
-    "90": 673
-  },
-  "featureCount": 3942,
-  "vertexCount": 155226,
-  "droppedFragments": 23034,
-  "bytes": 3502186,
-  "sha256": "956a0467002e188d3301ab7c5a601aa194515dc4d7d7ce577d1bcb5f6e65bde0",
-  "built": "2026-10-19",
-  "bounds": [
-    35.81552861000006,
-    32.66404023200005,
-    39.12533184800003,
-    34.241510392000066
-  ],
-  "union": "apps/web/public/data/damascus-rif-union.geojson",
-  "unionSha256": "7f61d361027b7b7a3c8c3cb97e0e25bad7eef4d52340274df34242161e038cc0",
+  "source": "ESA WorldCover 2021 v200 (10 m)",
+  "publisher": "European Space Agency (ESA) WorldCover project",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">© ESA WorldCover project 2021</a> (CC BY 4.0)",
+  "retrieved": "2026-10-19",
   "sources": [
     {
       "tile": "N33E033",
@@ -76,5 +76,8 @@
       "bytes": 27285369,
       "sha256": "487ee45d8ce1fd4639452cd59c18b1523b20944330985851df9f48744b7e259f"
     }
-  ]
+  ],
+  "union": "apps/web/public/data/damascus-rif-union.geojson",
+  "unionSha256": "7f61d361027b7b7a3c8c3cb97e0e25bad7eef4d52340274df34242161e038cc0",
+  "built": "2026-10-24"
 }

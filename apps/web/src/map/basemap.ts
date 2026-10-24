@@ -44,11 +44,28 @@ export async function decodeTile(bytes: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 let registered = false;
+/**
+ * Registers the single same-origin "basemap" protocol for every un-packed tile family:
+ * vector tiles need the run-length index and gzip decoding, the land-cover and terrain
+ * WebP rasters are passed through with their bytes (the raster/DEM decoders run in the
+ * map, and gzip would corrupt the images). Exported so MapCanvas registers it early.
+ */
 export function registerBasemapProtocol() {
   if (registered) return;
   registered = true;
   addProtocol("basemap", async (params, abortController) => {
-    const match = /^basemap:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
+    const raster = /^(landcover|terrain)\/(\d+)\/(\d+)\/(\d+)$/.exec(
+      params.url.slice("basemap://".length),
+    );
+    if (raster) {
+      const response = await fetch(
+        `/basemap/${raster[1]}/${raster[2]}/${raster[3]}/${raster[4]}.webp`,
+        { signal: abortController.signal },
+      );
+      if (!response.ok) throw new Error(`basemap_tile_${response.status}`);
+      return { data: await response.arrayBuffer() };
+    }
+    const match = /^(\d+)\/(\d+)\/(\d+)$/.exec(params.url.slice("basemap://".length));
     if (!match) throw new Error("basemap_tile_invalid");
     const [z, x, y] = match.slice(1).map(Number) as [number, number, number];
     // Tiles outside the clipped region do not exist; render them empty.

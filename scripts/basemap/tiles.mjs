@@ -1,17 +1,104 @@
 // Shared PMTiles helpers for the basemap scripts. Only pmtiles and fflate are needed, so
 // apps/web can unpack tiles before dev/build without the Planetiler toolchain.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { open } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "fflate";
 import { PMTiles, zxyToTileId } from "pmtiles";
 import { cache, hashFile, log, root } from "./lib.mjs";
 
-// The committed archive is the single source of the served tiles.
+// The committed archives are the single source of the served tiles.
 export const archive = join(root, "apps", "web", "basemap", "damascus-rif.pmtiles");
 export const output = join(root, "apps", "web", "public", "basemap");
 export const tilesDir = join(output, "tiles");
+export const landcoverArchive = join(root, "apps", "web", "basemap", "landcover.pmtiles");
+export const terrainArchive = join(root, "apps", "web", "basemap", "terrain.pmtiles");
+export const landcoverDir = join(output, "landcover");
+export const terrainDir = join(output, "terrain");
+
+/**
+ * Every archived layer and how it lands on disk. The basemap keeps gzip-compressed
+ * `.pbf` tiles; raster archives are already compressed, so they are written as `.webp`.
+ * Missing raster archives only warn: the app still runs before they have been built.
+ */
+export const tileArchives = {
+  basemap: {
+    archive,
+    dir: tilesDir,
+    extension: "pbf",
+    gzip: true,
+    required: true,
+    rebuild: "node scripts/basemap/build-basemap.mjs tiles",
+  },
+  landcover: {
+    archive: landcoverArchive,
+    dir: landcoverDir,
+    extension: "webp",
+    gzip: false,
+    required: false,
+    rebuild: "pnpm build:landcover",
+  },
+  terrain: {
+    archive: terrainArchive,
+    dir: terrainDir,
+    extension: "webp",
+    gzip: false,
+    required: false,
+    rebuild: "pnpm build:terrain",
+  },
+};
+
+/** Web Mercator tile column for a longitude at a zoom (inclusive clamping). */
+export function lonToTile(lon, zoom) {
+  const count = 2 ** zoom;
+  return Math.min(count - 1, Math.max(0, Math.floor(((lon + 180) / 360) * count)));
+}
+
+/** Web Mercator tile row for a latitude at a zoom (inclusive clamping, north is row 0). */
+export function latToTile(lat, zoom) {
+  const count = 2 ** zoom;
+  const radians = (lat * Math.PI) / 180;
+  return Math.min(
+    count - 1,
+    Math.max(0, Math.floor(((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2) * count)),
+  );
+}
+
+/** Inclusive tile range covering a [west, south, east, north] bounding box at one zoom. */
+export function tileRange([west, south, east, north], zoom) {
+  const box = [west, south, east, north];
+  if (!box.every(Number.isFinite) || west > east || south > north)
+    throw new Error(`Invalid bounding box ${JSON.stringify(box)}`);
+  const minX = lonToTile(west, zoom);
+  const maxX = lonToTile(east, zoom);
+  const minY = latToTile(north, zoom);
+  const maxY = latToTile(south, zoom);
+  const width = maxX - minX + 1;
+  const height = maxY - minY + 1;
+  return { zoom, minX, maxX, minY, maxY, width, height, count: width * height };
+}
+
+/** Walk every tile of a range, row-major, with no gaps. */
+export function* tilesInRange(range) {
+  for (let x = range.minX; x <= range.maxX; x++)
+    for (let y = range.minY; y <= range.maxY; y++) yield { z: range.zoom, x, y };
+}
+
+/** Absolute path where an archive's tile is unpacked. */
+export function tilePath(name, z, x, y) {
+  const profile = tileArchives[name];
+  if (!profile) throw new Error(`Unknown tile archive ${name}`);
+  return join(profile.dir, String(z), String(x), `${y}.${profile.extension}`);
+}
 
 /** Minimal pmtiles Source backed by a local file. */
 export async function fileSource(path) {
@@ -102,6 +189,22 @@ const ROOT_LIMIT = 16_384 - HEADER_BYTES;
 const GZIP = 2;
 const MVT = 1;
 
+// PMTiles v3 tile type and tile compression codes (header bytes 99 and 98).
+export const TILE_TYPES = { mvt: 1, png: 2, jpeg: 3, webp: 4, avif: 5 };
+export const TILE_COMPRESSION = { none: 1, gzip: 2, brotli: 3, zstd: 4 };
+
+function tileTypeCode(value) {
+  const code = typeof value === "string" ? TILE_TYPES[value] : value;
+  if (code === undefined) throw new Error(`Unknown tile type ${value}`);
+  return code;
+}
+
+function compressionCode(value) {
+  const code = typeof value === "string" ? TILE_COMPRESSION[value] : value;
+  if (code === undefined) throw new Error(`Unknown tile compression ${value}`);
+  return code;
+}
+
 function writeVarint(bytes, value) {
   while (value >= 0x80) {
     bytes.push((value % 0x80) | 0x80);
@@ -160,11 +263,17 @@ function directories(entries) {
 }
 
 /**
- * Write a clustered PMTiles v3 archive of gzip-compressed vector tiles.
- * `tiles` holds { z, x, y, data } with uncompressed MVT bytes; identical tiles are stored once.
- * `header` supplies zooms, bounds and center (as returned by PMTiles.getHeader()).
+ * Write a clustered PMTiles v3 archive.
+ * `tiles` holds { z, x, y, data } with uncompressed tile bytes; identical tiles are stored
+ * once. `header` supplies zooms, bounds and center (as returned by PMTiles.getHeader()).
+ * Vector archives keep the default gzip/MVT combination; raster archives pass
+ * `tileType: "webp", tileCompression: "none"` so the already-compressed bytes are stored
+ * as-is.
  */
-export function writeArchive(path, tiles, { header, metadata }) {
+export function writeArchive(path, tiles, options = {}) {
+  const { header, metadata, tileType = MVT, tileCompression = GZIP } = options;
+  const type = tileTypeCode(tileType);
+  const compression = compressionCode(tileCompression);
   const sorted = tiles
     .map((tile) => ({ ...tile, tileId: zxyToTileId(tile.z, tile.x, tile.y) }))
     .sort((a, b) => a.tileId - b.tileId);
@@ -173,7 +282,11 @@ export function writeArchive(path, tiles, { header, metadata }) {
   const stored = new Map();
   let dataLength = 0;
   for (const tile of sorted) {
-    const data = gzipSync(new Uint8Array(tile.data), { level: 9, mtime: 0 });
+    // mtime 0 keeps gzip output byte-for-byte reproducible; raster tiles stay untouched.
+    const data =
+      compression === GZIP
+        ? gzipSync(new Uint8Array(tile.data), { level: 9, mtime: 0 })
+        : new Uint8Array(tile.data);
     const key = createHash("sha256").update(data).digest("hex");
     let at = stored.get(key);
     if (!at) {
@@ -216,8 +329,8 @@ export function writeArchive(path, tiles, { header, metadata }) {
   u64.forEach((value, i) => view.setBigUint64(8 + i * 8, BigInt(value), true));
   view.setUint8(96, 1);
   view.setUint8(97, GZIP);
-  view.setUint8(98, GZIP);
-  view.setUint8(99, MVT);
+  view.setUint8(98, compression);
+  view.setUint8(99, type);
   view.setUint8(100, header.minZoom);
   view.setUint8(101, header.maxZoom);
   const e7 = (degrees) => Math.round(degrees * 1e7);
@@ -231,38 +344,63 @@ export function writeArchive(path, tiles, { header, metadata }) {
 
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, concat([head, rootDirectory, meta, leaves, ...contents]));
-  return { tiles: sorted.length, entries: entries.length, contents: contents.length };
+  return {
+    tiles: sorted.length,
+    entries: entries.length,
+    contents: contents.length,
+    bytes: statSync(path).size,
+  };
 }
 
-/** Number of unpacked tile files currently on disk. */
-export function countTiles(dir = tilesDir) {
+/** Number of unpacked tile files currently on disk for one archive. */
+export function countTiles(dir = tilesDir, extension = "pbf") {
   try {
-    return readdirSync(dir, { recursive: true }).filter((file) => String(file).endsWith(".pbf"))
-      .length;
+    const files = readdirSync(dir, { recursive: true });
+    return files.filter((file) => String(file).endsWith(`.${extension}`)).length;
   } catch {
     return 0;
   }
 }
 
+/** Read `{z}/{x}/{y}.<extension>` files from a build folder as writeArchive input. */
+export function readTileFiles(dir, extension = "pbf") {
+  const pattern = new RegExp(`^(\\d+)[\\\\/](\\d+)[\\\\/](\\d+)\\.${extension}$`);
+  const tiles = [];
+  for (const file of readdirSync(dir, { recursive: true })) {
+    const match = String(file).match(pattern);
+    if (!match) continue;
+    tiles.push({
+      z: Number(match[1]),
+      x: Number(match[2]),
+      y: Number(match[3]),
+      data: readFileSync(join(dir, String(file))),
+    });
+  }
+  return tiles;
+}
+
 /**
- * Write gzip-compressed z/x/y tiles and their index. Static assets ignore Range requests, so
- * the browser reads individual tiles; the index lets it skip tiles that do not exist instead
- * of receiving the SPA fallback page. index.json is written last, so an interrupted run is
- * detected and redone.
+ * Write z/x/y tiles and their index. Static assets ignore Range requests, so the browser
+ * reads individual tiles; the index lets it skip tiles that do not exist instead of
+ * receiving the SPA fallback page. Vector tiles are gzipped (today's behaviour); raster
+ * tiles are written as-is. index.json is written last, so an interrupted run is detected
+ * and redone.
  */
-export async function unpackTiles(source = archive, dir = tilesDir) {
+export async function unpackTiles(source = archive, dir = tilesDir, options = {}) {
+  const { extension = "pbf", gzip = true } = options;
   rmSync(dir, { recursive: true, force: true });
   const index = {};
   let count = 0;
   let bytes = 0;
-  const header = await eachTile(source, (z, x, y, data) => {
-    const target = join(dir, `${z}`, `${x}`, `${y}.pbf`);
+  const header = await eachTile(source, (z, x, y, payload) => {
+    const target = join(dir, `${z}`, `${x}`, `${y}.${extension}`);
     mkdirSync(dirname(target), { recursive: true });
-    // mtime 0 keeps the gzip output byte-for-byte reproducible.
-    const gz = gzipSync(new Uint8Array(data), { level: 9, mtime: 0 });
-    writeFileSync(target, gz);
+    const data = gzip
+      ? gzipSync(new Uint8Array(payload), { level: 9, mtime: 0 })
+      : new Uint8Array(payload);
+    writeFileSync(target, data);
     count++;
-    bytes += gz.byteLength;
+    bytes += data.byteLength;
     const column = ((index[z] ??= {})[x] ??= []);
     const last = column[column.length - 1];
     if (last && last[1] === y - 1) last[1] = y;
@@ -279,5 +417,37 @@ export async function unpackTiles(source = archive, dir = tilesDir) {
       tiles: index,
     })}\n`,
   );
-  log(`unpacked ${count} tiles (${(bytes / 2 ** 20).toFixed(2)} MiB gzip) into ${dir}`);
+  const kind = gzip ? "gzip" : "webp";
+  log(`unpacked ${count} tiles (${(bytes / 2 ** 20).toFixed(2)} MiB ${kind}) into ${dir}`);
+}
+
+/**
+ * Unpack one archive when its index does not match it. A missing required archive fails;
+ * a missing optional raster archive only warns, so dev works before the rasters exist.
+ */
+export async function unpackIfChanged(name) {
+  const profile = tileArchives[name];
+  if (!profile) throw new Error(`Unknown tile archive ${name}`);
+  if (!existsSync(profile.archive)) {
+    if (profile.required)
+      throw new Error(`Missing ${profile.archive}. Rebuild it with: ${profile.rebuild}`);
+    log(`skipping ${name}: ${profile.archive} is missing (build it with ${profile.rebuild})`);
+    return false;
+  }
+  const sha256 = await hashFile(profile.archive);
+  let current;
+  try {
+    current = JSON.parse(readFileSync(join(profile.dir, "index.json"), "utf8"));
+  } catch {
+    current = undefined;
+  }
+  if (
+    current?.archiveSha256 === sha256 &&
+    current.count === countTiles(profile.dir, profile.extension)
+  ) {
+    log(`${name} tiles match the archive (${current.count} tiles)`);
+    return false;
+  }
+  await unpackTiles(profile.archive, profile.dir, profile);
+  return true;
 }

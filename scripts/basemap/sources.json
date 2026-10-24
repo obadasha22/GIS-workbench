@@ -66,7 +66,7 @@
     "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">© ESA WorldCover project 2021</a> (CC BY 4.0)",
     "vintage": "2021",
     "version": "v200",
-    "note": "Static 2021 land-cover baseline generalized to about 100 m for low-zoom context; it is not a current crop or park map.",
+    "note": "Static 2021 land-cover baseline rendered from the cached 10 m tiles into 512 px raster WebP tiles (z6-z11); it is not a current crop or park map.",
     "retrieved": "2026-10-19",
     "tiles": [
       {
@@ -94,6 +94,18 @@
         "sha256": "487ee45d8ce1fd4639452cd59c18b1523b20944330985851df9f48744b7e259f"
       }
     ]
+  },
+  "terrain": {
+    "title": "Terrain Tiles (Terrarium encoding)",
+    "publisher": "Mapzen / Tilezen, hosted on the AWS Open Data registry",
+    "license": "Public-domain source datasets (SRTM, GMTED2010, ETOPO1 and others); see the attribution page",
+    "licenseUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+    "attribution": "<a href=\"https://github.com/tilezen/joerd/blob/master/docs/attribution.md\" target=\"_blank\" rel=\"noopener\">Terrain Tiles</a> (SRTM, GMTED2010, ETOPO1)",
+    "encoding": "terrarium",
+    "urlTemplate": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    "zooms": [5, 11],
+    "retrieved": "2026-10-24",
+    "note": "Downloaded once at build time and committed as lossless WebP in apps/web/basemap/terrain.pmtiles; the app never calls AWS. Static data, not part of the quarterly refresh."
   },
   "geonames": {
     "title": "GeoNames gazetteer, Syria country file",

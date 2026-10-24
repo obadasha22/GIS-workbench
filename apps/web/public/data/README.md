@@ -49,3 +49,23 @@ zooms 13–14. The map credits OpenMapTiles, OpenStreetMap contributors, Overtur
 Foundation, Microsoft ML Buildings, OCHA COD-AB, GeoNames and Liberty; each Overture place
 result names its source in its card. The earlier
 geoBoundaries Syria files (2017) were removed from this folder and remain in git history.
+
+## Raster basemap layers
+
+Built from committed PMTiles archives in `apps/web/basemap/` and unpacked into
+`public/basemap/` before dev/build (git-ignored). Both archives are static build products,
+so the app never requests an external host for them.
+
+- `landcover.pmtiles`: 512 px lossy RGBA WebP tiles, z6–z11, rendered from the pinned ESA
+  WorldCover 2021 v200 10 m GeoTIFFs (CC BY 4.0) by `pnpm build:landcover`. Natural
+  palette: tree `#b5d19a`, shrub `#c9d5a3`, grass `#d5e2b2`, cropland `#e7e0b4`, built-up
+  `#dcd5ca`, bare `#ece2cb`, water `#a9cde1`, wetland `#bcd8ca`; anything else is
+  transparent. Provenance, palette and checksums live in
+  `apps/web/basemap/landcover.meta.json`. This replaces the former vectorized GeoJSON
+  baseline in `landcover/`.
+- `terrain.pmtiles`: 256 px lossless WebP tiles in Terrarium encoding, z5–z11, from
+  [Tilezen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+  (SRTM, GMTED2010, ETOPO1) on the AWS Open Data registry, by `pnpm build:terrain`.
+  Downloaded once and committed; the app never calls AWS. If the archive exceeds 8 MiB the
+  build reruns with `--round-metres` (blue channel zeroed) and records that in
+  `terrain.meta.json`.

@@ -1,0 +1,37 @@
+{
+  "id": "terrain-terrarium",
+  "title": "Terrain Tiles (Terrarium encoding)",
+  "archive": "apps/web/basemap/terrain.pmtiles",
+  "archiveBytes": 7436342,
+  "archiveSha256": "2b5095c7187b434e9a913b927f2dac4ce47a33e4fad6e6fce2590a24a6972b43",
+  "format": "webp",
+  "encoding": "terrarium",
+  "tileSize": 256,
+  "zooms": [
+    5,
+    11
+  ],
+  "minzoom": 5,
+  "maxzoom": 11,
+  "count": 334,
+  "bytes": 7435080,
+  "lossless": true,
+  "roundedMetres": false,
+  "initialArchiveBytes": 7436342,
+  "bounds": [
+    35.81552861000006,
+    32.66404023200005,
+    39.12533184800003,
+    34.241510392000066
+  ],
+  "source": "Terrain Tiles (Terrarium encoding)",
+  "publisher": "Mapzen / Tilezen, hosted on the AWS Open Data registry",
+  "license": "Public-domain source datasets (SRTM, GMTED2010, ETOPO1 and others); see the attribution page",
+  "licenseUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+  "attribution": "<a href=\"https://github.com/tilezen/joerd/blob/master/docs/attribution.md\" target=\"_blank\" rel=\"noopener\">Terrain Tiles</a> (SRTM, GMTED2010, ETOPO1)",
+  "urlTemplate": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+  "retrieved": "2026-10-24",
+  "union": "apps/web/public/data/damascus-rif-union.geojson",
+  "unionSha256": "7f61d361027b7b7a3c8c3cb97e0e25bad7eef4d52340274df34242161e038cc0",
+  "built": "2026-10-24"
+}
