@@ -21,6 +21,7 @@ import {
   Maximize2,
   Undo2,
   Redo2,
+  Printer,
   X,
 } from "lucide-react";
 import {
@@ -31,16 +32,29 @@ import {
   type Geometry,
 } from "@damascus/shared";
 import { localMap } from "../lib/local-map";
+import { layerName } from "../lib/names";
 import {
+  ImportError,
   downloadFile,
   exportGeoJSON,
   parseImport,
   requireRegion,
-  measurement,
 } from "../map/spatial";
-import type { MapHandle } from "../map/MapCanvas";
+import type { DrawKind, MapHandle } from "../map/MapCanvas";
 import { applyLocale, storedLocale, type Locale } from "../i18n";
 import FeatureInspector from "./FeatureInspector";
+import MeasurementSummary from "./MeasurementSummary";
+
+/** A message under `map.errors`, with the numbers it names. */
+type PanelError = { code: string; values?: Record<string, number> };
+
+/** The message for a file that could not be imported; anything unexplained is a rejected import. */
+function importError(error: unknown, explained: (code: string) => boolean): PanelError {
+  if (error instanceof ImportError) return { code: error.message, values: error.values };
+  if (error instanceof Error && error.name !== "ZodError" && explained(error.message))
+    return { code: error.message };
+  return { code: "invalid_backup" };
+}
 
 interface WorkspacePanelProps {
   data: MapData;
@@ -64,6 +78,13 @@ interface WorkspacePanelProps {
     geometry: Geometry | null;
     properties: MapFeature["properties"];
   } | null;
+  /** The tool that made the draft, for its drawing hint. */
+  drawingKind?: DrawKind;
+  /** The draft is a measurement: no form until it is kept as a feature. */
+  measuring?: boolean;
+  onKeepMeasurement?: () => void;
+  bufferRadius: number;
+  onChangeBufferRadius: (radius: number) => void;
   saving?: boolean;
   onSaveDraft?: (e: React.FormEvent) => void;
   onCancelDraft?: () => void;
@@ -105,6 +126,11 @@ export default function WorkspacePanel({
   onEditLayer,
   onStartNewLayer,
   draft,
+  drawingKind,
+  measuring,
+  onKeepMeasurement,
+  bufferRadius,
+  onChangeBufferRadius,
   saving,
   onSaveDraft,
   onCancelDraft,
@@ -124,9 +150,8 @@ export default function WorkspacePanel({
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const [radius, setRadius] = useState(100);
   const [working, setWorking] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<PanelError | null>(null);
   const [pendingImport, setPendingImport] = useState<{ data: MapData; base: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showTable, setShowTable] = useState(false);
@@ -153,15 +178,16 @@ export default function WorkspacePanel({
 
   async function perform(action: () => Promise<MapData>) {
     setWorking(true);
-    setError("");
+    setError(null);
     try {
       onUpdateData(await action());
     } catch (err) {
-      setError(
-        err instanceof Error && err.name !== "ZodError" && err.name !== "SyntaxError"
-          ? err.message
-          : "invalid_backup",
-      );
+      setError({
+        code:
+          err instanceof Error && err.name !== "ZodError" && err.name !== "SyntaxError"
+            ? err.message
+            : "invalid_backup",
+      });
     } finally {
       setWorking(false);
     }
@@ -180,31 +206,45 @@ export default function WorkspacePanel({
     e.target.value = "";
     if (!file) return;
     setWorking(true);
-    setError("");
+    setError(null);
     setPendingImport(null);
     try {
       if (file.size > 2_000_000) throw new Error("payload_too_large");
       const parsed = await parseImport(await file.text(), data, t("tools.imported"));
       setPendingImport({ data: parsed, base: JSON.stringify(data) });
     } catch (err) {
-      setError(
-        err instanceof Error &&
-          ["outside_region", "payload_too_large", "map_limit", "boundary_failed"].includes(
-            err.message,
-          )
-          ? err.message
-          : "invalid_backup",
-      );
+      setError(importError(err, (code) => i18n.exists(`map.errors.${code}`)));
     } finally {
       setWorking(false);
     }
   }
 
+  /** How to go on with the shape being drawn, or with the finished one. */
+  function drawHint(geometry: Geometry | null) {
+    if (geometry) return t("map.adjustShape");
+    if (drawingKind === "Rectangle" || drawingKind === "Circle") return t("tools.shapeHelp");
+    if (drawingKind === "Freehand") return t("tools.freehandHelp");
+    return t("map.drawHelp");
+  }
+
+  // Numbers in a message are written the way the interface language writes them.
+  const errorText =
+    error &&
+    t(`map.errors.${error.code}`, {
+      defaultValue: t("map.errors.storage_unavailable"),
+      ...Object.fromEntries(
+        Object.entries(error.values ?? {}).map(([key, value]) => [
+          key,
+          new Intl.NumberFormat(i18n.language).format(value),
+        ]),
+      ),
+    });
+
   return (
     <aside
       ref={ref}
       aria-label={t("map.tools")}
-      className={`glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl max-md:rounded-none shadow-lg md:shadow-2xl transition-all duration-300 ${
+      className={`gis-no-print glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl max-md:rounded-none shadow-lg md:shadow-2xl transition-all duration-300 ${
         collapsed ? "md:w-16" : "md:w-80 md:sm:w-96"
       }`}
     >
@@ -238,7 +278,54 @@ export default function WorkspacePanel({
 
       {/* Main Panel Content */}
       {!collapsed &&
-        (draft ? (
+        (draft && measuring ? (
+          <div
+            data-testid="measure-panel"
+            className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-line/60 pb-2">
+              <h2 className="text-sm font-bold text-ink">
+                {t(drawingKind === "Polygon" ? "tools.measureArea" : "tools.measureDistance")}
+              </h2>
+              <button
+                type="button"
+                onClick={onCancelDraft}
+                className="text-xs text-ink-muted hover:text-ink font-medium"
+              >
+                {t("map.cancel")}
+              </button>
+            </div>
+
+            {draft.geometry && draft.geometry.type !== "Point" && (
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
+                <MeasurementSummary geometry={draft.geometry} />
+              </div>
+            )}
+
+            <p className="gis-footnote">
+              {t(draft.geometry ? "tools.measureDone" : "tools.measureHelp")}
+            </p>
+
+            <div className="flex gap-2 pt-2 border-t border-line/60">
+              <button
+                type="button"
+                data-testid="keep-measurement"
+                disabled={!draft.geometry}
+                onClick={onKeepMeasurement}
+                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+              >
+                {t("tools.keepMeasurement")}
+              </button>
+              <button
+                type="button"
+                onClick={onCancelDraft}
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+              >
+                {t("map.cancel")}
+              </button>
+            </div>
+          </div>
+        ) : draft ? (
           <form
             onSubmit={onSaveDraft}
             className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-4"
@@ -261,17 +348,15 @@ export default function WorkspacePanel({
                 <span className="font-semibold text-primary block mb-1">
                   {t(`map.kinds.${draft.geometry.type}`)}
                 </span>
-                {draft.geometry.type === "Polygon" && (
-                  <p>
-                    Area:{" "}
-                    {new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(
-                      measurement(draft.geometry).area,
-                    )}{" "}
-                    m²
-                  </p>
+                {draft.geometry.type !== "Point" && (
+                  <MeasurementSummary geometry={draft.geometry} />
                 )}
               </div>
             )}
+
+            <p className="gis-footnote" data-testid="draw-hint">
+              {drawHint(draft.geometry)}
+            </p>
 
             <div>
               <label className="block text-xs font-semibold text-ink-muted mb-1">
@@ -306,7 +391,7 @@ export default function WorkspacePanel({
               >
                 {layers.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.name}
+                    {layerName(l.name, t)}
                   </option>
                 ))}
               </select>
@@ -367,15 +452,6 @@ export default function WorkspacePanel({
           </form>
         ) : (
           <div className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-5">
-            {error && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
-              >
-                {t(`map.errors.${error}`, { defaultValue: t("map.errors.storage_unavailable") })}
-              </div>
-            )}
-
             {/* 1. LAYERS SECTION */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
@@ -440,7 +516,7 @@ export default function WorkspacePanel({
                           onClick={() => onChangeActiveLayer(l.id)}
                           className="truncate text-start text-xs font-medium text-ink hover:underline"
                         >
-                          {l.name}
+                          {layerName(l.name, t)}
                         </button>
                         <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-full border border-line/40">
                           {count}
@@ -450,7 +526,7 @@ export default function WorkspacePanel({
                       {canEdit && (
                         <button
                           type="button"
-                          aria-label={`${t("map.editLayer")}: ${l.name}`}
+                          aria-label={`${t("map.editLayer")}: ${layerName(l.name, t)}`}
                           onClick={() => onEditLayer(l)}
                           className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-ink transition-opacity"
                         >
@@ -476,7 +552,7 @@ export default function WorkspacePanel({
                   >
                     {layers.map((l) => (
                       <option key={l.id} value={l.id}>
-                        {l.name}
+                        {layerName(l.name, t)}
                       </option>
                     ))}
                   </select>
@@ -552,10 +628,11 @@ export default function WorkspacePanel({
                 <div className="md:hidden mt-3">
                   <FeatureInspector
                     feature={selectedFeature}
-                    layerName={selectedLayer?.name}
+                    layerName={selectedLayer ? layerName(selectedLayer.name, t) : undefined}
                     layerColor={selectedLayer?.color}
                     canEdit={canEdit}
                     disabled={busy}
+                    bufferRadius={bufferRadius}
                     onClose={onCloseInspector || (() => onSelectFeature(null))}
                     onEditGeometry={onEditGeometry || (() => {})}
                     onDuplicate={onDuplicateFeature || (() => {})}
@@ -615,6 +692,18 @@ export default function WorkspacePanel({
                   <Redo2 className="size-3.5 text-ink-muted rtl:scale-x-[-1]" />
                   <span>{t("tools.redo")}</span>
                 </button>
+
+                {/* The printed page is laid out by the print styles in workspace.css. */}
+                <button
+                  type="button"
+                  data-testid="print-map"
+                  disabled={disabled}
+                  onClick={() => window.print()}
+                  className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+                >
+                  <Printer className="size-3.5 text-primary" />
+                  <span>{t("tools.print")}</span>
+                </button>
               </div>
 
               {/* Data Table Trigger */}
@@ -671,7 +760,8 @@ export default function WorkspacePanel({
                               </button>
                             </td>
                             <td className="p-2 text-ink-muted">
-                              {layers.find((l) => l.id === f.layerId)?.name || "—"}
+                              {layerName(layers.find((l) => l.id === f.layerId)?.name ?? "", t) ||
+                                "—"}
                             </td>
                             <td className="p-2 font-mono text-[11px]">
                               <pre className="whitespace-pre-wrap max-h-20 overflow-auto rounded bg-surface/50 p-1 border border-line/40">
@@ -716,21 +806,23 @@ export default function WorkspacePanel({
                 </div>
               )}
 
-              {/* Buffer radius slider */}
-              <div className="rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">
-                <label className="block text-xs font-semibold text-ink-muted">
-                  {t("tools.bufferMeters")} ({radius} {t("tools.meters")})
-                </label>
+              {/* Buffer radius slider, used by the selected feature's buffer button */}
+              <label className="block rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">
+                <span className="block text-xs font-semibold text-ink-muted">
+                  {t("tools.bufferMeters")} (
+                  {new Intl.NumberFormat(i18n.language).format(bufferRadius)} {t("tools.meters")})
+                </span>
                 <input
                   type="range"
+                  data-testid="buffer-radius"
                   min="5"
                   max="1000"
                   step="5"
-                  value={radius}
-                  onChange={(e) => setRadius(Number(e.target.value))}
+                  value={bufferRadius}
+                  onChange={(e) => onChangeBufferRadius(Number(e.target.value))}
                   className="w-full accent-primary"
                 />
-              </div>
+              </label>
 
               {/* Import & Export */}
               <div className="space-y-2">
@@ -759,6 +851,26 @@ export default function WorkspacePanel({
                     />
                   </label>
                 </div>
+
+                {/* Why the last import or change failed; it stays until dismissed or retried. */}
+                {errorText && (
+                  <div
+                    role="alert"
+                    data-testid="panel-error"
+                    className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
+                  >
+                    <p className="flex-1">{errorText}</p>
+                    <button
+                      type="button"
+                      onClick={() => setError(null)}
+                      aria-label={t("tools.dismiss")}
+                      title={t("tools.dismiss")}
+                      className="shrink-0 rounded p-0.5 hover:bg-rose-500/15"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {/* Import Preview Banner */}
                 {pendingImport && (

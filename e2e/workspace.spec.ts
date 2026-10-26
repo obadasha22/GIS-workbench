@@ -86,17 +86,36 @@ test("GeoJSON import previews, preserves fields, rejects foreign data and suppor
   await expect(page.getByRole("heading", { name: "Features (0)", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
+  const alert = page.getByTestId("panel-error");
   await upload({ ...feature, geometry: { type: "Point", coordinates: [0, 0] } });
-  await expect(page.getByRole("alert")).toContainText(
-    "inside the Damascus or Rif Dimashq governorates",
+  await expect(alert).toContainText(
+    "Feature 1 lies outside the Damascus and Rif Dimashq governorates",
   );
   await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
+  // The message stays until dismissed.
+  await alert.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(alert).toHaveCount(0);
   // Homs is in Syria but outside both governorates.
   await upload({ ...feature, geometry: { type: "Point", coordinates: [36.7134, 34.7268] } });
-  await expect(page.getByRole("alert")).toContainText(
-    "inside the Damascus or Rif Dimashq governorates",
+  await expect(alert).toContainText(
+    "Feature 1 lies outside the Damascus and Rif Dimashq governorates",
   );
   await expect(page.getByText(/^Preview: add/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
+  // Too many features names the limit, not "invalid"; a new file replaces the old message.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "many.geojson",
+    mimeType: "application/geo+json",
+    buffer: Buffer.from(
+      JSON.stringify({ type: "FeatureCollection", features: Array(1200).fill(feature) }),
+    ),
+  });
+  await expect(alert).toContainText("This file has 1,200 features");
+  await expect(alert).toContainText("1,000-feature limit");
+  await expect(alert).not.toContainText("lies outside");
+  // A feature with nested attributes is named by its position in the file.
+  await upload({ ...feature, properties: { name: "Nested", tags: { a: 1 } } });
+  await expect(alert).toContainText("Feature 1: attributes must be text");
   await expect(page.getByRole("heading", { name: "Features (1)", exact: true })).toBeVisible();
 });
 

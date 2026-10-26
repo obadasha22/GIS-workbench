@@ -1,4 +1,12 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { flushSync } from "react-dom";
 import {
   Map,
   Marker,
@@ -33,8 +41,10 @@ import {
   REGION_BBOX,
   governorateLabels,
   governorates,
+  metresPerPixel,
   normalizeDrawing,
   outsideMask,
+  printScale,
   regionBoundary,
   regionCamera,
   requireRegion,
@@ -204,6 +214,39 @@ function identifyCard(found: Identified, point: [number, number], i18n: I18n) {
   };
 }
 
+/** The map as printed: its scale on paper, a scale bar for it, its credits and its rotation. */
+type Printed = {
+  width: number;
+  height: number;
+  zoom: number;
+  bar: number;
+  distance: string;
+  credits: string;
+  bearing: number;
+};
+
+function printed(map: Map, i18n: I18n): Printed {
+  const element = map.getContainer();
+  const { zoom, metres, bar } = printScale(
+    element.clientWidth,
+    element.clientHeight,
+    metresPerPixel(map.getCenter().lat, map.getZoom()),
+  );
+  const format = new Intl.NumberFormat(i18n.language).format;
+  return {
+    width: element.clientWidth,
+    height: element.clientHeight,
+    zoom,
+    bar,
+    distance:
+      metres < 1000
+        ? `${format(metres)} ${i18n.t("tools.meters")}`
+        : `${format(metres / 1000)} ${i18n.t("tools.kilometers")}`,
+    credits: element.querySelector(".maplibregl-ctrl-attrib-inner")?.textContent ?? "",
+    bearing: map.getBearing(),
+  };
+}
+
 /** The shape being drawn or edited, when it has a length or area to show. */
 function measurable(geometry: GeoJSONGeometry | undefined | null): LineString | Polygon | null {
   return geometry?.type === "LineString" || geometry?.type === "Polygon" ? geometry : null;
@@ -233,6 +276,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   // The shape being drawn or edited, for the live measurement; updated once per frame.
   const [sketch, setSketch] = useState<LineString | Polygon | null>(null);
   const sketchFrame = useRef(0);
+  const [print, setPrint] = useState<Printed | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
   function showSketch(geometry: GeoJSONGeometry | undefined | null) {
@@ -620,7 +664,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         applyInset(instance, current.current.inset ?? noInset, true);
         // Keep the whole region reachable, and nothing beyond it, when the viewport changes.
         instance.on("resize", () => {
-          if (instance) applyInset(instance, current.current.inset ?? noInset, homed.current);
+          // A print layout is not a new viewport: the printed view must match its scale bar.
+          if (instance && !matchMedia("print").matches)
+            applyInset(instance, current.current.inset ?? noInset, homed.current);
         });
         // Dragging, zooming and keys move the map away from the whole-region view; MapLibre also
         // passes window resizes as the original event, and those keep it.
@@ -963,6 +1009,17 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   useEffect(() => {
     if (map.current) applyInset(map.current, inset, homed.current);
   }, [inset.top, inset.right, inset.bottom, inset.left]);
+  // The page is laid out for printing right after this event: the print styles scale the whole
+  // map to fit the paper, and the scale bar and credits below it are set for that size.
+  useEffect(() => {
+    if (!ready) return;
+    const before = () => {
+      const m = map.current;
+      if (m) flushSync(() => setPrint(printed(m, i18n)));
+    };
+    window.addEventListener("beforeprint", before);
+    return () => window.removeEventListener("beforeprint", before);
+  }, [ready]);
   return (
     <div
       className="gis-map"
@@ -972,10 +1029,37 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       data-labels={labels}
       data-place={place || undefined}
       data-identified={identifiedTitle || undefined}
+      style={
+        print
+          ? ({
+              "--gis-map-width": `${print.width}px`,
+              "--gis-map-height": `${print.height}px`,
+              "--gis-print-zoom": print.zoom,
+            } as CSSProperties)
+          : undefined
+      }
     >
       <div ref={container} className="gis-map-inner" aria-label={t("map.canvas")} />
+      {/* Printed page only: north, the scale bar and the credits */}
+      <div
+        className="gis-print-north"
+        aria-hidden="true"
+        style={{ transform: `rotate(${-(print?.bearing ?? 0)}deg)` }}
+      >
+        <span>↑</span>
+        <span>{t("print.north")}</span>
+      </div>
+      <div className="gis-print-footer" data-testid="print-footer">
+        {print && (
+          <span className="gis-print-scale">
+            <span className="gis-print-bar" style={{ width: `${print.bar}px` }} />
+            <span>{print.distance}</span>
+          </span>
+        )}
+        <span dir="ltr">{print?.credits}</span>
+      </div>
       {sketch && (
-        <div className="gis-readout glass-pill" data-testid="measure-readout">
+        <div className="gis-readout glass-pill gis-no-print" data-testid="measure-readout">
           <MeasurementSummary geometry={sketch} inline />
         </div>
       )}

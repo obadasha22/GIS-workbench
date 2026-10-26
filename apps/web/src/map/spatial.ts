@@ -188,6 +188,29 @@ export function measurement(geometry: Point | LineString | Polygon) {
       length({ type: "Feature", properties: {}, geometry: line }, { units: "kilometers" }) * 1000,
   };
 }
+// The printed map fits 180 × 150 mm: inside A4 and Letter pages in either orientation, with
+// room left for the printed header and the scale bar. CSS pixels are 1/96 inch.
+const printedMap = { width: (180 * 96) / 25.4, height: (150 * 96) / 25.4 };
+
+/**
+ * The print of a map `width` × `height` CSS pixels across, at `metresPerPixel` on screen: how
+ * much it is scaled to fit the page (`zoom`), and a scale bar for the print, a round distance
+ * in metres whose bar is at most `longest` printed pixels.
+ */
+export function printScale(width: number, height: number, metresPerPixel: number, longest = 120) {
+  const zoom = Math.min(printedMap.width / width, printedMap.height / height);
+  const printed = metresPerPixel / zoom;
+  const most = longest * printed;
+  const power = 10 ** Math.floor(Math.log10(most));
+  const metres = [5, 2, 1].map((step) => step * power).find((distance) => distance <= most)!;
+  return { zoom, metres, bar: metres / printed };
+}
+
+/** Ground metres per CSS pixel at a latitude and zoom, for MapLibre's 512-pixel tiles. */
+export function metresPerPixel(latitude: number, zoom: number) {
+  return (40075016.686 * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom);
+}
+
 export function exportGeoJSON(data: MapData) {
   return {
     type: "FeatureCollection",

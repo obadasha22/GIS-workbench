@@ -2,7 +2,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { geometrySchema, type MapData } from "@damascus/shared";
-import { exportGeoJSON, measurement, parseImport, normalizeDrawing } from "./spatial";
+import {
+  exportGeoJSON,
+  measurement,
+  metresPerPixel,
+  parseImport,
+  normalizeDrawing,
+  printScale,
+} from "./spatial";
 const union = JSON.parse(
   readFileSync(new URL("../../public/data/damascus-rif-union.geojson", import.meta.url), "utf8"),
 );
@@ -136,5 +143,34 @@ describe("drawing, import and measurement", () => {
     });
     expect(result.area).toBeGreaterThan(10000);
     expect(result.area).toBeLessThan(11000);
+  });
+});
+
+describe("printed map", () => {
+  const mm = 96 / 25.4;
+
+  it("fits the page and keeps the scale bar true on paper", () => {
+    // A desktop map at street zoom over Damascus.
+    const onScreen = metresPerPixel(33.51, 16);
+    const { zoom, metres, bar } = printScale(1440, 852, onScreen);
+    expect(1440 * zoom).toBeLessThanOrEqual(180 * mm + 0.01);
+    expect(852 * zoom).toBeLessThanOrEqual(150 * mm + 0.01);
+    expect(bar).toBeLessThanOrEqual(120);
+    expect(bar).toBeGreaterThan(40);
+    // The bar spans the same ground on paper as that many screen pixels did on screen.
+    expect(bar / zoom).toBeCloseTo(metres / onScreen, 6);
+    expect(metres / 10 ** Math.floor(Math.log10(metres))).toBeOneOf([1, 2, 5]);
+  });
+
+  it("enlarges a phone map and picks kilometres for the whole region", () => {
+    const { zoom, metres } = printScale(390, 443, metresPerPixel(33.5, 7.2));
+    expect(zoom).toBeGreaterThan(1);
+    expect(metres).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it("measures ground pixels like MapLibre", () => {
+    // 512-pixel world at zoom 0 on the equator.
+    expect(metresPerPixel(0, 0)).toBeCloseTo(78271.5, 0);
+    expect(metresPerPixel(60, 1)).toBeCloseTo(78271.5 / 4, 0);
   });
 });

@@ -23,9 +23,9 @@ export default function Shell() {
   }
 
   return (
-    <div className="relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
-      {/* Top Glass Header Bar */}
-      <header className="glass-panel relative z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
+    <div className="gis-shell relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
+      {/* Top Glass Header Bar; a printed page has its own (see MapWorkspace) */}
+      <header className="gis-no-print glass-panel relative z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <div
             aria-hidden="true"
@@ -71,7 +71,7 @@ export default function Shell() {
       </header>
 
       {/* Main Workspace / Route Container */}
-      <main className="relative flex-1 md:overflow-hidden">
+      <main className="gis-shell-main relative flex-1 md:overflow-hidden">
         <HeaderSlot.Provider value={slot}>
           <Outlet />
         </HeaderSlot.Provider>

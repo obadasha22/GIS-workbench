@@ -7,17 +7,12 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
-import {
-  featureInputSchema,
-  type Geometry,
-  type Layer,
-  type MapData,
-  type MapFeature,
-} from "@damascus/shared";
-import { localMap as mapApi, localMapError as mapError, localMap } from "../lib/local-map";
+import { featureInputSchema, type Geometry, type MapData, type MapFeature } from "@damascus/shared";
+import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
+import { copyName, layerName } from "../lib/names";
 import MapCanvas, {
   type AreaLevel,
   type MapHandle,
@@ -31,7 +26,7 @@ import FeatureInspector from "../components/FeatureInspector";
 import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
-import { requireRegion, measurement, type Padding } from "./spatial";
+import { requireRegion, type Padding } from "./spatial";
 import { inLanguage, placeZoom, type Place } from "./place-search";
 import "./workspace.css";
 
@@ -75,6 +70,9 @@ export default function MapWorkspace() {
   const [measuring, setMeasuring] = useState(false);
   const [drawingKind, setDrawingKind] = useState<DrawKind>("Point");
   const [tableOpen, setTableOpen] = useState(false);
+  const [bufferRadius, setBufferRadius] = useState(100);
+  // When the page was last printed, for the printed header.
+  const [printedAt, setPrintedAt] = useState(() => new Date());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [layerForm, setLayerForm] = useState<{
     id: string;
@@ -83,7 +81,8 @@ export default function MapWorkspace() {
     version: number;
   } | null>(null);
 
-  const dirty = draft !== null || layerForm !== null;
+  // A measurement is not work to lose: it closes without asking, until it is kept as a feature.
+  const dirty = (draft !== null && !measuring) || layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
   const headerSlot = useContext(HeaderSlot);
@@ -98,6 +97,8 @@ export default function MapWorkspace() {
     const area = mapArea.current;
     if (!area) return;
     const measure = () => {
+      // Printing hides the panel; the view on paper must stay the one on screen.
+      if (matchMedia("print").matches) return;
       const next = coveredBy(area.getBoundingClientRect(), panel.current?.getBoundingClientRect());
       setInset((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
     };
@@ -221,6 +222,13 @@ export default function MapWorkspace() {
     };
   }, [dirty, saving]);
 
+  // The browser lays out the printed page right after this event, so the date must be in place.
+  useEffect(() => {
+    const stamp = () => flushSync(() => setPrintedAt(new Date()));
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
+
   const layers = data?.layers ?? [];
   const features = data?.features ?? [];
   const selectedFeature = features.find((f) => f.id === selected);
@@ -266,6 +274,7 @@ export default function MapWorkspace() {
     if (saving || (dirty && !window.confirm(t("map.discard")))) return;
     canvas.current?.cancel();
     setDraft(null);
+    setMeasuring(false);
     setLayerForm(null);
     setError("");
   }
@@ -354,11 +363,12 @@ export default function MapWorkspace() {
     }
   }
 
-  async function duplicateFeature(withBuffer: boolean, radius = 100) {
+  // A copy stays where the original is, as in other GIS tools; a buffer uses the panel's radius.
+  async function duplicateFeature(withBuffer: boolean) {
     if (!selectedFeature) return;
     try {
       const result = withBuffer
-        ? buffer(selectedFeature.geometry, radius, { units: "meters", steps: 16 })
+        ? buffer(selectedFeature.geometry, bufferRadius, { units: "meters", steps: 16 })
         : undefined;
       const geometry = result?.geometry ?? selectedFeature.geometry;
       if (withBuffer && (!result || geometry.type !== "Polygon"))
@@ -369,7 +379,12 @@ export default function MapWorkspace() {
         version: 0,
         properties: {
           ...selectedFeature.properties,
-          name: `${String(selectedFeature.properties.name ?? t("map.unnamed")).slice(0, 70)} · ${t(withBuffer ? "tools.buffer" : "tools.copy")}`,
+          name: copyName(
+            selectedFeature.properties.name,
+            t,
+            i18n.language,
+            withBuffer ? bufferRadius : undefined,
+          ),
         },
       });
       await requireRegion(clean.geometry);
@@ -419,8 +434,40 @@ export default function MapWorkspace() {
     });
   }
 
+  // The printed legend: layers shown on the map that have something on it.
+  const printedLayers = layers.filter(
+    (l) => !hidden.includes(l.id) && features.some((f) => f.layerId === l.id),
+  );
+
   return (
     <section className="gis-workspace" data-testid="map-workspace">
+      {/* 0. Printed page only: title, date, legend and the boundary note */}
+      <header className="gis-print-header" data-testid="print-header">
+        <div className="gis-print-title">
+          <strong>{t("appName")}</strong>
+          <span>
+            {t("print.printed", {
+              // Syrian month names (تشرين الأول) and the British English of the interface.
+              date: new Intl.DateTimeFormat(i18n.language === "ar" ? "ar-SY" : "en-GB", {
+                dateStyle: "long",
+                timeStyle: "short",
+              }).format(printedAt),
+            })}
+          </span>
+        </div>
+        {printedLayers.length > 0 && (
+          <ul className="gis-print-legend" aria-label={t("map.layers")}>
+            {printedLayers.map((l) => (
+              <li key={l.id}>
+                <span className="gis-print-swatch" style={{ background: l.color }} />
+                {layerName(l.name, t)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="gis-print-note">{t("print.disclaimer")}</p>
+      </header>
+
       {/* 1. Map Canvas, Top Action Dock, and Map Controls container */}
       {headerSlot &&
         createPortal(
@@ -435,7 +482,7 @@ export default function MapWorkspace() {
         )}
       <div
         ref={mapArea}
-        className="relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0"
+        className="gis-map-area relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0"
       >
         <MapCanvas
           ref={canvas}
@@ -457,7 +504,7 @@ export default function MapWorkspace() {
         />
 
         {/* 2. Floating Top Action Dock */}
-        <div className="gis-dock">
+        <div className="gis-dock gis-no-print">
           <ActionDock
             activeKind={draft ? drawingKind : null}
             measuring={measuring}
@@ -490,7 +537,7 @@ export default function MapWorkspace() {
 
         {/* 3. Floating Bottom Navigation Controls */}
         <div
-          className="absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
+          className="gis-no-print absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
           style={{ "--gis-credits": `${Math.round(credits)}px` } as CSSProperties}
         >
           <MapControls
@@ -539,7 +586,7 @@ export default function MapWorkspace() {
             if (!next.features.some((f) => f.id === selected)) setSelected(null);
           }}
           onOpenTable={() => setTableOpen(true)}
-          onEditLayer={(l) => setLayerForm(l)}
+          onEditLayer={(l) => setLayerForm({ ...l, name: layerName(l.name, t) })}
           onStartNewLayer={() =>
             setLayerForm({
               id: crypto.randomUUID(),
@@ -549,6 +596,11 @@ export default function MapWorkspace() {
             })
           }
           draft={draft}
+          drawingKind={drawingKind}
+          measuring={measuring}
+          onKeepMeasurement={() => setMeasuring(false)}
+          bufferRadius={bufferRadius}
+          onChangeBufferRadius={setBufferRadius}
           saving={saving}
           onSaveDraft={saveFeature}
           onCancelDraft={cancel}
@@ -575,15 +627,18 @@ export default function MapWorkspace() {
         />
       )}
 
-      {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel) */}
+      {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel).
+          It sits below the drawing toolbar, which can reach this corner, and on wider screens
+          beside the map controls rather than over them. */}
       {selectedFeature && !draft && !layerForm && (
-        <div className="hidden md:block fixed md:top-15 md:end-4 md:w-96 z-40">
+        <div className="gis-no-print hidden md:block fixed md:top-32 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
-            layerName={selectedLayer?.name}
+            layerName={selectedLayer && layerName(selectedLayer.name, t)}
             layerColor={selectedLayer?.color}
             canEdit={Boolean(canEdit)}
             disabled={busy}
+            bufferRadius={bufferRadius}
             onClose={() => setSelected(null)}
             onEditGeometry={() => begin(selectedFeature.geometry.type, selectedFeature)}
             onDuplicate={(buf) => void duplicateFeature(buf)}
@@ -602,7 +657,7 @@ export default function MapWorkspace() {
 
       {/* 6. Layer Creation / Edit Modal */}
       {layerForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+        <div className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
             <h2 className="text-base font-semibold text-ink">
               {t(layerForm.version ? "map.editLayer" : "map.newLayer")}
@@ -662,7 +717,9 @@ export default function MapWorkspace() {
       )}
 
       {/* 9. Floating Feedback Toasts */}
-      <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      <div className="gis-no-print">
+        <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      </div>
     </section>
   );
 }

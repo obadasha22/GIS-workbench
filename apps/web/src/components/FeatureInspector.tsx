@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X, Edit3, Copy, CircleDot, Trash2, CopyCheck, Plus, Tag, Maximize2 } from "lucide-react";
-import type { Geometry, MapFeature } from "@damascus/shared";
-import { measurement } from "../map/spatial";
+import type { MapFeature } from "@damascus/shared";
+import MeasurementSummary from "./MeasurementSummary";
 
 interface FeatureInspectorProps {
   feature: MapFeature;
@@ -10,6 +10,8 @@ interface FeatureInspectorProps {
   layerColor?: string;
   canEdit: boolean;
   disabled?: boolean;
+  /** Radius in metres of the buffer the buffer button creates. */
+  bufferRadius: number;
   onClose: () => void;
   onEditGeometry: () => void;
   onDuplicate: (withBuffer: boolean) => void;
@@ -24,6 +26,7 @@ export default function FeatureInspector({
   layerColor,
   canEdit,
   disabled,
+  bufferRadius,
   onClose,
   onEditGeometry,
   onDuplicate,
@@ -37,10 +40,9 @@ export default function FeatureInspector({
   const [newValue, setNewValue] = useState("");
   const [showAddProp, setShowAddProp] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-  const stats = measurement(feature.geometry);
-  const formatNum = (value: number) =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+  const bufferLabel = t("tools.bufferWith", {
+    radius: new Intl.NumberFormat(i18n.language).format(bufferRadius),
+  });
 
   const coordinatesText =
     feature.geometry.type === "Point"
@@ -78,7 +80,7 @@ export default function FeatureInspector({
   return (
     <aside
       aria-label={t("tools.selected")}
-      className="glass-panel pointer-events-auto flex max-h-[85vh] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl transition-all"
+      className="glass-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl transition-all"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
@@ -151,31 +153,7 @@ export default function FeatureInspector({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <dt className="text-ink-muted font-medium">
-                  {t(feature.geometry.type === "Polygon" ? "tools.perimeter" : "tools.distance")}
-                </dt>
-                <dd className="mt-0.5 font-semibold text-ink text-sm">
-                  {formatNum(stats.length)}{" "}
-                  <span className="text-xs font-normal text-ink-muted">{t("tools.meters")}</span>
-                </dd>
-              </div>
-              {feature.geometry.type === "Polygon" && (
-                <div>
-                  <dt className="text-ink-muted font-medium">{t("tools.area")}</dt>
-                  <dd className="mt-0.5 font-semibold text-ink text-sm">
-                    {formatNum(stats.area)}{" "}
-                    <span className="text-xs font-normal text-ink-muted">
-                      {t("tools.squareMeters")}
-                    </span>
-                  </dd>
-                  <dd className="text-[11px] text-ink-muted mt-0.5">
-                    ≈ {formatNum(stats.area / 1000)} {t("tools.dunum")}
-                  </dd>
-                </div>
-              )}
-            </div>
+            <MeasurementSummary geometry={feature.geometry} />
           )}
         </div>
 
@@ -292,8 +270,8 @@ export default function FeatureInspector({
             type="button"
             disabled={disabled}
             onClick={() => onDuplicate(true)}
-            title={t("tools.buffer")}
-            aria-label={t("tools.buffer")}
+            title={bufferLabel}
+            aria-label={bufferLabel}
             className="flex items-center justify-center size-8 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
           >
             <CircleDot className="size-3.5" />

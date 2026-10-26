@@ -60,9 +60,12 @@ export type DevMap = {
   isSourceLoaded(id: string): boolean;
   queryRenderedFeatures(options?: { layers?: string[] }): {
     source: string;
+    sourceLayer?: string;
     layer: { id: string; type: string };
     properties: Record<string, unknown>;
+    geometry: { type: string; coordinates: unknown };
   }[];
+  project(lngLat: [number, number]): { x: number; y: number };
   jumpTo(options: { center: [number, number]; zoom: number }): void;
   once(event: "idle", listener: () => void): void;
   getZoom(): number;

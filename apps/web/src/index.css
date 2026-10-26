@@ -99,3 +99,34 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-ink-faint);
 }
+
+/* Printing: controls and panels stay off the page, which flows on white paper in either theme
+   and at any paper width. The map's own print layout is in map/workspace.css. */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    min-height: 0;
+    background: #ffffff !important;
+    color: #0f172a;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .gis-no-print {
+    display: none !important;
+  }
+
+  .gis-shell,
+  .gis-shell-main {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+}

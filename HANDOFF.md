@@ -2,14 +2,16 @@
 
 Date: 2026-10-26 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/fix-undo-seed` (local, not pushed), based on `obada/map-overhaul` (`6457def`),
-which is based on `feat/overture-places` (`f30f036`), which is based on `feat/place-search`
-(`c2d112c`, pull request #5, open). `obada/map-overhaul` and `feat/overture-places` were pushed
-on 2026-10-24; neither is merged and neither has a pull request yet.
+Branch: `obada/integration` (local, not pushed): `obada/fix-undo-seed` (`41cb7f3`, based on
+`obada/map-overhaul`, `feat/overture-places` and `feat/place-search`, pull request #5, open)
+with `fix/editor-bugs` merged in, including its second half that was left uncommitted in the
+main checkout. `obada/map-overhaul` and `feat/overture-places` were pushed on 2026-10-24;
+neither is merged and neither has a pull request yet.
 
 Latest record:
 [First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md).
 Previous:
+[Editor bug fixes from the QA review](docs/handoffs/2026-10-22-17-editor-bug-fixes.md) and
 [Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
 
 `main` (`3132224`) holds the interface redesign, the Overture buildings, the
@@ -75,7 +77,15 @@ chat.
   language. Typed coordinates replaced the panel's coordinate box. Streets are not
   searchable yet.
 - On screens 768 px and wider, the map frames the region in the part the side panel leaves
-  visible, and the camera limits follow that part (on this branch).
+  visible, and the camera limits follow that part (on `feat/place-search`).
+- From `fix/editor-bugs`, the 11 editor bugs from the QA review are fixed. Measuring needs no
+  name and can be kept as a feature. A live length and area show while drawing, in the interface
+  language. Your own features are labelled, and clicking the basemap names what is there and its
+  source. A Print button prints the map at a true scale with a header, legend, scale bar,
+  credits and north arrow. The inspector stays clear of the toolbar, and the phone toolbar shows
+  when it scrolls. Import errors name the feature and the limit. The default layer name follows
+  the language, copies and buffers are named after the feature, and buffers use the radius
+  slider.
 - Start-up loads the governorates, the districts and the admin labels; land cover and
   relief are tiles.
   Place names, sub-districts and neighbourhoods load one zoom level before they draw (z10,
@@ -95,11 +105,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest record. Types and unit tests (web 54, API 11, shared 12) passed on
-`obada/fix-undo-seed`. On `obada/map-overhaul`: basemap tests (49), MapLibre style
-validation, production build (7,221 files) and local desktop/mobile Chromium E2E (18/18)
-passed, as did handoff tests and formatting. The map was checked in the built-in
-Chromium in light and dark, Arabic and English, at 375 px and desktop width. The
+See the latest records. On `obada/integration`: VERIFICATION_PENDING. Earlier, on
+`obada/map-overhaul`: basemap tests (49), MapLibre style validation and the map checked in the
+built-in Chromium in light and dark, Arabic and English, at 375 px and desktop width; on
+`fix/editor-bugs`: printing through print media emulation only. The
 refresh workflow has not run on GitHub yet; it needs the repository setting that lets
 GitHub Actions create pull requests, which only an admin can change. Real Safari/iPhone,
 Firefox and WebKit are unverified, as is the Docker Planetiler fallback. Browser storage is
@@ -110,7 +119,8 @@ local and unencrypted.
 Read the brief, AGENTS and the latest linked record. `feat/overture-places` and
 `obada/map-overhaul` are pushed; open their pull requests in that order with base
 `feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after they merge. `obada/fix-undo-seed` sits on top of `obada/map-overhaul` and needs the
-owner's approval before it is pushed. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
+after they merge. `obada/integration` adds `obada/fix-undo-seed` and `fix/editor-bugs` on top
+and needs the owner's approval before it is pushed. Pushes to `main`, deployments and live SQL
+need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
