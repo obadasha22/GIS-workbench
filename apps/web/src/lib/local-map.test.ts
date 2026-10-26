@@ -35,6 +35,15 @@ describe("browser workspace integrity", () => {
     expect(store.history("undo").layers).toHaveLength(0);
     expect(store.history("redo").layers[0]?.name).toBe("Survey");
   });
+  it("creates the first visit's default layer once, without an undo step", () => {
+    const { storage, store } = setup();
+    expect(store.seed(layerId, input).layers).toHaveLength(1);
+    expect(store.canUndo).toBe(false);
+    expect(store.history("undo").layers).toHaveLength(1);
+    expect(new LocalMapStore(storage).seed(featureId, input).layers.map((l) => l.id)).toEqual([
+      layerId,
+    ]);
+  });
   it("rejects stale versions and missing parent layers without saving", () => {
     const { store, storage } = setup();
     store.load();

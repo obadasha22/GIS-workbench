@@ -1,13 +1,16 @@
 # GIS platform handoff
 
-Date: 2026-10-24 (Asia/Damascus).
+Date: 2026-10-26 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/map-overhaul`, based on `feat/overture-places` (local), which is based on
-`feat/place-search` (`c2d112c`, pull request #5, open); neither is pushed.
+Branch: `obada/fix-undo-seed` (local, not pushed), based on `obada/map-overhaul` (`6457def`),
+which is based on `feat/overture-places` (`f30f036`), which is based on `feat/place-search`
+(`c2d112c`, pull request #5, open). `obada/map-overhaul` and `feat/overture-places` were pushed
+on 2026-10-24; neither is merged and neither has a pull request yet.
 
 Latest record:
+[First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md).
+Previous:
 [Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
-Previous: [Businesses in the place search](docs/handoffs/2026-10-24-18-overture-places.md).
 
 `main` (`3132224`) holds the interface redesign, the Overture buildings, the
 basemap-quality work, the street-level detail and place names (these reached `main`
@@ -21,7 +24,8 @@ chat.
 
 - Scope is the Damascus and Rif Dimashq governorates only (OCHA COD-AB union).
   The public editor has no sign-in, saves to browser storage, and makes no Neon
-  Auth or protected API requests.
+  Auth or protected API requests. The default layer made on a first visit is not an
+  undo step (on `obada/fix-undo-seed`).
 - The map is clipped to the union of the two governorates; saves, edits, imports
   and GPS positions must lie inside it. Boundaries are humanitarian, not legal or
   cadastral.
@@ -91,9 +95,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest record. Types, unit tests (web 53, API 11, shared 12), basemap tests (49),
-MapLibre style validation, production build (7,221 files) and local desktop/mobile Chromium
-E2E (18/18) passed, as did handoff tests and formatting. The map was checked in the built-in
+See the latest record. Types and unit tests (web 54, API 11, shared 12) passed on
+`obada/fix-undo-seed`. On `obada/map-overhaul`: basemap tests (49), MapLibre style
+validation, production build (7,221 files) and local desktop/mobile Chromium E2E (18/18)
+passed, as did handoff tests and formatting. The map was checked in the built-in
 Chromium in light and dark, Arabic and English, at 375 px and desktop width. The
 refresh workflow has not run on GitHub yet; it needs the repository setting that lets
 GitHub Actions create pull requests, which only an admin can change. Real Safari/iPhone,
@@ -102,10 +107,10 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS and the latest linked record. `feat/overture-places` needs the
-owner's approval before it is pushed; then open a pull request with base
+Read the brief, AGENTS and the latest linked record. `feat/overture-places` and
+`obada/map-overhaul` are pushed; open their pull requests in that order with base
 `feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after it merges. `obada/map-overhaul` (the map overhaul) sits on top of `feat/overture-places`
-and also needs the owner's approval before it is pushed. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
+after they merge. `obada/fix-undo-seed` sits on top of `obada/map-overhaul` and needs the
+owner's approval before it is pushed. `fix/editor-bugs` (uncommitted work in the main checkout) is separate. Pushes to `main`, deployments and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.

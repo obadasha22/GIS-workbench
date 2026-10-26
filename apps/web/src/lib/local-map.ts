@@ -59,14 +59,24 @@ export class LocalMapStore {
     }
     return parsed;
   }
-  saveLayer(id: string, input: LayerInput) {
+  saveLayer(id: string, input: LayerInput, history = true) {
     const previous = this.readCurrent();
     const clean = layerInputSchema.parse(input);
     const old = previous.layers.find((l) => l.id === id);
     if ((old?.version ?? 0) !== clean.version) throw new LocalMapError("conflict");
     const layer = { ...clean, id, version: clean.version + 1, updatedAt: new Date().toISOString() };
-    this.persist({ ...previous, layers: [...previous.layers.filter((l) => l.id !== id), layer] });
+    this.persist(
+      { ...previous, layers: [...previous.layers.filter((l) => l.id !== id), layer] },
+      history,
+    );
     return layer;
+  }
+  // The first visit's default layer is set-up, not an edit, so undo must not remove it.
+  seed(id: string, input: LayerInput) {
+    const data = this.load();
+    if (this.storage.getItem(key)) return data;
+    this.saveLayer(id, input, false);
+    return this.load();
   }
   saveFeature(id: string, input: FeatureInput) {
     const previous = this.readCurrent();
@@ -120,18 +130,13 @@ async function locked<T>(action: () => T): Promise<T> {
 }
 export const localMap = {
   async load() {
-    return locked(() => {
-      const data = getStore().load();
-      if (!data.layers.length && !localStorage.getItem(key)) {
-        getStore().saveLayer(crypto.randomUUID(), {
-          name: i18n.t("tools.defaultLayer"),
-          color: "#27645a",
-          version: 0,
-        });
-        return getStore().load();
-      }
-      return data;
-    });
+    return locked(() =>
+      getStore().seed(crypto.randomUUID(), {
+        name: i18n.t("tools.defaultLayer"),
+        color: "#27645a",
+        version: 0,
+      }),
+    );
   },
   async saveLayer(id: string, input: LayerInput) {
     return locked(() => getStore().saveLayer(id, input));
