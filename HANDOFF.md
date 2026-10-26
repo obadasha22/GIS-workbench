@@ -9,8 +9,9 @@ main checkout. `obada/map-overhaul` and `feat/overture-places` were pushed on 20
 neither is merged and neither has a pull request yet.
 
 Latest record:
-[First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md).
+[Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md).
 Previous:
+[First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md),
 [Editor bug fixes from the QA review](docs/handoffs/2026-10-22-17-editor-bug-fixes.md) and
 [Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
 
@@ -33,7 +34,10 @@ chat.
   cadastral.
 - The basemap is self-hosted: a committed PMTiles archive is unpacked into static
   tiles and read through MapLibre's `basemap://` protocol. The app requests nothing
-  outside its origin.
+  outside its origin, and on `obada/integration` `apps/web/public/_headers` enforces that
+  with a same-origin Content Security Policy and other security headers; `connect-src` must
+  gain the Neon Auth origin when sign-in is wired. `/healthz/db` no longer reports the
+  database name or version.
 - Buildings at z13–14 are OpenStreetMap (139,369) plus AI-detected footprints from
   Overture Maps / Microsoft (456,394), drawn alike; OSM wins where both exist. Every
   building has `source`; z14 also carries `source_id` and honest
@@ -68,7 +72,8 @@ chat.
   covers COD-AB areas and OCHA neighbourhoods, OSM places, landmarks and (on this branch)
   businesses, GeoNames names, and businesses from Overture Maps places (mostly Meta pages,
   CDLA Permissive 2.0; name, kind and point only, no contact details), which merge into an
-  OSM entry with the same name nearby: 15,502 places in `search-index.json`, built from
+  OSM entry with the same name nearby: 15,501 places in `search-index.json` (names that glue
+  an Arabic and a Latin name are split first, on `obada/integration`), built from
   committed files (including `apps/web/basemap/overture-places.json`) by
   `pnpm build:search` and fetched on first use (1.67 MB raw, about 361 KB gzip). Overture
   places are not drawn on the map yet. It matches Arabic and Latin
@@ -105,7 +110,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `obada/integration`: VERIFICATION_PENDING. Earlier, on
+See the latest records. On `obada/integration`: types, unit tests (web 68, API 11, shared 12),
+basemap and search tests (50), the production build and local desktop/mobile Chromium E2E
+(28/28, run before the hardening commit) passed; the production build was also checked with
+the new security headers applied. Earlier, on
 `obada/map-overhaul`: basemap tests (49), MapLibre style validation and the map checked in the
 built-in Chromium in light and dark, Arabic and English, at 375 px and desktop width; on
 `fix/editor-bugs`: printing through print media emulation only. The

@@ -11,6 +11,7 @@ import {
   mergePlaces,
   osmKind,
   osmNamesOf,
+  unglue,
   withoutAreaPages,
 } from "./search-index.mjs";
 import { archive } from "./tiles.mjs";
@@ -175,6 +176,32 @@ test("Latin spelling variants merge for nearby facilities of one kind only", () 
     kept.map((p) => p.en),
     ["Omayyad Mosque", "Zahreh", "Omayyad School", "Zohour"],
   );
+});
+
+test("glued Arabic and Latin names come apart, so their twin merges", () => {
+  const at = (lon, lat) => [lon, lat];
+  const glued = { kind: "hospital", ar: "مشفى القطيفة الوطنيQatif National Hospital" };
+  assert.deepEqual(unglue(glued), {
+    kind: "hospital",
+    ar: "مشفى القطيفة الوطني",
+    en: "Qatif National Hospital",
+  });
+  assert.deepEqual(unglue({ kind: "mosque", ar: "lمسجد الفرقان" }), {
+    kind: "mosque",
+    ar: "مسجد الفرقان",
+    en: undefined,
+  });
+  assert.equal(unglue({ kind: "cafe", ar: "Xzone زونX" }).ar, "Xzone زون X");
+  const plain = { kind: "hospital", ar: "مشفى رنكوس Rankous hospital", en: "Rankous" };
+  assert.deepEqual(unglue(plain), plain);
+  const { kept, merged } = mergePlaces(
+    [
+      { kind: "hospital", ar: "مشفى القطيفة الوطني", point: at(36.58621, 33.72488) },
+      { ...glued, point: at(36.58506, 33.7249) },
+    ].map(unglue),
+  );
+  assert.equal(merged, 1);
+  assert.equal(kept[0].ar, "مشفى القطيفة الوطني");
 });
 
 test("the committed index matches the committed basemap and stays inside the region", async () => {

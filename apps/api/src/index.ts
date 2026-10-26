@@ -21,14 +21,9 @@ app.get("/healthz", (c) =>
 app.get("/healthz/db", async (c) => {
   try {
     const sql = neon(c.env.DATABASE_URL);
-    const rows = await sql`select current_database() as database, version() as version`;
-    const row = rows[0];
-    return c.json({
-      ok: true,
-      db: true,
-      database: row?.database ?? null,
-      version: row?.version ?? null,
-    });
+    // Public endpoint: say only whether the database answers, never its name or version.
+    await sql`select 1`;
+    return c.json({ ok: true, db: true });
   } catch {
     console.error(JSON.stringify({ event: "database_health_failed" }));
     return c.json({ ok: false, db: false }, 503);

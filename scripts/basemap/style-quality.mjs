@@ -234,6 +234,10 @@ export const DARK = {
   "building-3d": { "fill-extrusion-color": "#2d3338" },
   housenumber: { "text-color": "#6f7b85", "text-halo-color": "#15181b" },
   poi_transit: { "text-color": "#7fb3d5", "text-halo-color": "#15181b" },
+  // Airfields (Mezzeh, Damascus International) otherwise stay near-white on the dark map.
+  aeroway_fill: { "fill-color": "#2a2e33" },
+  aeroway_runway: { "line-color": "#3b4248" },
+  aeroway_taxiway: { "line-color": "#353b41" },
 };
 
 // General labels go light so they stay readable on the dark land; label groups that keep

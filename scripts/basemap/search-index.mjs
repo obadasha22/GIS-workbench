@@ -132,6 +132,31 @@ function usable(name) {
   return compact.length >= 2 && !/^(.)\1+$/u.test(compact) ? String(name).trim() : undefined;
 }
 
+const GLUE = /(?<=[؀-ۿ])(?=[A-Za-z])|(?<=[A-Za-z])(?=[؀-ۿ])/;
+const LATIN = /[A-Za-z]/;
+
+/**
+ * Some OSM and Overture names glue an Arabic and a Latin name with no space ("مشفى القطيفة
+ * الوطنيQatif National Hospital"), which hides their twin from the merge and reads badly.
+ * Two glued runs become the Arabic and English names (a stray letter is dropped); a name with
+ * more runs only gets a space at each seam.
+ */
+export function unglue(place) {
+  const result = { ...place };
+  for (const field of ["ar", "en"]) {
+    const name = place[field];
+    if (!name || !GLUE.test(name)) continue;
+    const runs = name.split(new RegExp(GLUE, "g")).map((run) => run.trim());
+    const ar = runs.find((run) => ARABIC.test(run) && !LATIN.test(run));
+    const en = runs.find((run) => LATIN.test(run) && !ARABIC.test(run));
+    if (runs.length === 2 && ar && en) {
+      result.ar = usable(ar) ?? (field === "ar" ? undefined : place.ar);
+      result.en = (field === "en" ? undefined : place.en) ?? usable(en);
+    } else result[field] = runs.join(" ");
+  }
+  return result;
+}
+
 /**
  * Arabic and English names of an OSM feature. Without name:ar or name:en, `name` counts only
  * in its own script: OpenMapTiles copies it into name_en, and name:latin is a machine

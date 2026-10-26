@@ -10,7 +10,7 @@ import { FACILITY_KINDS, PLACE_KINDS } from "../../packages/shared/src/search.ts
 import { bbox, dataDir, hashFile, log, root } from "./lib.mjs";
 import { extract } from "./overture-places.mjs";
 import { interiorPoint } from "./places.mjs";
-import { geonamesKind, mergePlaces, osmPlaces, withoutAreaPages } from "./search-index.mjs";
+import { geonamesKind, mergePlaces, osmPlaces, unglue, withoutAreaPages } from "./search-index.mjs";
 import { archive, eachTile } from "./tiles.mjs";
 
 const readJson = (name) => JSON.parse(readFileSync(join(dataDir, name), "utf8"));
@@ -180,7 +180,9 @@ const order = (a, b) =>
   rank(a) - rank(b) ||
   PLACE_KINDS.indexOf(a.kind) - PLACE_KINDS.indexOf(b.kind) ||
   String(a.key ?? a.id ?? a.pcode).localeCompare(String(b.key ?? b.id ?? b.pcode));
-const candidates = [...units, ...quarters, ...osm.values(), ...geonames, ...overture].sort(order);
+const candidates = [...units, ...quarters, ...osm.values(), ...geonames, ...overture]
+  .map(unglue)
+  .sort(order);
 for (const place of candidates)
   if (place.kind !== "governorate") place.context ??= contextAt(place.point);
 

@@ -7776,6 +7776,15 @@
         "text-color": "#7fb3d5",
         "text-halo-color": "#15181b"
       },
+      "aeroway_fill": {
+        "fill-color": "#2a2e33"
+      },
+      "aeroway_runway": {
+        "line-color": "#3b4248"
+      },
+      "aeroway_taxiway": {
+        "line-color": "#353b41"
+      },
       "label_other": {
         "text-color": "#d8dde2",
         "text-halo-color": "#15181b"
