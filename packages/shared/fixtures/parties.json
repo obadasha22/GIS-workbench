@@ -1,0 +1,134 @@
+{
+  "sample": true,
+  "notice": "Fictional sample data for development and tests only. People, companies, parcel numbers, prices and phone numbers are invented; positions and building ids are real map locations.",
+  "parties": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "person",
+      "name": {
+        "ar": "مالك تجريبي 1",
+        "en": "Sample owner 1"
+      },
+      "stateBody": null,
+      "registrationNo": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "person",
+      "name": {
+        "ar": "مالك تجريبي 2",
+        "en": "Sample owner 2"
+      },
+      "stateBody": null,
+      "registrationNo": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000203",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "person",
+      "name": {
+        "ar": "مالك تجريبي 3",
+        "en": "Sample owner 3"
+      },
+      "stateBody": null,
+      "registrationNo": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000204",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "company",
+      "name": {
+        "ar": "شركة تجريبية 1",
+        "en": "Sample company 1"
+      },
+      "stateBody": null,
+      "registrationNo": "SAMPLE-0001",
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000205",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "waqf",
+      "name": {
+        "ar": "وقف تجريبي 1",
+        "en": "Sample waqf 1"
+      },
+      "stateBody": null,
+      "registrationNo": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000206",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "cooperative",
+      "name": {
+        "ar": "جمعية سكنية تجريبية 1",
+        "en": "Sample housing cooperative 1"
+      },
+      "stateBody": null,
+      "registrationNo": "SAMPLE-0002",
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000207",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "municipality",
+      "name": {
+        "ar": "بلدية تجريبية 1",
+        "en": "Sample municipality 1"
+      },
+      "stateBody": null,
+      "registrationNo": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000208",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "kind": "company",
+      "name": {
+        "ar": "مصرف تجريبي 1",
+        "en": "Sample bank 1"
+      },
+      "stateBody": null,
+      "registrationNo": "SAMPLE-0003",
+      "notes": null
+    }
+  ]
+}

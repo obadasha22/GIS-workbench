@@ -1,0 +1,83 @@
+{
+  "sample": true,
+  "notice": "Fictional sample data for development and tests only. People, companies, parcel numbers, prices and phone numbers are invented; positions and building ids are real map locations.",
+  "users": [
+    {
+      "id": "sample-admin-1",
+      "role": "admin",
+      "displayName": "Sample admin 1",
+      "phone": null,
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": false,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-reviewer-1",
+      "role": "reviewer",
+      "displayName": "Sample reviewer 1",
+      "phone": null,
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": false,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-data-entry-1",
+      "role": "data_entry",
+      "displayName": "Sample data entry 1",
+      "phone": null,
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": false,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-agent-1",
+      "role": "agent",
+      "displayName": "Sample agent 1",
+      "phone": null,
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "agentVerified": true,
+      "idVerified": false,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-client-1",
+      "role": "client",
+      "displayName": "Sample client 1",
+      "phone": null,
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": true,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    }
+  ],
+  "agencies": [
+    {
+      "id": "00000000-0000-4000-8000-000000000801",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-admin-1",
+      "updatedBy": "sample-admin-1",
+      "name": {
+        "ar": "مكتب عقاري تجريبي 1",
+        "en": "Sample agency 1"
+      },
+      "licenseNo": "SAMPLE-LIC-1",
+      "phone": "+963110000008",
+      "verified": true
+    }
+  ]
+}

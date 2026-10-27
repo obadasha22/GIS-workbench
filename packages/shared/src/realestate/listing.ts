@@ -1,0 +1,270 @@
+import { z } from "zod";
+import { catalogCodeSchema } from "../catalog/schema";
+import {
+  areaGeometrySchema,
+  areaM2Schema,
+  buildingSourceIdSchema,
+  dateSchema,
+  dateTimeSchema,
+  idSchema,
+  inputVersionSchema,
+  localizedText,
+  moneySchema,
+  orNull,
+  pcodeSchema,
+  phoneSchema,
+  pointSchema,
+  recordMeta,
+  userIdSchema,
+} from "./common";
+import { parcelPublicSchema } from "./parcel";
+
+export const LISTING_CATEGORIES = [
+  "land_agricultural",
+  "residential",
+  "commercial",
+  "projects_investment",
+] as const;
+export const listingCategorySchema = z.enum(LISTING_CATEGORIES);
+export type ListingCategory = z.infer<typeof listingCategorySchema>;
+
+export const DEAL_TYPES = ["sale", "rent", "investment", "project"] as const;
+export const dealTypeSchema = z.enum(DEAL_TYPES);
+export type DealType = z.infer<typeof dealTypeSchema>;
+
+export const LISTING_STATUSES = [
+  "draft",
+  "in_review",
+  "active",
+  "under_offer",
+  "closed",
+  "withdrawn",
+  "expired",
+] as const;
+export const listingStatusSchema = z.enum(LISTING_STATUSES);
+export type ListingStatus = z.infer<typeof listingStatusSchema>;
+/** Statuses the portal shows. */
+export const PUBLIC_LISTING_STATUSES = ["active", "under_offer"] as const;
+
+export const RENT_PERIODS = ["month", "year"] as const;
+/** "approximate" shows a circle of about 300 m instead of the exact pin. */
+export const LOCATION_PRECISIONS = ["exact", "approximate"] as const;
+/** Longest validity of one listing period, in days. */
+export const MAX_LISTING_DAYS = 365;
+
+const contactSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    phone: phoneSchema,
+    whatsapp: z.boolean(),
+  })
+  .strict();
+
+const listingFields = z.object({
+  category: listingCategorySchema,
+  // listing_subtype code whose parent is the category; the API checks it against the catalog.
+  subtype: catalogCodeSchema,
+  dealType: dealTypeSchema,
+  title: localizedText(160),
+  description: localizedText(5000),
+  // null = price on request.
+  price: moneySchema.nullable(),
+  rentPeriod: orNull(z.enum(RENT_PERIODS)),
+  negotiable: z.boolean().default(false),
+  areaM2: areaM2Schema,
+  rooms: orNull(z.number().int().min(0).max(50)),
+  bathrooms: orNull(z.number().int().min(0).max(20)),
+  floor: orNull(z.number().int().min(-5).max(200)),
+  buildYear: orNull(z.number().int().min(1800).max(2100)),
+  // catalog title_document, e.g. طابو أخضر.
+  titleDocument: orNull(catalogCodeSchema),
+  amenities: z.array(catalogCodeSchema).max(40).default([]),
+  parcelId: orNull(idSchema),
+  unitId: orNull(idSchema),
+  projectId: orNull(idSchema),
+  location: pointSchema,
+  locationPrecision: z.enum(LOCATION_PRECISIONS).default("exact"),
+  // Revealed only through the logged contact route.
+  contact: contactSchema,
+  agencyId: orNull(idSchema),
+  validFrom: dateSchema,
+  validUntil: dateSchema,
+});
+type ListingFields = z.infer<typeof listingFields>;
+function listingRules(listing: ListingFields, ctx: z.RefinementCtx) {
+  if ((listing.dealType === "rent") !== (listing.rentPeriod !== null))
+    ctx.addIssue({ code: "custom", path: ["rentPeriod"], message: "rent_only" });
+  if (listing.dealType === "project" && !listing.projectId)
+    ctx.addIssue({ code: "custom", path: ["projectId"], message: "project_required" });
+  if (
+    (listing.dealType === "project" || listing.dealType === "investment") !==
+    (listing.category === "projects_investment")
+  )
+    ctx.addIssue({ code: "custom", path: ["dealType"], message: "category_mismatch" });
+  if (new Set(listing.amenities).size !== listing.amenities.length)
+    ctx.addIssue({ code: "custom", path: ["amenities"], message: "duplicate" });
+  const days = (Date.parse(listing.validUntil) - Date.parse(listing.validFrom)) / 86_400_000;
+  if (days < 1 || days > MAX_LISTING_DAYS)
+    ctx.addIssue({ code: "custom", path: ["validUntil"], message: "validity_range" });
+}
+
+export const listingInputSchema = listingFields
+  .extend({ version: inputVersionSchema })
+  .strict()
+  .superRefine(listingRules);
+export const listingSchema = listingFields
+  .extend({
+    ...recordMeta,
+    status: listingStatusSchema,
+    // The agent or data-entry user who owns the listing.
+    authorId: userIdSchema,
+    publishedAt: orNull(dateTimeSchema),
+    // Price in USD for sorting and filtering, per month for rent; set by the server from the
+    // latest exchange rate. null when the price is on request or no rate exists.
+    priceUsd: orNull(z.number().int().min(0)),
+    adminArea: orNull(pcodeSchema),
+  })
+  .strict()
+  .superRefine(listingRules);
+export type ListingInput = z.input<typeof listingInputSchema>;
+export type Listing = z.infer<typeof listingSchema>;
+
+/** SYP per USD for one day, set by an admin; used to fill priceUsd. */
+export const fxRateInputSchema = z.object({ sypPerUsd: z.number().positive().max(1e9) }).strict();
+export const fxRateSchema = fxRateInputSchema
+  .extend({ day: dateSchema, setBy: userIdSchema, createdAt: dateTimeSchema })
+  .strict();
+export type FxRate = z.infer<typeof fxRateSchema>;
+
+export const MEDIA_KINDS = ["photo", "floor_plan", "video", "drone", "document"] as const;
+export const MEDIA_OWNERS = ["listing", "project", "parcel"] as const;
+export const MEDIA_TYPES = [
+  "image/webp",
+  "image/jpeg",
+  "image/png",
+  "application/pdf",
+  "video/mp4",
+] as const;
+/** Upload limits per kind, in bytes. Photos are shrunk to about 200 KB WebP in the browser. */
+export const MEDIA_MAX_BYTES: Record<(typeof MEDIA_KINDS)[number], number> = {
+  photo: 1_000_000,
+  floor_plan: 2_000_000,
+  drone: 2_000_000,
+  document: 10_000_000,
+  video: 50_000_000,
+};
+
+const mediaFields = z.object({
+  ownerType: z.enum(MEDIA_OWNERS),
+  ownerId: idSchema,
+  kind: z.enum(MEDIA_KINDS),
+  caption: orNull(localizedText(200)),
+  // Order in the gallery; 0 is the cover.
+  position: z.number().int().min(0).max(99),
+  // Documents are always staff-only.
+  visibility: z.enum(["public", "staff"]),
+});
+function mediaRules(media: z.infer<typeof mediaFields>, ctx: z.RefinementCtx) {
+  if (media.kind === "document" && media.visibility !== "staff")
+    ctx.addIssue({ code: "custom", path: ["visibility"], message: "documents_are_staff_only" });
+}
+/** Sent with the file in one multipart upload. */
+export const mediaInputSchema = mediaFields.strict().superRefine(mediaRules);
+export const mediaSchema = mediaFields
+  .extend({
+    ...recordMeta,
+    // R2 object key, set by the server. Public media are served from a public path.
+    key: z.string().regex(/^[a-z0-9][a-z0-9/_.-]{0,199}$/),
+    contentType: z.enum(MEDIA_TYPES),
+    bytes: z.number().int().positive().max(50_000_000),
+    width: orNull(z.number().int().positive().max(20_000)),
+    height: orNull(z.number().int().positive().max(20_000)),
+  })
+  .strict()
+  .superRefine(mediaRules);
+export const mediaPublicSchema = z
+  .object({
+    id: idSchema,
+    kind: z.enum(MEDIA_KINDS),
+    key: mediaSchema.shape.key,
+    contentType: z.enum(MEDIA_TYPES),
+    width: orNull(z.number().int().positive()),
+    height: orNull(z.number().int().positive()),
+    caption: orNull(localizedText(200)),
+    position: z.number().int().min(0),
+  })
+  .strict();
+export type MediaInput = z.input<typeof mediaInputSchema>;
+export type Media = z.infer<typeof mediaSchema>;
+export type MediaPublic = z.infer<typeof mediaPublicSchema>;
+
+export const PROJECT_STAGES = ["planned", "under_construction", "completed", "on_hold"] as const;
+// A project holds the structured facts; it is published through a listing with deal type
+// "project", so it shares the listing review.
+const projectFields = z.object({
+  name: localizedText(160),
+  description: localizedText(5000),
+  developerName: orNull(localizedText(200)),
+  stage: z.enum(PROJECT_STAGES),
+  location: pointSchema,
+  footprint: orNull(areaGeometrySchema),
+  parcelIds: z.array(idSchema).max(50).default([]),
+  deliveryDate: orNull(dateSchema),
+  unitsTotal: orNull(z.number().int().min(1).max(100_000)),
+  // Instalment terms in words.
+  paymentPlan: orNull(localizedText(2000)),
+});
+export const projectInputSchema = projectFields.extend({ version: inputVersionSchema }).strict();
+export const projectSchema = projectFields.extend(recordMeta).strict();
+export type ProjectInput = z.input<typeof projectInputSchema>;
+export type Project = z.infer<typeof projectSchema>;
+
+export const UNIT_AVAILABILITY = ["available", "reserved", "sold"] as const;
+const projectUnitFields = z.object({
+  projectId: idSchema,
+  // As the developer names it, e.g. "A-12".
+  label: z.string().trim().min(1).max(40),
+  subtype: catalogCodeSchema,
+  floor: orNull(z.number().int().min(-5).max(200)),
+  areaM2: areaM2Schema,
+  rooms: orNull(z.number().int().min(0).max(50)),
+  price: moneySchema.nullable(),
+  availability: z.enum(UNIT_AVAILABILITY),
+  buildingSourceId: orNull(buildingSourceIdSchema),
+});
+export const projectUnitInputSchema = projectUnitFields
+  .extend({ version: inputVersionSchema })
+  .strict();
+export const projectUnitSchema = projectUnitFields.extend(recordMeta).strict();
+export type ProjectUnitInput = z.input<typeof projectUnitInputSchema>;
+export type ProjectUnit = z.infer<typeof projectUnitSchema>;
+export const projectPublicSchema = projectFields
+  .extend({
+    id: idSchema,
+    units: z.array(projectUnitFields.extend({ id: idSchema }).strict()).max(2000),
+    media: z.array(mediaPublicSchema).max(100),
+    updatedAt: dateTimeSchema,
+  })
+  .strict();
+export type ProjectPublic = z.infer<typeof projectPublicSchema>;
+
+/** The listing page. Contact phone, author and internal fields stay out. */
+export const listingPublicSchema = listingFields
+  .omit({ contact: true, agencyId: true })
+  .extend({
+    id: idSchema,
+    status: z.enum(PUBLIC_LISTING_STATUSES),
+    publishedAt: dateTimeSchema,
+    updatedAt: dateTimeSchema,
+    adminArea: orNull(pcodeSchema),
+    contactName: z.string(),
+    contactWhatsapp: z.boolean(),
+    agency: orNull(
+      z.object({ id: idSchema, name: localizedText(200), verified: z.boolean() }).strict(),
+    ),
+    agentVerified: z.boolean(),
+    media: z.array(mediaPublicSchema).max(100),
+    parcel: orNull(parcelPublicSchema),
+  })
+  .strict();
+export type ListingPublic = z.infer<typeof listingPublicSchema>;

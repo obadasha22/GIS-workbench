@@ -1,0 +1,243 @@
+import { z } from "zod";
+import { catalogCodeSchema } from "../catalog/schema";
+import {
+  areaM2Schema,
+  currencySchema,
+  dateTimeSchema,
+  idSchema,
+  latSchema,
+  localizedText,
+  lonSchema,
+  moneySchema,
+  orNull,
+  pcodeSchema,
+  pointSchema,
+  positionSchema,
+} from "./common";
+import {
+  dealTypeSchema,
+  LOCATION_PRECISIONS,
+  listingCategorySchema,
+  RENT_PERIODS,
+} from "./listing";
+import { legalClassSchema } from "./parcel";
+
+// The portal's listing search, after Booking.com's map view: filters with a count next to
+// every option, sort, map bounds, a drawn area, distance from a point, and a free-text box
+// that the API may turn into filters. Every field is optional; an empty query lists all
+// active listings. The query is flat so it maps one-to-one onto URL parameters.
+
+export const SORT_OPTIONS = [
+  "relevance",
+  "newest",
+  "price_asc",
+  "price_desc",
+  "price_m2_asc",
+  "area_desc",
+  "distance",
+] as const;
+export const FACETS = [
+  "category",
+  "subtype",
+  "dealType",
+  "legalClass",
+  "adminArea",
+  "amenities",
+  "rooms",
+  "price",
+] as const;
+export type Facet = (typeof FACETS)[number];
+/** Room counts are grouped as 0…4 and 5 or more. */
+export const ROOM_BUCKETS = ["0", "1", "2", "3", "4", "5+"] as const;
+
+const count = z.number().int().min(0);
+const amount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/** [west, south, east, north]. */
+export const bboxSchema = z
+  .tuple([lonSchema, latSchema, lonSchema, latSchema])
+  .refine(([w, s, e, n]) => w < e && s < n, { message: "invalid_bbox" });
+/** A drawn search area: one closed ring of up to 100 points. */
+export const searchPolygonSchema = z
+  .array(positionSchema)
+  .min(4)
+  .max(100)
+  .refine((ring) => ring[0]!.join() === ring[ring.length - 1]!.join(), {
+    message: "ring_not_closed",
+  });
+
+const set = <T extends z.ZodType>(item: T, max: number) => z.array(item).min(1).max(max);
+const listingSearchFields = z
+  .object({
+    q: z.string().trim().min(1).max(200).optional(),
+    category: set(listingCategorySchema, 4).optional(),
+    subtype: set(catalogCodeSchema, 30).optional(),
+    dealType: set(dealTypeSchema, 4).optional(),
+    legalClass: set(legalClassSchema, 6).optional(),
+    // A listing must have all of them.
+    amenities: set(catalogCodeSchema, 20).optional(),
+    // OCHA areas at any level; a listing matches when its area is one of them or inside one.
+    adminArea: set(pcodeSchema, 20).optional(),
+    // Compared in `currency`; rent is compared per month.
+    priceMin: amount.optional(),
+    priceMax: amount.optional(),
+    currency: currencySchema.default("USD"),
+    areaMin: areaM2Schema.optional(),
+    areaMax: areaM2Schema.optional(),
+    roomsMin: z.number().int().min(0).max(50).optional(),
+    roomsMax: z.number().int().min(0).max(50).optional(),
+    bbox: bboxSchema.optional(),
+    polygon: searchPolygonSchema.optional(),
+    near: positionSchema.optional(),
+    // Required with `near`: 100 m to 50 km.
+    radiusM: z.number().int().min(100).max(50_000).optional(),
+    sort: z.enum(SORT_OPTIONS).default("relevance"),
+    page: z.number().int().min(1).max(50).default(1),
+    pageSize: z.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+export const listingSearchQuerySchema = listingSearchFields.superRefine((query, ctx) => {
+  const ordered = (min?: number, max?: number) =>
+    min === undefined || max === undefined || min <= max;
+  if (!ordered(query.priceMin, query.priceMax))
+    ctx.addIssue({ code: "custom", path: ["priceMax"], message: "range_order" });
+  if (!ordered(query.areaMin, query.areaMax))
+    ctx.addIssue({ code: "custom", path: ["areaMax"], message: "range_order" });
+  if (!ordered(query.roomsMin, query.roomsMax))
+    ctx.addIssue({ code: "custom", path: ["roomsMax"], message: "range_order" });
+  if ((query.near === undefined) !== (query.radiusM === undefined))
+    ctx.addIssue({ code: "custom", path: ["radiusM"], message: "near_needs_radius" });
+  if (query.sort === "distance" && !query.near)
+    ctx.addIssue({ code: "custom", path: ["sort"], message: "distance_needs_near" });
+});
+export type ListingSearchQuery = z.infer<typeof listingSearchQuerySchema>;
+export type ListingSearchQueryInput = z.input<typeof listingSearchQuerySchema>;
+
+/** A result in the list and the pin's mini card. */
+export const listingCardSchema = z
+  .object({
+    id: idSchema,
+    category: listingCategorySchema,
+    subtype: catalogCodeSchema,
+    dealType: dealTypeSchema,
+    status: z.enum(["active", "under_offer"]),
+    title: localizedText(160),
+    price: moneySchema.nullable(),
+    rentPeriod: orNull(z.enum(RENT_PERIODS)),
+    areaM2: areaM2Schema,
+    rooms: orNull(z.number().int().min(0)),
+    // Rounded to about 300 m when the precision is approximate.
+    location: pointSchema,
+    locationPrecision: z.enum(LOCATION_PRECISIONS),
+    legalClass: orNull(legalClassSchema),
+    adminArea: orNull(pcodeSchema),
+    coverKey: orNull(z.string()),
+    agentVerified: z.boolean(),
+    publishedAt: dateTimeSchema,
+    // Only with `near`.
+    distanceM: orNull(z.number().min(0)),
+  })
+  .strict();
+export type ListingCard = z.infer<typeof listingCardSchema>;
+
+// Each facet counts active listings matching every filter except its own, so picking one
+// option never hides the others (Booking does the same).
+const counts = z.record(z.string(), count);
+export const facetCountsSchema = z
+  .object({
+    category: counts,
+    subtype: counts,
+    dealType: counts,
+    legalClass: counts,
+    adminArea: counts,
+    amenities: counts,
+    rooms: counts,
+    // Price buckets in the query currency.
+    price: z.array(z.object({ min: amount, max: amount.nullable(), count }).strict()).max(20),
+  })
+  .strict();
+export type FacetCounts = z.infer<typeof facetCountsSchema>;
+
+export const listingSearchResultSchema = z
+  .object({
+    total: count,
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    items: z.array(listingCardSchema).max(50),
+    facets: facetCountsSchema,
+    // Filters the API read from `q`, so the portal can show them as removable chips.
+    interpreted: listingSearchFields.partial().nullable(),
+  })
+  .strict();
+export type ListingSearchResult = z.infer<typeof listingSearchResultSchema>;
+
+/** Light pins for the map; the portal clusters them. */
+export const PINS_LIMIT = 5000;
+export const listingPinSchema = z
+  .object({
+    id: idSchema,
+    position: positionSchema,
+    category: listingCategorySchema,
+    dealType: dealTypeSchema,
+    price: moneySchema.nullable(),
+  })
+  .strict();
+export const listingPinsSchema = z
+  .object({ pins: z.array(listingPinSchema).max(PINS_LIMIT), truncated: z.boolean() })
+  .strict();
+export type ListingPin = z.infer<typeof listingPinSchema>;
+
+// URL form, used for share links, saved searches and edge-cache keys. Lists are
+// comma-separated, positions "lon,lat", the drawn ring "lon,lat;lon,lat;…". Keys and list
+// items are written in a fixed order so equal queries make equal URLs.
+const LIST_KEYS = [
+  "category",
+  "subtype",
+  "dealType",
+  "legalClass",
+  "amenities",
+  "adminArea",
+] as const;
+const NUMBER_KEYS = [
+  "priceMin",
+  "priceMax",
+  "areaMin",
+  "areaMax",
+  "roomsMin",
+  "roomsMax",
+  "radiusM",
+  "page",
+  "pageSize",
+] as const;
+const DEFAULTS = { currency: "USD", sort: "relevance", page: 1, pageSize: 20 } as const;
+
+export function listingQueryToParams(query: ListingSearchQueryInput): URLSearchParams {
+  const entries: [string, string][] = [];
+  const add = (key: string, value: unknown) => {
+    if (value === undefined || DEFAULTS[key as keyof typeof DEFAULTS] === value) return;
+    entries.push([key, String(value)]);
+  };
+  add("q", query.q?.trim());
+  for (const key of LIST_KEYS) add(key, query[key] && [...query[key]].sort().join(","));
+  for (const key of NUMBER_KEYS) add(key, query[key]);
+  add("currency", query.currency);
+  add("sort", query.sort);
+  add("bbox", query.bbox?.join(","));
+  add("near", query.near?.join(","));
+  add("polygon", query.polygon?.map((p) => p.join(",")).join(";"));
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return new URLSearchParams(entries);
+}
+
+/** Reads URL parameters into an object for `listingSearchQuerySchema` to validate. */
+export function listingQueryFromParams(params: URLSearchParams): unknown {
+  const query: Record<string, unknown> = {};
+  const numbers = (text: string) => text.split(",").map(Number);
+  for (const [key, value] of params) {
+    if ((LIST_KEYS as readonly string[]).includes(key)) query[key] = value.split(",");
+    else if ((NUMBER_KEYS as readonly string[]).includes(key)) query[key] = Number(value);
+    else if (key === "bbox" || key === "near") query[key] = numbers(value);
+    else if (key === "polygon") query[key] = value.split(";").map(numbers);
+    else query[key] = value;
+  }
+  return query;
+}
