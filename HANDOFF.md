@@ -1,16 +1,18 @@
 # GIS platform handoff
 
-Date: 2026-10-26 (Asia/Damascus).
+Date: 2026-10-27 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
 Branch: `obada/integration` (local, not pushed): `obada/fix-undo-seed` (`41cb7f3`, based on
 `obada/map-overhaul`, `feat/overture-places` and `feat/place-search`, pull request #5, open)
 with `fix/editor-bugs` merged in, including its second half that was left uncommitted in the
-main checkout. `obada/map-overhaul` and `feat/overture-places` were pushed on 2026-10-24;
-neither is merged and neither has a pull request yet.
+main checkout, and the reviewed DeepSeek wave 1 (`obada/deepseek-wave-1`, local).
+`obada/map-overhaul` and `feat/overture-places` were pushed on 2026-10-24; neither is merged
+and neither has a pull request yet.
 
 Latest record:
-[Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md).
+[DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md).
 Previous:
+[Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
 [First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md),
 [Editor bug fixes from the QA review](docs/handoffs/2026-10-22-17-editor-bug-fixes.md) and
 [Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
@@ -97,7 +99,17 @@ chat.
   z8, z12). The first phone view fetches about 0.8 MB of map data on `obada/map-overhaul`
   (about 4.1 MB of GeoJSON before it, 9.6 MB before that).
 - The credits and the scale bar share one corner, away from the map controls and the side
-  panel, and stay expanded. The drawing toolbar scrolls sideways on phones.
+  panel. On wider screens the credits stay expanded; on phones (on `obada/integration`) they
+  show on load and fold to MapLibre's "i" button after five visible seconds or the first move.
+  The drawing toolbar scrolls sideways on phones.
+- On `obada/integration` (DeepSeek wave 1, reviewed): the map opens on Damascus and the Ghouta
+  (`START_BBOX`), which the Home control returns to ("Back to Damascus"); the panel's "All
+  Damascus & Rif" action still fits the whole region, and the camera limits still allow it.
+  On phones the panel is a bottom sheet over a full-screen map (closed, half, full; tap or drag
+  the handle). It stays closed while a shape is drawn and opens half way for the finished
+  shape's form, a layer form, an import preview or an error; the map controls show only beside
+  the closed sheet. The phone header no longer overlaps (the title hides below 360 px), typed
+  and shown coordinate pairs read left to right in Arabic, and the layers menu opens upward.
 - The interface uses `Shell`, `ActionDock`, `WorkspacePanel`, `FeatureInspector`,
   `MapControls`, `PlaceSearch` and `Toast`, with a light/dark theme that persists. All
   interface text comes from `ar.json`/`en.json`; a unit test checks that every literal key
@@ -110,10 +122,12 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `obada/integration`: types, unit tests (web 68, API 11, shared 12),
-basemap and search tests (50), the production build and local desktop/mobile Chromium E2E
-(28/28, run before the hardening commit) passed; the production build was also checked with
-the new security headers applied. Earlier, on
+See the latest records. On `obada/integration` after wave 1: types, unit tests (web 68, API
+11, shared 12), the production build and local desktop/mobile Chromium E2E (28/28) passed.
+Phone widths 320, 360
+and 390 px and desktop were checked in headless Chromium in Arabic and English. Before wave 1,
+basemap and search tests (50) passed and the production build was checked with the new
+security headers applied. Earlier, on
 `obada/map-overhaul`: basemap tests (49), MapLibre style validation and the map checked in the
 built-in Chromium in light and dark, Arabic and English, at 375 px and desktop width; on
 `fix/editor-bugs`: printing through print media emulation only. The
@@ -127,8 +141,9 @@ local and unencrypted.
 Read the brief, AGENTS and the latest linked record. `feat/overture-places` and
 `obada/map-overhaul` are pushed; open their pull requests in that order with base
 `feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after they merge. `obada/integration` adds `obada/fix-undo-seed` and `fix/editor-bugs` on top
-and needs the owner's approval before it is pushed. Pushes to `main`, deployments and live SQL
+after they merge. `obada/integration` adds `obada/fix-undo-seed`, `fix/editor-bugs` and
+DeepSeek wave 1 on top and needs the owner's approval before it is pushed. The phone sheet
+still needs a check on a real iPhone (Safari, `100svh`, touch drag). Pushes to `main`, deployments and live SQL
 need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
