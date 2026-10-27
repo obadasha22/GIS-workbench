@@ -196,6 +196,15 @@
   }
 }
 
+/* The layers menu grows upward from its button and scrolls when the window is short, so it
+   never covers the credits or the scale bar at the bottom of the map. */
+.gis-layers-panel {
+  max-height: calc(100vh - 8rem);
+  max-height: calc(100svh - 8rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Credits and scale bar share MapLibre's bottom-right container. Phones have no side panel,
    so it sits on the start side, opposite the map controls; wider screens keep the start side
    for the workspace panel, so it sits under the controls (MapWorkspace lifts them above it)
@@ -236,6 +245,18 @@
   color: var(--color-ink-muted) !important;
   border-radius: 8px !important;
   padding: 2px 6px !important;
+}
+
+/* The rule above forces 2px 6px, which squeezes MapLibre's 24px "i" button out of the
+   compact pill. These are MapLibre's own values, physical on purpose: its button is pinned at
+   physical right: 0 and neither the button nor these paddings flip with the document
+   direction (the credits text is already forced to direction: ltr above). */
+.gis-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  padding: 2px 24px 2px 0 !important;
+}
+
+.gis-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 2px 28px 2px 8px !important;
 }
 
 .maplibregl-ctrl-attrib a {
@@ -320,6 +341,75 @@
 
 .gis-place-card span {
   color: var(--color-ink-muted);
+}
+
+/* Phones: the workspace fills the screen under the 48px header, the panel is a bottom sheet
+   over the map, and everything floating over the map sits above the sheet. `--gis-sheet` is
+   the sheet's visible height, measured and published by MapWorkspace. */
+@media (max-width: 767px) {
+  .gis-workspace {
+    height: calc(100vh - 3rem);
+    height: calc(100svh - 3rem);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .gis-map-area {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .gis-sheet {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    border-start-start-radius: 1rem;
+    border-start-end-radius: 1rem;
+    padding-bottom: env(safe-area-inset-bottom);
+    transition: height 200ms ease;
+  }
+
+  /* A drag follows the finger exactly; only a released sheet settles. */
+  .gis-sheet[data-dragging="true"] {
+    transition: none;
+  }
+
+  /* The safe-area padding is inside the height, so the peek adds it to stay a full row. */
+  .gis-sheet[data-sheet="peek"] {
+    height: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .gis-sheet[data-sheet="half"] {
+    height: 50vh;
+    height: 50svh;
+  }
+
+  .gis-sheet[data-sheet="full"] {
+    height: calc(100vh - 4rem);
+    height: calc(100svh - 3rem - 1rem);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gis-sheet {
+      transition: none;
+    }
+  }
+
+  /* The handle moves the sheet; the content below it still scrolls and does not chain to
+     the page behind the sheet. */
+  .gis-sheet-handle {
+    touch-action: none;
+  }
+
+  /* Floating over the map: the sheet pushes the map controls and the toasts up by it. */
+  .gis-above-sheet {
+    bottom: calc(var(--gis-sheet, 0px) + 1rem);
+  }
+
+  .gis-map .maplibregl-ctrl-bottom-right {
+    bottom: calc(var(--gis-sheet, 0px) + 0.5rem);
+  }
 }
 
 /* Printed page (see Print in the panel, or the browser's own print). The header, north arrow

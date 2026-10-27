@@ -47,6 +47,8 @@ export function normalizeDrawing(geometry: GeoJSONGeometry | undefined) {
 export const REGION_BBOX: [number, number, number, number] = [
   35.81552861000006, 32.66404023200005, 39.12533184800003, 34.241510392000066,
 ];
+/** Damascus with the Ghouta and the western suburbs: the view the map opens on. */
+export const START_BBOX: [number, number, number, number] = [36.1, 33.38, 36.55, 33.65];
 export type Governorate = {
   adm1_pcode: string;
   adm1_name: string;

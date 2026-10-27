@@ -243,7 +243,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
         }}
         aria-label={t("search.label")}
         title={t("search.label")}
-        className={`${expanded ? "hidden" : "flex"} size-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink md:hidden`}
+        className={`${expanded ? "hidden" : "flex"} size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink md:hidden`}
       >
         <Search className="size-4" />
       </button>
@@ -264,6 +264,9 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
           <input
             ref={input}
             type="text"
+            // Typed coordinates are digits: they read left to right, Arabic names right to left.
+            // Empty, it follows the page, so the Arabic placeholder stays beside the icon.
+            dir={query ? "auto" : undefined}
             role="combobox"
             aria-label={t("search.label")}
             aria-expanded={panel}
@@ -295,7 +298,9 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
               onClick={clear}
               aria-label={t("search.clear")}
               title={t("search.clear")}
-              className="absolute end-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:bg-surface hover:text-ink"
+              /* Phones: a 32px hit area, which the field's pe-8 already reserves; wider
+                 screens keep the smaller button and their exact current look. */
+              className="absolute end-1.5 top-1/2 flex size-6 max-md:end-0.5 max-md:size-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="size-3.5" />
             </button>

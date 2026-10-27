@@ -39,6 +39,7 @@ import MeasurementSummary from "../components/MeasurementSummary";
 import { identify, type Identified } from "./identify";
 import {
   REGION_BBOX,
+  START_BBOX,
   governorateLabels,
   governorates,
   metresPerPixel,
@@ -118,7 +119,10 @@ export interface MapHandle {
   begin(kind: DrawKind, feature?: MapFeature): void;
   geometry(): Geometry;
   cancel(): void;
+  /** The opening view: Damascus with the Ghouta and the western suburbs. */
   home(): void;
+  /** The whole Damascus and Rif Dimashq region, for the panel's region action. */
+  fitRegion(): void;
   fitFeatures(): void;
   goTo(coordinates: [number, number]): void;
   boundaries(visible: boolean): void;
@@ -153,7 +157,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 
 /**
  * Fit the camera limits to the part of the map that panels leave visible (`inset`). The map
- * keeps its place on screen, or, while it still shows the whole region, frames it again. When
+ * keeps its place on screen, or, while it still shows the opening view, frames it again. When
  * the panel moves to the other side (a language switch), what was in the middle of the visible
  * part stays there instead of going under the panel.
  */
@@ -175,8 +179,11 @@ function applyInset(map: Map, inset: Padding, rehome: boolean) {
     });
   map.setMinZoom(camera.minZoom);
   map.setMaxBounds(camera.maxBounds);
-  if (rehome) map.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
+  if (rehome) map.fitBounds(START_BBOX, { padding: regionPadding, duration: 0 });
 }
+
+/** A line of digits, separators and signs only: a coordinate pair, which reads left to right. */
+const coordinatePair = /^[\p{N}\p{P}\p{Z}\p{S}]+$/u;
 
 /** The card shown for a search result; text only, so names cannot inject markup. */
 function placeCard(place: Pick<PlaceView, "title" | "details">) {
@@ -190,7 +197,9 @@ function placeCard(place: Pick<PlaceView, "title" | "details">) {
     line.textContent = text;
     card.append(line);
   }
-  for (const child of card.children) child.setAttribute("dir", "auto");
+  // A coordinate pair is isolated and left to right, in Arabic too; a name knows its own.
+  for (const child of card.children)
+    child.setAttribute("dir", coordinatePair.test(child.textContent ?? "") ? "ltr" : "auto");
   return card;
 }
 
@@ -265,7 +274,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [labels, setLabels] = useState("");
-  // True until the camera leaves the whole-region view, which panel changes then keep framed.
+  // True until the camera leaves the opening view, which panel changes then keep framed.
   const homed = useRef(true);
   const loadSource = useRef<(id: string) => void>(undefined);
   const pinned = useRef<{ marker?: Marker; popup?: Popup }>({});
@@ -349,6 +358,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       },
       home() {
         homed.current = true;
+        map.current?.fitBounds(START_BBOX, { padding: regionPadding, duration: 0 });
+      },
+      fitRegion() {
+        // Not homed: a panel change keeps this view instead of snapping back to the opening one.
+        homed.current = false;
         map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
       },
       fitFeatures() {
@@ -471,6 +485,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     let stopWatchdog: (() => void) | undefined;
     let stopFetchTimer: (() => void) | undefined;
     let credits: ResizeObserver | undefined;
+    let attribution: Element | null = null;
+    let stopCreditsTimer: (() => void) | undefined;
     let stopMapLayers: (() => void) | undefined;
     let stopMapTheme: (() => void) | undefined;
     let loaded = false;
@@ -632,21 +648,25 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             },
           );
         if (disposed || !container.current) return;
+        // The camera limits stay the whole region, so people can still zoom out to all of it.
         const camera = regionCamera(
           REGION_BBOX,
           container.current.clientWidth,
           container.current.clientHeight,
           regionPadding,
         );
+        const phone = !matchMedia("(min-width: 768px)").matches;
         instance = new Map({
           container: container.current,
           style,
-          bounds: REGION_BBOX,
+          bounds: START_BBOX,
           fitBoundsOptions: { padding: regionPadding },
           ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
           maxZoom: 20,
-          // Credits stay expanded: OpenStreetMap and the other sources must always be visible.
-          attributionControl: { compact: false, customAttribution: styleAttribution },
+          // Wider screens keep the credits expanded: OpenStreetMap and the other sources stay
+          // visible. Phones use MapLibre's own compact control, which shows them on load and
+          // folds them on the first move; the timer below folds a map nobody moved.
+          attributionControl: { compact: phone, customAttribution: styleAttribution },
           locale: {
             "Map.Title": t("map.canvas"),
             "AttributionControl.ToggleAttribution": t("map.credits"),
@@ -668,11 +688,14 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           if (instance && !matchMedia("print").matches)
             applyInset(instance, current.current.inset ?? noInset, homed.current);
         });
-        // Dragging, zooming and keys move the map away from the whole-region view; MapLibre also
-        // passes window resizes as the original event, and those keep it.
+        // Dragging, zooming and keys move the map away from the opening view; MapLibre also
+        // passes window resizes as the original event, and those keep it. On phones the first
+        // movement (MapLibre folds the credits itself on a drag) also folds the credits here.
         instance.on("movestart", (event) => {
           const cause = "originalEvent" in event ? event.originalEvent : undefined;
-          if (cause && cause.type !== "resize") homed.current = false;
+          if (!cause || cause.type === "resize") return;
+          homed.current = false;
+          attribution?.classList.remove("maplibregl-compact-show");
         });
         loadSource.current = (id) => {
           const entry = deferred.get(id);
@@ -689,6 +712,16 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             current.current.onCreditsResize?.(corner.getBoundingClientRect().height),
           );
           credits.observe(corner);
+        }
+        attribution = phone
+          ? instance.getContainer().querySelector(".maplibregl-ctrl-attrib")
+          : null;
+        if (attribution) {
+          stopCreditsTimer = runWhenVisible(
+            () => attribution?.classList.remove("maplibregl-compact-show"),
+            5000,
+            document,
+          );
         }
         const loadDeferred = () => {
           const zoom = instance?.getZoom() ?? 0;
@@ -940,6 +973,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       stopFetchTimer?.();
       stopWatchdog?.();
       credits?.disconnect();
+      stopCreditsTimer?.();
       stopMapLayers?.();
       stopMapTheme?.();
       draw.current?.stop();

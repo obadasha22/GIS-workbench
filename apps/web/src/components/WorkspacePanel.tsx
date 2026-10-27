@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Layers as LayersIcon,
@@ -47,6 +47,15 @@ import MeasurementSummary from "./MeasurementSummary";
 
 /** A message under `map.errors`, with the numbers it names. */
 type PanelError = { code: string; values?: Record<string, number> };
+
+/** The three heights of the phone bottom sheet: handle row only, half screen, full screen. */
+export type SheetState = "peek" | "half" | "full";
+
+/** The sheet heights in pixels, for the tap cycle and the snap after a drag. */
+function sheetHeights() {
+  const viewport = window.innerHeight;
+  return { peek: 72, half: viewport / 2, full: viewport - 48 - 16 };
+}
 
 /** The message for a file that could not be imported; anything unexplained is a rejected import. */
 function importError(error: unknown, explained: (code: string) => boolean): PanelError {
@@ -105,6 +114,9 @@ interface WorkspacePanelProps {
   onDeleteFeature?: () => void;
   onUpdateProperties?: (properties: Record<string, unknown>) => void;
   onZoomToFeature?: () => void;
+  /** How far the phone bottom sheet is open; ignored on wider screens. */
+  sheet?: SheetState;
+  onSheetChange?: (next: SheetState) => void;
   /** The panel element, so the map can keep its framing clear of it. */
   ref?: React.Ref<HTMLElement>;
 }
@@ -145,6 +157,8 @@ export default function WorkspacePanel({
   onDeleteFeature,
   onUpdateProperties,
   onZoomToFeature,
+  sheet = "peek",
+  onSheetChange,
 }: WorkspacePanelProps) {
   const { t, i18n } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
@@ -156,8 +170,68 @@ export default function WorkspacePanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showTable, setShowTable] = useState(false);
   const [tablePage, setTablePage] = useState(0);
+  // When the handle was last dragged, so the click that ends a drag does not also step.
+  const draggedAt = useRef(0);
+  // Effects that open the sheet read the current height without re-running when it changes.
+  const sheetNow = useRef(sheet);
+  sheetNow.current = sheet;
 
   const disabled = busy || working;
+  const sheetOpen = sheet !== "peek";
+
+  // An import preview or an error is a result the user must see: open the sheet for it.
+  useEffect(() => {
+    if (!pendingImport && !error) return;
+    onSheetChange?.(sheetNow.current === "peek" ? "half" : sheetNow.current);
+  }, [pendingImport, error, onSheetChange]);
+
+  /** A tap on the handle steps peek → half → full → peek. */
+  function handleClick() {
+    if (Date.now() - draggedAt.current < 400) return;
+    onSheetChange?.(sheet === "peek" ? "half" : sheet === "half" ? "full" : "peek");
+  }
+
+  /** Dragging the handle moves the sheet; on release it snaps to the nearest height. */
+  function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    const element = event.currentTarget.closest(".gis-sheet");
+    if (!(element instanceof HTMLElement)) return;
+    const { peek, half, full } = sheetHeights();
+    const startY = event.clientY;
+    const startHeight = element.getBoundingClientRect().height;
+    let height = startHeight;
+    let moved = false;
+    element.setAttribute("data-dragging", "true");
+    const move = (moveEvent: PointerEvent) => {
+      // A finger that barely moves is a tap, not a drag.
+      if (!moved && Math.abs(moveEvent.clientY - startY) < 4) return;
+      moved = true;
+      height = Math.min(full, Math.max(peek, startHeight + startY - moveEvent.clientY));
+      element.style.height = `${height}px`;
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      element.removeAttribute("data-dragging");
+      element.style.removeProperty("height");
+      if (!moved) return;
+      draggedAt.current = Date.now();
+      const nearest = (
+        [
+          ["peek", peek],
+          ["half", half],
+          ["full", full],
+        ] as [SheetState, number][]
+      ).reduce((best, candidate) =>
+        Math.abs(candidate[1] - height) < Math.abs(best[1] - height) ? candidate : best,
+      );
+      onSheetChange?.(nearest[0]);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  }
+
   const layers = data.layers;
   const features = data.features;
 
@@ -244,10 +318,24 @@ export default function WorkspacePanel({
     <aside
       ref={ref}
       aria-label={t("map.tools")}
-      className={`gis-no-print glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl max-md:rounded-none shadow-lg md:shadow-2xl transition-all duration-300 ${
+      /* Phones: a bottom sheet over the map, at one of three heights (see workspace.css). */
+      data-sheet={sheet}
+      className={`gis-sheet gis-no-print glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl shadow-lg md:shadow-2xl transition-all duration-300 ${
         collapsed ? "md:w-16" : "md:w-80 md:sm:w-96"
       }`}
     >
+      {/* The sheet handle; wider screens use the rail toggle in the title row instead. */}
+      <button
+        type="button"
+        data-testid="sheet-handle"
+        aria-expanded={sheetOpen}
+        aria-label={t(sheetOpen ? "tools.collapsePanel" : "tools.expandPanel")}
+        onClick={handleClick}
+        onPointerDown={startDrag}
+        className="gis-sheet-handle flex h-6 w-full shrink-0 cursor-grab items-center justify-center md:hidden"
+      >
+        <span className="h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+      </button>
       {/* Top Header */}
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2.5">
         {!collapsed && (
@@ -281,7 +369,7 @@ export default function WorkspacePanel({
         (draft && measuring ? (
           <div
             data-testid="measure-panel"
-            className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-4"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <h2 className="text-sm font-bold text-ink">
@@ -328,7 +416,7 @@ export default function WorkspacePanel({
         ) : draft ? (
           <form
             onSubmit={onSaveDraft}
-            className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-4"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
               <h2 className="text-sm font-bold text-ink">
@@ -451,7 +539,7 @@ export default function WorkspacePanel({
             </div>
           </form>
         ) : (
-          <div className="flex-1 md:overflow-y-auto p-4 pb-32 md:pb-4 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-5">
             {/* 1. LAYERS SECTION */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
@@ -656,7 +744,7 @@ export default function WorkspacePanel({
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => canvas.current?.home()}
+                  onClick={() => canvas.current?.fitRegion()}
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all"
                 >
                   <Navigation className="size-3.5 text-primary" />
@@ -764,7 +852,11 @@ export default function WorkspacePanel({
                                 "—"}
                             </td>
                             <td className="p-2 font-mono text-[11px]">
-                              <pre className="whitespace-pre-wrap max-h-20 overflow-auto rounded bg-surface/50 p-1 border border-line/40">
+                              {/* Attributes are read left to right, coordinates included. */}
+                              <pre
+                                dir="ltr"
+                                className="whitespace-pre-wrap max-h-20 overflow-auto rounded bg-surface/50 p-1 border border-line/40"
+                              >
                                 {JSON.stringify(f.properties, null, 2)}
                               </pre>
                             </td>

@@ -100,6 +100,23 @@ body {
   background: var(--color-ink-faint);
 }
 
+/* Phones: the shell is exactly the viewport and the map takes the space under the 48px
+   header, so the page itself does not scroll. map/workspace.css sizes the map and the sheet. */
+@media (max-width: 767px) {
+  .gis-shell {
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* The shell is exactly the viewport, so the page must not stretch past it. */
+  body {
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+}
+
 /* Printing: controls and panels stay off the page, which flows on white paper in either theme
    and at any paper width. The map's own print layout is in map/workspace.css. */
 @media print {

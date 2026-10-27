@@ -17,7 +17,8 @@ export default function ToastContainer({ toasts, onDismiss }: ToastProps) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2 px-4"
+      // `gis-above-sheet` keeps the toasts clear of the phone sheet (see map/workspace.css).
+      className="gis-above-sheet pointer-events-none fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />

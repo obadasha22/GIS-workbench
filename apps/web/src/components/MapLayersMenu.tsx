@@ -69,7 +69,8 @@ export default function MapLayersMenu() {
           id={PANEL_ID}
           role="group"
           aria-label={t("map.basemapLayers.title")}
-          className="glass-panel absolute end-full me-2 top-0 w-56 max-w-[calc(100vw-5rem)] rounded-xl p-2 shadow-lg"
+          // Anchored to the button's bottom edge, so it grows upward clear of the credits.
+          className="glass-panel gis-layers-panel absolute end-full me-2 bottom-0 w-56 max-w-[calc(100vw-5rem)] rounded-xl p-2 shadow-lg"
         >
           <h2 className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">
             {t("map.basemapLayers.title")}
