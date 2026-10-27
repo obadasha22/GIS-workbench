@@ -134,17 +134,15 @@ export default function MapWorkspace() {
     return () => observer.disconnect();
   }, [hasPanel]);
 
-  // The sheet grows over the map without resizing it, which MapLibre may not notice.
-  useEffect(() => {
-    if (sheetHeight > 0) canvas.current?.resize();
-  }, [sheetHeight]);
-
-  // A form or a measurement the user must see opens the sheet at least half way.
+  // Drawing needs the map, so the sheet steps down to its handle while a shape is drawn; the
+  // finished shape's form, a measurement to keep or a layer form opens it at least half way.
+  const drawn = Boolean(draft?.geometry);
+  const drawing = draft !== null && !drawn;
   useEffect(() => {
     if (!phoneLayout()) return;
-    if (!draft && !layerForm) return;
-    setSheet((current) => (current === "peek" ? "half" : current));
-  }, [draft, layerForm]);
+    if (drawing) setSheet("peek");
+    else if (drawn || layerForm) setSheet((current) => (current === "peek" ? "half" : current));
+  }, [drawing, drawn, layerForm]);
 
   // The search result on the map, kept so that its card follows a language switch.
   const result = useRef<{ place: Place } | { point: [number, number] } | null>(null);
@@ -577,9 +575,12 @@ export default function MapWorkspace() {
           />
         </div>
 
-        {/* 3. Floating Bottom Navigation Controls */}
+        {/* 3. Floating Bottom Navigation Controls; on phones only beside the closed sheet, since
+            above an open one they would run under the drawing toolbar (pinch still zooms). */}
         <div
-          className="gis-no-print gis-above-sheet absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
+          className={`gis-no-print gis-above-sheet absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20 ${
+            sheet === "peek" ? "" : "max-md:hidden"
+          }`}
           style={{ "--gis-credits": `${Math.round(credits)}px` } as CSSProperties}
         >
           <MapControls

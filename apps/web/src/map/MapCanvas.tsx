@@ -136,8 +136,6 @@ export interface MapHandle {
   /** New text for the shown result's card, such as after a language switch; the map stays. */
   relabelPlace(place: PlaceView): void;
   clearPlace(): void;
-  /** Re-measures the map after a layout change MapLibre may not have seen itself. */
-  resize(): void;
 }
 
 type Props = {
@@ -366,9 +364,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         // Not homed: a panel change keeps this view instead of snapping back to the opening one.
         homed.current = false;
         map.current?.fitBounds(REGION_BBOX, { padding: regionPadding, duration: 0 });
-      },
-      resize() {
-        map.current?.resize();
       },
       fitFeatures() {
         const bounds = new LngLatBounds();

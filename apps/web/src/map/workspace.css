@@ -375,8 +375,9 @@
     transition: none;
   }
 
+  /* The safe-area padding is inside the height, so the peek adds it to stay a full row. */
   .gis-sheet[data-sheet="peek"] {
-    height: 4.5rem;
+    height: calc(4.5rem + env(safe-area-inset-bottom));
   }
 
   .gis-sheet[data-sheet="half"] {

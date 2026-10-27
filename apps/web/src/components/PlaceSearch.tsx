@@ -265,7 +265,8 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
             ref={input}
             type="text"
             // Typed coordinates are digits: they read left to right, Arabic names right to left.
-            dir="auto"
+            // Empty, it follows the page, so the Arabic placeholder stays beside the icon.
+            dir={query ? "auto" : undefined}
             role="combobox"
             aria-label={t("search.label")}
             aria-expanded={panel}
