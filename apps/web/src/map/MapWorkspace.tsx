@@ -21,7 +21,7 @@ import MapCanvas, {
 } from "./MapCanvas";
 import ActionDock from "../components/ActionDock";
 import MapControls from "../components/MapControls";
-import WorkspacePanel from "../components/WorkspacePanel";
+import WorkspacePanel, { type SheetState } from "../components/WorkspacePanel";
 import FeatureInspector from "../components/FeatureInspector";
 import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
@@ -32,6 +32,8 @@ import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
 const noInset: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
+/** Phones: the map fills the screen and the panel is a bottom sheet over it. */
+const phoneLayout = () => matchMedia("(max-width: 767px)").matches;
 
 /**
  * The part of the map a floating panel covers, as padding on its side. On phones the panel
@@ -90,6 +92,13 @@ export default function MapWorkspace() {
   const panel = useRef<HTMLElement>(null);
   const [inset, setInset] = useState<Padding>(noInset);
   const hasPanel = data !== null;
+  // How far the phone sheet is open, and the height it takes from the map.
+  const [sheet, setSheet] = useState<SheetState>("peek");
+  const [sheetHeight, setSheetHeight] = useState(0);
+
+  const changeSheet = useCallback((next: SheetState) => {
+    if (phoneLayout()) setSheet(next);
+  }, []);
 
   // Frame and centre the map beside the floating panel; it changes width when collapsed and
   // changes side with the language.
@@ -99,6 +108,11 @@ export default function MapWorkspace() {
     const measure = () => {
       // Printing hides the panel; the view on paper must stay the one on screen.
       if (matchMedia("print").matches) return;
+      // A sheet across the bottom of the map covers no side of it.
+      if (phoneLayout()) {
+        setInset(noInset);
+        return;
+      }
       const next = coveredBy(area.getBoundingClientRect(), panel.current?.getBoundingClientRect());
       setInset((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
     };
@@ -108,6 +122,29 @@ export default function MapWorkspace() {
     if (panel.current) observer.observe(panel.current);
     return () => observer.disconnect();
   }, [hasPanel, i18n.language]);
+
+  // The sheet's visible height, published for the map controls, credits and toasts above it.
+  useEffect(() => {
+    const element = panel.current;
+    if (!element || !hasPanel) return;
+    const measure = () => setSheetHeight(phoneLayout() ? element.offsetHeight : 0);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasPanel]);
+
+  // The sheet grows over the map without resizing it, which MapLibre may not notice.
+  useEffect(() => {
+    if (sheetHeight > 0) canvas.current?.resize();
+  }, [sheetHeight]);
+
+  // A form or a measurement the user must see opens the sheet at least half way.
+  useEffect(() => {
+    if (!phoneLayout()) return;
+    if (!draft && !layerForm) return;
+    setSheet((current) => (current === "peek" ? "half" : current));
+  }, [draft, layerForm]);
 
   // The search result on the map, kept so that its card follows a language switch.
   const result = useRef<{ place: Place } | { point: [number, number] } | null>(null);
@@ -440,7 +477,12 @@ export default function MapWorkspace() {
   );
 
   return (
-    <section className="gis-workspace" data-testid="map-workspace">
+    <section
+      className="gis-workspace"
+      data-testid="map-workspace"
+      /* Phones: the sheet's visible height, which keeps the overlays above it. */
+      style={{ "--gis-sheet": `${sheetHeight}px` } as CSSProperties}
+    >
       {/* 0. Printed page only: title, date, legend and the boundary note */}
       <header className="gis-print-header" data-testid="print-header">
         <div className="gis-print-title">
@@ -482,7 +524,7 @@ export default function MapWorkspace() {
         )}
       <div
         ref={mapArea}
-        className="gis-map-area relative w-full h-[52svh] min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0"
+        className="gis-map-area relative w-full min-h-[380px] md:h-full md:w-full md:absolute md:inset-0 shrink-0"
       >
         <MapCanvas
           ref={canvas}
@@ -537,7 +579,7 @@ export default function MapWorkspace() {
 
         {/* 3. Floating Bottom Navigation Controls */}
         <div
-          className="gis-no-print absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
+          className="gis-no-print gis-above-sheet absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20"
           style={{ "--gis-credits": `${Math.round(credits)}px` } as CSSProperties}
         >
           <MapControls
@@ -624,6 +666,8 @@ export default function MapWorkspace() {
               canvas.current?.fitFeatures();
             }
           }}
+          sheet={sheet}
+          onSheetChange={changeSheet}
         />
       )}
 

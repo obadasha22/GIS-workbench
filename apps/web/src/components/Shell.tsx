@@ -33,7 +33,8 @@ export default function Shell() {
           >
             <span className="font-bold text-xs tracking-tight">GIS</span>
           </div>
-          <div className="min-w-0">
+          {/* Truncated beside the buttons; below 360px only the logo is left. */}
+          <div className="block min-w-0 max-[359px]:hidden">
             <span className="block truncate text-xs md:text-sm font-bold text-ink leading-tight">
               {t("appName")}
             </span>
@@ -44,7 +45,11 @@ export default function Shell() {
         </div>
 
         {/* Page controls, such as the map's place search */}
-        <div ref={setSlot} className="flex min-w-0 flex-1 justify-end px-2 md:justify-center" />
+        {/* On phones the slot is only the search button; wider screens centre the search field. */}
+        <div
+          ref={setSlot}
+          className="flex max-md:size-8 max-md:shrink-0 justify-end md:min-w-0 md:flex-1 md:justify-center md:px-2"
+        />
 
         <div className="flex shrink-0 items-center gap-1.5">
           <button
@@ -62,7 +67,7 @@ export default function Shell() {
             data-testid="lang-toggle"
             onClick={toggleLocale}
             title={t("language.switch")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface transition-colors active:scale-95 shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface transition-colors active:scale-95 shadow-xs max-md:h-8"
           >
             <Globe className="size-3.5 text-primary" />
             <span>{t("language.short")}</span>
