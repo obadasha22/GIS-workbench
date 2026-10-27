@@ -1,0 +1,427 @@
+{
+  "sample": true,
+  "notice": "Fictional sample data for development and tests only. People, companies, parcel numbers, prices and phone numbers are invented; positions and building ids are real map locations.",
+  "listings": [
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "active",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": 95000,
+      "adminArea": "N0064",
+      "negotiable": true,
+      "rentPeriod": null,
+      "rooms": 3,
+      "bathrooms": 2,
+      "floor": 2,
+      "buildYear": 2008,
+      "titleDocument": "green_title",
+      "amenities": ["elevator", "solar_power"],
+      "parcelId": null,
+      "unitId": "00000000-0000-4000-8000-000000000401",
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "residential",
+      "subtype": "apartment",
+      "dealType": "sale",
+      "title": {
+        "ar": "شقة ثلاث غرف في المزة (تجريبي)",
+        "en": "Three-room apartment in Mezzeh (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: شقة في الطابق الثاني، إطلالة مفتوحة، طاقة شمسية.",
+        "en": "Sample listing: second-floor apartment, open view, solar power."
+      },
+      "price": {
+        "amount": 95000,
+        "currency": "USD"
+      },
+      "areaM2": 120,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.247314, 33.500493]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000502",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "active",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": null,
+      "adminArea": "SY030103",
+      "negotiable": false,
+      "rentPeriod": "month",
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": ["furnished"],
+      "parcelId": null,
+      "unitId": "00000000-0000-4000-8000-000000000402",
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 2",
+        "phone": "+963110000002",
+        "whatsapp": false
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "residential",
+      "subtype": "apartment",
+      "dealType": "rent",
+      "title": {
+        "ar": "شقة غرفتين للإيجار في جرمانا (تجريبي)",
+        "en": "Two-room apartment for rent in Jaramana (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: شقة مفروشة في الطابق الأول.",
+        "en": "Sample listing: furnished first-floor apartment."
+      },
+      "price": {
+        "amount": 2500000,
+        "currency": "SYP"
+      },
+      "areaM2": 85,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.346414, 33.486376]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000503",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "active",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": 60000,
+      "adminArea": "SY030105",
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": null,
+      "bathrooms": null,
+      "floor": null,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": ["water_well"],
+      "parcelId": "00000000-0000-4000-8000-000000000103",
+      "unitId": null,
+      "projectId": null,
+      "locationPrecision": "approximate",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "land_agricultural",
+      "subtype": "agricultural_land",
+      "dealType": "sale",
+      "title": {
+        "ar": "أرض زراعية في الغوطة الشرقية (تجريبي)",
+        "en": "Farmland in the Eastern Ghouta (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: قطعتان يفصلهما طريق زراعي، مع بئر ماء.",
+        "en": "Sample listing: two fields split by a farm track, with a water well."
+      },
+      "price": {
+        "amount": 60000,
+        "currency": "USD"
+      },
+      "areaM2": 9579.3,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.4046467, 33.5444402]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000504",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "under_offer",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": null,
+      "adminArea": "N0070",
+      "negotiable": false,
+      "rentPeriod": "month",
+      "rooms": null,
+      "bathrooms": null,
+      "floor": 0,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": [],
+      "parcelId": "00000000-0000-4000-8000-000000000106",
+      "unitId": "00000000-0000-4000-8000-000000000403",
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "commercial",
+      "subtype": "shop",
+      "dealType": "rent",
+      "title": {
+        "ar": "محل تجاري في كفرسوسة (تجريبي)",
+        "en": "Shop in Kafr Sousa (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: محل على شارع رئيسي، واجهة زجاجية.",
+        "en": "Sample listing: shop on a main street with a glass front."
+      },
+      "price": {
+        "amount": 6000000,
+        "currency": "SYP"
+      },
+      "areaM2": 45,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.276977, 33.498905]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000505",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "in_review",
+      "authorId": "sample-data-entry-1",
+      "publishedAt": null,
+      "priceUsd": 250000,
+      "adminArea": "N0064",
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": null,
+      "bathrooms": null,
+      "floor": null,
+      "buildYear": null,
+      "titleDocument": "green_title",
+      "amenities": [],
+      "parcelId": "00000000-0000-4000-8000-000000000101",
+      "unitId": null,
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample data team",
+        "phone": "+963110000009",
+        "whatsapp": true
+      },
+      "agencyId": null,
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "land_agricultural",
+      "subtype": "building_plot",
+      "dealType": "sale",
+      "title": {
+        "ar": "أرض للبناء في المزة (تجريبي)",
+        "en": "Building plot in Mezzeh (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: مقسم داخل المخطط التنظيمي، ستة طوابق مسموحة.",
+        "en": "Sample listing: plot inside the master plan, six floors allowed."
+      },
+      "price": {
+        "amount": 250000,
+        "currency": "USD"
+      },
+      "areaM2": 720,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.2463293, 33.4991347]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000506",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "active",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": null,
+      "adminArea": "SY030700",
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": null,
+      "bathrooms": null,
+      "floor": null,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": [],
+      "parcelId": "00000000-0000-4000-8000-000000000105",
+      "unitId": null,
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "projects_investment",
+      "subtype": "investment_opportunity",
+      "dealType": "investment",
+      "title": {
+        "ar": "أرض وقفية للاستثمار في الزبداني (تجريبي)",
+        "en": "Waqf land for investment in Zabadani (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: أرض للاستثمار السياحي بعقد طويل الأمد.",
+        "en": "Sample listing: land for a long-term tourism investment lease."
+      },
+      "price": null,
+      "areaM2": 14966.1,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.0998101, 33.7244492]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000507",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "active",
+      "authorId": "sample-agent-1",
+      "publishedAt": "2026-10-21T10:00:00Z",
+      "priceUsd": 70000,
+      "adminArea": "N0010",
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": null,
+      "bathrooms": null,
+      "floor": null,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": [],
+      "parcelId": null,
+      "unitId": null,
+      "projectId": "00000000-0000-4000-8000-000000000601",
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "projects_investment",
+      "subtype": "residential_project",
+      "dealType": "project",
+      "title": {
+        "ar": "مشروع تجريبي 1: شقق قيد الإنشاء",
+        "en": "Sample project 1: apartments under construction"
+      },
+      "description": {
+        "ar": "إعلان تجريبي لمشروع سكني، التسليم المتوقع 2028.",
+        "en": "Sample listing for a residential project, delivery expected in 2028."
+      },
+      "price": {
+        "amount": 70000,
+        "currency": "USD"
+      },
+      "areaM2": 95,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.245267, 33.533206]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000508",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "status": "draft",
+      "authorId": "sample-agent-1",
+      "publishedAt": null,
+      "priceUsd": 180000,
+      "adminArea": "N0024",
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": 5,
+      "bathrooms": 3,
+      "floor": null,
+      "buildYear": 2015,
+      "titleDocument": null,
+      "amenities": ["garden", "parking"],
+      "parcelId": null,
+      "unitId": "00000000-0000-4000-8000-000000000404",
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample agent 1",
+        "phone": "+963110000001",
+        "whatsapp": true
+      },
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "residential",
+      "subtype": "villa",
+      "dealType": "sale",
+      "title": {
+        "ar": "فيلا مع حديقة في قدسيا (تجريبي)",
+        "en": "Villa with garden in Qudsaya (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: فيلا من خمس غرف مع حديقة وموقف.",
+        "en": "Sample listing: five-room villa with a garden and parking."
+      },
+      "price": {
+        "amount": 180000,
+        "currency": "USD"
+      },
+      "areaM2": 260,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.232213, 33.534592]
+      }
+    }
+  ]
+}

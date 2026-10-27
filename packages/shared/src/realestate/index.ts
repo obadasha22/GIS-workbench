@@ -1,0 +1,9 @@
+// The shared real-estate contract: every app and the API build against these schemas.
+// See docs/api/realestate.md for the routes and apps/api/migrations/002_realestate.sql.
+export * from "./api";
+export * from "./common";
+export * from "./listing";
+export * from "./parcel";
+export * from "./people";
+export * from "./search";
+export * from "./workflow";

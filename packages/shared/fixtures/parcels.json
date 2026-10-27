@@ -1,0 +1,257 @@
+{
+  "sample": true,
+  "notice": "Fictional sample data for development and tests only. People, companies, parcel numbers, prices and phone numbers are invented; positions and building ids are real map locations.",
+  "parcels": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "published",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [36.2462, 33.499],
+            [36.2464585, 33.499],
+            [36.2464585, 33.4992695],
+            [36.2462, 33.4992695],
+            [36.2462, 33.499]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 718.3,
+      "adminArea": "N0064",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.2463293, 33.4991347]
+      },
+      "cadastralZone": "المزة",
+      "parcelNumber": "9101",
+      "areaDeclaredM2": 720,
+      "approximate": true,
+      "source": "team_trace",
+      "confidence": "high",
+      "sourceNote": "Traced over satellite imagery and checked against the owner's plan (sample).",
+      "legalClass": "mulk",
+      "landUse": "residential",
+      "zoning": "residential_zone",
+      "insideMasterPlan": true,
+      "maxFloors": 6,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "published",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [36.2464585, 33.499],
+            [36.2466739, 33.499],
+            [36.2466739, 33.4992695],
+            [36.2464585, 33.4992695],
+            [36.2464585, 33.499]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 598.5,
+      "adminArea": "N0064",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.2465662, 33.4991347]
+      },
+      "cadastralZone": "المزة",
+      "parcelNumber": "9102",
+      "areaDeclaredM2": null,
+      "approximate": true,
+      "source": "team_trace",
+      "confidence": "medium",
+      "sourceNote": null,
+      "legalClass": "mulk",
+      "landUse": "residential",
+      "zoning": "residential_zone",
+      "insideMasterPlan": true,
+      "maxFloors": 6,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "published",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [36.404, 33.544],
+              [36.4052934, 33.544],
+              [36.4052934, 33.5444492],
+              [36.404, 33.5444492],
+              [36.404, 33.544]
+            ]
+          ],
+          [
+            [
+              [36.404, 33.5445211],
+              [36.4052934, 33.5445211],
+              [36.4052934, 33.5447906],
+              [36.404, 33.5447906],
+              [36.404, 33.5445211]
+            ]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 9579.3,
+      "adminArea": "SY030105",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.4046467, 33.5444402]
+      },
+      "cadastralZone": "دوما",
+      "parcelNumber": "9103/1",
+      "areaDeclaredM2": null,
+      "approximate": true,
+      "source": "team_trace",
+      "confidence": "low",
+      "sourceNote": null,
+      "legalClass": "amiri",
+      "landUse": "agricultural",
+      "zoning": "agricultural_zone",
+      "insideMasterPlan": false,
+      "maxFloors": null,
+      "notes": "Two fields split by a farm track (sample)."
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "in_review",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [36.2345, 33.4535],
+            [36.235146, 33.4535],
+            [36.235146, 33.4543085],
+            [36.2345, 33.4543085],
+            [36.2345, 33.4535]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 5387.9,
+      "adminArea": "SY030900",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.234823, 33.4539043]
+      },
+      "cadastralZone": "داريا",
+      "parcelNumber": "9104",
+      "areaDeclaredM2": null,
+      "approximate": true,
+      "source": "gps_survey",
+      "confidence": "medium",
+      "sourceNote": null,
+      "legalClass": "mulk",
+      "landUse": "agricultural",
+      "zoning": null,
+      "insideMasterPlan": false,
+      "maxFloors": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "published",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [36.099, 33.724],
+            [36.1006201, 33.724],
+            [36.1006201, 33.7248983],
+            [36.099, 33.7248983],
+            [36.099, 33.724]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 14966.1,
+      "adminArea": "SY030700",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.0998101, 33.7244492]
+      },
+      "cadastralZone": "الزبداني",
+      "parcelNumber": "9105",
+      "areaDeclaredM2": null,
+      "approximate": true,
+      "source": "team_trace",
+      "confidence": "medium",
+      "sourceNote": null,
+      "legalClass": "waqf",
+      "landUse": "vacant",
+      "zoning": null,
+      "insideMasterPlan": false,
+      "maxFloors": null,
+      "notes": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000106",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "status": "published",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [36.27685, 33.49875],
+            [36.2771732, 33.49875],
+            [36.2771732, 33.4991093],
+            [36.27685, 33.4991093],
+            [36.27685, 33.49875]
+          ]
+        ]
+      },
+      "areaMeasuredM2": 1197.3,
+      "adminArea": "N0070",
+      "centroid": {
+        "type": "Point",
+        "coordinates": [36.2770116, 33.4989297]
+      },
+      "cadastralZone": "كفرسوسة",
+      "parcelNumber": "9106",
+      "areaDeclaredM2": null,
+      "approximate": true,
+      "source": "owner_plan",
+      "confidence": "high",
+      "sourceNote": null,
+      "legalClass": "mulk",
+      "landUse": "commercial",
+      "zoning": "commercial_zone",
+      "insideMasterPlan": true,
+      "maxFloors": 8,
+      "notes": null
+    }
+  ]
+}

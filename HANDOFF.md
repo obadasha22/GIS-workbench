@@ -2,26 +2,26 @@
 
 Date: 2026-10-27 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/integration` (pushed on 2026-10-27 at the owner's request, not merged into
-`main`): `obada/fix-undo-seed` (`41cb7f3`, based on
-`obada/map-overhaul`, `feat/overture-places` and `feat/place-search`, pull request #5, open)
-with `fix/editor-bugs` merged in, including its second half that was left uncommitted in the
-main checkout, and the reviewed DeepSeek wave 1 (`obada/deepseek-wave-1`, local).
-It also holds `obada/satellite-imagery` (the satellite layer and the Overture businesses),
-fast-forwarded in.
-`obada/map-overhaul` and `feat/overture-places` were pushed on 2026-10-24; neither is merged
-and neither has a pull request yet.
+Branch: `track/contract` (Phase 1 of the platform plan, from `main` `27ec65a`; pushed on
+2026-10-27 at the owner's request with a pull request into `main`, not merged). It adds the shared real-estate contract and changes no app code.
+
+`main` is at `27ec65a` (pull requests #5 and #6, merged 2026-10-27). It holds everything that
+was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
+`obada/map-overhaul`, `obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1
+and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
+branches, it is now in `main`.
 
 Latest record:
-[Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md).
+[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md).
 Previous:
+[Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
 [Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
 [First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md),
 [Editor bug fixes from the QA review](docs/handoffs/2026-10-22-17-editor-bug-fixes.md) and
 [Map overhaul: raster land cover, terrain, palette, dark map, layers menu](docs/handoffs/2026-10-24-19-map-overhaul.md).
 
-`main` (`3132224`) holds the interface redesign, the Overture buildings, the
+Before that, `main` (`3132224`) held the interface redesign, the Overture buildings, the
 basemap-quality work, the street-level detail and place names (these reached `main`
 without pull requests), the deploy-readiness fixes (pull request #3) and the quarterly
 refresh with the preview-deployment record (pull request #4, merged by the agent at the
@@ -38,7 +38,17 @@ chat.
   (marked approximate) until official data exists, free now and paid later, the team plus
   verified agents publish, owner names only for ID-checked clients with every view logged,
   prices in SYP and USD, no fixed launch date. `docs/PROJECT_BRIEF.md` still describes the
-  earlier scope and needs updating with the team; a phased plan follows.
+  earlier scope and needs updating with the team. The phased plan is
+  `docs/PLATFORM_PLAN.md` (plan v2): Phase 1 is the shared contract, then independent tracks
+  (A research, B API, C back office, D portal, E basemap) merged once in
+  `release/platform-v1`.
+- Phase 1 contract (on `track/contract`): Zod schemas in `packages/shared/src/realestate/`
+  (parcel, party, right in shares of 2400, building unit, listing, media, project, inquiry,
+  favourite, saved search, notification, roles, ID check, owner-name view log, the search
+  contract and the review workflow), bilingual code lists in `packages/shared/src/catalog/`,
+  the PostGIS migration `apps/api/migrations/002_realestate.sql` (file only, never applied),
+  the routes in `docs/api/realestate.md` and fictional sample data in
+  `packages/shared/fixtures/`.
 - Scope is the Damascus and Rif Dimashq governorates only (OCHA COD-AB union).
   The public editor has no sign-in, saves to browser storage, and makes no Neon
   Auth or protected API requests. The default layer made on a first visit is not an
@@ -97,7 +107,7 @@ chat.
   an Arabic and a Latin name are split first, on `obada/integration`), built from
   committed files (including `apps/web/basemap/overture-places.json`) by
   `pnpm build:search` and fetched on first use (1.67 MB raw, about 361 KB gzip). Overture
-  places are drawn on the map only on `obada/integration`. It matches Arabic and Latin
+  places are drawn on the map (as businesses). It matches Arabic and Latin
   spellings through `packages/shared/src/search.ts`, which the feature filter and the
   label build share. A result shows a pin or an area outline with a card that follows the
   language. Typed coordinates replaced the panel's coordinate box. Streets are not
@@ -136,12 +146,14 @@ chat.
   show a false load error.
 - The preview https://damascus-gis-preview.double-h-design.workers.dev serves `main`
   `eb4cf94` since 2026-10-21 (Worker version `fb30bc17-9255-435e-a35c-0bf4c7f6b184`, tag
-  `git-eb4cf94`); `3132224` adds only docs and the refresh schedule. The place search is
-  not deployed.
+  `git-eb4cf94`); `3132224` adds only docs and the refresh schedule. Nothing merged after
+  that (place search, map overhaul, satellite, wave 1) is deployed yet.
 
 ## Verification and limitations
 
-See the latest records. On `obada/integration` with the satellite layer: types, unit tests (web 71, API 11,
+See the latest records. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
+and the production build passed; the migration was only parsed offline (PostgreSQL's own
+parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
 shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
 passed; the satellite
 layer and business icons were checked in the built-in Chromium in Arabic at desktop width only.
@@ -161,13 +173,12 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS and the latest linked record. `feat/overture-places` and
-`obada/map-overhaul` are pushed; open their pull requests in that order with base
-`feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after they merge. `obada/integration` (pushed) adds `obada/fix-undo-seed`, `fix/editor-bugs`,
-DeepSeek wave 1 and the satellite layer on top; it is the base for the next work, and merging
-it into `main` needs the owner's approval. The phone sheet
-still needs a check on a real iPhone (Safari, `100svh`, touch drag). Pushes to `main`, deployments and live SQL
-need separate owner approval.
+Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
+(`27ec65a`) holds all earlier branches. `track/contract` (pull request into `main`) waits for the owner's review and merge; after it
+is merged into `main`, each Phase 2 track branches from `main`, edits only its own folders
+(plan section 5) and builds against `@damascus/shared` and `docs/api/realestate.md`; C and D
+start on `packages/shared/fixtures/`. Contract changes go through a small contract pull
+request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
+Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.

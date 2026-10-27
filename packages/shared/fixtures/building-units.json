@@ -1,0 +1,86 @@
+{
+  "sample": true,
+  "notice": "Fictional sample data for development and tests only. People, companies, parcel numbers, prices and phone numbers are invented; positions and building ids are real map locations.",
+  "units": [
+    {
+      "id": "00000000-0000-4000-8000-000000000401",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "parcelId": null,
+      "floor": 2,
+      "unitNumber": "5",
+      "areaM2": 120,
+      "rooms": 3,
+      "bathrooms": 2,
+      "buildingSourceId": "26791035-8a07-44b5-926d-256292e591b1",
+      "location": {
+        "type": "Point",
+        "coordinates": [36.247314, 33.500493]
+      },
+      "subtype": "apartment"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000402",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "parcelId": null,
+      "floor": 1,
+      "unitNumber": "2",
+      "areaM2": 85,
+      "rooms": 2,
+      "bathrooms": 1,
+      "buildingSourceId": "0cc9a052-17d7-4ee8-9662-45472a2cc589",
+      "location": {
+        "type": "Point",
+        "coordinates": [36.346414, 33.486376]
+      },
+      "subtype": "apartment"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000403",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-data-entry-1",
+      "updatedBy": "sample-data-entry-1",
+      "parcelId": "00000000-0000-4000-8000-000000000106",
+      "floor": 0,
+      "unitNumber": "1",
+      "areaM2": 45,
+      "rooms": null,
+      "bathrooms": null,
+      "buildingSourceId": "1b0bb1aa-2c24-44d7-81da-a4868795ba05",
+      "location": {
+        "type": "Point",
+        "coordinates": [36.276977, 33.498905]
+      },
+      "subtype": "shop"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000404",
+      "version": 1,
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-20T09:00:00Z",
+      "createdBy": "sample-agent-1",
+      "updatedBy": "sample-agent-1",
+      "parcelId": null,
+      "floor": 0,
+      "unitNumber": null,
+      "areaM2": 260,
+      "rooms": 5,
+      "bathrooms": 3,
+      "buildingSourceId": "1e1de185-6307-400f-87e4-7ff9a614dab2",
+      "location": {
+        "type": "Point",
+        "coordinates": [36.232213, 33.534592]
+      },
+      "subtype": "villa"
+    }
+  ]
+}
