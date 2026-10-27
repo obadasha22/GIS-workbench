@@ -10,6 +10,7 @@ import {
   tilePath,
   tileRange,
   tilesInRange,
+  tilesTouching,
   unpackTiles,
   writeArchive,
 } from "./tiles.mjs";
@@ -206,4 +207,41 @@ test("raster archives store raw WebP and unpack without gzip", async (t) => {
   const index = JSON.parse(readFileSync(path.join(dir, "index.json"), "utf8"));
   assert.equal(index.count, 2);
   assert.equal(index.archiveSha256.length, 64);
+});
+
+test("imagery unpacks the raw JPEGs next to the other rasters", () => {
+  const { imagery, basemap } = tileArchives;
+  assert.deepEqual([imagery.extension, imagery.gzip, imagery.required], ["jpg", false, false]);
+  assert.equal(imagery.dir, path.join(path.dirname(basemap.dir), "imagery"));
+  assert.match(
+    tilePath("imagery", 14, 9843, 6570),
+    /basemap[\\/]imagery[\\/]14[\\/]9843[\\/]6570\.jpg$/,
+  );
+});
+
+test("tilesTouching keeps the tiles a region reaches and drops the rest of its box", () => {
+  const world = [-180, -85, 180, 85];
+  const square = ([west, south, east, north]) => ({
+    rings: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ],
+    ],
+    inside: ([lon, lat]) => lon >= west && lon <= east && lat >= south && lat <= north,
+  });
+  // Wholly inside the north-west quarter: no other tile holds a vertex or an inside corner.
+  const small = square([-170, 10, -10, 80]);
+  assert.deepEqual(
+    tilesTouching(world, 1, small.rings, small.inside).map(({ x, y }) => [x, y]),
+    [[0, 0]],
+  );
+  // The middle tiles hold no vertex of the region, but their corners are inside it.
+  const large = square([-179, -84, 179, 84]);
+  const reached = tilesTouching(world, 2, large.rings, large.inside);
+  assert.equal(reached.length, 16);
+  assert.ok(reached.some(({ x, y }) => x === 1 && y === 1));
 });

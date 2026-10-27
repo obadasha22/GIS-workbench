@@ -50,6 +50,18 @@ describe("identify", () => {
     });
   });
 
+  it("names Overture businesses with their kind and source", () => {
+    const business = {
+      source: "businesses",
+      properties: { kind: "hotel", name: "فندق", "name:ar": "فندق", "name:en": "Hotel" },
+    };
+    expect(identify([business, tiles("building", {})], "en")).toEqual({
+      name: "Hotel",
+      kinds: ["hotel"],
+      source: "overture",
+    });
+  });
+
   it("ignores the map's own layers, masks and boundaries", () => {
     expect(
       identify(

@@ -107,6 +107,18 @@
     "retrieved": "2026-10-24",
     "note": "Downloaded once at build time and committed as lossless WebP in apps/web/basemap/terrain.pmtiles; the app never calls AWS. Static data, not part of the quarterly refresh."
   },
+  "imagery": {
+    "title": "EOxCloudless 2025 (Sentinel-2 cloudless mosaic)",
+    "publisher": "EOX IT Services GmbH",
+    "license": "CC BY-NC-SA 4.0 for non-commercial use; commercial use needs an EOX licence",
+    "licenseUrl": "https://cloudless.eox.at/documentation/license",
+    "attribution": "<a href=\"https://cloudless.eox.at\" target=\"_blank\" rel=\"noopener\">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 &amp; 2025)",
+    "urlTemplate": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg",
+    "zooms": [0, 13],
+    "detail": { "bbox": [36.1, 33.38, 36.55, 33.65], "zoom": 14 },
+    "retrieved": "2026-10-27",
+    "note": "About 10 m per pixel. Tiles touching the region are downloaded once at build time (z0-13, plus z14 over Damascus and the Ghouta, the map's opening view) and committed in apps/web/basemap/imagery.pmtiles; the app never calls EOX. Static data, not part of the quarterly refresh."
+  },
   "geonames": {
     "title": "GeoNames gazetteer, Syria country file",
     "publisher": "GeoNames",

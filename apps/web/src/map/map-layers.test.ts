@@ -44,8 +44,9 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("map layers", () => {
   it("exposes the defaults and merges partial saved state", () => {
-    expect(MAP_LAYER_IDS).toEqual(["terrain", "landcover", "contours", "buildings3d"]);
+    expect(MAP_LAYER_IDS).toEqual(["imagery", "terrain", "landcover", "contours", "buildings3d"]);
     expect(DEFAULT_MAP_LAYERS).toEqual({
+      imagery: false,
       terrain: true,
       landcover: true,
       contours: false,
@@ -53,6 +54,7 @@ describe("map layers", () => {
     });
     localStorage.setItem("gis.mapLayers", JSON.stringify({ terrain: false, contours: true }));
     expect(loadMapLayerState()).toEqual({
+      imagery: false,
       terrain: false,
       landcover: true,
       contours: true,
@@ -73,6 +75,20 @@ describe("map layers", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(fake.setLayoutProperty).toHaveBeenCalledWith("hillshade", "visibility", "none");
     unsubscribe();
+  });
+
+  it("shows the satellite photo and hides the basemap fills that would cover it", () => {
+    const fake = fakeMap();
+    fake.map.getLayer = ((id: string) => ({ id })) as never;
+    installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
+    fake.setLayoutProperty.mockClear();
+    setMapLayer("imagery", true);
+    for (const id of ["imagery", "imagery-detail"])
+      expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "visible");
+    for (const id of ["water", "building"])
+      expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
+    setMapLayer("imagery", false);
+    expect(fake.setLayoutProperty).toHaveBeenLastCalledWith("building", "visibility", "visible");
   });
 
   it("skips visibility changes for missing layers", () => {

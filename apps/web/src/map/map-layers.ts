@@ -1,10 +1,11 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
 
-export type MapLayerId = "terrain" | "landcover" | "contours" | "buildings3d";
+export type MapLayerId = "imagery" | "terrain" | "landcover" | "contours" | "buildings3d";
 export type MapLayerState = Record<MapLayerId, boolean>;
 
 export const MAP_LAYER_IDS: readonly MapLayerId[] = [
+  "imagery",
   "terrain",
   "landcover",
   "contours",
@@ -12,11 +13,22 @@ export const MAP_LAYER_IDS: readonly MapLayerId[] = [
 ];
 
 export const DEFAULT_MAP_LAYERS: MapLayerState = {
+  imagery: false,
   terrain: true,
   landcover: true,
   contours: false,
   buildings3d: false,
 };
+
+// Basemap fills drawn above the satellite layer; hidden while it is on so roads, names and
+// the user's own layers stay over the photo.
+const IMAGERY_COVERS = [
+  "water",
+  "aeroway_fill",
+  "road_area_pattern",
+  "building-shadow",
+  "building",
+];
 
 const STORAGE_KEY = "gis.mapLayers";
 const listeners = new Set<() => void>();
@@ -83,6 +95,11 @@ function applyMapLayer(
   previous: boolean,
 ): void {
   switch (id) {
+    case "imagery":
+      setVisibility(map, "imagery", visible);
+      setVisibility(map, "imagery-detail", visible);
+      for (const cover of IMAGERY_COVERS) setVisibility(map, cover, !visible);
+      break;
     case "terrain":
       setVisibility(map, "hillshade", visible);
       break;

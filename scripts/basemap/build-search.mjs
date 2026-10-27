@@ -210,3 +210,39 @@ writeFileSync(
   })}\n`,
 );
 log(`${kept.length} places (${merged} duplicates merged) -> ${relative(root, output)}`);
+
+// Overture places that no OCHA, OSM or GeoNames entry already names, for the map's business
+// layers (addBusinesses in style-quality.mjs). On the map a wrong position is worse than a
+// missing pin: pages without an address sit on a shared city point (one Damascus point holds
+// about 200), and low-confidence entries are often in the wrong category. Search keeps them.
+const MAP_MIN_CONFIDENCE = 0.7;
+const extracted = JSON.parse(readFileSync(extract, "utf8")).places;
+const placeKey = ({ point, ar, en }) => `${point}|${ar ?? ""}|${en ?? ""}`;
+const confidence = new Map(extracted.map((place) => [placeKey(place), place.confidence]));
+const sharing = new Map();
+for (const { point } of extracted) sharing.set(`${point}`, (sharing.get(`${point}`) ?? 0) + 1);
+const businesses = kept.filter(
+  (place) =>
+    place.s === "overture" &&
+    (sharing.get(`${place.p}`) ?? 0) < 3 &&
+    (confidence.get(placeKey({ point: place.p, ar: place.ar, en: place.en })) ?? 0) >=
+      MAP_MIN_CONFIDENCE,
+);
+const businessesOutput = join(dataDir, "businesses.geojson");
+writeFileSync(
+  businessesOutput,
+  `${JSON.stringify({
+    type: "FeatureCollection",
+    features: businesses.map((place) => ({
+      type: "Feature",
+      properties: {
+        kind: place.k,
+        ...(place.ar && { "name:ar": place.ar }),
+        ...(place.en && { "name:en": place.en }),
+        name: place.ar ?? place.en,
+      },
+      geometry: { type: "Point", coordinates: place.p },
+    })),
+  })}\n`,
+);
+log(`${businesses.length} businesses -> ${relative(root, businessesOutput)}`);

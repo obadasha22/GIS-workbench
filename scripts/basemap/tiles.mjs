@@ -22,8 +22,10 @@ export const output = join(root, "apps", "web", "public", "basemap");
 export const tilesDir = join(output, "tiles");
 export const landcoverArchive = join(root, "apps", "web", "basemap", "landcover.pmtiles");
 export const terrainArchive = join(root, "apps", "web", "basemap", "terrain.pmtiles");
+export const imageryArchive = join(root, "apps", "web", "basemap", "imagery.pmtiles");
 export const landcoverDir = join(output, "landcover");
 export const terrainDir = join(output, "terrain");
+export const imageryDir = join(output, "imagery");
 
 /**
  * Every archived layer and how it lands on disk. The basemap keeps gzip-compressed
@@ -54,6 +56,16 @@ export const tileArchives = {
     gzip: false,
     required: false,
     rebuild: "pnpm build:terrain",
+  },
+  // Satellite tiles stay the JPEGs EOX serves; only tiles touching the region exist, so the
+  // browser checks the index before asking for one.
+  imagery: {
+    archive: imageryArchive,
+    dir: imageryDir,
+    extension: "jpg",
+    gzip: false,
+    required: false,
+    rebuild: "pnpm build:imagery",
   },
 };
 
@@ -91,6 +103,43 @@ export function tileRange([west, south, east, north], zoom) {
 export function* tilesInRange(range) {
   for (let x = range.minX; x <= range.maxX; x++)
     for (let y = range.minY; y <= range.maxY; y++) yield { z: range.zoom, x, y };
+}
+
+/** Longitude and latitude of a tile's north-west corner (pass x + 1, y + 1 for south-east). */
+export function tileCorner(z, x, y) {
+  const count = 2 ** z;
+  return [
+    (x / count) * 360 - 180,
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / count))) * 180) / Math.PI,
+  ];
+}
+
+/**
+ * Tiles of `box` at `zoom` that touch the polygon area: a tile counts when it holds one of
+ * the outline's vertices or one of its corners lies inside. A straight edge across a tile
+ * always leaves a corner on the inside, so no touching tile is missed.
+ * `inside([lon, lat])` tests a point against the same area.
+ */
+export function tilesTouching(box, zoom, rings, inside) {
+  const range = tileRange(box, zoom);
+  const withVertex = new Set();
+  for (const ring of rings)
+    for (const [lon, lat] of ring)
+      withVertex.add(`${lonToTile(lon, zoom)}/${latToTile(lat, zoom)}`);
+  const corners = new Map();
+  const cornerInside = (x, y) => {
+    const key = `${x}/${y}`;
+    if (!corners.has(key)) corners.set(key, inside(tileCorner(zoom, x, y)));
+    return corners.get(key);
+  };
+  return [...tilesInRange(range)].filter(
+    ({ x, y }) =>
+      withVertex.has(`${x}/${y}`) ||
+      cornerInside(x, y) ||
+      cornerInside(x + 1, y) ||
+      cornerInside(x, y + 1) ||
+      cornerInside(x + 1, y + 1),
+  );
 }
 
 /** Absolute path where an archive's tile is unpacked. */
@@ -417,7 +466,7 @@ export async function unpackTiles(source = archive, dir = tilesDir, options = {}
       tiles: index,
     })}\n`,
   );
-  const kind = gzip ? "gzip" : "webp";
+  const kind = gzip ? "gzip" : extension;
   log(`unpacked ${count} tiles (${(bytes / 2 ** 20).toFixed(2)} MiB ${kind}) into ${dir}`);
 }
 

@@ -14,6 +14,8 @@ applyBasemapQuality(style, {
   iconKeys,
   landcoverAttribution: sources.worldcover.attribution,
   placesAttribution: sources.geonames.attribution,
+  imagery: sources.imagery,
+  businessesAttribution: sources.overturePlaces.attribution,
 });
 writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);
 log(`applied quality overrides to ${path}`);

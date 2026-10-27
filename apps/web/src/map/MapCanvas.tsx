@@ -98,7 +98,7 @@ const optionalSources = new Set([
   "admin-labels",
 ]);
 // Context that only draws when zoomed in; loaded on demand (see deferGeoJsonSources).
-const deferredSources = ["gazetteer", "subdistricts", "neighbourhoods"];
+const deferredSources = ["gazetteer", "subdistricts", "neighbourhoods", "businesses"];
 // Damascus is a single district and sub-district identical to the governorate outline.
 const outsideDamascus: ["!=", ["get", string], string] = ["!=", ["get", "adm1_pcode"], "SY01"];
 const boundaryAttribution =
@@ -205,8 +205,11 @@ function placeCard(place: Pick<PlaceView, "title" | "details">) {
 
 /** Title and lines of the card for a clicked basemap feature, in the current language. */
 function identifyCard(found: Identified, point: [number, number], i18n: I18n) {
-  const known = found.kinds.find((kind) => i18n.exists(`identify.kinds.${kind}`));
-  const kind = known ? i18n.t(`identify.kinds.${known}`) : found.kinds[0]!.replaceAll("_", " ");
+  // Business kinds (hotel, station...) are named once, for search.
+  const known = found.kinds
+    .flatMap((kind) => [`identify.kinds.${kind}`, `search.kinds.${kind}`])
+    .find((key) => i18n.exists(key));
+  const kind = known ? i18n.t(known) : found.kinds[0]!.replaceAll("_", " ");
   const format = new Intl.NumberFormat(i18n.language, {
     minimumFractionDigits: 5,
     maximumFractionDigits: 5,

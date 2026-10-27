@@ -14,18 +14,33 @@ export type TileIndex = {
   tiles: Record<string, Record<string, [number, number][]>>;
 };
 
-let index: Promise<TileIndex> | undefined;
-export function tileIndex() {
-  return (index ??= fetch("/basemap/tiles/index.json")
-    .then(async (response) => {
-      if (!response.ok) throw new Error("basemap_failed");
-      return (await response.json()) as TileIndex;
-    })
-    .catch((error: unknown) => {
-      index = undefined;
-      throw error;
-    }));
+const indexes = new Map<string, Promise<TileIndex>>();
+function familyIndex(family: "tiles" | "imagery") {
+  let index = indexes.get(family);
+  if (!index) {
+    index = fetch(`/basemap/${family}/index.json`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("basemap_failed");
+        return (await response.json()) as TileIndex;
+      })
+      .catch((error: unknown) => {
+        indexes.delete(family);
+        throw error;
+      });
+    indexes.set(family, index);
+  }
+  return index;
 }
+export const tileIndex = () => familyIndex("tiles");
+
+// Satellite tiles exist only where they touch the region; the rest of each source's bounds
+// draws this 1x1 transparent PNG instead.
+const EMPTY_RASTER = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  ),
+  (char) => char.charCodeAt(0),
+);
 
 export function hasTile(tiles: TileIndex, z: number, x: number, y: number) {
   return tiles.tiles[z]?.[x]?.some(([from, to]) => y >= from && y <= to) ?? false;
@@ -47,19 +62,24 @@ let registered = false;
 /**
  * Registers the single same-origin "basemap" protocol for every un-packed tile family:
  * vector tiles need the run-length index and gzip decoding, the land-cover and terrain
- * WebP rasters are passed through with their bytes (the raster/DEM decoders run in the
- * map, and gzip would corrupt the images). Exported so MapCanvas registers it early.
+ * WebP rasters and the satellite JPEGs are passed through with their bytes (the raster/DEM
+ * decoders run in the map, and gzip would corrupt the images). Exported so MapCanvas
+ * registers it early.
  */
 export function registerBasemapProtocol() {
   if (registered) return;
   registered = true;
   addProtocol("basemap", async (params, abortController) => {
-    const raster = /^(landcover|terrain)\/(\d+)\/(\d+)\/(\d+)$/.exec(
+    const raster = /^(landcover|terrain|imagery)\/(\d+)\/(\d+)\/(\d+)$/.exec(
       params.url.slice("basemap://".length),
     );
     if (raster) {
+      const [family, z, x, y] = raster.slice(1) as [string, string, string, string];
+      const imagery = family === "imagery";
+      if (imagery && !hasTile(await familyIndex("imagery"), +z, +x, +y))
+        return { data: EMPTY_RASTER.slice().buffer };
       const response = await fetch(
-        `/basemap/${raster[1]}/${raster[2]}/${raster[3]}/${raster[4]}.webp`,
+        `/basemap/${family}/${z}/${x}/${y}.${imagery ? "jpg" : "webp"}`,
         { signal: abortController.signal },
       );
       if (!response.ok) throw new Error(`basemap_tile_${response.status}`);

@@ -8,7 +8,7 @@ export type Hit = {
   sourceLayer?: string;
   properties: Record<string, unknown>;
 };
-export type IdentifySource = "osm" | "ai" | "geonames" | "ocha" | "worldcover";
+export type IdentifySource = "osm" | "ai" | "geonames" | "ocha" | "worldcover" | "overture";
 export type Identified = {
   name?: string;
   /**
@@ -45,7 +45,8 @@ const worldcover: Record<number, string> = {
 };
 
 function rank(hit: Hit) {
-  if (hit.source === "gazetteer" || hit.source === "admin-labels") return 0;
+  if (hit.source === "gazetteer" || hit.source === "admin-labels" || hit.source === "businesses")
+    return 0;
   if (hit.source === "openmaptiles" && hit.sourceLayer) {
     if (named.has(hit.sourceLayer)) return 0;
     if (hit.sourceLayer === "building") return 1;
@@ -84,6 +85,8 @@ export function identify(hits: Hit[], language: string): Identified | null {
     return { name: localName(p, language), kinds: [String(p.kind ?? "area")], source: "geonames" };
   if (best.source === "admin-labels")
     return { name: localName(p, language), kinds: [String(p.level ?? "area")], source: "ocha" };
+  if (best.source === "businesses")
+    return { name: localName(p, language), kinds: [String(p.kind)], source: "overture" };
   if (best.source === "landcover-baseline")
     return { kinds: [worldcover[Number(p.class)] ?? "land"], source: "worldcover" };
   const layer = best.sourceLayer!;

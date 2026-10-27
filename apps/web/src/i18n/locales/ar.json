@@ -53,6 +53,7 @@
     "layers": "الطبقات",
     "basemapLayers": {
       "title": "طبقات الخريطة",
+      "imagery": "صور فضائية",
       "terrain": "تظليل التضاريس",
       "landcover": "الغطاء الأرضي",
       "contours": "خطوط الكنتور",
@@ -267,7 +268,8 @@
       "ai": "المصدر: بصمة مكتشفة بالذكاء الاصطناعي (Microsoft عبر Overture Maps) · غير متحقق منها",
       "geonames": "المصدر: GeoNames · موقع تقريبي",
       "ocha": "المصدر: OCHA COD-AB · حدود إنسانية وليست قانونية",
-      "worldcover": "المصدر: ESA WorldCover 2021 · دقة نحو ١٠٠ م"
+      "worldcover": "المصدر: ESA WorldCover 2021 · دقة نحو ١٠٠ م",
+      "overture": "المصدر: Overture Maps (صفحات Meta) · قد يكون قديماً، والموقع تقريبي"
     },
     "kinds": {
       "building": "مبنى",

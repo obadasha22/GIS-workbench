@@ -53,6 +53,43 @@
         34.241510392000066
       ],
       "attribution": "<a href=\"https://esa-worldcover.org/\" target=\"_blank\" rel=\"noopener\">© ESA WorldCover project 2021</a> (CC BY 4.0)"
+    },
+    "imagery": {
+      "type": "raster",
+      "tiles": [
+        "basemap://imagery/{z}/{x}/{y}"
+      ],
+      "tileSize": 256,
+      "minzoom": 0,
+      "maxzoom": 13,
+      "bounds": [
+        35.81552861000006,
+        32.66404023200005,
+        39.12533184800003,
+        34.241510392000066
+      ],
+      "attribution": "<a href=\"https://cloudless.eox.at\" target=\"_blank\" rel=\"noopener\">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 &amp; 2025)"
+    },
+    "imagery-detail": {
+      "type": "raster",
+      "tiles": [
+        "basemap://imagery/{z}/{x}/{y}"
+      ],
+      "tileSize": 256,
+      "minzoom": 14,
+      "maxzoom": 14,
+      "bounds": [
+        36.1,
+        33.38,
+        36.55,
+        33.65
+      ],
+      "attribution": "<a href=\"https://cloudless.eox.at\" target=\"_blank\" rel=\"noopener\">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 &amp; 2025)"
+    },
+    "businesses": {
+      "type": "geojson",
+      "data": "/data/businesses.geojson",
+      "attribution": "<a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noopener\">© Overture Maps Foundation</a> places (Meta, CDLA Permissive 2.0)"
     }
   },
   "sprite": "/basemap/sprites/ofm",
@@ -547,6 +584,29 @@
           16,
           0
         ]
+      }
+    },
+    {
+      "id": "imagery",
+      "type": "raster",
+      "source": "imagery",
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "raster-fade-duration": 0
+      }
+    },
+    {
+      "id": "imagery-detail",
+      "type": "raster",
+      "source": "imagery-detail",
+      "minzoom": 14,
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "raster-fade-duration": 0
       }
     },
     {
@@ -4996,6 +5056,240 @@
       }
     },
     {
+      "id": "business-major",
+      "type": "symbol",
+      "source": "businesses",
+      "minzoom": 15,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "government",
+          "heritage",
+          "hospital",
+          "hotel",
+          "mosque",
+          "church",
+          "park",
+          "police",
+          "school",
+          "station",
+          "university",
+          "worship"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "icon-image": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "airport",
+          "airport",
+          "bank",
+          "bank",
+          "business",
+          "commercial",
+          "cafe",
+          "cafe",
+          "church",
+          "religious_christian",
+          "clinic",
+          "hospital",
+          "entertainment",
+          "cinema",
+          "fuel",
+          "fuel",
+          "government",
+          "town_hall",
+          "heritage",
+          "monument",
+          "hospital",
+          "hospital",
+          "hotel",
+          "lodging",
+          "mosque",
+          "religious_muslim",
+          "museum",
+          "museum",
+          "organization",
+          "commercial",
+          "park",
+          "park",
+          "pharmacy",
+          "pharmacy",
+          "police",
+          "police",
+          "restaurant",
+          "restaurant",
+          "school",
+          "school",
+          "shop",
+          "shop",
+          "sport",
+          "pitch",
+          "station",
+          "bus",
+          "university",
+          "college",
+          "worship",
+          "place_of_worship",
+          "default_1"
+        ],
+        "text-anchor": "top",
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-max-width": 9,
+        "text-offset": [
+          0,
+          0.6
+        ],
+        "text-size": 12,
+        "text-optional": true
+      },
+      "paint": {
+        "text-color": "#666",
+        "text-halo-blur": 0.5,
+        "text-halo-color": "#f7f4ee",
+        "text-halo-width": 1
+      }
+    },
+    {
+      "id": "business",
+      "type": "symbol",
+      "source": "businesses",
+      "minzoom": 16,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "government",
+          "heritage",
+          "hospital",
+          "hotel",
+          "mosque",
+          "church",
+          "park",
+          "police",
+          "school",
+          "station",
+          "university",
+          "worship"
+        ],
+        false,
+        true
+      ],
+      "layout": {
+        "icon-image": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "airport",
+          "airport",
+          "bank",
+          "bank",
+          "business",
+          "commercial",
+          "cafe",
+          "cafe",
+          "church",
+          "religious_christian",
+          "clinic",
+          "hospital",
+          "entertainment",
+          "cinema",
+          "fuel",
+          "fuel",
+          "government",
+          "town_hall",
+          "heritage",
+          "monument",
+          "hospital",
+          "hospital",
+          "hotel",
+          "lodging",
+          "mosque",
+          "religious_muslim",
+          "museum",
+          "museum",
+          "organization",
+          "commercial",
+          "park",
+          "park",
+          "pharmacy",
+          "pharmacy",
+          "police",
+          "police",
+          "restaurant",
+          "restaurant",
+          "school",
+          "school",
+          "shop",
+          "shop",
+          "sport",
+          "pitch",
+          "station",
+          "bus",
+          "university",
+          "college",
+          "worship",
+          "place_of_worship",
+          "default_1"
+        ],
+        "text-anchor": "top",
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:ar"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Italic"
+        ],
+        "text-max-width": 9,
+        "text-offset": [
+          0,
+          0.6
+        ],
+        "text-size": 12,
+        "text-optional": true
+      },
+      "paint": {
+        "text-color": "#666",
+        "text-halo-blur": 0.5,
+        "text-halo-color": "#f7f4ee",
+        "text-halo-width": 1
+      }
+    },
+    {
       "id": "poi_r20",
       "type": "symbol",
       "source": "openmaptiles",
@@ -7834,6 +8128,14 @@
         "text-halo-color": "#15181b"
       },
       "poi_r1": {
+        "text-color": "#d8dde2",
+        "text-halo-color": "#15181b"
+      },
+      "business-major": {
+        "text-color": "#d8dde2",
+        "text-halo-color": "#15181b"
+      },
+      "business": {
         "text-color": "#d8dde2",
         "text-halo-color": "#15181b"
       },

@@ -84,6 +84,9 @@ describe("self-hosted basemap", () => {
       "gazetteer",
       "terrain-dem",
       "landcover-raster",
+      "imagery",
+      "imagery-detail",
+      "businesses",
     ]);
     expect(committedStyle.sources.gazetteer).toMatchObject({
       type: "geojson",
@@ -103,6 +106,15 @@ describe("self-hosted basemap", () => {
     expect(committedStyle.sources["terrain-dem"]).toMatchObject({
       type: "raster-dem",
       tiles: ["basemap://terrain/{z}/{x}/{y}"],
+    });
+    for (const id of ["imagery", "imagery-detail"])
+      expect(committedStyle.sources[id]).toMatchObject({
+        type: "raster",
+        tiles: ["basemap://imagery/{z}/{x}/{y}"],
+      });
+    expect(committedStyle.sources.businesses).toMatchObject({
+      type: "geojson",
+      data: "/data/businesses.geojson",
     });
     expect(committedStyle.glyphs).toBe("/basemap/fonts/{fontstack}/{range}.pbf");
     expect(committedStyle.sprite).toBe("/basemap/sprites/ofm");
@@ -147,6 +159,25 @@ describe("self-hosted basemap", () => {
     const found = await load(params("basemap://terrain/11/1230/817"), new AbortController());
     expect([...new Uint8Array(found.data as ArrayBuffer)]).toEqual([...raster]);
     expect(requests).toEqual(["/basemap/terrain/11/1230/817.webp"]);
+  });
+
+  it("serves satellite JPEGs only where the imagery index has them", async () => {
+    registerBasemapProtocol();
+    const load = protocols.get("basemap") as AddProtocolAction;
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x12, 0x34]);
+    const requests = serve({
+      "/basemap/imagery/index.json": JSON.stringify(index),
+      "/basemap/imagery/14/9843/6570.jpg": new Blob([jpeg]),
+    });
+    const params = (url: string) => ({ url, type: "arrayBuffer" as const });
+    const found = await load(params("basemap://imagery/14/9843/6570"), new AbortController());
+    expect([...new Uint8Array(found.data as ArrayBuffer)]).toEqual([...jpeg]);
+    // Outside the region: a transparent PNG, so the map draws nothing instead of failing.
+    const missing = await load(params("basemap://imagery/14/9900/6570"), new AbortController());
+    expect([...new Uint8Array(missing.data as ArrayBuffer, 0, 4)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47,
+    ]);
+    expect(requests).toEqual(["/basemap/imagery/index.json", "/basemap/imagery/14/9843/6570.jpg"]);
   });
 
   it("loads the style with absolute asset URLs and names in the UI language", async () => {

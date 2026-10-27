@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { sources } from "./lib.mjs";
 import {
   applyBasemapQuality,
+  BUSINESS_ICONS,
+  BUSINESS_LAYERS,
   DETAIL_MINZOOM,
   GAZETTEER_LAYERS,
   poiIconExpression,
@@ -275,6 +277,8 @@ test("quality overrides reproduce the committed style idempotently", () => {
     iconKeys: Object.keys(sprites),
     landcoverAttribution: sources.worldcover.attribution,
     placesAttribution: sources.geonames.attribution,
+    imagery: sources.imagery,
+    businessesAttribution: sources.overturePlaces.attribution,
   };
   const first = applyBasemapQuality(structuredClone(committed), options);
   assert.deepEqual(first, committed);
@@ -313,4 +317,51 @@ test("zoom expression stops are strictly ascending", () => {
 
   visit(committed.layers, "layers");
   assert.deepEqual(failures, [], `non-ascending zoom stops:\n${failures.join("\n")}`);
+});
+
+test("satellite imagery is two hidden same-origin rasters above the hillshade", () => {
+  const committed = style();
+  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
+  const { zooms, detail } = sources.imagery;
+  const region = committed.sources.imagery;
+  const close = committed.sources["imagery-detail"];
+  assert.deepEqual(region.tiles, ["basemap://imagery/{z}/{x}/{y}"]);
+  assert.deepEqual(close.tiles, region.tiles);
+  assert.deepEqual([region.minzoom, region.maxzoom], zooms);
+  assert.deepEqual([close.minzoom, close.maxzoom], [detail.zoom, detail.zoom]);
+  assert.deepEqual(close.bounds, detail.bbox);
+  assert.match(region.attribution, /EOxCloudless/);
+  assert.equal(index("imagery"), index("hillshade") + 1);
+  assert.equal(index("imagery-detail"), index("imagery") + 1);
+  assert.equal(committed.layers[index("imagery-detail")].minzoom, detail.zoom);
+  for (const id of ["imagery", "imagery-detail"])
+    assert.equal(committed.layers[index(id)].layout.visibility, "none", `${id} starts hidden`);
+});
+
+test("Overture businesses draw once each, below the OSM POIs, with bundled icons", () => {
+  const committed = style();
+  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
+  assert.equal(committed.sources.businesses.data, "/data/businesses.geojson");
+  const layers = BUSINESS_LAYERS.map(({ id }) => committed.layers[index(id)]);
+  assert.deepEqual(
+    layers.map((layer) => layer.minzoom),
+    [15, 16],
+  );
+  assert.ok(index("business") < index("poi_r20"), "OSM POIs win label collisions");
+  for (const [kind, icon] of Object.entries(BUSINESS_ICONS)) {
+    assert.ok(sprites[icon], `${kind} uses missing sprite ${icon}`);
+    const drawn = layers.filter((layer) => evaluate(layer.filter, { kind }));
+    assert.equal(drawn.length, 1, `${kind} is drawn by exactly one layer`);
+  }
+
+  const data = JSON.parse(readFileSync(join(output, "..", "data", "businesses.geojson"), "utf8"));
+  assert.ok(data.features.length > 0);
+  const stacked = new Map();
+  for (const { properties, geometry } of data.features) {
+    assert.ok(BUSINESS_ICONS[properties.kind], `unknown business kind ${properties.kind}`);
+    assert.ok(properties.name, "every business has a name");
+    const key = `${geometry.coordinates}`;
+    stacked.set(key, (stacked.get(key) ?? 0) + 1);
+  }
+  assert.ok(Math.max(...stacked.values()) < 3, "shared city points are left off the map");
 });

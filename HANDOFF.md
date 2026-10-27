@@ -2,16 +2,20 @@
 
 Date: 2026-10-27 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/integration` (local, not pushed): `obada/fix-undo-seed` (`41cb7f3`, based on
+Branch: `obada/integration` (pushed on 2026-10-27 at the owner's request, not merged into
+`main`): `obada/fix-undo-seed` (`41cb7f3`, based on
 `obada/map-overhaul`, `feat/overture-places` and `feat/place-search`, pull request #5, open)
 with `fix/editor-bugs` merged in, including its second half that was left uncommitted in the
 main checkout, and the reviewed DeepSeek wave 1 (`obada/deepseek-wave-1`, local).
+It also holds `obada/satellite-imagery` (the satellite layer and the Overture businesses),
+fast-forwarded in.
 `obada/map-overhaul` and `feat/overture-places` were pushed on 2026-10-24; neither is merged
 and neither has a pull request yet.
 
 Latest record:
-[DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md).
+[Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md).
 Previous:
+[DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
 [Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
 [First-visit Undo no longer removes the default layer](docs/handoffs/2026-10-26-20-undo-seed.md),
 [Editor bug fixes from the QA review](docs/handoffs/2026-10-22-17-editor-bug-fixes.md) and
@@ -27,6 +31,14 @@ chat.
 
 ## Current project state
 
+- Direction (owner, 2026-10-27): the platform becomes a land and real-estate map for
+  Damascus and Rif Dimashq. Parcels carry ownership classes and sale, rent, project or
+  investment listings; a data team enters them in a back office (today's editor) and clients
+  browse a separate public portal on the same API. Agreed so far: the team traces parcels
+  (marked approximate) until official data exists, free now and paid later, the team plus
+  verified agents publish, owner names only for ID-checked clients with every view logged,
+  prices in SYP and USD, no fixed launch date. `docs/PROJECT_BRIEF.md` still describes the
+  earlier scope and needs updating with the team; a phased plan follows.
 - Scope is the Damascus and Rif Dimashq governorates only (OCHA COD-AB union).
   The public editor has no sign-in, saves to browser storage, and makes no Neon
   Auth or protected API requests. The default layer made on a first visit is not an
@@ -61,6 +73,13 @@ chat.
   (real heights where known, 6 m otherwise); the choice is saved in the browser. The basemap
   follows the dark theme without reloading the style (owner request, 2026-10-24, on
   `obada/map-overhaul`).
+- On `obada/integration`: a "Satellite imagery" switch tops that menu. EOxCloudless
+  2025 (Sentinel-2, about 10 m per pixel, CC BY-NC-SA 4.0: non-commercial only) is committed
+  as `apps/web/basemap/imagery.pmtiles` (33.86 MiB; z0–13 for the region, z14 over Damascus
+  and the Ghouta), built once by `pnpm build:imagery` and read through `basemap://`. 1,399
+  Overture businesses (`public/data/businesses.geojson`, built by `pnpm build:search`) draw
+  with icons from z15 (landmarks) and z16 (shops, cafés, offices) and name their source when
+  clicked.
 - Buildings, residential areas, POIs and street names now draw at street zoom (the
   building layer was capped at z14); house numbers show from z17.
 - COD-AB also provides the 10 districts, 37 sub-districts and 100 OCHA neighbourhood
@@ -78,7 +97,7 @@ chat.
   an Arabic and a Latin name are split first, on `obada/integration`), built from
   committed files (including `apps/web/basemap/overture-places.json`) by
   `pnpm build:search` and fetched on first use (1.67 MB raw, about 361 KB gzip). Overture
-  places are not drawn on the map yet. It matches Arabic and Latin
+  places are drawn on the map only on `obada/integration`. It matches Arabic and Latin
   spellings through `packages/shared/src/search.ts`, which the feature filter and the
   label build share. A result shows a pin or an area outline with a card that follows the
   language. Typed coordinates replaced the panel's coordinate box. Streets are not
@@ -122,7 +141,11 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `obada/integration` after wave 1: types, unit tests (web 68, API
+See the latest records. On `obada/integration` with the satellite layer: types, unit tests (web 71, API 11,
+shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
+passed; the satellite
+layer and business icons were checked in the built-in Chromium in Arabic at desktop width only.
+On `obada/integration` after wave 1: types, unit tests (web 68, API
 11, shared 12), the production build and local desktop/mobile Chromium E2E (28/28) passed.
 Phone widths 320, 360
 and 390 px and desktop were checked in headless Chromium in Arabic and English. Before wave 1,
@@ -141,8 +164,9 @@ local and unencrypted.
 Read the brief, AGENTS and the latest linked record. `feat/overture-places` and
 `obada/map-overhaul` are pushed; open their pull requests in that order with base
 `feat/place-search` (pull request #5), or `main` after #5 merges, and the colleague deploys
-after they merge. `obada/integration` adds `obada/fix-undo-seed`, `fix/editor-bugs` and
-DeepSeek wave 1 on top and needs the owner's approval before it is pushed. The phone sheet
+after they merge. `obada/integration` (pushed) adds `obada/fix-undo-seed`, `fix/editor-bugs`,
+DeepSeek wave 1 and the satellite layer on top; it is the base for the next work, and merging
+it into `main` needs the owner's approval. The phone sheet
 still needs a check on a real iPhone (Safari, `100svh`, touch drag). Pushes to `main`, deployments and live SQL
 need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and

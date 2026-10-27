@@ -53,6 +53,7 @@
     "layers": "Layers",
     "basemapLayers": {
       "title": "Map layers",
+      "imagery": "Satellite imagery",
       "terrain": "Terrain shading",
       "landcover": "Land cover",
       "contours": "Contour lines",
@@ -267,7 +268,8 @@
       "ai": "Source: AI-detected footprint (Microsoft, via Overture Maps) · unverified",
       "geonames": "Source: GeoNames · approximate position",
       "ocha": "Source: OCHA COD-AB · humanitarian, not legal boundaries",
-      "worldcover": "Source: ESA WorldCover 2021 · about 100 m detail"
+      "worldcover": "Source: ESA WorldCover 2021 · about 100 m detail",
+      "overture": "Source: Overture Maps (Meta pages) · may be out of date; approximate position"
     },
     "kinds": {
       "building": "Building",

@@ -17,3 +17,4 @@ playwright-report/
 apps/web/public/basemap/tiles/
 apps/web/public/basemap/landcover/
 apps/web/public/basemap/terrain/
+apps/web/public/basemap/imagery/

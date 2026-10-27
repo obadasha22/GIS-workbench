@@ -15,6 +15,10 @@ const BUILDING_3D_ID = "building-3d";
 const HOUSENUMBER_ID = "housenumber";
 const GAZETTEER_ID = "gazetteer";
 const GAZETTEER_DATA = "/data/geonames-places.geojson";
+const IMAGERY_ID = "imagery";
+const IMAGERY_DETAIL_ID = "imagery-detail";
+const BUSINESSES_ID = "businesses";
+const BUSINESSES_DATA = "/data/businesses.geojson";
 const REGION_GEOJSON = new URL(
   "../../apps/web/public/data/damascus-rif-union.geojson",
   import.meta.url,
@@ -260,6 +264,8 @@ darkLabels(
     "poi_r20",
     "poi_r7",
     "poi_r1",
+    "business-major",
+    "business",
   ],
   "#d8dde2",
 );
@@ -340,6 +346,61 @@ export const POI_ALIASES = {
   theme_park: "amusement_park",
   water_park: "swimming",
 };
+
+// Overture place kinds (scripts/basemap/overture-places.mjs) and the bundled Maki icon each
+// one shows. Clinics use the hospital icon: the sprite has no doctor icon.
+export const BUSINESS_ICONS = {
+  airport: "airport",
+  bank: "bank",
+  business: "commercial",
+  cafe: "cafe",
+  church: "religious_christian",
+  clinic: "hospital",
+  entertainment: "cinema",
+  fuel: "fuel",
+  government: "town_hall",
+  heritage: "monument",
+  hospital: "hospital",
+  hotel: "lodging",
+  mosque: "religious_muslim",
+  museum: "museum",
+  organization: "commercial",
+  park: "park",
+  pharmacy: "pharmacy",
+  police: "police",
+  restaurant: "restaurant",
+  school: "school",
+  shop: "shop",
+  sport: "pitch",
+  station: "bus",
+  university: "college",
+  worship: "place_of_worship",
+};
+
+// Landmarks people navigate by show from z15 like OSM's main POIs; shops, cafés and offices
+// wait until z16 so the city view stays readable. Airports and museums wait too: OSM already
+// maps the real ones, and Overture files restaurants and shops near them under those kinds.
+export const BUSINESS_LAYERS = [
+  {
+    id: "business-major",
+    minzoom: 15,
+    kinds: [
+      "government",
+      "heritage",
+      "hospital",
+      "hotel",
+      "mosque",
+      "church",
+      "park",
+      "police",
+      "school",
+      "station",
+      "university",
+      "worship",
+    ],
+  },
+  { id: "business", minzoom: 16 },
+];
 
 const POI_LAYERS = ["poi_r20", "poi_r7", "poi_r1"];
 const SHIELD_LAYERS = ["highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us"];
@@ -873,11 +934,93 @@ function addGazetteer(style, attribution) {
   );
 }
 
+// ---- satellite imagery and businesses ------------------------------------------------
+
+/**
+ * EOxCloudless tiles (scripts/basemap/build-imagery.mjs), hidden until switched on in the map
+ * layers menu. They sit above land cover and relief and below water, roads, buildings and
+ * names, like a hybrid satellite map. The sharper z14 tiles exist only over the opening view,
+ * so they are a second source bounded to it; elsewhere z13 is enlarged.
+ */
+function addImagery(style, imagery) {
+  const tiles = ["basemap://imagery/{z}/{x}/{y}"];
+  const { attribution, detail } = imagery;
+  style.sources[IMAGERY_ID] = {
+    type: "raster",
+    tiles,
+    tileSize: 256,
+    minzoom: imagery.zooms[0],
+    maxzoom: imagery.zooms[1],
+    bounds: regionBounds(),
+    attribution,
+  };
+  style.sources[IMAGERY_DETAIL_ID] = {
+    type: "raster",
+    tiles,
+    tileSize: 256,
+    minzoom: detail.zoom,
+    maxzoom: detail.zoom,
+    bounds: detail.bbox,
+    attribution,
+  };
+  removeLayers(style, [IMAGERY_ID, IMAGERY_DETAIL_ID]);
+  const paint = { "raster-fade-duration": 0 };
+  insertAfter(
+    style,
+    HILLSHADE_ID,
+    { id: IMAGERY_ID, type: "raster", source: IMAGERY_ID, layout: { visibility: "none" }, paint },
+    {
+      id: IMAGERY_DETAIL_ID,
+      type: "raster",
+      source: IMAGERY_DETAIL_ID,
+      minzoom: detail.zoom,
+      layout: { visibility: "none" },
+      paint,
+    },
+  );
+}
+
+/**
+ * Overture places that no OSM feature already names (scripts/basemap/build-search.mjs), drawn
+ * like OSM's POIs. They go below the OSM POI layers, so OSM wins every label collision.
+ */
+function addBusinesses(style, attribution) {
+  removeLayers(
+    style,
+    BUSINESS_LAYERS.map((spec) => spec.id),
+  );
+  style.sources[BUSINESSES_ID] = { type: "geojson", data: BUSINESSES_DATA, attribution };
+  const poi = layer(style, "poi_r1");
+  const major = BUSINESS_LAYERS[0].kinds;
+  const icon = ["match", ["get", "kind"], ...Object.entries(BUSINESS_ICONS).flat(), "default_1"];
+  insertBefore(
+    style,
+    "poi_r20",
+    ...BUSINESS_LAYERS.map(({ id, minzoom, kinds }) => ({
+      id,
+      type: "symbol",
+      source: BUSINESSES_ID,
+      minzoom,
+      filter: ["match", ["get", "kind"], major, Boolean(kinds), !kinds],
+      layout: {
+        ...poi.layout,
+        "icon-image": icon,
+        "text-field": ["coalesce", ["get", "name:ar"], ["get", "name"]],
+        "text-optional": true,
+      },
+      paint: { ...poi.paint },
+    })),
+  );
+}
+
 /**
  * Apply the map-quality overrides in place. `iconKeys` are the committed sprite keys, so
  * the POI expression never asks for an icon that is not bundled. Idempotent.
  */
-export function applyBasemapQuality(style, { iconKeys, landcoverAttribution, placesAttribution }) {
+export function applyBasemapQuality(
+  style,
+  { iconKeys, landcoverAttribution, placesAttribution, imagery, businessesAttribution },
+) {
   if (!Array.isArray(iconKeys) || iconKeys.length === 0)
     throw new Error("applyBasemapQuality needs the bundled sprite keys");
   addTerrain(style);
@@ -909,6 +1052,20 @@ export function applyBasemapQuality(style, { iconKeys, landcoverAttribution, pla
     poi.layout["icon-image"] = iconImage;
   }
   for (const id of SHIELD_LAYERS) fixShield(style, id);
+  if (imagery) addImagery(style, imagery);
+  else {
+    removeLayers(style, [IMAGERY_ID, IMAGERY_DETAIL_ID]);
+    delete style.sources[IMAGERY_ID];
+    delete style.sources[IMAGERY_DETAIL_ID];
+  }
+  if (businessesAttribution) addBusinesses(style, businessesAttribution);
+  else {
+    removeLayers(
+      style,
+      BUSINESS_LAYERS.map((spec) => spec.id),
+    );
+    delete style.sources[BUSINESSES_ID];
+  }
   style.metadata = { ...style.metadata, "gis:dark": DARK };
   return style;
 }
