@@ -1,0 +1,31 @@
+import { userSchema, type User } from "@damascus/shared";
+import type { TokenClaims } from "../auth";
+import { iso, type Db } from "../db";
+
+// idVerified is derived: an approved ID check that has not expired.
+const USER_COLUMNS = `u.id, u.role, u.display_name AS "displayName", u.phone,
+  u.agency_id AS "agencyId", u.agent_verified AS "agentVerified",
+  EXISTS (SELECT 1 FROM realestate.id_verifications v WHERE v.user_id = u.id
+    AND v.status = 'approved' AND v.expires_at > now()) AS "idVerified",
+  u.version, ${iso("u.created_at")} AS "createdAt", ${iso("u.updated_at")} AS "updatedAt"`;
+
+/** The name a new user starts with: the token's name, else the e-mail's local part. */
+export function displayNameFrom(claims: TokenClaims): string {
+  const name = claims.name ?? claims.email?.split("@")[0]?.trim() ?? "";
+  return name.slice(0, 100) || "user";
+}
+
+/** The caller's user row, created with role `client` on the first signed-in request. */
+export async function signedInUser(db: Db, claims: TokenClaims): Promise<User> {
+  const rows = await db.query(
+    `WITH created AS (
+      INSERT INTO realestate.users (id, display_name) VALUES ($1, $2)
+      ON CONFLICT (id) DO NOTHING RETURNING *
+    ), u AS (
+      SELECT * FROM created UNION ALL SELECT * FROM realestate.users WHERE id = $1
+    ) SELECT ${USER_COLUMNS} FROM u LIMIT 1`,
+    [claims.sub, displayNameFrom(claims)],
+  );
+  if (!rows[0]) throw new Error("user_not_stored");
+  return userSchema.parse(rows[0]);
+}

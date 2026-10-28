@@ -1,0 +1,83 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
+import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
+import { verifyToken, type TokenClaims } from "../auth";
+import { neonDb, type Db } from "../db";
+import { fail, triggerError } from "./errors";
+import { signedInUser } from "./users";
+
+// The real-estate API (docs/api/realestate.md), mounted at /api/v1 ahead of the map routes so
+// their editor-only middleware never runs here.
+export type V1Bindings = { DATABASE_URL: string; NEON_AUTH_URL: string; WEB_ORIGINS: string };
+export type V1Env = { Bindings: V1Bindings; Variables: { db: Db; user: User | null } };
+/** Swappable for the tests: the database and the token check. */
+export type V1Deps = {
+  db: (env: V1Bindings) => Db;
+  verify: (header: string | undefined, env: V1Bindings) => Promise<TokenClaims | null>;
+};
+const defaults: V1Deps = {
+  db: (env) => neonDb(env.DATABASE_URL),
+  verify: (header, env) => verifyToken(header, env.NEON_AUTH_URL),
+};
+
+/**
+ * Route guard for an access level. Public routes skip sign-in entirely (no token is read, so
+ * equal URLs give equal, cacheable answers); every other level loads the caller's user row.
+ */
+export function createAccess(deps: V1Deps) {
+  return (level: AccessLevel) =>
+    createMiddleware<V1Env>(async (c, next) => {
+      if (!c.env?.DATABASE_URL || (level !== "public" && !c.env.NEON_AUTH_URL))
+        return fail(c, "setup_required", 503);
+      c.set("db", deps.db(c.env));
+      c.set("user", null);
+      if (level !== "public") {
+        const claims = await deps.verify(c.req.header("Authorization"), c.env);
+        if (!claims) return fail(c, "access_denied", 403);
+        const user = await signedInUser(c.get("db"), claims);
+        if (!hasAccess(user, level))
+          return fail(c, level === "verified" ? "verification_required" : "access_denied", 403);
+        c.set("user", user);
+      }
+      await next();
+    });
+}
+
+export function v1Routes(overrides: Partial<V1Deps> = {}) {
+  const access = createAccess({ ...defaults, ...overrides });
+  const app = new Hono<V1Env>();
+  app.use("*", async (c, next) => {
+    // Public routes replace this with their own max-age.
+    c.header("Cache-Control", "private, no-store");
+    return cors({
+      origin: (origin) =>
+        (c.env?.WEB_ORIGINS ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .includes(origin)
+          ? origin
+          : undefined,
+      allowMethods: ["GET", "PUT", "POST", "DELETE", "OPTIONS"],
+      allowHeaders: ["Authorization", "Content-Type"],
+      maxAge: 600,
+    })(c, next);
+  });
+  app.use(
+    "*",
+    bodyLimit({ maxSize: 128 * 1024, onError: (c) => fail(c, "payload_too_large", 413) }),
+  );
+  app.onError((error, c) => {
+    const code = triggerError(error);
+    if (code) return fail(c, code, 422);
+    // Never log database errors: they can contain queries, credentials, or private attributes.
+    console.error(JSON.stringify({ event: "realestate_request_failed" }));
+    return fail(c, "storage_unavailable", 503);
+  });
+
+  app.get("/me", access("signed_in"), (c) => c.json(c.get("user")));
+
+  app.all("*", (c) => fail(c, "not_found", 404));
+  return app;
+}

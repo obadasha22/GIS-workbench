@@ -3,10 +3,13 @@ import { neon } from "@neondatabase/serverless";
 import { DEFAULT_LOCALE } from "@damascus/shared";
 import { mapRoutes } from "./map";
 import type { MapBindings } from "./auth";
+import { v1Routes } from "./v1/app";
 
 type Bindings = MapBindings;
 
 const app = new Hono<{ Bindings: Bindings }>();
+// Before the map routes: their middleware covers every path under /api.
+app.route("/api/v1", v1Routes());
 app.route("/api", mapRoutes);
 
 app.get("/healthz", (c) =>
