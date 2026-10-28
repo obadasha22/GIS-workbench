@@ -8,20 +8,49 @@ import { day, localized, money, point, type Params } from "./sql";
 // one statement: its answer is the written row's JSON, stored as that version's snapshot in
 // realestate.history.
 
-export type HistoryEntity =
-  | "parcel"
-  | "party"
-  | "right"
-  | "building_unit"
-  | "listing"
-  | "project"
-  | "project_unit"
-  | "media"
-  | "agency";
+/** The `entity_type` values of realestate.history. */
+export const HISTORY_ENTITIES = [
+  "parcel",
+  "party",
+  "right",
+  "building_unit",
+  "listing",
+  "project",
+  "project_unit",
+  "media",
+  "agency",
+] as const;
+export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 
 const meta = (r: string) => `'id', ${r}.id, 'version', ${r}.version,
     'createdAt', ${iso(`${r}.created_at`)}, 'updatedAt', ${iso(`${r}.updated_at`)},
     'createdBy', ${r}.created_by, 'updatedBy', ${r}.updated_by`;
+
+/** `parcelSchema`: staff fields included. */
+export function parcelRecord(p: string): string {
+  return `json_build_object(${meta(p)}, 'status', ${p}.status,
+    'geometry', ST_AsGeoJSON(${p}.geometry)::json, 'cadastralZone', ${p}.cadastral_zone,
+    'parcelNumber', ${p}.parcel_number, 'areaDeclaredM2', ${p}.area_declared_m2,
+    'approximate', ${p}.approximate, 'source', ${p}.source, 'confidence', ${p}.confidence,
+    'sourceNote', ${p}.source_note, 'legalClass', ${p}.legal_class, 'landUse', ${p}.land_use,
+    'zoning', ${p}.zoning, 'insideMasterPlan', ${p}.inside_master_plan,
+    'maxFloors', ${p}.max_floors, 'notes', ${p}.notes, 'areaMeasuredM2', ${p}.area_measured_m2,
+    'adminArea', ${p}.admin_area, 'centroid', ${point(`${p}.centroid`)})`;
+}
+
+/** `partySchema`. */
+export function partyRecord(p: string): string {
+  return `json_build_object(${meta(p)}, 'kind', ${p}.kind, 'name', ${localized(`${p}.name`)},
+    'stateBody', ${p}.state_body, 'registrationNo', ${p}.registration_no, 'notes', ${p}.notes)`;
+}
+
+/** `rightSchema`. */
+export function rightRecord(r: string): string {
+  return `json_build_object(${meta(r)}, 'parcelId', ${r}.parcel_id, 'unitId', ${r}.unit_id,
+    'partyId', ${r}.party_id, 'type', ${r}.type, 'shares', ${r}.shares,
+    'startDate', ${day(`${r}.start_date`)}, 'endDate', ${day(`${r}.end_date`)},
+    'documentRef', ${r}.document_ref, 'note', ${r}.note, 'verified', ${r}.verified)`;
+}
 
 /** `listingSchema`. */
 export function listingRecord(l: string): string {
@@ -121,6 +150,29 @@ export const setFromValues = (values: Values) =>
     .map((column) => `${column} = v.${column}`)
     .join(", ");
 
+/**
+ * The `w` of a plain PUT: `version` null inserts `values` with the caller as creator; otherwise
+ * updates the row `cur` found. Every CTE named in `gates` must hold a row for the write.
+ */
+export function upsert(
+  table: string,
+  values: Values,
+  version: string | null,
+  actor: string,
+  gates: string[] = [],
+): string {
+  const from = gates.map((gate) => `, ${gate}`).join("");
+  if (version === null)
+    return `w AS (INSERT INTO realestate.${table} ${insertFromValues(values, {
+      id: "v.id",
+      created_by: actor,
+      updated_by: actor,
+    })}${from} ON CONFLICT (id) DO NOTHING RETURNING *)`;
+  return `w AS (UPDATE realestate.${table} t SET ${setFromValues(values)},
+      version = t.version + 1, updated_at = now(), updated_by = ${actor}
+    FROM v, cur${from} WHERE t.id = cur.id AND t.version = ${version} RETURNING t.*)`;
+}
+
 /** A GeoJSON geometry parameter, or NULL. */
 export function geometry(params: Params, value: unknown): string {
   return value === null
@@ -154,3 +206,10 @@ export function listingCodesKnown(listing: {
 
 /** Units and project units name any listing subtype. */
 export const subtypeKnown = (code: string) => isCatalogCode(catalogSeed, "listing_subtype", code);
+
+export const parcelCodesKnown = (parcel: { landUse: string | null; zoning: string | null }) =>
+  (parcel.landUse === null || isCatalogCode(catalogSeed, "land_use", parcel.landUse)) &&
+  (parcel.zoning === null || isCatalogCode(catalogSeed, "zoning", parcel.zoning));
+
+export const stateBodyKnown = (code: string | null) =>
+  code === null || isCatalogCode(catalogSeed, "state_body", code);

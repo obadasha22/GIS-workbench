@@ -8,8 +8,11 @@ import { neonDb, type Db } from "../db";
 import { fail, stateError, triggerError } from "./errors";
 import { contactRoutes } from "./contact";
 import { listingRoutes } from "./listings";
+import { manageHistoryRoutes } from "./manage-history";
 import { manageListingRoutes } from "./manage-listings";
+import { manageParcelRoutes } from "./manage-parcels";
 import { manageProjectRoutes } from "./manage-projects";
+import { manageRightRoutes } from "./manage-rights";
 import { meRoutes } from "./me";
 import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
@@ -92,6 +95,9 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   contactRoutes(app, access);
   manageListingRoutes(app, access);
   manageProjectRoutes(app, access);
+  manageParcelRoutes(app, access);
+  manageRightRoutes(app, access);
+  manageHistoryRoutes(app, access);
 
   app.all("*", (c) => fail(c, "not_found", 404));
   return app;

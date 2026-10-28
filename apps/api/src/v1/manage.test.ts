@@ -72,6 +72,29 @@ const PROJECT_UNIT = {
   availability: "available",
   version: 0,
 };
+const SQUARE = {
+  type: "Polygon",
+  coordinates: [
+    [
+      [36.29, 33.51],
+      [36.2903, 33.51],
+      [36.2903, 33.5103],
+      [36.29, 33.5103],
+      [36.29, 33.51],
+    ],
+  ],
+};
+const PARCEL = {
+  geometry: SQUARE,
+  approximate: true,
+  source: "team_trace",
+  confidence: "medium",
+  landUse: "residential",
+  zoning: "residential_zone",
+  version: 0,
+};
+const RIGHT = { parcelId: ID, partyId: ID, type: "ownership", shares: 1200, version: 0 };
+const PARTY = { kind: "person", name: { ar: "مالك" }, version: 0 };
 
 const ROUTES: [string, string][] = [
   ["GET", "/manage/listings"],
@@ -86,10 +109,23 @@ const ROUTES: [string, string][] = [
   ["PUT", `/manage/projects/${PROJECT}/units/${ID}`],
   ["DELETE", `/manage/projects/${PROJECT}/units/${ID}`],
 ];
+// Data entry and up: agents are refused too.
+const DATA_ENTRY_ROUTES: [string, string][] = [
+  ["GET", "/manage/parcels"],
+  ["GET", `/manage/parcels/${ID}`],
+  ["PUT", `/manage/parcels/${ID}`],
+  ["POST", `/manage/parcels/${ID}/status`],
+  ["GET", `/manage/parcels/${ID}/rights`],
+  ["PUT", `/manage/rights/${ID}`],
+  ["DELETE", `/manage/rights/${ID}`],
+  ["GET", "/manage/parties?q=x"],
+  ["PUT", `/manage/parties/${ID}`],
+  ["GET", `/manage/history/parcel/${ID}`],
+];
 
 describe("back-office routes", () => {
   it("refuse callers without a token and clients", async () => {
-    for (const [method, path] of ROUTES) {
+    for (const [method, path] of [...ROUTES, ...DATA_ENTRY_ROUTES]) {
       const body = method === "GET" ? undefined : {};
       const anonymous = setup();
       const res = await anonymous.send(method, path, body, false);
@@ -135,6 +171,51 @@ describe("back-office routes", () => {
     }
   });
 
+  it("refuse agents on the data-entry routes", async () => {
+    for (const [method, path] of DATA_ENTRY_ROUTES) {
+      const { query, send } = setup();
+      const res = await send(method, path, method === "GET" ? undefined : {});
+      expect([res.status, await res.json()], path).toEqual([403, { error: "access_denied" }]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("refuse bad data-entry ids, bodies and queries before any route query", async () => {
+    const cases: [string, string, unknown?][] = [
+      ["GET", "/manage/parcels?bbox=36.2,33.5,36.3"],
+      ["GET", "/manage/parcels?bbox=36.3,33.5,36.2,33.6"],
+      ["GET", "/manage/parcels?status=gone"],
+      ["GET", "/manage/parcels?zoom=15"],
+      ["GET", "/manage/parcels/not-a-uuid"],
+      // Only registry data may clear the approximate flag.
+      ["PUT", `/manage/parcels/${ID}`, { ...PARCEL, approximate: false }],
+      ["PUT", `/manage/parcels/${ID}`, { ...PARCEL, parcelNumber: "12" }],
+      ["PUT", `/manage/parcels/${ID}`, { ...PARCEL, status: "published" }],
+      ["POST", `/manage/parcels/${ID}/status`, { to: "published", version: 0 }],
+      ["GET", "/manage/parcels/x/rights"],
+      ["PUT", `/manage/rights/${ID}`, { ...RIGHT, shares: null }],
+      ["PUT", `/manage/rights/${ID}`, { ...RIGHT, type: "mortgage" }],
+      ["PUT", `/manage/rights/${ID}`, { ...RIGHT, shares: 2401 }],
+      ["DELETE", "/manage/rights/x"],
+      ["GET", "/manage/parties?q=%20"],
+      ["GET", `/manage/parties?q=${"a".repeat(201)}`],
+      ["GET", "/manage/parties?q=a&q=b"],
+      ["PUT", `/manage/parties/${ID}`, { ...PARTY, stateBody: "ministry_finance" }],
+      ["PUT", `/manage/parties/${ID}`, { ...PARTY, kind: "state_body" }],
+      ["GET", `/manage/history/user/${ID}`],
+      ["GET", "/manage/history/parcel/x"],
+    ];
+    for (const [method, path, body] of cases) {
+      const { query, send } = setup("data_entry");
+      const res = await send(method, path, body);
+      expect([res.status, await res.json()], `${method} ${path}`).toEqual([
+        400,
+        { error: "invalid_input" },
+      ]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("check catalog codes against the catalog", async () => {
     const cases: [string, unknown][] = [
       [`/manage/listings/${ID}`, { ...LISTING, subtype: "villa_x" }],
@@ -144,9 +225,13 @@ describe("back-office routes", () => {
       [`/manage/listings/${ID}`, { ...LISTING, titleDocument: "handshake" }],
       [`/manage/units/${ID}`, { ...UNIT, subtype: "castle" }],
       [`/manage/projects/${PROJECT}/units/${ID}`, { ...PROJECT_UNIT, subtype: "castle" }],
+      [`/manage/parcels/${ID}`, { ...PARCEL, landUse: "castle" }],
+      // A land use is not a zoning code.
+      [`/manage/parcels/${ID}`, { ...PARCEL, zoning: "residential" }],
+      [`/manage/parties/${ID}`, { ...PARTY, kind: "state_body", stateBody: "ministry_of_magic" }],
     ];
     for (const [path, body] of cases) {
-      const { query, send } = setup();
+      const { query, send } = setup("data_entry");
       const res = await send("PUT", path, body);
       expect([res.status, await res.json()], path).toEqual([422, { error: "unknown_code" }]);
       expect(query).toHaveBeenCalledTimes(1);

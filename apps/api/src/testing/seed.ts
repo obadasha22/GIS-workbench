@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import peopleFile from "@damascus/shared/fixtures/people.json";
 import parcelsFile from "@damascus/shared/fixtures/parcels.json";
 import unitsFile from "@damascus/shared/fixtures/building-units.json";
+import partiesFile from "@damascus/shared/fixtures/parties.json";
+import rightsFile from "@damascus/shared/fixtures/rights.json";
 import projectsFile from "@damascus/shared/fixtures/projects.json";
 import listingsFile from "@damascus/shared/fixtures/listings.json";
 import type { Money } from "@damascus/shared";
@@ -83,6 +85,44 @@ export async function seedFixtures(pool: Pool) {
         u.bathrooms,
         u.createdBy,
         u.updatedBy,
+      ],
+    );
+  for (const p of partiesFile.parties)
+    await pool.query(
+      `INSERT INTO realestate.parties (id, kind, name_ar, name_en, state_body, registration_no,
+         notes, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        p.id,
+        p.kind,
+        p.name.ar,
+        p.name.en,
+        p.stateBody,
+        p.registrationNo,
+        p.notes,
+        p.createdBy,
+        p.updatedBy,
+      ],
+    );
+  for (const r of rightsFile.rights)
+    await pool.query(
+      `INSERT INTO realestate.rights (id, parcel_id, unit_id, party_id, type, shares, start_date,
+         end_date, document_ref, note, verified, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
+        r.id,
+        r.parcelId,
+        r.unitId,
+        r.partyId,
+        r.type,
+        r.shares,
+        r.startDate,
+        r.endDate,
+        r.documentRef,
+        r.note,
+        r.verified,
+        r.createdBy,
+        r.updatedBy,
       ],
     );
   for (const p of projectsFile.projects) {

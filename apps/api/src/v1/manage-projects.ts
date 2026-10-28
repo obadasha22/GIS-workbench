@@ -15,9 +15,9 @@ import {
   insertFromValues,
   projectRecord,
   projectUnitRecord,
-  setFromValues,
   subtypeKnown,
   unitRecord,
+  upsert,
   valuesCte,
   withHistory,
   written,
@@ -30,24 +30,6 @@ import { Params } from "./sql";
 const BUILDING_UNITS = `SELECT COALESCE(json_agg(${unitRecord("u")}
     ORDER BY u.floor NULLS FIRST, u.unit_number NULLS FIRST, u.id), '[]'::json) AS units
   FROM realestate.building_units u WHERE u.building_source_id = $1 AND u.deleted_at IS NULL`;
-
-/** `version` 0 inserts `values` with the caller as creator; otherwise updates the row `cur` found. */
-function upsert(
-  table: string,
-  values: Record<string, string>,
-  version: string | null,
-  actor: string,
-): string {
-  if (version === null)
-    return `w AS (INSERT INTO realestate.${table} ${insertFromValues(values, {
-      id: "v.id",
-      created_by: actor,
-      updated_by: actor,
-    })} ON CONFLICT (id) DO NOTHING RETURNING *)`;
-  return `w AS (UPDATE realestate.${table} t SET ${setFromValues(values)},
-      version = t.version + 1, updated_at = now(), updated_by = ${actor}
-    FROM v, cur WHERE t.id = cur.id AND t.version = ${version} RETURNING t.*)`;
-}
 
 export function manageProjectRoutes(app: Hono<V1Env>, access: Access) {
   app.get("/manage/units", access("agent"), async (c) => {

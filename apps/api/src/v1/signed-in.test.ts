@@ -46,6 +46,7 @@ function setup() {
   return { query, send };
 }
 const LISTING = "00000000-0000-4000-8000-000000000501";
+const PARCEL = "00000000-0000-4000-8000-000000000101";
 
 describe("signed-in routes", () => {
   it("refuse callers without a valid token", async () => {
@@ -59,6 +60,7 @@ describe("signed-in routes", () => {
       ["GET", "/me/inquiries"],
       ["POST", "/inquiries"],
       ["POST", `/listings/${LISTING}/contact`],
+      ["POST", `/parcels/${PARCEL}/owners`],
       ["GET", "/me/id-verification"],
       ["POST", "/me/id-verification"],
     ] as const) {
@@ -97,6 +99,30 @@ describe("signed-in routes", () => {
       const res = await send(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("show owner names only after an approved ID check", async () => {
+    const unverified = setup();
+    const refused = await unverified.send("POST", `/parcels/${PARCEL}/owners`, {
+      reason: "شراء",
+    });
+    expect([refused.status, await refused.json()]).toEqual([
+      403,
+      { error: "verification_required" },
+    ]);
+    expect(unverified.query).toHaveBeenCalledTimes(1);
+    const { query, send } = setup();
+    query.mockImplementation(async () => [{ ...alice, idVerified: true }]);
+    for (const [path, body] of [
+      [`/parcels/${PARCEL}/owners`, { reason: "x" }],
+      [`/parcels/${PARCEL}/owners`, { reason: "شراء", parcelId: PARCEL }],
+      ["/parcels/101/owners", { reason: "شراء" }],
+    ] as const) {
+      query.mockClear();
+      const res = await send("POST", path, body);
+      expect([res.status, await res.json()], path).toEqual([400, { error: "invalid_input" }]);
       expect(query).toHaveBeenCalledTimes(1);
     }
   });
