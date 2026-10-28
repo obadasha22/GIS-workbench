@@ -87,6 +87,8 @@ describe("self-hosted basemap", () => {
       "imagery",
       "imagery-detail",
       "businesses",
+      "drone",
+      "population",
     ]);
     expect(committedStyle.sources.gazetteer).toMatchObject({
       type: "geojson",
@@ -112,6 +114,14 @@ describe("self-hosted basemap", () => {
         type: "raster",
         tiles: ["basemap://imagery/{z}/{x}/{y}"],
       });
+    expect(committedStyle.sources.drone).toMatchObject({
+      type: "raster",
+      tiles: ["basemap://drone/{z}/{x}/{y}"],
+    });
+    expect(committedStyle.sources.population).toMatchObject({
+      type: "raster",
+      tiles: ["basemap://population/{z}/{x}/{y}"],
+    });
     expect(committedStyle.sources.businesses).toMatchObject({
       type: "geojson",
       data: "/data/businesses.geojson",

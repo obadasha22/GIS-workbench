@@ -26,6 +26,10 @@ export const imageryArchive = join(root, "apps", "web", "basemap", "imagery.pmti
 export const landcoverDir = join(output, "landcover");
 export const terrainDir = join(output, "terrain");
 export const imageryDir = join(output, "imagery");
+export const droneArchive = join(root, "apps", "web", "basemap", "drone.pmtiles");
+export const droneDir = join(output, "drone");
+export const populationArchive = join(root, "apps", "web", "basemap", "population.pmtiles");
+export const populationDir = join(output, "population");
 
 /**
  * Every archived layer and how it lands on disk. The basemap keeps gzip-compressed
@@ -66,6 +70,24 @@ export const tileArchives = {
     gzip: false,
     required: false,
     rebuild: "pnpm build:imagery",
+  },
+  // OpenAerialMap drone sets cut to their footprints (transparent outside), as WebP.
+  drone: {
+    archive: droneArchive,
+    dir: droneDir,
+    extension: "webp",
+    gzip: false,
+    required: false,
+    rebuild: "pnpm build:drone",
+  },
+  // WorldPop people per km2, only where the region has people above the first class.
+  population: {
+    archive: populationArchive,
+    dir: populationDir,
+    extension: "webp",
+    gzip: false,
+    required: false,
+    rebuild: "pnpm build:population",
   },
 };
 

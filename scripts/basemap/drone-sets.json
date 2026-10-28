@@ -1,0 +1,28 @@
+{
+  "zooms": [16, 21],
+  "note": "Drone (UAV) orthophotos from OpenAerialMap, drawn over the satellite photo. Each set is downloaded once by pnpm build:drone and committed in apps/web/basemap/drone.pmtiles; the app never calls OpenAerialMap. Later sets are drawn over earlier ones. See scripts/basemap/drone.md to add a council set.",
+  "sets": [
+    {
+      "id": "douma-2025-12",
+      "title": "Douma pilot, Local Council area",
+      "place": { "ar": "دوما", "en": "Douma" },
+      "acquired": "2025-12-24",
+      "gsd": 0.029,
+      "platform": "DJI Mini pro 4",
+      "provider": "Omran NAJJAR",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Douma drone imagery 2025 by Omran NAJJAR via <a href=\"https://map.openaerialmap.org\" target=\"_blank\" rel=\"noopener\">OpenAerialMap</a> (CC BY 4.0)",
+      "oamId": "695780da7a6cf4cc4f7e0e13",
+      "tms": "https://tiles.openaerialmap.org/69577e897a6cf4cc4f7e0da4/0/69577e897a6cf4cc4f7e0da5/{z}/{x}/{y}",
+      "footprint": [
+        [36.390926, 33.574334],
+        [36.391061, 33.569847],
+        [36.396895, 33.56997],
+        [36.39676, 33.574456],
+        [36.390926, 33.574334]
+      ],
+      "retrieved": "2026-10-28"
+    }
+  ]
+}

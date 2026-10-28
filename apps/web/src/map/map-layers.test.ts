@@ -49,13 +49,21 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("map layers", () => {
   it("exposes the defaults and merges partial saved state", () => {
-    expect(MAP_LAYER_IDS).toEqual(["imagery", "terrain", "landcover", "contours", "buildings3d"]);
+    expect(MAP_LAYER_IDS).toEqual([
+      "imagery",
+      "terrain",
+      "landcover",
+      "contours",
+      "buildings3d",
+      "population",
+    ]);
     expect(DEFAULT_MAP_LAYERS).toEqual({
       imagery: false,
       terrain: true,
       landcover: true,
       contours: false,
       buildings3d: false,
+      population: false,
     });
     localStorage.setItem("gis.mapLayers", JSON.stringify({ terrain: false, contours: true }));
     expect(loadMapLayerState()).toEqual({
@@ -64,6 +72,7 @@ describe("map layers", () => {
       landcover: true,
       contours: true,
       buildings3d: false,
+      population: false,
     });
     localStorage.setItem("gis.mapLayers", "not json");
     expect(loadMapLayerState()).toEqual(DEFAULT_MAP_LAYERS);
@@ -88,7 +97,7 @@ describe("map layers", () => {
     installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
     fake.setLayoutProperty.mockClear();
     setMapLayer("imagery", true);
-    for (const id of ["imagery", "imagery-detail"])
+    for (const id of ["imagery", "imagery-detail", "drone"])
       expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "visible");
     for (const id of ["water", "building"])
       expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
@@ -96,6 +105,16 @@ describe("map layers", () => {
     setMapLayer("imagery", false);
     expect(fake.setLayoutProperty).toHaveBeenLastCalledWith("building", "visibility", "visible");
     expect(setMapHybrid).toHaveBeenLastCalledWith(fake.map, false);
+  });
+
+  it("switches the population density layer on its own", () => {
+    const fake = fakeMap();
+    fake.map.getLayer = ((id: string) => ({ id })) as never;
+    installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
+    fake.setLayoutProperty.mockClear();
+    setMapLayer("population", true);
+    expect(fake.setLayoutProperty).toHaveBeenCalledTimes(1);
+    expect(fake.setLayoutProperty).toHaveBeenCalledWith("population", "visibility", "visible");
   });
 
   it("skips visibility changes for missing layers", () => {

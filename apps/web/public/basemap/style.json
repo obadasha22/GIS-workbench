@@ -90,6 +90,38 @@
       "type": "geojson",
       "data": "/data/businesses.geojson",
       "attribution": "<a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noopener\">© Overture Maps Foundation</a> places (Meta, CDLA Permissive 2.0)"
+    },
+    "drone": {
+      "type": "raster",
+      "tiles": [
+        "basemap://drone/{z}/{x}/{y}"
+      ],
+      "tileSize": 256,
+      "minzoom": 16,
+      "maxzoom": 21,
+      "bounds": [
+        36.390926,
+        33.569847,
+        36.396895,
+        33.574456
+      ],
+      "attribution": "Douma drone imagery 2025 by Omran NAJJAR via <a href=\"https://map.openaerialmap.org\" target=\"_blank\" rel=\"noopener\">OpenAerialMap</a> (CC BY 4.0)"
+    },
+    "population": {
+      "type": "raster",
+      "tiles": [
+        "basemap://population/{z}/{x}/{y}"
+      ],
+      "tileSize": 256,
+      "minzoom": 6,
+      "maxzoom": 11,
+      "bounds": [
+        35.81552861000006,
+        32.66404023200005,
+        39.12533184800003,
+        34.241510392000066
+      ],
+      "attribution": "<a href=\"https://www.worldpop.org\" target=\"_blank\" rel=\"noopener\">WorldPop</a> 2020 (CC BY 4.0)"
     }
   },
   "sprite": "/basemap/sprites/ofm",
@@ -606,6 +638,31 @@
         "visibility": "none"
       },
       "paint": {
+        "raster-fade-duration": 0
+      }
+    },
+    {
+      "id": "drone",
+      "type": "raster",
+      "source": "drone",
+      "minzoom": 16,
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "raster-fade-duration": 0
+      }
+    },
+    {
+      "id": "population",
+      "type": "raster",
+      "source": "population",
+      "minzoom": 6,
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "raster-opacity": 0.6,
         "raster-fade-duration": 0
       }
     },

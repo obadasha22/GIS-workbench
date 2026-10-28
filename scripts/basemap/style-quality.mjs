@@ -3,6 +3,7 @@
 // of silently discarding hand edits to style.json. Everything is idempotent: running
 // `apply-style-quality.mjs` twice yields the same style.
 import { readFileSync } from "node:fs";
+import { droneAttribution, droneBounds } from "./drone.mjs";
 import { sources } from "./lib.mjs";
 
 const LANDCOVER_BASELINE_ID = "landcover-baseline"; // raster layer, right after background
@@ -17,6 +18,8 @@ const GAZETTEER_ID = "gazetteer";
 const GAZETTEER_DATA = "/data/geonames-places.geojson";
 const IMAGERY_ID = "imagery";
 const IMAGERY_DETAIL_ID = "imagery-detail";
+const DRONE_ID = "drone";
+const POPULATION_ID = "population";
 const BUSINESSES_ID = "businesses";
 const BUSINESSES_DATA = "/data/businesses.geojson";
 const REGION_GEOJSON = new URL(
@@ -1034,6 +1037,61 @@ function addImagery(style, imagery) {
 }
 
 /**
+ * OpenAerialMap drone sets (scripts/basemap/build-drone.mjs), centimetre-level photos cut to
+ * their footprints. They draw over the satellite photo and switch with it.
+ */
+function addDrone(style, drone) {
+  const [minzoom, maxzoom] = drone.zooms;
+  removeLayers(style, [DRONE_ID]);
+  style.sources[DRONE_ID] = {
+    type: "raster",
+    tiles: ["basemap://drone/{z}/{x}/{y}"],
+    tileSize: 256,
+    minzoom,
+    maxzoom,
+    bounds: droneBounds(drone.sets),
+    attribution: droneAttribution(drone.sets),
+  };
+  insertAfter(style, IMAGERY_DETAIL_ID, {
+    id: DRONE_ID,
+    type: "raster",
+    source: DRONE_ID,
+    minzoom,
+    layout: { visibility: "none" },
+    paint: { "raster-fade-duration": 0 },
+  });
+}
+
+/**
+ * WorldPop people per km2 (scripts/basemap/build-population.mjs), off until switched on in the
+ * map layers menu. Translucent and above the photos, so it reads on the map and the satellite
+ * view alike, but below water, roads and names.
+ */
+function addPopulation(style, attribution) {
+  removeLayers(style, [POPULATION_ID]);
+  style.sources[POPULATION_ID] = {
+    type: "raster",
+    tiles: ["basemap://population/{z}/{x}/{y}"],
+    tileSize: 256,
+    minzoom: sources.worldpop.zooms[0],
+    maxzoom: sources.worldpop.zooms[1],
+    bounds: regionBounds(),
+    attribution,
+  };
+  const below = [DRONE_ID, IMAGERY_DETAIL_ID, IMAGERY_ID, HILLSHADE_ID].find((id) =>
+    layer(style, id),
+  );
+  insertAfter(style, below, {
+    id: POPULATION_ID,
+    type: "raster",
+    source: POPULATION_ID,
+    minzoom: sources.worldpop.zooms[0],
+    layout: { visibility: "none" },
+    paint: { "raster-opacity": 0.6, "raster-fade-duration": 0 },
+  });
+}
+
+/**
  * Overture places that no OSM feature already names (scripts/basemap/build-search.mjs), drawn
  * like OSM's POIs. They go below the OSM POI layers, so OSM wins every label collision.
  */
@@ -1072,7 +1130,15 @@ function addBusinesses(style, attribution) {
  */
 export function applyBasemapQuality(
   style,
-  { iconKeys, landcoverAttribution, placesAttribution, imagery, businessesAttribution },
+  {
+    iconKeys,
+    landcoverAttribution,
+    placesAttribution,
+    imagery,
+    drone,
+    populationAttribution,
+    businessesAttribution,
+  },
 ) {
   if (!Array.isArray(iconKeys) || iconKeys.length === 0)
     throw new Error("applyBasemapQuality needs the bundled sprite keys");
@@ -1110,6 +1176,16 @@ export function applyBasemapQuality(
     removeLayers(style, [IMAGERY_ID, IMAGERY_DETAIL_ID]);
     delete style.sources[IMAGERY_ID];
     delete style.sources[IMAGERY_DETAIL_ID];
+  }
+  if (imagery && drone?.sets.length) addDrone(style, drone);
+  else {
+    removeLayers(style, [DRONE_ID]);
+    delete style.sources[DRONE_ID];
+  }
+  if (populationAttribution) addPopulation(style, populationAttribution);
+  else {
+    removeLayers(style, [POPULATION_ID]);
+    delete style.sources[POPULATION_ID];
   }
   if (businessesAttribution) addBusinesses(style, businessesAttribution);
   else {

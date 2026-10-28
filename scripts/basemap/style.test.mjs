@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { droneBounds, droneSets } from "./drone.mjs";
 import { sources } from "./lib.mjs";
 import {
   applyBasemapQuality,
@@ -293,6 +294,8 @@ test("quality overrides reproduce the committed style idempotently", () => {
     landcoverAttribution: sources.worldcover.attribution,
     placesAttribution: sources.geonames.attribution,
     imagery: sources.imagery,
+    drone: droneSets,
+    populationAttribution: sources.worldpop.attribution,
     businessesAttribution: sources.overturePlaces.attribution,
   };
   const first = applyBasemapQuality(structuredClone(committed), options);
@@ -351,6 +354,32 @@ test("satellite imagery is two hidden same-origin rasters above the hillshade", 
   assert.equal(committed.layers[index("imagery-detail")].minzoom, detail.zoom);
   for (const id of ["imagery", "imagery-detail"])
     assert.equal(committed.layers[index(id)].layout.visibility, "none", `${id} starts hidden`);
+});
+
+test("drone sets are one hidden same-origin raster right above the satellite photo", () => {
+  const committed = style();
+  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
+  const source = committed.sources.drone;
+  assert.deepEqual(source.tiles, ["basemap://drone/{z}/{x}/{y}"]);
+  assert.deepEqual([source.minzoom, source.maxzoom], droneSets.zooms);
+  assert.deepEqual(source.bounds, droneBounds(droneSets.sets));
+  assert.match(source.attribution, /OpenAerialMap/);
+  assert.equal(index("drone"), index("imagery-detail") + 1);
+  assert.equal(committed.layers[index("drone")].layout.visibility, "none");
+});
+
+test("population density is a hidden translucent raster above the photos, below the roads", () => {
+  const committed = style();
+  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
+  const source = committed.sources.population;
+  assert.deepEqual(source.tiles, ["basemap://population/{z}/{x}/{y}"]);
+  assert.deepEqual([source.minzoom, source.maxzoom], sources.worldpop.zooms);
+  assert.match(source.attribution, /WorldPop.*CC BY 4\.0/);
+  assert.equal(index("population"), index("drone") + 1);
+  assert.ok(index("population") < index("water"));
+  const population = committed.layers[index("population")];
+  assert.equal(population.layout.visibility, "none");
+  assert.ok(population.paint["raster-opacity"] < 1);
 });
 
 test("Overture businesses draw once each, below the OSM POIs, with bundled icons", () => {
