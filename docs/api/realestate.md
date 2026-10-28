@@ -61,6 +61,10 @@ Search rules:
 - Prices filter and sort on `price_usd` (per month for rent), converted to the query currency
   with the latest `fx_rates` row. Listings with the price on request match no price filter and
   sort last.
+- A listing may offer only part of a property: `sharesOffered` of 2400 (أسهم), for sale or
+  investment only; `null` is the whole property. `areaM2` stays the whole property's area and
+  the price is for the shares, so the card and page show the shares next to the price. The
+  price filter applies to the price as listed.
 - `bbox` and `polygon` (a drawn area) use PostGIS on `location`; `near` + `radiusM` uses
   `ST_DWithin` on geography and fills `distanceM`. Approximate listings are matched and
   shown at a point rounded to about 300 m, never the exact one.

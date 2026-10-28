@@ -17,7 +17,7 @@ import {
   recordMeta,
   userIdSchema,
 } from "./common";
-import { parcelPublicSchema } from "./parcel";
+import { parcelPublicSchema, SHARES_TOTAL } from "./parcel";
 
 export const LISTING_CATEGORIES = [
   "land_agricultural",
@@ -72,6 +72,9 @@ const listingFields = z.object({
   rentPeriod: orNull(z.enum(RENT_PERIODS)),
   negotiable: z.boolean().default(false),
   areaM2: areaM2Schema,
+  // Shares of 2400 (أسهم) offered when only part of the property is for sale; null = the
+  // whole property. areaM2 stays the whole property's area and price is for the shares.
+  sharesOffered: orNull(z.number().int().min(1).lt(SHARES_TOTAL)),
   rooms: orNull(z.number().int().min(0).max(50)),
   bathrooms: orNull(z.number().int().min(0).max(20)),
   floor: orNull(z.number().int().min(-5).max(200)),
@@ -101,6 +104,8 @@ function listingRules(listing: ListingFields, ctx: z.RefinementCtx) {
     (listing.category === "projects_investment")
   )
     ctx.addIssue({ code: "custom", path: ["dealType"], message: "category_mismatch" });
+  if (listing.sharesOffered !== null && !["sale", "investment"].includes(listing.dealType))
+    ctx.addIssue({ code: "custom", path: ["sharesOffered"], message: "shares_sale_only" });
   if (new Set(listing.amenities).size !== listing.amenities.length)
     ctx.addIssue({ code: "custom", path: ["amenities"], message: "duplicate" });
   const days = (Date.parse(listing.validUntil) - Date.parse(listing.validFrom)) / 86_400_000;

@@ -228,6 +228,7 @@
       "adminArea": "N0064",
       "negotiable": false,
       "rentPeriod": null,
+      "sharesOffered": 1200,
       "rooms": null,
       "bathrooms": null,
       "floor": null,
@@ -254,8 +255,8 @@
         "en": "Building plot in Mezzeh (sample)"
       },
       "description": {
-        "ar": "إعلان تجريبي: مقسم داخل المخطط التنظيمي، ستة طوابق مسموحة.",
-        "en": "Sample listing: plot inside the master plan, six floors allowed."
+        "ar": "إعلان تجريبي: نصف المقسم (1200 سهم من 2400)، داخل المخطط التنظيمي، ستة طوابق مسموحة.",
+        "en": "Sample listing: half the plot (1,200 of 2,400 shares), inside the master plan, six floors allowed."
       },
       "price": {
         "amount": 250000,
