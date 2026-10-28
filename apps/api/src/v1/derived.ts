@@ -14,6 +14,17 @@ export function priceUsd(
   return Math.round(rentPeriod === "year" ? usd / 12 : usd);
 }
 
+/**
+ * `priceUsd` in SQL, with the latest `fx_rates` row: used by the listing writes and by the
+ * exchange-rate route, which refreshes every SYP price.
+ */
+export function priceUsdSql(amount: string, currency: string, rentPeriod: string): string {
+  return `round(${amount}::numeric
+    / CASE ${currency} WHEN 'USD' THEN 1 ELSE (SELECT r.syp_per_usd FROM realestate.fx_rates r
+        ORDER BY r.day DESC LIMIT 1) END
+    / CASE ${rentPeriod} WHEN 'year' THEN 12 ELSE 1 END)::bigint`;
+}
+
 /** `search_folded`: title and description in both languages, folded like the place search. */
 export function searchFolded(listing: Pick<ListingInput, "title" | "description">): string {
   const { title, description } = listing;

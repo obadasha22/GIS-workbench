@@ -15,3 +15,15 @@ export function triggerError(error: unknown): (typeof TRIGGER_ERRORS)[number] | 
   const message = error instanceof Error ? error.message : "";
   return TRIGGER_ERRORS.find((code) => code === message) ?? null;
 }
+
+// Refusals a schema-valid input can still meet in the database, by SQLSTATE. Only the code is
+// read, never the message.
+const STATE_ERRORS: Record<string, [ApiError["error"], ContentfulStatusCode]> = {
+  "23503": ["invalid_input", 400], // foreign_key_violation: the input names a missing record
+  "23505": ["conflict", 409], // unique_violation: e.g. a unit label taken in the project
+  "23514": ["invalid_input", 400], // check_violation: a table rule the schema does not cover
+};
+export function stateError(error: unknown): [ApiError["error"], ContentfulStatusCode] | null {
+  const state = (error as { code?: unknown } | null)?.code;
+  return typeof state === "string" ? (STATE_ERRORS[state] ?? null) : null;
+}

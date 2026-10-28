@@ -12,7 +12,7 @@ import { caller, RATE_WINDOW, readBody } from "./input";
 
 const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
 
-const inquiryJson = (i: string) => `json_build_object('id', ${i}.id,
+export const inquiryJson = (i: string) => `json_build_object('id', ${i}.id,
     'listingId', ${i}.listing_id, 'clientId', ${i}.client_id, 'message', ${i}.message,
     'phone', ${i}.phone, 'preferredContact', ${i}.preferred_contact, 'status', ${i}.status,
     'createdAt', ${iso(`${i}.created_at`)}, 'updatedAt', ${iso(`${i}.updated_at`)})`;

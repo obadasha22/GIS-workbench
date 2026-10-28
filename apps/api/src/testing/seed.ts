@@ -14,7 +14,10 @@ const POINT = (i: number) => `ST_SetSRID(ST_GeomFromGeoJSON($${i}), 4326)`;
 const json = (value: unknown) => (value === null ? null : JSON.stringify(value));
 
 export async function seedFixtures(pool: Pool) {
-  await pool.query("TRUNCATE realestate.users CASCADE");
+  // The audit logs name users without a foreign key, so the cascade misses them.
+  await pool.query(
+    "TRUNCATE realestate.users, realestate.history, realestate.status_events CASCADE",
+  );
   for (const u of peopleFile.users)
     await pool.query(
       `INSERT INTO realestate.users (id, role, display_name, phone, agent_verified)

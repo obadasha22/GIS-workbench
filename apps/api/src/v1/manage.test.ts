@@ -1,0 +1,189 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Db } from "../db";
+import { v1Routes } from "./app";
+import { stateError } from "./errors";
+
+// Access and input checks of the back-office routes, before any write reaches the database.
+// The database behaviour is in manage-*.db.test.ts.
+const env = {
+  DATABASE_URL: "postgres://not-used",
+  NEON_AUTH_URL: "https://auth.example.test/auth",
+  WEB_ORIGINS: "",
+};
+const AGENCY = "00000000-0000-4000-8000-000000000801";
+const user = (role: string) => ({
+  id: "bob",
+  role,
+  displayName: "Bob",
+  phone: null,
+  agencyId: role === "agent" ? AGENCY : null,
+  agentVerified: false,
+  idVerified: false,
+  version: 1,
+  createdAt: "2026-10-28T08:00:00.000Z",
+  updatedAt: "2026-10-28T08:00:00.000Z",
+});
+function setup(role = "agent") {
+  // The first query loads the caller; anything after it is the route's own.
+  const query = vi.fn(async () => [user(role)]);
+  const db = { query, transaction: vi.fn() } as unknown as Db;
+  const verify = async (header: string | undefined) =>
+    header === "Bearer bob" ? { sub: "bob", name: "Bob", email: null } : null;
+  const routes = v1Routes({ db: () => db, verify });
+  const send = (method: string, path: string, body?: unknown, signedIn = true) =>
+    routes.request(
+      path,
+      {
+        method,
+        headers: {
+          ...(signedIn ? { Authorization: "Bearer bob" } : {}),
+          "Content-Type": "application/json",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+      env,
+    );
+  return { query, send };
+}
+const ID = "10000000-0000-4000-8000-000000000001";
+const PROJECT = "00000000-0000-4000-8000-000000000601";
+const POINT = { type: "Point", coordinates: [36.29, 33.51] };
+const LISTING = {
+  category: "residential",
+  subtype: "apartment",
+  dealType: "sale",
+  title: { ar: "شقة" },
+  description: { ar: "وصف" },
+  price: { amount: 90000, currency: "USD" },
+  areaM2: 100,
+  location: POINT,
+  contact: { name: "Bob", phone: "+963110000001", whatsapp: false },
+  validFrom: "2026-10-28",
+  validUntil: "2027-01-28",
+  version: 0,
+};
+const UNIT = { buildingSourceId: "osm:1", location: POINT, subtype: "apartment", version: 0 };
+const PROJECT_UNIT = {
+  projectId: PROJECT,
+  label: "C-1",
+  subtype: "apartment",
+  areaM2: 90,
+  price: null,
+  availability: "available",
+  version: 0,
+};
+
+const ROUTES: [string, string][] = [
+  ["GET", "/manage/listings"],
+  ["GET", `/manage/listings/${ID}`],
+  ["PUT", `/manage/listings/${ID}`],
+  ["POST", `/manage/listings/${ID}/status`],
+  ["GET", `/manage/listings/${ID}/inquiries`],
+  ["PUT", `/manage/inquiries/${ID}`],
+  ["GET", "/manage/units?buildingSourceId=osm:1"],
+  ["PUT", `/manage/units/${ID}`],
+  ["PUT", `/manage/projects/${ID}`],
+  ["PUT", `/manage/projects/${PROJECT}/units/${ID}`],
+  ["DELETE", `/manage/projects/${PROJECT}/units/${ID}`],
+];
+
+describe("back-office routes", () => {
+  it("refuse callers without a token and clients", async () => {
+    for (const [method, path] of ROUTES) {
+      const body = method === "GET" ? undefined : {};
+      const anonymous = setup();
+      const res = await anonymous.send(method, path, body, false);
+      expect(res.status, path).toBe(403);
+      expect(anonymous.query).not.toHaveBeenCalled();
+      const client = setup("client");
+      const refused = await client.send(method, path, body);
+      expect([refused.status, await refused.json()], path).toEqual([
+        403,
+        { error: "access_denied" },
+      ]);
+      // Only the caller was loaded.
+      expect(client.query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("refuse bad ids, bodies and queries before any route query", async () => {
+    const cases: [string, string, unknown?][] = [
+      ["GET", "/manage/listings?status=sold"],
+      ["GET", "/manage/listings?page=0"],
+      ["GET", "/manage/listings?page=1&page=2"],
+      ["GET", "/manage/listings?author=bob"],
+      ["GET", "/manage/listings/not-a-uuid"],
+      ["PUT", `/manage/listings/${ID}`, { ...LISTING, rentPeriod: "month" }],
+      ["PUT", `/manage/listings/${ID}`, { ...LISTING, secret: 1 }],
+      ["POST", `/manage/listings/${ID}/status`, { to: "active", version: 0 }],
+      ["PUT", `/manage/inquiries/${ID}`, { status: "spam" }],
+      ["GET", "/manage/units"],
+      ["GET", "/manage/units?buildingSourceId=a%20b"],
+      ["PUT", `/manage/units/${ID}`, { ...UNIT, location: { type: "Point", coordinates: [0, 0] } }],
+      ["PUT", `/manage/projects/${ID}`, { name: { ar: "x" }, version: 0 }],
+      ["PUT", `/manage/projects/${ID}/units/${ID}`, PROJECT_UNIT],
+      ["DELETE", `/manage/projects/${PROJECT}/units/x`],
+    ];
+    for (const [method, path, body] of cases) {
+      const { query, send } = setup();
+      const res = await send(method, path, body);
+      expect([res.status, await res.json()], `${method} ${path}`).toEqual([
+        400,
+        { error: "invalid_input" },
+      ]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("check catalog codes against the catalog", async () => {
+    const cases: [string, unknown][] = [
+      [`/manage/listings/${ID}`, { ...LISTING, subtype: "villa_x" }],
+      // A subtype of another category.
+      [`/manage/listings/${ID}`, { ...LISTING, subtype: "shop" }],
+      [`/manage/listings/${ID}`, { ...LISTING, amenities: ["moat"] }],
+      [`/manage/listings/${ID}`, { ...LISTING, titleDocument: "handshake" }],
+      [`/manage/units/${ID}`, { ...UNIT, subtype: "castle" }],
+      [`/manage/projects/${PROJECT}/units/${ID}`, { ...PROJECT_UNIT, subtype: "castle" }],
+    ];
+    for (const [path, body] of cases) {
+      const { query, send } = setup();
+      const res = await send("PUT", path, body);
+      expect([res.status, await res.json()], path).toEqual([422, { error: "unknown_code" }]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("let agents name only their own agency", async () => {
+    const other = "10000000-0000-4000-8000-000000000999";
+    const agent = setup();
+    const res = await agent.send("PUT", `/manage/listings/${ID}`, { ...LISTING, agencyId: other });
+    expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    expect(agent.query).toHaveBeenCalledTimes(1);
+    const staff = setup("data_entry");
+    await staff.send("PUT", `/manage/listings/${ID}`, { ...LISTING, agencyId: other });
+    expect(staff.query).toHaveBeenCalledTimes(2);
+  });
+
+  it("answer database refusals with contract codes, never the message", async () => {
+    const { query, send } = setup();
+    query.mockImplementationOnce(async () => [user("agent")]);
+    query.mockImplementationOnce(async () => {
+      throw Object.assign(new Error("duplicate key value violates project_units_label_idx"), {
+        code: "23505",
+      });
+    });
+    const res = await send("PUT", `/manage/units/${ID}`, UNIT);
+    expect([res.status, await res.json()]).toEqual([409, { error: "conflict" }]);
+  });
+});
+
+describe("stateError", () => {
+  it("maps only the expected SQLSTATEs", () => {
+    expect(stateError({ code: "23503" })).toEqual(["invalid_input", 400]);
+    expect(stateError({ code: "23505" })).toEqual(["conflict", 409]);
+    expect(stateError({ code: "23514" })).toEqual(["invalid_input", 400]);
+    expect(stateError({ code: "57014" })).toBeNull();
+    expect(stateError(new Error("23503"))).toBeNull();
+    expect(stateError(null)).toBeNull();
+  });
+});

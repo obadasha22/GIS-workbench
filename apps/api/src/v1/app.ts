@@ -5,9 +5,11 @@ import { createMiddleware } from "hono/factory";
 import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
-import { fail, triggerError } from "./errors";
+import { fail, stateError, triggerError } from "./errors";
 import { contactRoutes } from "./contact";
 import { listingRoutes } from "./listings";
+import { manageListingRoutes } from "./manage-listings";
+import { manageProjectRoutes } from "./manage-projects";
 import { meRoutes } from "./me";
 import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
@@ -77,6 +79,8 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   app.onError((error, c) => {
     const code = triggerError(error);
     if (code) return fail(c, code, 422);
+    const refused = stateError(error);
+    if (refused) return fail(c, ...refused);
     // Never log database errors: they can contain queries, credentials, or private attributes.
     console.error(JSON.stringify({ event: "realestate_request_failed" }));
     return fail(c, "storage_unavailable", 503);
@@ -86,6 +90,8 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   parcelRoutes(app, access);
   meRoutes(app, access);
   contactRoutes(app, access);
+  manageListingRoutes(app, access);
+  manageProjectRoutes(app, access);
 
   app.all("*", (c) => fail(c, "not_found", 404));
   return app;
