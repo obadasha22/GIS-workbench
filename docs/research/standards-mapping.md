@@ -6,14 +6,13 @@ rejects any mapping not listed there.
 
 ## Why three standards
 
-| Standard                                                    | What it describes                                                                                                     | Used for                                                                    |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **LADM**, ISO 19152:2012 (Land Administration Domain Model) | Parties, rights, restrictions, responsibilities and the source documents behind them                                  | `party_kind`, `right_type`, `title_document`, part of `legal_class`         |
-| **LBCS**, American Planning Association                     | Land use in five separate dimensions: activity, function, structure, site, ownership; four-digit codes in each        | `land_use`, `zoning`, `listing_subtype`, the ownership level of legal class |
-| **RESO Data Dictionary 2.0**                                | Field names and lookup values that listing portals exchange (`PropertyType`, `PropertySubType`, `Heating`, and so on) | `listing_category`, `listing_subtype`, `amenity`                            |
+| Standard                                                      | What it describes                                                                                                     | Used for                                                                    |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **LADM**, ISO 19152-1:2024 (Land Administration Domain Model) | Parties, rights, restrictions, responsibilities and the source documents behind them                                  | `party_kind`, `right_type`, `title_document`, part of `legal_class`         |
+| **LBCS**, American Planning Association                       | Land use in five separate dimensions: activity, function, structure, site, ownership; four-digit codes in each        | `land_use`, `zoning`, `listing_subtype`, the ownership level of legal class |
+| **RESO Data Dictionary 2.0**                                  | Field names and lookup values that listing portals exchange (`PropertyType`, `PropertySubType`, `Heating`, and so on) | `listing_category`, `listing_subtype`, `amenity`                            |
 
-Stored formats: `LA_RightType.ownership` (LADM code list and value, or a bare class such as
-`LA_Mortgage`), `function:1000` (LBCS dimension and code), `PropertySubType.Apartment` (RESO
+Stored formats: `LA_RightType.ownership` (LADM code list and value), `function:1000` (LBCS dimension and code), `PropertySubType.Apartment` (RESO
 field and lookup value).
 
 **Rule:** a mapping is left out where no standard value fits. A wrong mapping would mislead a
@@ -49,7 +48,7 @@ whether LBCS 7000 (joint ownership by public bodies) or 4000 suits it better.
 | ---------------- | -------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
 | `right_type`     | `ownership`                                                    | `LA_RightType.ownership`            |                                                                               |
 |                  | `usufruct`                                                     | `LA_RightType.usufruct`             |                                                                               |
-|                  | `mortgage`                                                     | `LA_Mortgage`                       | LADM models a mortgage as a class (a kind of restriction), not a code         |
+|                  | `mortgage`                                                     | `LA_RestrictionType.mortgage`       | A mortgage burdens the parcel, so LADM files it under restrictions            |
 |                  | `easement`                                                     | `LA_RestrictionType.servitude`      | An easement burdens the parcel, so LADM files it under restrictions           |
 |                  | `dispute`                                                      | none                                | A recorded lawsuit (إشارة دعوى) has no LADM code                              |
 | `party_kind`     | `person`                                                       | `LA_PartyType.naturalPerson`        |                                                                               |
@@ -103,9 +102,13 @@ RESO is American, so several Syrian types have only an approximate match:
 
 Amenities mapped: elevator (`InteriorFeatures.Elevator`), solar (`GreenEnergyGeneration.Solar`),
 generator (`Electric.Generator`), well (`WaterSource.Well`), furnished (`Furnished.Furnished`),
-central heating (`Heating.Central`). Parking, water tank, balcony, garden, rooftop, basement and
-air conditioning are left unmapped until the lookup values are checked against the published
-Data Dictionary.
+central heating (`Heating.Central`), balcony and garden (`ExteriorFeatures.Balcony`,
+`ExteriorFeatures.Garden`). Parking is left unmapped (RESO spreads it over several fields such
+as `ParkingFeatures` and `GarageYN`).
+
+**Keep data entry light (owner, 2026-10-28).** Amenities matter little to the team, so the
+amenity list stays at the nine from the contract and is not extended. The back office should
+make amenities optional and out of the way (for example a folded section), never required.
 
 ## Additions in catalog version 2
 
@@ -118,16 +121,33 @@ The five lists fixed by the contract are unchanged. New codes in the free lists:
 - `zoning`: public services, tourism, redevelopment, outside the master plan.
 - `state_body`: المديرية العامة للمصالح العقارية, المؤسسة العامة للإسكان, محافظة دمشق,
   محافظة ريف دمشق.
-- `amenity`: water tank, rooftop, basement, air conditioning.
+- `amenity`: none (see "Keep data entry light" above).
+
+## Verification (2026-10-28)
+
+Every value in `standards.ts` was checked against a published source:
+
+- **LADM:** the ISO/TC 211 XML schema of ISO 19152-1:2024 (`lad` 1.0.0), files
+  [administrative.xsd](https://github.com/ISO-TC211/XML/blob/master/schemas.isotc211.org/19152/-1/lad/1.0.0/administrative.xsd)
+  and [party.xsd](https://github.com/ISO-TC211/XML/blob/master/schemas.isotc211.org/19152/-1/lad/1.0.0/party.xsd).
+  `standards.ts` holds the four code lists in full. Two corrections came from this check: the
+  party value is `baunit` (not `baunitAsParty`), and a mortgage is the restriction value
+  `mortgage` (the 2024 schema has no `LA_Mortgage` class).
+- **LBCS:** the [summary tables](https://www.landrecords.us/documentation/lbcs/summary-tables)
+  and the APA [function dimension](https://www.planning.org/lbcs/standards/function). All codes
+  used were confirmed; the name of site 4000 was corrected ("developed site, no buildings and no
+  structures"; the catalog does not use it).
+- **RESO Data Dictionary 2.0:** the lookup pages on [dd.reso.org](https://dd.reso.org/DD2.0/)
+  for PropertyType, PropertySubType, InteriorOrRoomFeatures, GreenEnergyGeneration, Electric,
+  WaterSource, Furnished, Heating and ExteriorFeatures. All values used exist and are
+  active.
 
 ## Open points
 
-1. **Sources not yet verified online.** The values come from ISO 19152:2012 (Annex code lists),
-   the LBCS tables and the RESO Data Dictionary 2.0 as known to the research track; the next
-   step checks each one against the published lists and records the links here.
-2. **Arabic legal terms** and the English labels of the legal classes need a Syrian property
+1. **Arabic legal terms** and the English labels of the legal classes need a Syrian property
    lawyer or a land registry official.
-3. **State bodies:** ministry names must be checked against the current government; ministries
+2. **State bodies:** ministry names must be checked against the current government; ministries
    may have been merged or renamed since 2024.
-4. **LADM edition 2** (ISO 19152-1 and the parts that follow) may add values (for example for
-   disputes); revisit once its code lists are available.
+3. **LADM part 2** (ISO 19152-2:2025, land registration) refines the code lists further; its
+   schema is not yet in the ISO/TC 211 repository. Revisit it for disputes (إشارة دعوى) and for
+   حق التصرف on amiri land.

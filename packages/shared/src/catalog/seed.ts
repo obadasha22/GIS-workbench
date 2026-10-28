@@ -458,7 +458,7 @@ export const catalogSeed = {
       {
         code: "mortgage",
         label: { ar: "رهن", en: "Mortgage" },
-        standards: { ladm: "LA_Mortgage" },
+        standards: { ladm: "LA_RestrictionType.mortgage" },
       },
       {
         code: "easement",
@@ -490,22 +490,26 @@ export const catalogSeed = {
         label: { ar: "بئر ماء", en: "Water well" },
         standards: { reso: "WaterSource.Well" },
       },
-      { code: "water_tank", label: { ar: "خزان ماء", en: "Water tank" } },
       {
         code: "furnished",
         label: { ar: "مفروش", en: "Furnished" },
         standards: { reso: "Furnished.Furnished" },
       },
-      { code: "balcony", label: { ar: "شرفة", en: "Balcony" } },
-      { code: "garden", label: { ar: "حديقة", en: "Garden" } },
-      { code: "rooftop", label: { ar: "سطح", en: "Rooftop" } },
-      { code: "basement", label: { ar: "قبو", en: "Basement" } },
+      {
+        code: "balcony",
+        label: { ar: "شرفة", en: "Balcony" },
+        standards: { reso: "ExteriorFeatures.Balcony" },
+      },
+      {
+        code: "garden",
+        label: { ar: "حديقة", en: "Garden" },
+        standards: { reso: "ExteriorFeatures.Garden" },
+      },
       {
         code: "central_heating",
         label: { ar: "تدفئة مركزية", en: "Central heating" },
         standards: { reso: "Heating.Central" },
       },
-      { code: "air_conditioning", label: { ar: "تكييف", en: "Air conditioning" } },
     ],
   },
 } satisfies Catalog;
