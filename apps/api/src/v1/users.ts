@@ -29,3 +29,20 @@ export async function signedInUser(db: Db, claims: TokenClaims): Promise<User> {
   if (!rows[0]) throw new Error("user_not_stored");
   return userSchema.parse(rows[0]);
 }
+
+/** Saves the caller's name and phone; null when `version` is not the stored one. */
+export async function updateProfile(
+  db: Db,
+  id: string,
+  input: { displayName: string; phone: string | null; version: number },
+): Promise<User | null> {
+  const rows = await db.query(
+    `WITH u AS (
+      UPDATE realestate.users SET display_name = $2, phone = $3, version = version + 1,
+        updated_at = now()
+      WHERE id = $1 AND version = $4 RETURNING *
+    ) SELECT ${USER_COLUMNS} FROM u`,
+    [id, input.displayName, input.phone, input.version],
+  );
+  return rows[0] ? userSchema.parse(rows[0]) : null;
+}

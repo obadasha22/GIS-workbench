@@ -6,7 +6,9 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
 import { fail, triggerError } from "./errors";
+import { contactRoutes } from "./contact";
 import { listingRoutes } from "./listings";
+import { meRoutes } from "./me";
 import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
 
@@ -82,7 +84,8 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
 
   listingRoutes(app, access);
   parcelRoutes(app, access);
-  app.get("/me", access("signed_in"), (c) => c.json(c.get("user")));
+  meRoutes(app, access);
+  contactRoutes(app, access);
 
   app.all("*", (c) => fail(c, "not_found", 404));
   return app;
