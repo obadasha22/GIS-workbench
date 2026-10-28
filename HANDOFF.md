@@ -1,19 +1,26 @@
 # GIS platform handoff
 
-Date: 2026-10-27 (Asia/Damascus).
+Date: 2026-10-28 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/contract` (Phase 1 of the platform plan, from `main` `27ec65a`; pushed on
-2026-10-27 at the owner's request with a pull request into `main`, not merged). It adds the shared real-estate contract and changes no app code.
+Branch: `track/basemap` (Track E of Phase 2, from `main` `a5e3825`; no pull request). It adds
+the hybrid satellite view, the Douma drone imagery from OpenAerialMap, a WorldPop population
+density layer, a note on adding zoning plans and a served-file budget test. Besides its own
+folders it touches a few `apps/web` map files and two locale keys, agreed with the owner.
+Track A is on `track/research` (catalog v2, market study, wireframes, brief draft; its record
+25 is on that branch).
 
-`main` is at `27ec65a` (pull requests #5 and #6, merged 2026-10-27). It holds everything that
+`main` is at `a5e3825`: pull request #7 merged `track/contract` (Phase 1, the shared
+real-estate contract) on 2026-10-27. Before it, `27ec65a` (pull requests #5 and #6, merged
+2026-10-27) took in everything that
 was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
 `obada/map-overhaul`, `obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1
 and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
 branches, it is now in `main`.
 
 Latest record:
-[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md).
-Previous:
+[Track E: hybrid satellite view, Douma drone imagery, WorldPop density](docs/handoffs/2026-10-28-26-basemap.md).
+Previous (on this branch):
+[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
 [Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
@@ -38,11 +45,12 @@ chat.
   (marked approximate) until official data exists, free now and paid later, the team plus
   verified agents publish, owner names only for ID-checked clients with every view logged,
   prices in SYP and USD, no fixed launch date. `docs/PROJECT_BRIEF.md` still describes the
-  earlier scope and needs updating with the team. The phased plan is
+  earlier scope; a draft update with five contradictions for the team is in
+  `docs/research/project-brief-update.md` (on `track/research`). The phased plan is
   `docs/PLATFORM_PLAN.md` (plan v2): Phase 1 is the shared contract, then independent tracks
   (A research, B API, C back office, D portal, E basemap) merged once in
   `release/platform-v1`.
-- Phase 1 contract (on `track/contract`): Zod schemas in `packages/shared/src/realestate/`
+- Phase 1 contract (in `main` since pull request #7): Zod schemas in `packages/shared/src/realestate/`
   (parcel, party, right in shares of 2400, building unit, listing, media, project, inquiry,
   favourite, saved search, notification, roles, ID check, owner-name view log, the search
   contract and the review workflow), bilingual code lists in `packages/shared/src/catalog/`,
@@ -90,6 +98,15 @@ chat.
   Overture businesses (`public/data/businesses.geojson`, built by `pnpm build:search`) draw
   with icons from z15 (landmarks) and z16 (shops, cafés, offices) and name their source when
   clicked.
+- On `track/basemap` (Track E): the satellite switch is always hybrid, with thin light roads
+  and white names on a dark halo (`style.metadata["gis:hybrid"]`, applied by `map-theme.ts`
+  ahead of the dark values). Over it, the Douma Local Council drone pilot from OpenAerialMap
+  (2.9 cm, CC BY 4.0) shows from z16 to z21 (`drone.pmtiles`, 16.58 MiB, built by
+  `pnpm build:drone` from `scripts/basemap/drone-sets.json`; `scripts/basemap/drone.md` adds a
+  council set). A "Population density (2020 estimate)" switch shows WorldPop 2020 people per
+  km² in six classes (`population.pmtiles`, 0.21 MiB, `pnpm build:population`). No zoning plan
+  has been shared; `scripts/basemap/zoning.md` describes how to add one.
+  `scripts/basemap/file-budget.test.mjs` keeps the served files under the Worker's 20,000.
 - Buildings, residential areas, POIs and street names now draw at street zoom (the
   building layer was capped at z14); house numbers show from z17.
 - COD-AB also provides the 10 districts, 37 sub-districts and 100 OCHA neighbourhood
@@ -151,7 +168,12 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
+See the latest records. On `track/basemap`: types, unit tests (web 73, API 11, shared 44),
+basemap tests (62) and the production build (11,489 files) passed; the hybrid view, the drone
+imagery and the population layer were checked in Chromium in Arabic at desktop width only.
+On `track/research`: types, unit tests (web 71, API 11, shared 47)
+and the production build (9,948 files) passed; documentation and code lists only, no browser
+check. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
 parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
 shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
@@ -174,11 +196,17 @@ local and unencrypted.
 ## Next agent
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
-(`27ec65a`) holds all earlier branches. `track/contract` (pull request into `main`) waits for the owner's review and merge; after it
-is merged into `main`, each Phase 2 track branches from `main`, edits only its own folders
-(plan section 5) and builds against `@damascus/shared` and `docs/api/realestate.md`; C and D
-start on `packages/shared/fixtures/`. Contract changes go through a small contract pull
-request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
-Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
-After any change, validate the map, drawing tools, the place search and both languages, and
-record actual results in a new handoff.
+(`a5e3825`) holds all earlier branches and the Phase 1 contract. Each Phase 2 track branches
+from `main`, edits only its own folders (plan section 5) and builds against `@damascus/shared`
+and `docs/api/realestate.md`; C and D start on `packages/shared/fixtures/`. Track A is on
+`track/research` (merge order A → E → B → C → D in Phase 3); its open points are the specialist
+review of legal terms and ministry names and the brief's five contradictions for the team.
+Track E is on `track/basemap`; it touched `map-layers.ts`, `map-theme.ts`, `basemap.ts` and two
+locale keys in Track C's `apps/web`, so expect small conflicts there in Phase 3. The population
+layer has no legend yet (the classes are in `population.meta.json`); the layer pickers of C
+and D should show one. Each new drone set adds to the repository's size.
+Contract changes go through a small contract pull request; one, `sharesOffered` on the listing,
+exists only on a local branch (`contract/listing-shares`) so far. The phone sheet still needs a
+check on a real iPhone (Safari, `100svh`, touch drag). Pushes to `main`, deployments, applying
+migrations and live SQL need separate owner approval. After any change, validate the map,
+drawing tools, the place search and both languages, and record actual results in a new handoff.
