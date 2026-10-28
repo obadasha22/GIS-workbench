@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-const { ensureContours } = vi.hoisted(() => ({ ensureContours: vi.fn() }));
+const { ensureContours, setMapHybrid } = vi.hoisted(() => ({
+  ensureContours: vi.fn(),
+  setMapHybrid: vi.fn(),
+}));
 
 // Vitest runs in Node here; the store reads localStorage when it is imported.
 const storage = new Map<string, string>();
@@ -12,6 +15,7 @@ vi.stubGlobal("localStorage", {
   clear: () => storage.clear(),
 });
 vi.mock("./contours", () => ({ ensureContours }));
+vi.mock("./map-theme", () => ({ setMapHybrid }));
 
 const {
   DEFAULT_MAP_LAYERS,
@@ -38,6 +42,7 @@ function fakeMap() {
 beforeEach(() => {
   localStorage.clear();
   ensureContours.mockReset();
+  setMapHybrid.mockReset();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -87,8 +92,10 @@ describe("map layers", () => {
       expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "visible");
     for (const id of ["water", "building"])
       expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
+    expect(setMapHybrid).toHaveBeenLastCalledWith(fake.map, true);
     setMapLayer("imagery", false);
     expect(fake.setLayoutProperty).toHaveBeenLastCalledWith("building", "visibility", "visible");
+    expect(setMapHybrid).toHaveBeenLastCalledWith(fake.map, false);
   });
 
   it("skips visibility changes for missing layers", () => {

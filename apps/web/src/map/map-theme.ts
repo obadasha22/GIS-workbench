@@ -5,9 +5,12 @@ type DarkMetadata = Record<string, PaintValues>;
 
 type ThemeState = {
   darkValues: DarkMetadata;
+  hybridValues: DarkMetadata;
   lightValues: Map<string, PaintValues>;
   // Whether dark values are on the map; the style itself starts light.
   dark: boolean;
+  // Whether the hybrid values (satellite switch on) are on the map; they win over dark.
+  hybrid: boolean;
 };
 
 const themeStates = new WeakMap<MapLibreMap, ThemeState>();
@@ -27,15 +30,25 @@ const OVERLAY_DARK: DarkMetadata = {
   "governorate-labels": { "text-color": "#a9e0d4", "text-halo-color": "#15181b" },
 };
 
-function styleMetadata(map: MapLibreMap): DarkMetadata {
+// Boundary labels over the satellite photo, matching the hybrid basemap names.
+const OVERLAY_HYBRID: DarkMetadata = Object.fromEntries(
+  ["neighbourhood-labels", "subdistrict-labels", "district-labels", "governorate-labels"].map(
+    (id) => [id, { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.75)" }],
+  ),
+);
+
+function styleMetadata(map: MapLibreMap, key: string, overlay: DarkMetadata): DarkMetadata {
   const metadata = map.getStyle().metadata as Record<string, unknown> | undefined;
-  const dark = metadata?.["gis:dark"];
-  if (!dark || typeof dark !== "object" || Array.isArray(dark)) return { ...OVERLAY_DARK };
-  return { ...(dark as DarkMetadata), ...OVERLAY_DARK };
+  const values = metadata?.[key];
+  if (!values || typeof values !== "object" || Array.isArray(values)) return { ...overlay };
+  return { ...(values as DarkMetadata), ...overlay };
 }
 
 function rememberLightValues(map: MapLibreMap, state: ThemeState): void {
-  for (const [layerId, properties] of Object.entries(state.darkValues)) {
+  for (const [layerId, properties] of [
+    ...Object.entries(state.darkValues),
+    ...Object.entries(state.hybridValues),
+  ]) {
     if (!map.getLayer(layerId)) continue;
     const values = state.lightValues.get(layerId) ?? {};
     for (const property of Object.keys(properties)) {
@@ -87,19 +100,26 @@ function applyContourTheme(map: MapLibreMap, state: ThemeState, dark: boolean): 
   }
 }
 
-function applyTheme(map: MapLibreMap, state: ThemeState): void {
+function applyTheme(map: MapLibreMap, state: ThemeState, hybrid = state.hybrid): void {
   const dark = document.documentElement.classList.contains("dark");
-  if (!dark && !state.dark) return;
+  if (!dark && !state.dark && !hybrid && !state.hybrid) return;
   state.dark = dark;
+  state.hybrid = hybrid;
 
-  for (const [layerId, properties] of Object.entries(state.darkValues)) {
+  const layerIds = new Set([...Object.keys(state.darkValues), ...Object.keys(state.hybridValues)]);
+  for (const layerId of layerIds) {
     if (!map.getLayer(layerId)) continue;
-    for (const [property, value] of Object.entries(properties)) {
-      if (dark) {
-        setPaintProperty(map, layerId, property, value);
+    const darkValues = state.darkValues[layerId] ?? {};
+    const hybridValues = state.hybridValues[layerId] ?? {};
+    const properties = new Set([...Object.keys(darkValues), ...Object.keys(hybridValues)]);
+    for (const property of properties) {
+      if (hybrid && property in hybridValues) {
+        setPaintProperty(map, layerId, property, hybridValues[property]);
+      } else if (dark && property in darkValues) {
+        setPaintProperty(map, layerId, property, darkValues[property]);
       } else {
         // An undefined light value means the style relied on the default; setting undefined
-        // restores that default instead of leaving the dark override in place.
+        // restores that default instead of leaving the override in place.
         const values = state.lightValues.get(layerId);
         if (values && property in values)
           setPaintProperty(map, layerId, property, values[property]);
@@ -110,17 +130,32 @@ function applyTheme(map: MapLibreMap, state: ThemeState): void {
   applyContourTheme(map, state, dark);
 }
 
-/** Applies theme overrides to contour layers that were added after installation. */
-export function refreshMapTheme(map: MapLibreMap): void {
+function themeState(map: MapLibreMap): ThemeState {
   let state = themeStates.get(map);
   if (!state) {
-    state = { darkValues: styleMetadata(map), lightValues: new Map(), dark: false };
+    state = {
+      darkValues: {},
+      hybridValues: {},
+      lightValues: new Map(),
+      dark: false,
+      hybrid: false,
+    };
     themeStates.set(map, state);
-  } else {
-    state.darkValues = styleMetadata(map);
   }
+  state.darkValues = styleMetadata(map, "gis:dark", OVERLAY_DARK);
+  state.hybridValues = styleMetadata(map, "gis:hybrid", OVERLAY_HYBRID);
   rememberLightValues(map, state);
-  applyTheme(map, state);
+  return state;
+}
+
+/** Applies theme overrides to contour layers that were added after installation. */
+export function refreshMapTheme(map: MapLibreMap): void {
+  applyTheme(map, themeState(map));
+}
+
+/** Switches the hybrid road and label colours used over the satellite photo. */
+export function setMapHybrid(map: MapLibreMap, hybrid: boolean): void {
+  applyTheme(map, themeState(map), hybrid);
 }
 
 /** Keeps MapLibre paint properties in sync with the document's dark class. */

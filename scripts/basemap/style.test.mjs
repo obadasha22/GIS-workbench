@@ -244,7 +244,7 @@ test("quality layers keep their required drawing order", () => {
   assert.equal(layers[building3d].layout.visibility, "none");
 });
 
-test("dark-theme overrides target existing layers and valid paint properties", () => {
+test("dark and hybrid overrides target existing layers and valid paint properties", () => {
   const committed = style();
   const layers = new Map(committed.layers.map((layer) => [layer.id, layer]));
   const paintPrefixes = {
@@ -257,16 +257,31 @@ test("dark-theme overrides target existing layers and valid paint properties", (
     "fill-extrusion": ["fill-extrusion-"],
   };
 
-  for (const [id, overrides] of Object.entries(committed.metadata["gis:dark"])) {
-    const layer = layers.get(id);
-    assert.ok(layer, `dark override names missing layer ${id}`);
-    const prefixes = paintPrefixes[layer.type];
-    assert.ok(prefixes, `dark override names unsupported layer type ${layer.type}`);
-    for (const property of Object.keys(overrides)) {
-      assert.ok(
-        prefixes.some((prefix) => property.startsWith(prefix)),
-        `${id}.${property} is not a ${layer.type} paint property`,
-      );
+  for (const key of ["gis:dark", "gis:hybrid"]) {
+    for (const [id, overrides] of Object.entries(committed.metadata[key])) {
+      const layer = layers.get(id);
+      assert.ok(layer, `${key} override names missing layer ${id}`);
+      const prefixes = paintPrefixes[layer.type];
+      assert.ok(prefixes, `${key} override names unsupported layer type ${layer.type}`);
+      for (const property of Object.keys(overrides)) {
+        assert.ok(
+          prefixes.some((prefix) => property.startsWith(prefix)),
+          `${id}.${property} is not a ${layer.type} paint property`,
+        );
+      }
+    }
+  }
+});
+
+test("hybrid keeps every road and name light over the satellite photo", () => {
+  const committed = style();
+  const hybrid = committed.metadata["gis:hybrid"];
+  for (const layer of committed.layers) {
+    if (layer.type === "line" && layer["source-layer"] === "transportation") {
+      assert.ok(hybrid[layer.id], `road ${layer.id} has no hybrid paint`);
+    }
+    if (layer.type === "symbol" && layer.layout?.["text-field"] && !/shield/.test(layer.id)) {
+      assert.equal(hybrid[layer.id]?.["text-color"]?.startsWith("#"), true, layer.id);
     }
   }
 });
