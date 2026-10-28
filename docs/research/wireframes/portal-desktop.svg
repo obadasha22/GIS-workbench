@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" font-family="Segoe UI, Tahoma, Arial, sans-serif">
+  <title>Portal, desktop: filters, list and map (RTL)</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .pane { fill: #f6f6f6; stroke: #bbbbbb; }
+    .box { fill: #ffffff; stroke: #999999; }
+    .dark { fill: #333333; }
+    .soft { fill: #e3e3e3; }
+    .line { stroke: #bbbbbb; }
+    .t { font-size: 13px; fill: #222222; }
+    .s { font-size: 11px; fill: #666666; }
+    .h { font-size: 15px; font-weight: 700; fill: #111111; }
+    .w { font-size: 12px; fill: #ffffff; font-weight: 700; }
+    .note { font-size: 11px; fill: #b00020; }
+    .noteline { stroke: #b00020; stroke-dasharray: 3 3; }
+  </style>
+  <rect class="bg" width="1280" height="820"/>
+
+  <!-- Header -->
+  <rect class="dark" x="0" y="0" width="1280" height="56"/>
+  <text class="w" x="1260" y="34" text-anchor="start" direction="rtl" font-size="16">الشعار</text>
+  <rect x="360" y="12" width="560" height="32" rx="16" fill="#ffffff"/>
+  <text class="s" x="905" y="33" text-anchor="start" direction="rtl">ابحث بكلماتك: أرض زراعية بالغوطة تحت 50 ألف دولار</text>
+  <text class="w" x="120" y="34" text-anchor="start" direction="rtl">دخول</text>
+  <text class="w" x="60" y="34" text-anchor="start" direction="rtl">English</text>
+
+  <!-- Deal tabs, count, sort -->
+  <rect class="soft" x="0" y="56" width="1280" height="44"/>
+  <rect class="dark" x="1190" y="64" width="76" height="28" rx="14"/>
+  <text class="w" x="1250" y="83" text-anchor="start" direction="rtl">بيع</text>
+  <rect class="box" x="1104" y="64" width="78" height="28" rx="14"/>
+  <text class="t" x="1166" y="83" text-anchor="start" direction="rtl">إيجار</text>
+  <rect class="box" x="1012" y="64" width="84" height="28" rx="14"/>
+  <text class="t" x="1084" y="83" text-anchor="start" direction="rtl">استثمار</text>
+  <rect class="box" x="926" y="64" width="78" height="28" rx="14"/>
+  <text class="t" x="990" y="83" text-anchor="start" direction="rtl">مشاريع</text>
+  <text class="t" x="900" y="83" text-anchor="start" direction="rtl">128 نتيجة</text>
+  <rect class="box" x="560" y="64" width="190" height="28" rx="4"/>
+  <text class="t" x="740" y="83" text-anchor="start" direction="rtl">الترتيب: الأحدث ▾</text>
+
+  <!-- Filters pane (right in RTL) -->
+  <rect class="pane" x="1000" y="110" width="270" height="700"/>
+  <text class="h" x="1255" y="138" text-anchor="start" direction="rtl">الفلاتر</text>
+  <text class="s" x="1030" y="138">مسح الكل</text>
+
+  <text class="t" x="1255" y="170" text-anchor="start" direction="rtl" font-weight="700">المنطقة</text>
+  <rect class="box" x="1015" y="180" width="240" height="28" rx="4"/>
+  <text class="s" x="1245" y="198" text-anchor="start" direction="rtl">دمشق، المزة، داريا…</text>
+
+  <text class="t" x="1255" y="236" text-anchor="start" direction="rtl" font-weight="700">نوع العقار</text>
+  <g class="t">
+    <rect class="box" x="1241" y="246" width="14" height="14"/><text x="1233" y="258" text-anchor="start" direction="rtl">أراضٍ وزراعي</text><text class="s" x="1020" y="258">42</text>
+    <rect class="box" x="1241" y="270" width="14" height="14"/><text x="1233" y="282" text-anchor="start" direction="rtl">سكني</text><text class="s" x="1020" y="282">61</text>
+    <rect class="box" x="1241" y="294" width="14" height="14"/><text x="1233" y="306" text-anchor="start" direction="rtl">تجاري</text><text class="s" x="1020" y="306">18</text>
+    <rect class="box" x="1241" y="318" width="14" height="14"/><text x="1233" y="330" text-anchor="start" direction="rtl">مشاريع واستثمار</text><text class="s" x="1020" y="330">7</text>
+  </g>
+
+  <text class="t" x="1255" y="364" text-anchor="start" direction="rtl" font-weight="700">السعر</text>
+  <rect class="box" x="1140" y="374" width="115" height="28" rx="4"/><text class="s" x="1245" y="392" text-anchor="start" direction="rtl">من</text>
+  <rect class="box" x="1015" y="374" width="115" height="28" rx="4"/><text class="s" x="1120" y="392" text-anchor="start" direction="rtl">إلى</text>
+  <text class="s" x="1255" y="420" text-anchor="start" direction="rtl">العملة: دولار | ليرة سورية</text>
+
+  <text class="t" x="1255" y="452" text-anchor="start" direction="rtl" font-weight="700">المساحة م²</text>
+  <rect class="box" x="1140" y="462" width="115" height="28" rx="4"/><text class="s" x="1245" y="480" text-anchor="start" direction="rtl">من</text>
+  <rect class="box" x="1015" y="462" width="115" height="28" rx="4"/><text class="s" x="1120" y="480" text-anchor="start" direction="rtl">إلى</text>
+
+  <text class="t" x="1255" y="522" text-anchor="start" direction="rtl" font-weight="700">الصفة القانونية</text>
+  <g class="t">
+    <rect class="box" x="1241" y="532" width="14" height="14"/><text x="1233" y="544" text-anchor="start" direction="rtl">ملك</text><text class="s" x="1020" y="544">80</text>
+    <rect class="box" x="1241" y="556" width="14" height="14"/><text x="1233" y="568" text-anchor="start" direction="rtl">أميرية</text><text class="s" x="1020" y="568">31</text>
+    <rect class="box" x="1241" y="580" width="14" height="14"/><text x="1233" y="592" text-anchor="start" direction="rtl">وقف</text><text class="s" x="1020" y="592">3</text>
+  </g>
+  <text class="s" x="1233" y="614" text-anchor="start" direction="rtl">عرض الكل ▾</text>
+
+  <line class="line" x1="1015" y1="634" x2="1255" y2="634"/>
+  <text class="t" x="1255" y="660" text-anchor="start" direction="rtl">مزيد من الفلاتر ▾</text>
+  <text class="s" x="1255" y="680" text-anchor="start" direction="rtl">الغرف، المرافق، وثيقة الملكية</text>
+
+  <text class="note" x="1255" y="790" text-anchor="start" direction="rtl">الرقم جنب كل خيار = عدد النتائج إذا اخترته</text>
+
+  <!-- List pane (middle) -->
+  <rect class="pane" x="560" y="110" width="430" height="700"/>
+  <!-- Card 1 -->
+  <rect class="box" x="572" y="122" width="406" height="140" rx="6"/>
+  <rect class="soft" x="838" y="132" width="130" height="120" rx="4"/>
+  <text class="s" x="903" y="196" text-anchor="middle">صورة</text>
+  <text class="t" x="826" y="152" text-anchor="start" direction="rtl" font-weight="700">أرض للبناء في المزة</text>
+  <text class="h" x="826" y="180" text-anchor="start" direction="rtl">250,000 $</text>
+  <rect x="610" y="166" width="120" height="20" rx="10" fill="#fff3cd" stroke="#c9a227"/>
+  <text class="s" x="722" y="180" text-anchor="start" direction="rtl" fill="#6b5300">1200 سهم من 2400</text>
+  <text class="s" x="826" y="204" text-anchor="start" direction="rtl">720 م² · ملك · طابو أخضر</text>
+  <text class="s" x="826" y="226" text-anchor="start" direction="rtl">المزة، دمشق</text>
+  <text class="s" x="826" y="246" text-anchor="start" direction="rtl">✓ راجعه الفريق</text>
+  <text x="590" y="146" font-size="18" fill="#999999">♡</text>
+
+  <!-- Card 2 (selected: matches the opened pin) -->
+  <rect x="572" y="274" width="406" height="140" rx="6" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+  <rect class="soft" x="838" y="284" width="130" height="120" rx="4"/>
+  <text class="s" x="903" y="348" text-anchor="middle">صورة</text>
+  <text class="t" x="826" y="304" text-anchor="start" direction="rtl" font-weight="700">أرض زراعية في الغوطة الشرقية</text>
+  <text class="h" x="826" y="332" text-anchor="start" direction="rtl">60,000 $</text>
+  <text class="s" x="826" y="356" text-anchor="start" direction="rtl">9,579 م² · أميرية</text>
+  <text class="s" x="826" y="378" text-anchor="start" direction="rtl">الغوطة الشرقية، ريف دمشق</text>
+  <text class="s" x="826" y="398" text-anchor="start" direction="rtl">✓ وكيل موثّق</text>
+  <text x="590" y="298" font-size="18" fill="#b00020">♥</text>
+
+  <!-- Card 3 -->
+  <rect class="box" x="572" y="426" width="406" height="140" rx="6"/>
+  <rect class="soft" x="838" y="436" width="130" height="120" rx="4"/>
+  <text class="s" x="903" y="500" text-anchor="middle">صورة</text>
+  <text class="t" x="826" y="456" text-anchor="start" direction="rtl" font-weight="700">شقة في كفرسوسة</text>
+  <text class="h" x="826" y="484" text-anchor="start" direction="rtl">95,000 $</text>
+  <text class="s" x="826" y="508" text-anchor="start" direction="rtl">120 م² · 3 غرف · ملك</text>
+  <text class="s" x="826" y="530" text-anchor="start" direction="rtl">كفرسوسة، دمشق</text>
+  <text x="590" y="450" font-size="18" fill="#999999">♡</text>
+
+  <!-- Card 4 (cut) -->
+  <rect class="box" x="572" y="578" width="406" height="140" rx="6"/>
+  <rect class="soft" x="838" y="588" width="130" height="120" rx="4"/>
+  <text class="t" x="826" y="608" text-anchor="start" direction="rtl" font-weight="700">محل تجاري للإيجار</text>
+  <text class="h" x="826" y="636" text-anchor="start" direction="rtl">6,000,000 ل.س / شهر</text>
+
+  <text class="t" x="775" y="760" text-anchor="middle">‹ السابق   1  2  3  …  التالي ›</text>
+
+  <!-- Map pane (left in RTL) -->
+  <rect x="10" y="110" width="540" height="700" fill="#e8eee4" stroke="#bbbbbb"/>
+  <path d="M10 420 C 120 380, 260 470, 550 400" stroke="#ffffff" stroke-width="10" fill="none"/>
+  <path d="M200 110 C 230 300, 180 520, 260 810" stroke="#ffffff" stroke-width="7" fill="none"/>
+  <path d="M60 640 L 140 600 L 190 650 L 120 700 Z" fill="#cfe0c3" stroke="#8aa77a"/>
+
+  <!-- Price pills -->
+  <g>
+    <rect x="300" y="300" width="70" height="24" rx="12" fill="#ffffff" stroke="#333333"/>
+    <text class="t" x="335" y="317" text-anchor="middle">250k $</text>
+    <rect x="420" y="520" width="70" height="24" rx="12" fill="#111111"/>
+    <text class="w" x="455" y="537" text-anchor="middle">60k $</text>
+    <rect x="150" y="250" width="70" height="24" rx="12" fill="#ffffff" stroke="#333333"/>
+    <text class="t" x="185" y="267" text-anchor="middle">95k $</text>
+    <rect x="90" y="480" width="70" height="24" rx="12" fill="#ffffff" stroke="#333333"/>
+    <text class="t" x="125" y="497" text-anchor="middle">6M ل.س</text>
+  </g>
+  <!-- Cluster -->
+  <circle cx="300" cy="640" r="22" fill="#555555"/>
+  <text class="w" x="300" y="645" text-anchor="middle">12</text>
+
+  <!-- Mini card of the opened pin -->
+  <rect x="330" y="560" width="210" height="96" rx="6" fill="#ffffff" stroke="#111111"/>
+  <rect class="soft" x="470" y="568" width="62" height="80" rx="4"/>
+  <text class="s" x="462" y="584" text-anchor="start" direction="rtl">أرض زراعية، الغوطة</text>
+  <text class="t" x="462" y="606" text-anchor="start" direction="rtl" font-weight="700">60,000 $</text>
+  <text class="s" x="462" y="626" text-anchor="start" direction="rtl">9,579 م² · أميرية</text>
+  <text x="345" y="584" font-size="16" fill="#b00020">♥</text>
+
+  <!-- Map controls -->
+  <rect class="box" x="22" y="122" width="150" height="30" rx="4"/>
+  <text class="t" x="162" y="142" text-anchor="start" direction="rtl">قمر صناعي | هجين</text>
+  <rect class="box" x="22" y="160" width="150" height="30" rx="4"/>
+  <text class="t" x="162" y="180" text-anchor="start" direction="rtl">✎ ارسم منطقة البحث</text>
+  <rect class="box" x="22" y="198" width="150" height="30" rx="4"/>
+  <text class="t" x="162" y="218" text-anchor="start" direction="rtl">📍 قرب معلم أو نقطة</text>
+  <rect class="box" x="510" y="122" width="30" height="60" rx="4"/>
+  <text class="t" x="525" y="144" text-anchor="middle">+</text>
+  <text class="t" x="525" y="172" text-anchor="middle">−</text>
+  <rect class="box" x="300" y="122" width="200" height="26" rx="4"/>
+  <rect class="box" x="482" y="128" width="14" height="14"/>
+  <text class="s" x="476" y="140" text-anchor="start" direction="rtl">ابحث عند تحريك الخريطة</text>
+  <text class="s" x="540" y="800" text-anchor="start" direction="rtl">© OpenStreetMap · EOX</text>
+
+  <text class="note" x="20" y="780">الدبوس المفتوح والبطاقة المختارة بنفس اللون</text>
+</svg>
