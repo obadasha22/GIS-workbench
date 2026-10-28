@@ -1,0 +1,131 @@
+import type { Context, Hono } from "hono";
+import {
+  idSchema,
+  listingQueryFromParams,
+  listingSearchQuerySchema,
+  PINS_LIMIT,
+  PUBLIC_LISTING_STATUSES,
+} from "@damascus/shared";
+import { iso } from "../db";
+import type { Access, V1Env } from "./app";
+import { fail } from "./errors";
+import { pinsSql, priceBuckets, searchSql, type SearchRow } from "./search";
+import { day, localized, money, point, publicMedia, publicParcel, shownLocation } from "./sql";
+
+const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
+
+/** Public answers: no cookies or Authorization are read, so equal URLs may share a cache. */
+export function publicCache(c: Context, seconds: number) {
+  c.header("Cache-Control", `public, max-age=${seconds}`);
+}
+
+function searchQuery(c: Context) {
+  return listingSearchQuerySchema.safeParse(
+    listingQueryFromParams(new URL(c.req.url).searchParams),
+  );
+}
+
+// The listing page. Approximate listings keep their rounded point and leave out the parcel and
+// unit, whose shapes and positions would show the exact place.
+const LISTING_PAGE = `SELECT json_build_object('id', l.id, 'status', l.status,
+    'category', l.category, 'subtype', l.subtype, 'dealType', l.deal_type,
+    'title', ${localized("l.title")}, 'description', ${localized("l.description")},
+    'price', ${money("l.price_amount", "l.price_currency")}, 'rentPeriod', l.rent_period,
+    'negotiable', l.negotiable, 'areaM2', l.area_m2, 'rooms', l.rooms,
+    'bathrooms', l.bathrooms, 'floor', l.floor, 'buildYear', l.build_year,
+    'titleDocument', l.title_document, 'amenities', to_json(l.amenities),
+    'parcelId', CASE WHEN a.approx THEN NULL ELSE l.parcel_id END,
+    'unitId', CASE WHEN a.approx THEN NULL ELSE l.unit_id END,
+    'projectId', l.project_id,
+    'location', ${point(shownLocation("l"))}, 'locationPrecision', l.location_precision,
+    'validFrom', ${day("l.valid_from")}, 'validUntil', ${day("l.valid_until")},
+    'publishedAt', ${iso("l.published_at")}, 'updatedAt', ${iso("l.updated_at")},
+    'adminArea', l.admin_area, 'contactName', l.contact_name,
+    'contactWhatsapp', l.contact_whatsapp,
+    'agency', CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id,
+      'name', ${localized("ag.name")}, 'verified', ag.verified) END,
+    'agentVerified', COALESCE(author.agent_verified, false),
+    'media', ${publicMedia("listing", "l.id")},
+    'parcel', CASE WHEN a.approx OR pa.id IS NULL THEN NULL ELSE ${publicParcel("pa")} END
+  ) AS listing
+  FROM realestate.listings l
+  CROSS JOIN LATERAL (SELECT l.location_precision = 'approximate' AS approx) a
+  LEFT JOIN realestate.agencies ag ON ag.id = l.agency_id
+  LEFT JOIN realestate.users author ON author.id = l.author_id
+  LEFT JOIN realestate.building_units u ON u.id = l.unit_id AND u.deleted_at IS NULL
+  LEFT JOIN realestate.parcels pa
+    ON pa.id = COALESCE(l.parcel_id, u.parcel_id) AND pa.status = 'published'
+  WHERE l.id = $1 AND l.status IN (${PUBLIC_STATUSES})`;
+
+// A project is public while a project listing for it is.
+const PROJECT_PAGE = `SELECT json_build_object('id', pr.id, 'name', ${localized("pr.name")},
+    'description', ${localized("pr.description")},
+    'developerName', ${localized("pr.developer_name")}, 'stage', pr.stage,
+    'location', ${point("pr.location")}, 'footprint', ST_AsGeoJSON(pr.footprint)::json,
+    'parcelIds', COALESCE((SELECT json_agg(pp.parcel_id ORDER BY pp.parcel_id)
+      FROM realestate.project_parcels pp JOIN realestate.parcels pa ON pa.id = pp.parcel_id
+      WHERE pp.project_id = pr.id AND pa.status = 'published'), '[]'::json),
+    'deliveryDate', ${day("pr.delivery_date")}, 'unitsTotal', pr.units_total,
+    'paymentPlan', ${localized("pr.payment_plan")},
+    'units', COALESCE((SELECT json_agg(json_build_object('id', pu.id,
+        'projectId', pu.project_id, 'label', pu.label, 'subtype', pu.subtype,
+        'floor', pu.floor, 'areaM2', pu.area_m2, 'rooms', pu.rooms,
+        'price', ${money("pu.price_amount", "pu.price_currency")},
+        'availability', pu.availability, 'buildingSourceId', pu.building_source_id)
+        ORDER BY pu.label)
+      FROM realestate.project_units pu
+      WHERE pu.project_id = pr.id AND pu.deleted_at IS NULL), '[]'::json),
+    'media', ${publicMedia("project", "pr.id")}, 'updatedAt', ${iso("pr.updated_at")}
+  ) AS project
+  FROM realestate.projects pr
+  WHERE pr.id = $1 AND EXISTS (SELECT 1 FROM realestate.listings l WHERE l.project_id = pr.id
+    AND l.deal_type = 'project' AND l.status IN (${PUBLIC_STATUSES}))`;
+
+export function listingRoutes(app: Hono<V1Env>, access: Access) {
+  app.get("/listings/search", access("public"), async (c) => {
+    const query = searchQuery(c);
+    if (!query.success) return fail(c, "invalid_input", 400);
+    const { text, params } = searchSql(query.data);
+    const [row] = await c.get("db").query<SearchRow>(text, params);
+    if (!row) throw new Error("search_failed");
+    const { total, items, priceEdges, priceCounts, ...facets } = row;
+    publicCache(c, 60);
+    return c.json({
+      total,
+      page: query.data.page,
+      pageSize: query.data.pageSize,
+      items,
+      facets: { ...facets, price: priceBuckets(priceEdges, priceCounts) },
+      // Filled once the smart search reads filters from `q` (B5).
+      interpreted: null,
+    });
+  });
+
+  app.get("/listings/pins", access("public"), async (c) => {
+    const query = searchQuery(c);
+    if (!query.success) return fail(c, "invalid_input", 400);
+    const { text, params } = pinsSql(query.data);
+    const [row] = await c.get("db").query<{ pins: unknown[] }>(text, params);
+    const pins = row?.pins ?? [];
+    publicCache(c, 60);
+    return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
+  });
+
+  app.get("/listings/:id", access("public"), async (c) => {
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) return fail(c, "invalid_input", 400);
+    const [row] = await c.get("db").query<{ listing: unknown }>(LISTING_PAGE, [id.data]);
+    if (!row) return fail(c, "not_found", 404);
+    publicCache(c, 300);
+    return c.json(row.listing);
+  });
+
+  app.get("/projects/:id", access("public"), async (c) => {
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) return fail(c, "invalid_input", 400);
+    const [row] = await c.get("db").query<{ project: unknown }>(PROJECT_PAGE, [id.data]);
+    if (!row) return fail(c, "not_found", 404);
+    publicCache(c, 300);
+    return c.json(row.project);
+  });
+}

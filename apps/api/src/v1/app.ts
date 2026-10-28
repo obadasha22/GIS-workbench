@@ -6,6 +6,8 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
 import { fail, triggerError } from "./errors";
+import { listingRoutes } from "./listings";
+import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
 
 // The real-estate API (docs/api/realestate.md), mounted at /api/v1 ahead of the map routes so
@@ -45,6 +47,8 @@ export function createAccess(deps: V1Deps) {
     });
 }
 
+export type Access = ReturnType<typeof createAccess>;
+
 export function v1Routes(overrides: Partial<V1Deps> = {}) {
   const access = createAccess({ ...defaults, ...overrides });
   const app = new Hono<V1Env>();
@@ -76,6 +80,8 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
     return fail(c, "storage_unavailable", 503);
   });
 
+  listingRoutes(app, access);
+  parcelRoutes(app, access);
   app.get("/me", access("signed_in"), (c) => c.json(c.get("user")));
 
   app.all("*", (c) => fail(c, "not_found", 404));
