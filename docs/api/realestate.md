@@ -118,6 +118,7 @@ rights only (not deleted, not ended).
 | PUT    | `/manage/inquiries/:id`                     | agent      | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
 | POST   | `/manage/media`                             | agent      | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
 | DELETE | `/manage/media/:id`                         | agent      | none                                  | 204                                                                               |
+| GET    | `/manage/media/:id/file`                    | agent      | none                                  | the file of a staff-only item, from the private bucket                            |
 | GET    | `/manage/units?buildingSourceId=`           | agent      | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
 | PUT    | `/manage/units/:id`                         | agent      | `buildingUnitInputSchema`             | `buildingUnitSchema`                                                              |
 | PUT    | `/manage/projects/:id`                      | agent      | `projectInputSchema`                  | `projectSchema`                                                                   |
@@ -172,6 +173,9 @@ file type from its first bytes, never from the declared type.
   deletes a public item of an `active` or `under_offer` listing, the listing goes back to
   `in_review`, as with a content edit; a closed listing's media cannot change
   (`invalid_transition`).
+- `GET /manage/media/:id/file` streams a staff-only item to whoever may reach its owner, with
+  `private, no-store`. A public item answers `404` there: it is read from `MEDIA_BASE_URL` +
+  `key`, which costs no Worker request.
 - `GET /manage/id-verifications/:id/documents/:n`: `n` counts from 1, in the order of the
   check's `documentKeys`.
 
