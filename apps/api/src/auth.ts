@@ -9,6 +9,8 @@ export type MapBindings = {
   ]: string;
 } & { DATABASE_URL: string };
 export type Identity = { id: string; role: "editor" | "viewer" };
+/** What the API keeps from a verified Neon Auth token. */
+export type TokenClaims = { sub: string; name: string | null; email: string | null };
 
 export function memberRole(
   id: string,
@@ -25,12 +27,12 @@ export function memberRole(
 
 // Cache only immutable JWKS resolvers, never requests, identities, or database clients.
 let verifier: { issuer: string; keys: ReturnType<typeof createRemoteJWKSet> } | undefined;
-export async function authenticate(
+export async function verifyToken(
   header: string | undefined,
-  env: MapBindings,
-): Promise<Identity | null> {
+  authUrl: string,
+): Promise<TokenClaims | null> {
   if (!header?.startsWith("Bearer ")) return null;
-  const issuer = env.NEON_AUTH_URL.replace(/\/$/, "");
+  const issuer = authUrl.replace(/\/$/, "");
   const url = new URL(issuer);
   if (url.protocol !== "https:") throw new Error("invalid_auth_configuration");
   if (verifier?.issuer !== issuer) {
@@ -49,9 +51,19 @@ export async function authenticate(
       maxTokenAge: "20m",
     });
     if (!payload.sub) return null;
-    const role = memberRole(payload.sub, env);
-    return role ? { id: payload.sub, role } : null;
+    const text = (value: unknown) => (typeof value === "string" && value.trim()) || null;
+    return { sub: payload.sub, name: text(payload.name), email: text(payload.email) };
   } catch {
     return null;
   }
+}
+
+export async function authenticate(
+  header: string | undefined,
+  env: MapBindings,
+): Promise<Identity | null> {
+  const claims = await verifyToken(header, env.NEON_AUTH_URL);
+  if (!claims) return null;
+  const role = memberRole(claims.sub, env);
+  return role ? { id: claims.sub, role } : null;
 }

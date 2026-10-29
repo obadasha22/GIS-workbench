@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import app from "./index";
+import worker, { app } from "./index";
 
 describe("GET /healthz", () => {
   it("returns ok", async () => {
@@ -13,5 +13,13 @@ describe("GET /healthz", () => {
   it("reports database unavailability without bindings", async () => {
     const res = await app.request("/healthz/db");
     expect(res.status).toBe(503);
+  });
+});
+
+describe("scheduled", () => {
+  it("does nothing without a database", async () => {
+    await expect(worker.scheduled({ scheduledTime: Date.now() }, {} as never)).resolves.toBe(
+      undefined,
+    );
   });
 });
