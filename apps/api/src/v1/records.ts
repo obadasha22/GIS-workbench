@@ -109,6 +109,12 @@ export function projectUnitRecord(u: string): string {
     'availability', ${u}.availability, 'buildingSourceId', ${u}.building_source_id)`;
 }
 
+/** `agencySchema`. */
+export function agencyRecord(a: string): string {
+  return `json_build_object(${meta(a)}, 'name', ${localized(`${a}.name`)},
+    'licenseNo', ${a}.license_no, 'phone', ${a}.phone, 'verified', ${a}.verified)`;
+}
+
 /** A soft-deleted record's snapshot: the record plus when it was deleted. */
 export function deleted(record: (row: string) => string) {
   return (row: string) =>

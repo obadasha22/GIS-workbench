@@ -32,10 +32,12 @@ const notificationJson = (n: string) => `json_build_object('id', ${n}.id, 'userI
     'readAt', ${iso(`${n}.read_at`)}, 'createdAt', ${iso(`${n}.created_at`)})`;
 
 // An approval past expires_at reads as expired before the daily job stores it.
-const idVerificationJson = (v: string) => `json_build_object('id', ${v}.id,
+export const idVerificationStatus = (v: string) =>
+  `CASE WHEN ${v}.status = 'approved' AND ${v}.expires_at <= now() THEN 'expired'
+    ELSE ${v}.status END`;
+export const idVerificationJson = (v: string) => `json_build_object('id', ${v}.id,
     'userId', ${v}.user_id, 'documentType', ${v}.document_type,
-    'status', CASE WHEN ${v}.status = 'approved' AND ${v}.expires_at <= now() THEN 'expired'
-      ELSE ${v}.status END,
+    'status', ${idVerificationStatus(v)},
     'rejectionReason', ${v}.rejection_reason, 'submittedAt', ${iso(`${v}.submitted_at`)},
     'reviewedBy', ${v}.reviewed_by, 'reviewedAt', ${iso(`${v}.reviewed_at`)},
     'expiresAt', ${iso(`${v}.expires_at`)}, 'version', ${v}.version)`;

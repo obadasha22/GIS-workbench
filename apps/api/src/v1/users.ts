@@ -2,8 +2,8 @@ import { userSchema, type User } from "@damascus/shared";
 import type { TokenClaims } from "../auth";
 import { iso, type Db } from "../db";
 
-// idVerified is derived: an approved ID check that has not expired.
-const USER_COLUMNS = `u.id, u.role, u.display_name AS "displayName", u.phone,
+// idVerified is derived: an approved ID check that has not expired. The row is named `u`.
+export const USER_COLUMNS = `u.id, u.role, u.display_name AS "displayName", u.phone,
   u.agency_id AS "agencyId", u.agent_verified AS "agentVerified",
   EXISTS (SELECT 1 FROM realestate.id_verifications v WHERE v.user_id = u.id
     AND v.status = 'approved' AND v.expires_at > now()) AS "idVerified",

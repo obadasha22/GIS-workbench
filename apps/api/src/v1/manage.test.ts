@@ -122,10 +122,36 @@ const DATA_ENTRY_ROUTES: [string, string][] = [
   ["PUT", `/manage/parties/${ID}`],
   ["GET", `/manage/history/parcel/${ID}`],
 ];
+const REVIEWER_ROUTES: [string, string][] = [
+  ["GET", "/manage/review"],
+  ["GET", "/manage/id-verifications"],
+  ["POST", `/manage/id-verifications/${ID}/decision`],
+];
+const ADMIN_ROUTES: [string, string][] = [
+  ["GET", "/manage/users"],
+  ["PUT", "/manage/users/alice/role"],
+  ["PUT", `/manage/agencies/${ID}`],
+  ["GET", "/manage/owner-views"],
+  ["PUT", "/manage/fx-rates/2026-10-28"],
+];
+const APPROVE = { decision: "approve", rejectionReason: null, version: 1 };
+const ROLE = { role: "agent", agencyId: AGENCY, agentVerified: true, version: 1 };
+const AGENCY_INPUT = {
+  name: { ar: "مكتب" },
+  licenseNo: null,
+  phone: null,
+  verified: false,
+  version: 0,
+};
 
 describe("back-office routes", () => {
   it("refuse callers without a token and clients", async () => {
-    for (const [method, path] of [...ROUTES, ...DATA_ENTRY_ROUTES]) {
+    for (const [method, path] of [
+      ...ROUTES,
+      ...DATA_ENTRY_ROUTES,
+      ...REVIEWER_ROUTES,
+      ...ADMIN_ROUTES,
+    ]) {
       const body = method === "GET" ? undefined : {};
       const anonymous = setup();
       const res = await anonymous.send(method, path, body, false);
@@ -214,6 +240,86 @@ describe("back-office routes", () => {
       ]);
       expect(query).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("refuse data entry on the reviewer routes and reviewers on the admin routes", async () => {
+    const cases: [string, [string, string][]][] = [
+      ["data_entry", REVIEWER_ROUTES],
+      ["data_entry", ADMIN_ROUTES],
+      ["reviewer", ADMIN_ROUTES],
+    ];
+    for (const [role, routes] of cases)
+      for (const [method, path] of routes) {
+        const { query, send } = setup(role);
+        const res = await send(method, path, method === "GET" ? undefined : {});
+        expect([res.status, await res.json()], `${role} ${path}`).toEqual([
+          403,
+          { error: "access_denied" },
+        ]);
+        expect(query).toHaveBeenCalledTimes(1);
+      }
+  });
+
+  it("refuse bad reviewer and admin ids, bodies and queries before any route query", async () => {
+    const cases: [string, string, string, unknown?][] = [
+      ["reviewer", "GET", "/manage/id-verifications?status=waiting"],
+      ["reviewer", "GET", "/manage/id-verifications?page=0"],
+      ["reviewer", "GET", "/manage/id-verifications?userId=bob"],
+      ["reviewer", "POST", "/manage/id-verifications/x/decision", APPROVE],
+      // A rejection names its reason, an approval none.
+      [
+        "reviewer",
+        "POST",
+        `/manage/id-verifications/${ID}/decision`,
+        { ...APPROVE, decision: "reject" },
+      ],
+      [
+        "reviewer",
+        "POST",
+        `/manage/id-verifications/${ID}/decision`,
+        { ...APPROVE, rejectionReason: "other" },
+      ],
+      ["admin", "GET", "/manage/users?role=owner"],
+      ["admin", "GET", "/manage/users?q=%20"],
+      ["admin", "GET", `/manage/users?q=${"a".repeat(201)}`],
+      ["admin", "GET", "/manage/users?page=1001"],
+      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "owner" }],
+      // Only agents belong to an agency or carry the agent check.
+      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "client" }],
+      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "reviewer", agencyId: null }],
+      ["admin", "PUT", `/manage/users/${"a".repeat(129)}/role`, ROLE],
+      ["admin", "PUT", "/manage/agencies/x", AGENCY_INPUT],
+      ["admin", "PUT", `/manage/agencies/${ID}`, { ...AGENCY_INPUT, phone: "0933" }],
+      ["admin", "GET", "/manage/owner-views?parcelId=x"],
+      ["admin", "GET", "/manage/owner-views?viewer=bob"],
+      ["admin", "PUT", "/manage/fx-rates/2026-13-01", { sypPerUsd: 13000 }],
+      ["admin", "PUT", "/manage/fx-rates/28-10-2026", { sypPerUsd: 13000 }],
+      ["admin", "PUT", "/manage/fx-rates/2026-10-28", { sypPerUsd: 0 }],
+      ["admin", "PUT", "/manage/fx-rates/2026-10-28", { sypPerUsd: 13000, day: "2026-10-28" }],
+      // A future day would price every listing before its time.
+      ["admin", "PUT", "/manage/fx-rates/2999-01-01", { sypPerUsd: 13000 }],
+    ];
+    for (const [role, method, path, body] of cases) {
+      const { query, send } = setup(role);
+      const res = await send(method, path, body);
+      expect([res.status, await res.json()], `${method} ${path} ${JSON.stringify(body)}`).toEqual([
+        400,
+        { error: "invalid_input" },
+      ]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("never let an admin change their own role", async () => {
+    const { query, send } = setup("admin");
+    const res = await send("PUT", "/manage/users/bob/role", {
+      ...ROLE,
+      role: "client",
+      agencyId: null,
+      agentVerified: false,
+    });
+    expect([res.status, await res.json()]).toEqual([409, { error: "invalid_transition" }]);
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it("check catalog codes against the catalog", async () => {
