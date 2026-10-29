@@ -124,6 +124,8 @@ export const listingCardSchema = z
     price: moneySchema.nullable(),
     rentPeriod: orNull(z.enum(RENT_PERIODS)),
     areaM2: areaM2Schema,
+    // Shown next to the price, so a share is not mistaken for the whole property.
+    sharesOffered: orNull(z.number().int().min(1)),
     rooms: orNull(z.number().int().min(0)),
     // Rounded to about 300 m when the precision is approximate.
     location: pointSchema,

@@ -2,23 +2,23 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `contract/b5-gaps` (a small contract change, from `main` `a5e3825`). It closes the
-contract gaps Track B found while building uploads, the daily job and the smart search: upload
-rules, two media routes, Web Push deferred, and `interpreted` without defaults. No app code
-changes.
+Branch: `main`. Both small contract changes are merged: `contract/b5-gaps` (pull request #9:
+upload rules, two media routes, Web Push deferred, `interpreted` without defaults) and
+`contract/listing-shares` (pull request #8, merged 2026-10-29 at the owner's request: a listing
+may offer shares of a parcel, `sharesOffered`). No app code changes.
 
-`main` is at `a5e3825`: pull request #7 merged `track/contract`, the Phase 1 contract. Phase 2
+`main` holds the Phase 1 contract (pull request #7, `track/contract`) and both changes. Phase 2
 tracks are on their own branches: `track/research` (A), `track/api` (B) and `track/basemap`
-(E); the side contract change `contract/listing-shares` (pull request #8) is open. Before it,
-`main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything that was on
-`obada/integration`: `feat/place-search`, `feat/overture-places`, `obada/map-overhaul`,
-`obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1 and
-`obada/satellite-imagery`. Where the state below says a feature is "on" one of those branches,
-it is now in `main`.
+(E). Before it, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything
+that was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
+`obada/map-overhaul`, `obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1
+and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
+branches, it is now in `main`.
 
 Latest record:
-[Contract change: uploads, media routes, Web Push deferred, interpreted filters](docs/handoffs/2026-10-29-31-contract-b5-gaps.md).
+[Contract change: a listing may offer shares of a parcel](docs/handoffs/2026-10-29-29-contract-listing-shares.md).
 Previous:
+[Contract change: uploads, media routes, Web Push deferred, interpreted filters](docs/handoffs/2026-10-29-31-contract-b5-gaps.md),
 [Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
@@ -180,9 +180,9 @@ local and unencrypted.
 ## Next agent
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
-(`a5e3825`) holds the Phase 1 contract. `contract/b5-gaps` and `contract/listing-shares`
-(pull request #8) wait for the owner's review and merge; after them, `track/api` merges `main`
-and implements the two new media routes and `shares_offered`. Each Phase 2 track branches from `main`, edits only its own folders
+holds the Phase 1 contract and both contract changes (pull requests #8 and #9). `track/api`
+merges `main` next and implements the two new media routes and `shares_offered`. Each Phase 2
+track branches from `main`, edits only its own folders
 (plan section 5) and builds against `@damascus/shared` and `docs/api/realestate.md`; C and D
 start on `packages/shared/fixtures/`. Contract changes go through a small contract pull
 request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).

@@ -187,6 +187,15 @@ describe("listing", () => {
     );
   });
 
+  it("offers shares of a parcel for sale or investment only", () => {
+    expect(listingInputSchema.parse(listing).sharesOffered).toBeNull();
+    expect(listingInputSchema.safeParse({ ...listing, sharesOffered: 600 }).success).toBe(true);
+    for (const sharesOffered of [0, 2400, 600.5])
+      expect(listingInputSchema.safeParse({ ...listing, sharesOffered }).success).toBe(false);
+    const rent = { ...listing, dealType: "rent", rentPeriod: "month" };
+    expect(listingInputSchema.safeParse({ ...rent, sharesOffered: 600 }).success).toBe(false);
+  });
+
   it("rejects bad prices, phones, validity and duplicate amenities", () => {
     for (const change of [
       { price: { amount: 95000, currency: "EUR" } },

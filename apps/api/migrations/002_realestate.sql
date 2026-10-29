@@ -239,6 +239,8 @@ CREATE TABLE realestate.listings (
   rent_period text CHECK (rent_period IN ('month','year')),
   negotiable boolean NOT NULL DEFAULT false,
   area_m2 double precision NOT NULL CHECK (area_m2 > 0 AND area_m2 <= 1e9),
+  -- Shares of 2400 offered; null = the whole property. area_m2 stays the whole property.
+  shares_offered smallint CHECK (shares_offered BETWEEN 1 AND 2399),
   rooms smallint CHECK (rooms BETWEEN 0 AND 50),
   bathrooms smallint CHECK (bathrooms BETWEEN 0 AND 20),
   floor smallint CHECK (floor BETWEEN -5 AND 200),
@@ -271,6 +273,7 @@ CREATE TABLE realestate.listings (
   CHECK ((price_amount IS NULL) = (price_currency IS NULL)),
   CHECK ((deal_type = 'rent') = (rent_period IS NOT NULL)),
   CHECK (deal_type <> 'project' OR project_id IS NOT NULL),
+  CHECK (shares_offered IS NULL OR deal_type IN ('sale','investment')),
   CHECK ((deal_type IN ('project','investment')) = (category = 'projects_investment')),
   CHECK (valid_until > valid_from AND valid_until <= valid_from + 365),
   CHECK (status IN ('draft','in_review','withdrawn') OR published_at IS NOT NULL)
