@@ -16,8 +16,9 @@ import {
 import { textWords } from "./search";
 import { Params } from "./sql";
 
-// Back-office parties and their rights in parcels (data entry and up). Parties are private:
-// only staff read them here; verified clients see names through the logged owners route.
+// Back-office parties and their rights in parcels (editor and up). Parties are private: the
+// observer and agents never read them; verified members see names through the logged owners
+// route.
 
 export const PARTIES_LIMIT = 50;
 
@@ -46,7 +47,7 @@ const PARCEL_RIGHTS = `WITH r AS (
   FROM realestate.parcels p WHERE p.id = $1`;
 
 export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/parcels/:id/rights", access("data_entry"), async (c) => {
+  app.get("/manage/parcels/:id/rights", access("editor"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c
@@ -55,7 +56,7 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     return row ? c.json({ rights: row.rights, parties: row.parties }) : fail(c, "not_found", 404);
   });
 
-  app.put("/manage/rights/:id", access("data_entry"), async (c) => {
+  app.put("/manage/rights/:id", access("editor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, rightInputSchema);
@@ -98,7 +99,7 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     return written(c, row);
   });
 
-  app.delete("/manage/rights/:id", access("data_entry"), async (c) => {
+  app.delete("/manage/rights/:id", access("editor"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const sql = `${withHistory(
@@ -117,7 +118,7 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     return row?.found ? c.body(null, 204) : fail(c, "not_found", 404);
   });
 
-  app.get("/manage/parties", access("data_entry"), async (c) => {
+  app.get("/manage/parties", access("editor"), async (c) => {
     const query = readQuery(c, ["q"]);
     const q = query?.q?.trim();
     if (!query || q === "" || (q?.length ?? 0) > 200) return fail(c, "invalid_input", 400);
@@ -137,7 +138,7 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ parties: row?.parties ?? [] });
   });
 
-  app.put("/manage/parties/:id", access("data_entry"), async (c) => {
+  app.put("/manage/parties/:id", access("editor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, partyInputSchema);

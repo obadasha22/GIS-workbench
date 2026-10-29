@@ -12,7 +12,9 @@ const env = {
 };
 const alice = {
   id: "alice",
-  role: "client",
+  role: "member",
+  status: "active",
+  email: "alice@example.test",
   displayName: "Alice",
   phone: null,
   agencyId: null,

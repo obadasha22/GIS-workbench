@@ -11,12 +11,34 @@ contract pull request to `main`.
 - Base path `/api/v1`. JSON in and out, UTF-8. Bodies are limited to 128 KB, uploads to the
   limits in `MEDIA_MAX_BYTES` and `ID_IMAGE_MAX_BYTES` (see "Uploads").
 - Sign-in: Neon Auth. Signed-in requests send `Authorization: Bearer <JWT>`, verified as the map
-  API does (`apps/api/src/auth.ts`). The user's role comes from `realestate.users`, created
-  with role `client` on the first signed-in request.
-- Access levels (`AccessLevel`, checked with `hasAccess`): `public`, `signed_in`, `verified`
-  (approved ID check; staff pass too), `agent`, `data_entry`, `reviewer`, `admin`. Roles rank
-  client < agent < data_entry < reviewer < admin. Agents reach only records they authored;
-  data entry and above reach all.
+  API does (`apps/api/src/auth.ts`). The user's role and status come from `realestate.users`.
+  The first signed-in request creates the row as `pending`, with no role and the token's email;
+  only an accepted invitation or an approved access request makes it `active` (step 4).
+- Status (`USER_STATUSES`): `pending`, `active`, `suspended`, `closed`. A caller who is not
+  `active` gets `403 not_approved` on every level except `public` and `account`. The user row is
+  read on each request, so a suspension takes effect at once. Suspended and closed users keep
+  their records.
+- Access levels (`AccessLevel`, checked with `hasAccess`). Every level from `member` up needs
+  status `active`. The observer breaks a single ranking, so each level lists its roles
+  (`LEVEL_ROLES`):
+
+  | Level              | Passes                                                             |
+  | ------------------ | ------------------------------------------------------------------ |
+  | `public`           | everyone, signed in or not                                         |
+  | `account`          | any signed-in caller with a user row, any status                   |
+  | `member`           | every role                                                         |
+  | `verified`         | `member` with an approved ID check, `supervisor`, `admin`          |
+  | `back_office_read` | `agent` (own records), `observer`, `editor`, `supervisor`, `admin` |
+  | `agent`            | `agent` (own records), `editor`, `supervisor`, `admin`             |
+  | `staff_read`       | `observer`, `editor`, `supervisor`, `admin`                        |
+  | `editor`           | `editor`, `supervisor`, `admin`                                    |
+  | `supervisor`       | `supervisor`, `admin`                                              |
+  | `admin`            | `admin`                                                            |
+
+  Agents reach only the records they authored; the other roles reach all. Owner names
+  (parties, rights and their history) need `editor` in the back office and `verified` on the
+  portal, so the observer and agents never see them.
+
 - Ids are UUIDs made on the device. Writes are `PUT /<things>/:id` with the full input and the
   `version` last read: `0` creates, a stale version returns `409 conflict`. `DELETE` is a soft
   delete (`deleted_at`).
@@ -26,7 +48,8 @@ contract pull request to `main`.
   `{ amount, currency }` in whole units of `SYP` or `USD`.
 - Errors are `{ "error": code }` with a code from `API_ERRORS`. Database errors are never
   returned or logged (as in the map API). The triggers raise `outside_region`,
-  `parcel_overlap` and `shares_exceeded`; the API maps them to those codes.
+  `parcel_overlap` and `shares_exceeded`; the API maps them to those codes. `not_approved`,
+  `self_review` and `invitation_invalid` are explained where they apply.
 - Catalog codes (subtype, land use, zoning, amenities, title document, state body) are
   checked against `catalogSeed`; a subtype must belong to its category (`unknown_code`).
 - Public responses never include owner names, party records, staff notes, the contact phone
@@ -34,10 +57,13 @@ contract pull request to `main`.
 - Public media are served from `MEDIA_BASE_URL` + `key` (see "Request budget"), not through
   the Worker.
 
-## Public routes
+## Listing and parcel routes (`member`)
 
-`Cache-Control: public, max-age=60` (listing and project pages `max-age=300`). No cookies and
-no `Authorization` header, so equal URLs give equal answers.
+Until step 4 these routes are `public`: `Cache-Control: public, max-age=60` (listing and
+project pages `max-age=300`), no cookies and no `Authorization` header, so equal URLs give
+equal answers. Step 4 switches them from `public` with the edge cache: answers are the same
+for every member, cached after the sign-in check, `Cache-Control: private`. The only `public`
+routes left are then the landing page and `GET /invitations/:token`.
 
 | Method | Path                    | Request                                         | Response                                                          |
 | ------ | ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
@@ -74,37 +100,38 @@ Search rules:
 - `parcels?bbox` refuses boxes larger than about 3 km × 3 km (`invalid_input`); the portal
   asks for parcels from zoom 15.
 
-## Signed-in routes (`signed_in`)
+## Signed-in routes
 
-`Cache-Control: private, no-store` on these and every route below.
+`Cache-Control: private, no-store` on these and every route below. `GET` and `PUT /me` are
+`account`, so a pending user can read and edit their profile; the others are `member`.
 
-| Method | Path                        | Request                     | Response                                                                         |
-| ------ | --------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
-| GET    | `/me`                       | none                        | `userSchema`                                                                     |
-| PUT    | `/me`                       | `profileInputSchema`        | `userSchema`                                                                     |
-| GET    | `/me/favourites`            | none                        | `{ favourites: favouriteSchema[] }`                                              |
-| PUT    | `/me/favourites/:listingId` | none                        | `favouriteSchema`                                                                |
-| DELETE | `/me/favourites/:listingId` | none                        | 204                                                                              |
-| GET    | `/me/saved-searches`        | none                        | `{ savedSearches: savedSearchSchema[] }` (≤ 20)                                  |
-| PUT    | `/me/saved-searches/:id`    | `savedSearchInputSchema`    | `savedSearchSchema`                                                              |
-| DELETE | `/me/saved-searches/:id`    | none                        | 204                                                                              |
-| GET    | `/me/notifications`         | none                        | `{ notifications: notificationSchema[] (≤ 50) }`                                 |
-| POST   | `/me/notifications/read`    | `notificationsReadSchema`   | 204                                                                              |
-| GET    | `/me/inquiries`             | none                        | `{ inquiries: inquirySchema[] }`                                                 |
-| POST   | `/inquiries`                | `inquiryInputSchema`        | `inquirySchema`; `RATE_LIMITS.inquiries`                                         |
-| POST   | `/listings/:id/contact`     | none                        | `contactRevealSchema`; logged in `contact_reveals`, `RATE_LIMITS.contactReveals` |
-| POST   | `/uploads/id`               | part `file` (multipart)     | `uploadResultSchema`, key under `id/` in the private bucket                      |
-| POST   | `/me/id-verification`       | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
-| GET    | `/me/id-verification`       | none                        | `idVerificationSchema` or `null`                                                 |
+| Method | Path                        | Access  | Request                     | Response                                                                         |
+| ------ | --------------------------- | ------- | --------------------------- | -------------------------------------------------------------------------------- |
+| GET    | `/me`                       | account | none                        | `userSchema`                                                                     |
+| PUT    | `/me`                       | account | `profileInputSchema`        | `userSchema`                                                                     |
+| GET    | `/me/favourites`            | member  | none                        | `{ favourites: favouriteSchema[] }`                                              |
+| PUT    | `/me/favourites/:listingId` | member  | none                        | `favouriteSchema`                                                                |
+| DELETE | `/me/favourites/:listingId` | member  | none                        | 204                                                                              |
+| GET    | `/me/saved-searches`        | member  | none                        | `{ savedSearches: savedSearchSchema[] }` (≤ 20)                                  |
+| PUT    | `/me/saved-searches/:id`    | member  | `savedSearchInputSchema`    | `savedSearchSchema`                                                              |
+| DELETE | `/me/saved-searches/:id`    | member  | none                        | 204                                                                              |
+| GET    | `/me/notifications`         | member  | none                        | `{ notifications: notificationSchema[] (≤ 50) }`                                 |
+| POST   | `/me/notifications/read`    | member  | `notificationsReadSchema`   | 204                                                                              |
+| GET    | `/me/inquiries`             | member  | none                        | `{ inquiries: inquirySchema[] }`                                                 |
+| POST   | `/inquiries`                | member  | `inquiryInputSchema`        | `inquirySchema`; `RATE_LIMITS.inquiries`                                         |
+| POST   | `/listings/:id/contact`     | member  | none                        | `contactRevealSchema`; logged in `contact_reveals`, `RATE_LIMITS.contactReveals` |
+| POST   | `/uploads/id`               | member  | part `file` (multipart)     | `uploadResultSchema`, key under `id/` in the private bucket                      |
+| POST   | `/me/id-verification`       | member  | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
+| GET    | `/me/id-verification`       | member  | none                        | `idVerificationSchema` or `null`                                                 |
 
 Contact: an inquiry is logged and notifies the author (`inquiry_received`). The phone and
 WhatsApp flag are revealed on tap, signed in, and every reveal is logged.
 
 ## Owner names (`verified`)
 
-| Method | Path                  | Request                   | Response             |
-| ------ | --------------------- | ------------------------- | -------------------- |
-| POST   | `/parcels/:id/owners` | `ownerNamesRequestSchema` | `parcelOwnersSchema` |
+| Method | Path                  | Access   | Request                   | Response             |
+| ------ | --------------------- | -------- | ------------------------- | -------------------- |
+| POST   | `/parcels/:id/owners` | verified | `ownerNamesRequestSchema` | `parcelOwnersSchema` |
 
 Only for a published parcel. Every call writes an `owner_name_views` row (viewer, parcel,
 parties shown, reason) before answering; the log is append-only. At most
@@ -113,49 +140,87 @@ rights only (not deleted, not ended).
 
 ## Back office (`/manage`)
 
-| Method | Path                                        | Access     | Request                               | Response                                                                          |
-| ------ | ------------------------------------------- | ---------- | ------------------------------------- | --------------------------------------------------------------------------------- |
-| GET    | `/manage/listings?status=&page=`            | agent      | none                                  | `pageOf(listingSchema)`; agents see their own                                     |
-| GET    | `/manage/listings/:id`                      | agent      | none                                  | `listingSchema` + `{ media: mediaSchema[] }`                                      |
-| PUT    | `/manage/listings/:id`                      | agent      | `listingInputSchema`                  | `listingSchema`                                                                   |
-| POST   | `/manage/listings/:id/status`               | agent      | `listingStatusChangeSchema`           | `listingSchema`; `LISTING_TRANSITIONS`                                            |
-| GET    | `/manage/listings/:id/inquiries`            | agent      | none                                  | `{ inquiries: inquirySchema[] }`                                                  |
-| PUT    | `/manage/inquiries/:id`                     | agent      | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
-| POST   | `/manage/media`                             | agent      | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
-| PUT    | `/manage/media/:id`                         | agent      | `mediaUpdateSchema`                   | `mediaSchema`                                                                     |
-| DELETE | `/manage/media/:id`                         | agent      | none                                  | 204                                                                               |
-| GET    | `/manage/media/:id/file`                    | agent      | none                                  | the file of a staff-only item, from the private bucket                            |
-| GET    | `/manage/units?buildingSourceId=`           | agent      | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
-| PUT    | `/manage/units/:id`                         | agent      | `buildingUnitInputSchema`             | `buildingUnitSchema`                                                              |
-| PUT    | `/manage/projects/:id`                      | agent      | `projectInputSchema`                  | `projectSchema`                                                                   |
-| PUT    | `/manage/projects/:id/units/:unitId`        | agent      | `projectUnitInputSchema`              | `projectUnitSchema`                                                               |
-| DELETE | `/manage/projects/:id/units/:unitId`        | agent      | none                                  | 204                                                                               |
-| GET    | `/manage/parcels?bbox=&status=`             | data_entry | none                                  | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
-| GET    | `/manage/parcels/:id`                       | data_entry | none                                  | `parcelSchema`                                                                    |
-| PUT    | `/manage/parcels/:id`                       | data_entry | `parcelInputSchema`                   | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
-| POST   | `/manage/parcels/:id/status`                | data_entry | `parcelStatusChangeSchema`            | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
-| GET    | `/manage/parcels/:id/rights`                | data_entry | none                                  | `{ rights: rightSchema[], parties: partySchema[] }`                               |
-| PUT    | `/manage/rights/:id`                        | data_entry | `rightInputSchema`                    | `rightSchema`; `shares_exceeded`                                                  |
-| DELETE | `/manage/rights/:id`                        | data_entry | none                                  | 204                                                                               |
-| GET    | `/manage/parties?q=`                        | data_entry | none                                  | `{ parties: partySchema[] (≤ 50) }`                                               |
-| PUT    | `/manage/parties/:id`                       | data_entry | `partyInputSchema`                    | `partySchema`                                                                     |
-| GET    | `/manage/history/:entityType/:id`           | data_entry | none                                  | `historySchema`                                                                   |
-| GET    | `/manage/review`                            | reviewer   | none                                  | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
-| GET    | `/manage/id-verifications?status=`          | reviewer   | none                                  | `pageOf(idVerificationSchema)`                                                    |
-| GET    | `/manage/id-verifications/:id/documents/:n` | reviewer   | none                                  | the image, from the private bucket                                                |
-| POST   | `/manage/id-verifications/:id/decision`     | reviewer   | `idVerificationDecisionSchema`        | `idVerificationSchema`; never one's own                                           |
-| GET    | `/manage/users?role=&q=`                    | admin      | none                                  | `pageOf(userSchema)`                                                              |
-| PUT    | `/manage/users/:id/role`                    | admin      | `roleChangeSchema`                    | `userSchema`                                                                      |
-| PUT    | `/manage/agencies/:id`                      | admin      | `agencyInputSchema`                   | `agencySchema`                                                                    |
-| GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin      | none                                  | `pageOf(ownerNameViewSchema)`                                                     |
-| PUT    | `/manage/fx-rates/:day`                     | admin      | `fxRateInputSchema`                   | `fxRateSchema`; refreshes `price_usd`                                             |
+| Method | Path                                        | Access           | Request                               | Response                                                                          |
+| ------ | ------------------------------------------- | ---------------- | ------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/manage/listings?status=&page=`            | back_office_read | none                                  | `pageOf(listingSchema)`; agents see their own                                     |
+| GET    | `/manage/listings/:id`                      | back_office_read | none                                  | `listingSchema` + `{ media: mediaSchema[] }`                                      |
+| PUT    | `/manage/listings/:id`                      | agent            | `listingInputSchema`                  | `listingSchema`                                                                   |
+| POST   | `/manage/listings/:id/status`               | agent            | `listingStatusChangeSchema`           | `listingSchema`; `LISTING_TRANSITIONS`                                            |
+| GET    | `/manage/listings/:id/inquiries`            | agent            | none                                  | `{ inquiries: inquirySchema[] }`                                                  |
+| PUT    | `/manage/inquiries/:id`                     | agent            | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
+| POST   | `/manage/media`                             | agent            | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
+| PUT    | `/manage/media/:id`                         | agent            | `mediaUpdateSchema`                   | `mediaSchema`                                                                     |
+| DELETE | `/manage/media/:id`                         | agent            | none                                  | 204                                                                               |
+| GET    | `/manage/media/:id/file`                    | agent            | none                                  | the file of a staff-only item, from the private bucket                            |
+| GET    | `/manage/units?buildingSourceId=`           | back_office_read | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
+| PUT    | `/manage/units/:id`                         | agent            | `buildingUnitInputSchema`             | `buildingUnitSchema`                                                              |
+| PUT    | `/manage/projects/:id`                      | agent            | `projectInputSchema`                  | `projectSchema`                                                                   |
+| PUT    | `/manage/projects/:id/units/:unitId`        | agent            | `projectUnitInputSchema`              | `projectUnitSchema`                                                               |
+| DELETE | `/manage/projects/:id/units/:unitId`        | agent            | none                                  | 204                                                                               |
+| GET    | `/manage/parcels?bbox=&status=`             | staff_read       | none                                  | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
+| GET    | `/manage/parcels/:id`                       | staff_read       | none                                  | `parcelSchema`                                                                    |
+| PUT    | `/manage/parcels/:id`                       | editor           | `parcelInputSchema`                   | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
+| POST   | `/manage/parcels/:id/status`                | editor           | `parcelStatusChangeSchema`            | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
+| GET    | `/manage/parcels/:id/rights`                | editor           | none                                  | `{ rights: rightSchema[], parties: partySchema[] }`                               |
+| PUT    | `/manage/rights/:id`                        | editor           | `rightInputSchema`                    | `rightSchema`; `shares_exceeded`                                                  |
+| DELETE | `/manage/rights/:id`                        | editor           | none                                  | 204                                                                               |
+| GET    | `/manage/parties?q=`                        | editor           | none                                  | `{ parties: partySchema[] (≤ 50) }`                                               |
+| PUT    | `/manage/parties/:id`                       | editor           | `partyInputSchema`                    | `partySchema`                                                                     |
+| GET    | `/manage/history/:entityType/:id`           | staff_read       | none                                  | `historySchema`; a party or a right needs `editor`                                |
+| GET    | `/manage/review`                            | supervisor       | none                                  | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
+| GET    | `/manage/id-verifications?status=`          | supervisor       | none                                  | `pageOf(idVerificationSchema)`                                                    |
+| GET    | `/manage/id-verifications/:id/documents/:n` | supervisor       | none                                  | the image, from the private bucket                                                |
+| POST   | `/manage/id-verifications/:id/decision`     | supervisor       | `idVerificationDecisionSchema`        | `idVerificationSchema`; never one's own                                           |
+| GET    | `/manage/users?role=&q=`                    | admin            | none                                  | `pageOf(userSchema)`                                                              |
+| PUT    | `/manage/users/:id/access`                  | admin            | `userAccessChangeSchema`              | `userSchema`                                                                      |
+| PUT    | `/manage/agencies/:id`                      | admin            | `agencyInputSchema`                   | `agencySchema`                                                                    |
+| GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin            | none                                  | `pageOf(ownerNameViewSchema)`                                                     |
+| PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                   | `fxRateSchema`; refreshes `price_usd`                                             |
+
+### Access routes (built in step 4)
+
+| Method | Path                                    | Access           | Request                       | Response                                                                |
+| ------ | --------------------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| GET    | `/invitations/:token`                   | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
+| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; the signed-in email must equal the invitation's           |
+| POST   | `/access-requests`                      | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
+| GET    | `/me/access-request`                    | account          | none                          | `accessRequestSchema` or `null`                                         |
+| DELETE | `/me/access-request`                    | account          | none                          | 204 (withdraws a pending request)                                       |
+| GET    | `/manage/invitations?status=&page=`     | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
+| POST   | `/manage/invitations`                   | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
+| POST   | `/manage/invitations/:id/revoke`        | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
+| GET    | `/manage/access-requests?status=&page=` | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
+| POST   | `/manage/access-requests/:id/decision`  | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
+| GET    | `/manage/users/:id/events`              | admin            | none                          | `{ events: userEventSchema[] }`                                         |
+| GET    | `/manage/agencies`                      | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
+| GET    | `/manage/projects?page=`                | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |
+| GET    | `/manage/projects/:id`                  | back_office_read | none                          | `projectSchema` + `{ units: projectUnitSchema[] }`                      |
 
 Back-office rules:
 
 - Every write stores a `history` row (full snapshot, version, actor); every status change
   stores a `status_events` row with its note. Both are append-only.
 - When an agent edits the content of an `active` or `under_offer` listing, it goes back to
-  `in_review`. Reviewers and admins edit without that.
+  `in_review`. Supervisors and admins edit without that.
+- Nobody approves their own record. A listing `in_review` → `active` or a parcel `in_review` →
+  `published` by its author is refused with `403 self_review` (`APPROVALS`, `transitionError`);
+  other refused changes stay `409 invalid_transition`.
+- Whoever sends someone else's record back from `in_review` to `draft` writes a note
+  (`invalid_input` without one); an author takes their own back without one.
+- `PUT /manage/users/:id/access` changes the role and status (a reason is needed to suspend or
+  close) and writes one `access_changed` row in `user_events` with the old and new values. Only
+  an agent has an agency or the agent check (`invalid_input`). No admin changes their own
+  access (`self_review`), so one admin always remains.
+- Accepting an invitation or approving a request sets the role and `active` and writes
+  `user_events`; so does every other access decision. Nobody decides their own case: their own
+  access, ID check or access request (`self_review`).
+- Invitations: the admin invites any role, a supervisor only `agent` and `member`
+  (`INVITER_ROLES`). Each is for one email and one role, works once and expires after
+  `INVITATION_DAYS` (7). The token is 32 random bytes (base64url), returned once; only its
+  SHA-256 is stored. No email is sent: the inviter copies the link and sends it.
+- Access requests: the person signs in first, so the request carries a verified email, then
+  sends one request (`agent` needs `agencyName`). One pending request per user. A supervisor
+  approves it as `agent` or `member`, or rejects it with a reason.
 - Approval sets `published_at` and notifies the author (`listing_approved`); sending back sets
   `draft` with a note (`listing_returned`).
 - A parcel may be published only while it does not overlap another parcel that is not retired.
@@ -174,8 +239,8 @@ file type from its first bytes, never from the declared type.
   must suit the kind and the size `MEDIA_MAX_BYTES[kind]`; width and height are read from
   image headers (`null` for PDF and video). At most 100 media per owner. Public media go to
   the public bucket, staff media to the private one.
-- Media reach: a listing's media belong to its author and data entry and up, a project's to
-  its creator and data entry and up, a parcel's to data entry and up. When an agent adds or
+- Media reach: a listing's media belong to its author and editor and up, a project's to
+  its creator and editor and up, a parcel's to editor and up. When an agent adds or
   deletes a public item of an `active` or `under_offer` listing, the listing goes back to
   `in_review`, as with a content edit; a closed listing's media cannot change
   (`invalid_transition`).
@@ -223,6 +288,9 @@ So the budget is kept by sending fewer requests:
    and staff documents stay in a private bucket and go through the Worker, which checks the
    role.
 6. **Back office.** Few users; no special caching, `no-store`.
+7. **Sign-in check (step 4).** Member routes carry a sign-in check before the cache, so each
+   answer is cached per member in the browser (`private`) and in the API's Cache API copy after
+   the check.
 
 A portal visit costs about five Worker requests (search, pins, one listing, a contact or
 favourite), so 100,000 a day is roughly 20,000 visits. When the daily limit is reached the

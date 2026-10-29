@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { UserRole } from "./people";
+import type { UserRole, UserStatus } from "./people";
 
 // Error bodies are `{ "error": code }`; the interface translates the code. The first codes
 // match the existing map API.
@@ -8,9 +8,12 @@ export const API_ERRORS = [
   "access_denied", // 403: not signed in or role too low
   "read_only", // 403: signed in, but this role cannot write here
   "verification_required", // 403: owner names need an approved ID check
+  "not_approved", // 403: signed in, but the account is pending, suspended or closed
+  "self_review", // 403: approving or deciding one's own record, request or ID check
   "not_found", // 404
   "conflict", // 409: version is not the stored version
   "invalid_transition", // 409: status change not allowed for this actor
+  "invitation_invalid", // 410: unknown, used, revoked or expired
   "outside_region", // 422: geometry or point outside Damascus + Rif Dimashq
   "parcel_overlap", // 422: overlaps another parcel that is not retired
   "shares_exceeded", // 422: ownership shares above 2400
@@ -24,45 +27,63 @@ export const apiErrorSchema = z.object({ error: z.enum(API_ERRORS) }).strict();
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
 /**
- * Who may call a route. "public" needs no sign-in; "signed_in" is any role; "verified" is a
- * signed-in user with an approved ID check; the rest are the lowest role allowed.
+ * Who may call a route.
+ * - "public": everyone, signed in or not (landing page, invitation preview only)
+ * - "account": any signed-in caller with a user row, any status (/me, the access request, accepting an invitation)
+ * - "member": every role (active)
+ * - "verified": member with an approved ID check, supervisor, admin
+ * - "back_office_read": agent (own records), observer, editor, supervisor, admin
+ * - "agent": agent (own records), editor, supervisor, admin
+ * - "staff_read": observer, editor, supervisor, admin
+ * - "editor": editor, supervisor, admin
+ * - "supervisor": supervisor, admin
+ * - "admin": admin
  */
 export const ACCESS_LEVELS = [
   "public",
-  "signed_in",
+  "account",
+  "member",
   "verified",
+  "back_office_read",
   "agent",
-  "data_entry",
-  "reviewer",
+  "staff_read",
+  "editor",
+  "supervisor",
   "admin",
 ] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
-// Roles in rising order of trust. An agent is not staff: agents reach only their own records.
-const RANK: Record<UserRole, number> = {
-  client: 0,
-  agent: 1,
-  data_entry: 2,
-  reviewer: 3,
-  admin: 4,
-};
-const NEEDS: Record<Exclude<AccessLevel, "public" | "signed_in" | "verified">, number> = {
-  agent: 1,
-  data_entry: 2,
-  reviewer: 3,
-  admin: 4,
+export const LEVEL_ROLES: Record<
+  Exclude<AccessLevel, "public" | "account" | "verified">,
+  readonly UserRole[]
+> = {
+  member: ["admin", "supervisor", "editor", "observer", "agent", "member"],
+  back_office_read: ["admin", "supervisor", "editor", "observer", "agent"],
+  agent: ["admin", "supervisor", "editor", "agent"],
+  staff_read: ["admin", "supervisor", "editor", "observer"],
+  editor: ["admin", "supervisor", "editor"],
+  supervisor: ["admin", "supervisor"],
+  admin: ["admin"],
 };
 
 /** Whether a user (or an anonymous visitor, null) passes a route's access level. */
 export function hasAccess(
-  user: { role: UserRole; idVerified: boolean } | null,
+  user: { role: UserRole | null; status: UserStatus; idVerified: boolean } | null,
   level: AccessLevel,
 ): boolean {
   if (level === "public") return true;
   if (!user) return false;
-  if (level === "signed_in") return true;
-  if (level === "verified") return user.idVerified || RANK[user.role] >= RANK.data_entry;
-  return RANK[user.role] >= NEEDS[level];
+  if (level === "account") return true;
+  if (user.status !== "active" || user.role === null) return false;
+  if (level === "member") return true;
+  if (level === "verified") {
+    return (
+      (user.role === "member" && user.idVerified) ||
+      user.role === "supervisor" ||
+      user.role === "admin"
+    );
+  }
+  return LEVEL_ROLES[level].includes(user.role);
 }
 
 /** A page of a back-office list. */
@@ -90,4 +111,6 @@ export const RATE_LIMITS = {
   inquiries: 20,
   idVerificationSubmissions: 3,
   idUploads: 10,
+  accessRequests: 3,
+  invitations: 50,
 } as const;

@@ -4,7 +4,7 @@ import {
   dateSchema,
   fxRateInputSchema,
   idSchema,
-  roleChangeSchema,
+  userAccessChangeSchema,
   userIdSchema,
   userRoleSchema,
 } from "@damascus/shared";
@@ -19,17 +19,24 @@ import { textWords } from "./search";
 import { day, Params } from "./sql";
 import { USER_COLUMNS } from "./users";
 
-// Admin routes: users and their roles, agencies, the owner-names audit log and the exchange
-// rate. Users have no history entity; a role change keeps only the new version.
+// Admin routes: users and their access, agencies, the owner-names audit log and the exchange
+// rate. Users have no history entity; an access change keeps only the new version and writes
+// one user event with the old and new role and status.
 
-const USER_TEXT = `u.display_name || ' ' || u.id || ' ' || COALESCE(u.phone, '')`;
+const USER_TEXT = `u.display_name || ' ' || u.id || ' ' || COALESCE(u.phone, '') || ' ' ||
+  COALESCE(u.email, '')`;
 
-// $1 id, $2 role, $3 agency, $4 agent verified, $5 version read.
-const CHANGE_ROLE = `WITH cur AS (SELECT id FROM realestate.users WHERE id = $1::text),
+// $1 id, $2 role, $3 status, $4 agency, $5 agent verified, $6 version read, $7 reason, $8 actor.
+const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status FROM realestate.users WHERE id = $1::text),
   u AS (
-    UPDATE realestate.users SET role = $2::text, agency_id = $3::uuid,
-      agent_verified = $4::boolean, version = version + 1, updated_at = now()
-    WHERE id = $1::text AND version = $5::int RETURNING *
+    UPDATE realestate.users SET role = $2::text, status = $3::text, agency_id = $4::uuid,
+      agent_verified = $5::boolean, version = version + 1, updated_at = now()
+    WHERE id = $1::text AND version = $6::int RETURNING *
+  ), e AS (
+    INSERT INTO realestate.user_events
+      (user_id, kind, from_role, to_role, from_status, to_status, reason, actor_id)
+    SELECT u.id, 'access_changed', cur.role, u.role, cur.status, u.status, $7::text, $8::text
+    FROM u, cur
   ) SELECT (SELECT row_to_json(x) FROM (SELECT ${USER_COLUMNS} FROM u) x) AS record,
     EXISTS (SELECT 1 FROM cur) AS found`;
 
@@ -90,24 +97,27 @@ export function manageAdminRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ items: row?.items ?? [], total: row?.total ?? 0, page, pageSize: PAGE_SIZE });
   });
 
-  app.put("/manage/users/:id/role", access("admin"), async (c) => {
+  app.put("/manage/users/:id/access", access("admin"), async (c) => {
     const user = caller(c);
     const id = userIdSchema.safeParse(c.req.param("id"));
-    const input = await readBody(c, roleChangeSchema);
+    const input = await readBody(c, userAccessChangeSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
     // Only agents belong to an agency or carry the agent check.
     if (input.role !== "agent" && (input.agencyId !== null || input.agentVerified))
       return fail(c, "invalid_input", 400);
-    // An admin never changes their own role, so one admin always remains.
-    if (id.data === user.id) return fail(c, "invalid_transition", 409);
+    // An admin never changes their own access, so one admin always remains.
+    if (id.data === user.id) return fail(c, "self_review", 403);
     const [row] = await c
       .get("db")
-      .query<{ record: unknown; found: boolean }>(CHANGE_ROLE, [
+      .query<{ record: unknown; found: boolean }>(CHANGE_ACCESS, [
         id.data,
         input.role,
+        input.status,
         input.agencyId,
         input.agentVerified,
         input.version,
+        input.reason,
+        user.id,
       ]);
     return written(c, row);
   });

@@ -17,7 +17,7 @@ import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
 import { areaM2, overlappingParcels } from "./geometry";
 import { editableShape, parcelFeatures, parcelInput, parcelLayers } from "./parcel-map";
-import { errorCode, useLoad, useSession } from "./session";
+import { errorCode, useCan, useLoad, useSession } from "./session";
 import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 import ParcelRights from "./ParcelRights";
@@ -54,6 +54,7 @@ function newDraft(): Draft {
 function ParcelsEditor() {
   const { t, i18n } = useTranslation();
   const { data, changed } = useSession();
+  const seesOwners = useCan("editor");
   const format = useFormat();
   const canvas = useRef<MapHandle>(null);
   const [ready, setReady] = useState(false);
@@ -337,7 +338,8 @@ function ParcelsEditor() {
               )}
               <Button onClick={close}>{t("admin.cancel")}</Button>
             </div>
-            {saved && <ParcelRights parcel={saved} />}
+            {/* Rights name owners, which the observer never sees. */}
+            {saved && seesOwners && <ParcelRights parcel={saved} />}
           </div>
         )}
       </aside>

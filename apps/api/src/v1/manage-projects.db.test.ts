@@ -24,7 +24,7 @@ const routes = v1Routes({ db: () => pgDb(pool), verify });
 
 const AGENT = "sample-agent-1";
 const OTHER_AGENT = "test-agent-2";
-const DATA_ENTRY = "sample-data-entry-1";
+const EDITOR = "sample-editor-1";
 async function call(user: string, method: string, path: string, body?: unknown) {
   const res = await routes.request(
     path,
@@ -108,10 +108,10 @@ describe("building units", () => {
       status: 404,
       body: { error: "not_found" },
     });
-    const staff = await call(DATA_ENTRY, "PUT", `/manage/units/${id(401)}`, inputOf(unit(401), 2));
+    const staff = await call(EDITOR, "PUT", `/manage/units/${id(401)}`, inputOf(unit(401), 2));
     expect(buildingUnitSchema.parse(staff.body)).toMatchObject({
       version: 3,
-      updatedBy: DATA_ENTRY,
+      updatedBy: EDITOR,
     });
     expect(await call(AGENT, "PUT", `/manage/units/${id(401)}`, inputOf(unit(401), 2))).toEqual({
       status: 409,
@@ -162,14 +162,15 @@ describe("PUT /manage/projects/:id", () => {
       status: 404,
       body: { error: "not_found" },
     });
-    const staff = await call(DATA_ENTRY, "PUT", `/manage/projects/${id(601)}`, {
+    const staff = await call(EDITOR, "PUT", `/manage/projects/${id(601)}`, {
       ...inputOf(PROJECT, 1),
       stage: "completed",
     });
     expect(projectSchema.parse(staff.body)).toMatchObject({ version: 2, stage: "completed" });
-    expect(
-      await call(DATA_ENTRY, "PUT", `/manage/projects/${id(601)}`, inputOf(PROJECT, 1)),
-    ).toEqual({ status: 409, body: { error: "conflict" } });
+    expect(await call(EDITOR, "PUT", `/manage/projects/${id(601)}`, inputOf(PROJECT, 1))).toEqual({
+      status: 409,
+      body: { error: "conflict" },
+    });
     const unknownParcel = await call(AGENT, "PUT", `/manage/projects/${uuid(3)}`, {
       ...inputOf(PROJECT, 0),
       parcelIds: [uuid(404)],
@@ -184,7 +185,7 @@ describe("project units", () => {
     `/manage/projects/${projectId}/units/${unitId}`;
 
   it("creates, edits and deletes units of a project the caller may edit", async () => {
-    const created = await call(DATA_ENTRY, "PUT", path(uuid(4)), {
+    const created = await call(EDITOR, "PUT", path(uuid(4)), {
       ...inputOf(projectUnit(701), 0),
       label: "C-1",
     });
@@ -193,14 +194,14 @@ describe("project units", () => {
       label: "C-1",
       version: 1,
     });
-    const sold = await call(DATA_ENTRY, "PUT", path(id(701)), {
+    const sold = await call(EDITOR, "PUT", path(id(701)), {
       ...inputOf(projectUnit(701), 1),
       availability: "sold",
     });
     expect(projectUnitSchema.parse(sold.body)).toMatchObject({ version: 2, availability: "sold" });
 
-    expect(await call(DATA_ENTRY, "DELETE", path(id(702)))).toEqual({ status: 204, body: null });
-    expect(await call(DATA_ENTRY, "DELETE", path(id(702)))).toEqual({ status: 204, body: null });
+    expect(await call(EDITOR, "DELETE", path(id(702)))).toEqual({ status: 204, body: null });
+    expect(await call(EDITOR, "DELETE", path(id(702)))).toEqual({ status: 204, body: null });
     const snapshot = await pool.query<{ snapshot: Record<string, unknown> }>(
       `SELECT snapshot FROM realestate.history WHERE entity_id = $1`,
       [id(702)],
@@ -213,9 +214,9 @@ describe("project units", () => {
     const labels = projectPublicSchema.parse(await page.json()).units.map((u) => u.label);
     expect(labels).toEqual(["A-1", "B-5", "B-6", "C-1"]);
     // A deleted unit is not edited.
-    expect(
-      await call(DATA_ENTRY, "PUT", path(id(702)), inputOf(projectUnit(702), 2)),
-    ).toMatchObject({ status: 404 });
+    expect(await call(EDITOR, "PUT", path(id(702)), inputOf(projectUnit(702), 2))).toMatchObject({
+      status: 404,
+    });
   });
 
   it("refuses agents on projects they did not create, and taken labels", async () => {
@@ -226,13 +227,13 @@ describe("project units", () => {
       status: 404,
       body: { error: "not_found" },
     });
-    expect(await call(DATA_ENTRY, "PUT", path(uuid(5)), inputOf(projectUnit(701), 0))).toEqual({
+    expect(await call(EDITOR, "PUT", path(uuid(5)), inputOf(projectUnit(701), 0))).toEqual({
       status: 409,
       body: { error: "conflict" },
     });
     // A unit is reached through its own project only.
     expect(
-      await call(DATA_ENTRY, "PUT", path(id(701), uuid(9)), {
+      await call(EDITOR, "PUT", path(id(701), uuid(9)), {
         ...inputOf(projectUnit(701), 1),
         projectId: uuid(9),
       }),

@@ -48,14 +48,14 @@ describe("listing writes", () => {
     expect(edited.status).toBe("in_review");
   });
 
-  it("goes to review by its author and live only by a reviewer", async () => {
+  it("goes to review by its author and live only by a supervisor", async () => {
     const { data, as } = testBackOffice("agent");
     await data.putListing(id, input());
     const sent = await data.listingStatus(id, { to: "in_review", note: null, version: 1 });
     await expect(
       data.listingStatus(id, { to: "active", note: null, version: sent.version }),
     ).rejects.toThrow("invalid_transition");
-    as("reviewer");
+    as("supervisor");
     const live = await data.listingStatus(id, { to: "active", note: null, version: sent.version });
     expect(live.status).toBe("active");
     expect(live.publishedAt).not.toBeNull();

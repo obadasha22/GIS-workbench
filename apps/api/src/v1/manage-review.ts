@@ -6,7 +6,7 @@ import { caller, PAGE_SIZE, pageNumber, readBody, readQuery } from "./input";
 import { idVerificationJson, idVerificationStatus } from "./me";
 import { listingRecord, parcelRecord } from "./records";
 
-// The reviewer's queue and the ID checks (reviewer and up). Listing and parcel decisions go
+// The supervisor's queue and the ID checks (supervisor and up). Listing and parcel decisions go
 // through their status routes; an ID check is decided here, never by its own user.
 
 export const REVIEW_LIMIT = 500;
@@ -34,7 +34,7 @@ const LIST_ID_CHECKS = `WITH f AS (
       ORDER BY f.k, f.id LIMIT ${PAGE_SIZE} OFFSET $2::int
     ) x), '[]'::json) AS items`;
 
-// $1 id, $2 version read, $3 reviewer, $4 new status, $5 rejection reason. Only a pending check
+// $1 id, $2 version read, $3 supervisor, $4 new status, $5 rejection reason. Only a pending check
 // of someone else changes; the user hears of the result in the inbox.
 const DECIDE = `WITH cur AS (
     SELECT v.id, v.user_id, v.status, v.version FROM realestate.id_verifications v
@@ -57,12 +57,12 @@ const DECIDE = `WITH cur AS (
   FROM (SELECT 1) one LEFT JOIN cur ON true`;
 
 export function manageReviewRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/review", access("reviewer"), async (c) => {
+  app.get("/manage/review", access("supervisor"), async (c) => {
     const [row] = await c.get("db").query<{ listings: unknown[]; parcels: unknown[] }>(REVIEW);
     return c.json({ listings: row?.listings ?? [], parcels: row?.parcels ?? [] });
   });
 
-  app.get("/manage/id-verifications", access("reviewer"), async (c) => {
+  app.get("/manage/id-verifications", access("supervisor"), async (c) => {
     const query = readQuery(c, ["status", "page"]);
     const status = query?.status ?? null;
     const page = pageNumber(query?.page);
@@ -78,7 +78,7 @@ export function manageReviewRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ items: row?.items ?? [], total: row?.total ?? 0, page, pageSize: PAGE_SIZE });
   });
 
-  app.post("/manage/id-verifications/:id/decision", access("reviewer"), async (c) => {
+  app.post("/manage/id-verifications/:id/decision", access("supervisor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, idVerificationDecisionSchema);
@@ -92,7 +92,7 @@ export function manageReviewRoutes(app: Hono<V1Env>, access: Access) {
     if (row?.record) return c.json(row.record);
     if (!row?.user_id) return fail(c, "not_found", 404);
     // Nobody decides their own check, and a decided check stays decided.
-    if (row.user_id === user.id) return fail(c, "invalid_transition", 409);
+    if (row.user_id === user.id) return fail(c, "self_review", 403);
     if (row.version !== input.version) return fail(c, "conflict", 409);
     return fail(c, "invalid_transition", 409);
   });

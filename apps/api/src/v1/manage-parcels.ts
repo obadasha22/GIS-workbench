@@ -8,6 +8,7 @@ import {
   parcelInputSchema,
   parcelStatusChangeSchema,
   parcelStatusSchema,
+  transitionError,
   type ParcelStatus,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
@@ -25,7 +26,7 @@ import {
 } from "./records";
 import { Params } from "./sql";
 
-// Back-office parcels (data entry and up). Staff reach every parcel; its author is the user who
+// Back-office parcels (editor and up). Staff reach every parcel; its author is the user who
 // created it. The triggers keep parcels inside the region and apart (outside_region,
 // parcel_overlap) and derive the measured area, centroid and area code.
 
@@ -50,7 +51,7 @@ const CHANGE_STATUS = `${withHistory(
   SELECT (SELECT record FROM j) AS record`;
 
 export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/parcels", access("data_entry"), async (c) => {
+  app.get("/manage/parcels", access("staff_read"), async (c) => {
     const query = readQuery(c, ["bbox", "status"]);
     const box =
       query?.bbox === undefined ? null : bboxSchema.safeParse(query.bbox.split(",").map(Number));
@@ -81,14 +82,14 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  app.get("/manage/parcels/:id", access("data_entry"), async (c) => {
+  app.get("/manage/parcels/:id", access("staff_read"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ parcel: unknown }>(GET_PARCEL, [id.data]);
     return row ? c.json(row.parcel) : fail(c, "not_found", 404);
   });
 
-  app.put("/manage/parcels/:id", access("data_entry"), async (c) => {
+  app.put("/manage/parcels/:id", access("editor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, parcelInputSchema);
@@ -133,8 +134,8 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
       return written(c, row);
     }
 
-    // An edit by a role below reviewer sends a published parcel back to review.
-    const back = `${p.add(!hasAccess(user, "reviewer"))}::boolean`;
+    // An edit by a role below supervisor sends a published parcel back to review.
+    const back = `${p.add(!hasAccess(user, "supervisor"))}::boolean`;
     const sql = `${withHistory(
       "parcel",
       [
@@ -166,7 +167,7 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
     return written(c, row);
   });
 
-  app.post("/manage/parcels/:id/status", access("data_entry"), async (c) => {
+  app.post("/manage/parcels/:id/status", access("editor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, parcelStatusChangeSchema);
@@ -179,8 +180,11 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
     if (!cur) return fail(c, "not_found", 404);
     if (cur.version !== input.version) return fail(c, "conflict", 409);
     const isAuthor = cur.created_by === user.id;
-    if (!canTransition(PARCEL_TRANSITIONS, cur.status, input.to, { role: user.role, isAuthor }))
-      return fail(c, "invalid_transition", 409);
+    const actor = { role: user.role, isAuthor };
+    if (!canTransition(PARCEL_TRANSITIONS, cur.status, input.to, actor)) {
+      const error = transitionError(PARCEL_TRANSITIONS, cur.status, input.to, actor);
+      return fail(c, error, error === "self_review" ? 403 : 409);
+    }
     // Whoever sends back someone else's parcel says why; the note is kept with the event.
     if (cur.status === "in_review" && input.to === "draft" && !isAuthor && !input.note)
       return fail(c, "invalid_input", 400);

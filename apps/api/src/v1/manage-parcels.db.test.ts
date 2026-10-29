@@ -24,11 +24,11 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
-const CLIENT = "sample-client-1";
+const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
-const DATA_ENTRY = "sample-data-entry-1";
-const OTHER_ENTRY = "test-data-entry-2";
-const REVIEWER = "sample-reviewer-1";
+const EDITOR = "sample-editor-1";
+const OTHER_EDITOR = "test-editor-2";
+const SUPERVISOR = "sample-supervisor-1";
 async function call(user: string, method: string, path: string, body?: unknown) {
   const res = await routes.request(
     path,
@@ -126,8 +126,8 @@ const right = (changes: Record<string, unknown>) => ({
 beforeEach(async () => {
   await seedFixtures(pool);
   await pool.query(
-    `INSERT INTO realestate.users (id, role, display_name) VALUES ($1, 'data_entry', 'Entry 2')`,
-    [OTHER_ENTRY],
+    `INSERT INTO realestate.users (id, role, status, display_name) VALUES ($1, 'editor', 'active', 'Entry 2')`,
+    [OTHER_EDITOR],
   );
 });
 afterAll(async () => {
@@ -136,15 +136,15 @@ afterAll(async () => {
 
 describe("PUT /manage/parcels/:id", () => {
   it("creates a draft with the measured area, centroid and area code", async () => {
-    const created = await call(DATA_ENTRY, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
+    const created = await call(EDITOR, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
     expect(created.status).toBe(200);
     const parcel = parcelSchema.parse(created.body);
     expect(parcel).toMatchObject({
       id: uuid(1),
       status: "draft",
       version: 1,
-      createdBy: DATA_ENTRY,
-      updatedBy: DATA_ENTRY,
+      createdBy: EDITOR,
+      updatedBy: EDITOR,
       notes: "ملاحظة داخلية",
       adminArea: "N0064",
       geometry: NEW_PARCEL.geometry,
@@ -152,23 +152,23 @@ describe("PUT /manage/parcels/:id", () => {
     expect(parcel.areaMeasuredM2).toBeGreaterThan(600);
     expect(parcel.areaMeasuredM2).toBeLessThan(650);
     const { rows } = await history("parcel", uuid(1));
-    expect(rows).toEqual([{ version: 1, snapshot: created.body, actor_id: DATA_ENTRY }]);
+    expect(rows).toEqual([{ version: 1, snapshot: created.body, actor_id: EDITOR }]);
     // The id is taken now.
-    const again = await call(DATA_ENTRY, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
+    const again = await call(EDITOR, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
     expect(again).toEqual({ status: 409, body: { error: "conflict" } });
   });
 
   it("sends a data-entry edit of a published parcel back to review", async () => {
     const edit = inputOf(101, 1, { notes: "تحقق من الحدود" });
-    const saved = await call(DATA_ENTRY, "PUT", `/manage/parcels/${id(101)}`, edit);
+    const saved = await call(EDITOR, "PUT", `/manage/parcels/${id(101)}`, edit);
     expect(parcelSchema.parse(saved.body)).toMatchObject({
       status: "in_review",
       version: 2,
       notes: "تحقق من الحدود",
-      updatedBy: DATA_ENTRY,
+      updatedBy: EDITOR,
     });
     expect((await events(id(101))).rows).toEqual([
-      { from_status: "published", to_status: "in_review", actor_id: DATA_ENTRY, note: null },
+      { from_status: "published", to_status: "in_review", actor_id: EDITOR, note: null },
     ]);
     expect((await history("parcel", id(101))).rows.map((r) => r.version)).toEqual([2]);
     // Gone from the portal until approved.
@@ -176,25 +176,25 @@ describe("PUT /manage/parcels/:id", () => {
   });
 
   it("lets reviewers edit a published parcel without review", async () => {
-    const saved = await call(REVIEWER, "PUT", `/manage/parcels/${id(102)}`, inputOf(102));
+    const saved = await call(SUPERVISOR, "PUT", `/manage/parcels/${id(102)}`, inputOf(102));
     expect(parcelSchema.parse(saved.body)).toMatchObject({ status: "published", version: 2 });
     expect(await count("realestate.status_events")).toBe(0);
   });
 
   it("refuses stale versions, missing and retired parcels", async () => {
-    const stale = await call(DATA_ENTRY, "PUT", `/manage/parcels/${id(101)}`, inputOf(101, 2));
+    const stale = await call(EDITOR, "PUT", `/manage/parcels/${id(101)}`, inputOf(101, 2));
     expect(stale).toEqual({ status: 409, body: { error: "conflict" } });
-    const missing = await call(DATA_ENTRY, "PUT", `/manage/parcels/${uuid(9)}`, inputOf(101));
+    const missing = await call(EDITOR, "PUT", `/manage/parcels/${uuid(9)}`, inputOf(101));
     expect(missing).toEqual({ status: 404, body: { error: "not_found" } });
     await pool.query("UPDATE realestate.parcels SET status = 'retired' WHERE id = $1", [id(104)]);
-    const retired = await call(DATA_ENTRY, "PUT", `/manage/parcels/${id(104)}`, inputOf(104));
+    const retired = await call(EDITOR, "PUT", `/manage/parcels/${id(104)}`, inputOf(104));
     expect(retired).toEqual({ status: 409, body: { error: "invalid_transition" } });
     expect(await count("realestate.history")).toBe(0);
   });
 
   it("refuses shapes outside the region or over another parcel, and taken numbers", async () => {
     const put = (changes: Record<string, unknown>) =>
-      call(DATA_ENTRY, "PUT", `/manage/parcels/${uuid(2)}`, { ...NEW_PARCEL, ...changes });
+      call(EDITOR, "PUT", `/manage/parcels/${uuid(2)}`, { ...NEW_PARCEL, ...changes });
     expect(await put({ geometry: square(36.1, 32.7, 36.1003, 32.7003) })).toEqual({
       status: 422,
       body: { error: "outside_region" },
@@ -215,7 +215,7 @@ describe("PUT /manage/parcels/:id", () => {
 
 describe("GET /manage/parcels", () => {
   const list = async (query = "") => {
-    const { status, body } = await call(DATA_ENTRY, "GET", `/manage/parcels${query}`);
+    const { status, body } = await call(EDITOR, "GET", `/manage/parcels${query}`);
     expect(status).toBe(200);
     const { parcels, truncated } = body as { parcels: unknown[]; truncated: boolean };
     expect(truncated).toBe(false);
@@ -234,10 +234,10 @@ describe("GET /manage/parcels", () => {
   });
 
   it("reads one parcel at any status", async () => {
-    const { status, body } = await call(DATA_ENTRY, "GET", `/manage/parcels/${id(104)}`);
+    const { status, body } = await call(EDITOR, "GET", `/manage/parcels/${id(104)}`);
     expect(status).toBe(200);
     expect(parcelSchema.parse(body)).toMatchObject({ id: id(104), status: "in_review" });
-    expect(await call(DATA_ENTRY, "GET", `/manage/parcels/${uuid(9)}`)).toEqual({
+    expect(await call(EDITOR, "GET", `/manage/parcels/${uuid(9)}`)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });
@@ -249,48 +249,55 @@ describe("POST /manage/parcels/:id/status", () => {
     call(user, "POST", `/manage/parcels/${parcelId}/status`, { to, version, note });
 
   it("follows the workflow: submit, publish, retire", async () => {
-    await call(OTHER_ENTRY, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
-    const submitted = await change(OTHER_ENTRY, uuid(1), "in_review", 1);
+    await call(OTHER_EDITOR, "PUT", `/manage/parcels/${uuid(1)}`, NEW_PARCEL);
+    const submitted = await change(OTHER_EDITOR, uuid(1), "in_review", 1);
     expect(parcelSchema.parse(submitted.body)).toMatchObject({ status: "in_review", version: 2 });
-    expect(await change(DATA_ENTRY, uuid(1), "published", 2)).toEqual({
+    expect(await change(EDITOR, uuid(1), "published", 2)).toEqual({
       status: 409,
       body: { error: "invalid_transition" },
     });
-    const published = await change(REVIEWER, uuid(1), "published", 2);
+    const published = await change(SUPERVISOR, uuid(1), "published", 2);
     expect(parcelSchema.parse(published.body)).toMatchObject({
       status: "published",
       version: 3,
-      updatedBy: REVIEWER,
+      updatedBy: SUPERVISOR,
     });
     expect((await routes.request(`/parcels/${uuid(1)}`, {}, env)).status).toBe(200);
-    const retired = await change(REVIEWER, uuid(1), "retired", 3, "دمج مع القطعة 9102");
+    const retired = await change(SUPERVISOR, uuid(1), "retired", 3, "دمج مع القطعة 9102");
     expect(parcelSchema.parse(retired.body)).toMatchObject({ status: "retired", version: 4 });
     expect((await events(uuid(1))).rows).toEqual([
-      { from_status: "draft", to_status: "in_review", actor_id: OTHER_ENTRY, note: null },
-      { from_status: "in_review", to_status: "published", actor_id: REVIEWER, note: null },
+      { from_status: "draft", to_status: "in_review", actor_id: OTHER_EDITOR, note: null },
+      { from_status: "in_review", to_status: "published", actor_id: SUPERVISOR, note: null },
       {
         from_status: "published",
         to_status: "retired",
-        actor_id: REVIEWER,
+        actor_id: SUPERVISOR,
         note: "دمج مع القطعة 9102",
       },
     ]);
     expect((await history("parcel", uuid(1))).rows.map((r) => r.version)).toEqual([1, 2, 3, 4]);
     // A retired parcel no longer blocks its shape or number.
-    const replaced = await call(DATA_ENTRY, "PUT", `/manage/parcels/${uuid(2)}`, NEW_PARCEL);
+    const replaced = await call(EDITOR, "PUT", `/manage/parcels/${uuid(2)}`, NEW_PARCEL);
     expect(replaced.status).toBe(200);
   });
 
+  it("refuses self-approval by an author supervisor with self_review", async () => {
+    await call(SUPERVISOR, "PUT", `/manage/parcels/${uuid(3)}`, NEW_PARCEL);
+    await change(SUPERVISOR, uuid(3), "in_review", 1);
+    const selfApprove = await change(SUPERVISOR, uuid(3), "published", 2);
+    expect(selfApprove).toEqual({ status: 403, body: { error: "self_review" } });
+  });
+
   it("asks a reason to send back someone else's parcel", async () => {
-    expect(await change(REVIEWER, id(104), "draft", 1)).toEqual({
+    expect(await change(SUPERVISOR, id(104), "draft", 1)).toEqual({
       status: 400,
       body: { error: "invalid_input" },
     });
-    const returned = await change(REVIEWER, id(104), "draft", 1, "ارسم الحدود من الدرون");
+    const returned = await change(SUPERVISOR, id(104), "draft", 1, "ارسم الحدود من الدرون");
     expect(parcelSchema.parse(returned.body)).toMatchObject({ status: "draft", version: 2 });
     // Its author resubmits and takes it back without a note.
-    expect((await change(DATA_ENTRY, id(104), "in_review", 2)).status).toBe(200);
-    expect((await change(DATA_ENTRY, id(104), "draft", 3)).status).toBe(200);
+    expect((await change(EDITOR, id(104), "in_review", 2)).status).toBe(200);
+    expect((await change(EDITOR, id(104), "draft", 3)).status).toBe(200);
     expect((await events(id(104))).rows.map((r) => r.note)).toEqual([
       "ارسم الحدود من الدرون",
       null,
@@ -299,16 +306,16 @@ describe("POST /manage/parcels/:id/status", () => {
   });
 
   it("refuses stale versions, missing parcels and moves out of retired", async () => {
-    expect(await change(REVIEWER, id(104), "published", 2)).toEqual({
+    expect(await change(SUPERVISOR, id(104), "published", 2)).toEqual({
       status: 409,
       body: { error: "conflict" },
     });
-    expect(await change(REVIEWER, uuid(9), "published", 1)).toEqual({
+    expect(await change(SUPERVISOR, uuid(9), "published", 1)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });
-    expect((await change(REVIEWER, id(105), "retired", 1)).status).toBe(200);
-    expect(await change(REVIEWER, id(105), "published", 2)).toEqual({
+    expect((await change(SUPERVISOR, id(105), "retired", 1)).status).toBe(200);
+    expect(await change(SUPERVISOR, id(105), "published", 2)).toEqual({
       status: 409,
       body: { error: "invalid_transition" },
     });
@@ -317,10 +324,10 @@ describe("POST /manage/parcels/:id/status", () => {
 });
 
 describe("rights", () => {
-  const put = (rightId: string, body: unknown, user = DATA_ENTRY) =>
+  const put = (rightId: string, body: unknown, user = EDITOR) =>
     call(user, "PUT", `/manage/rights/${rightId}`, body);
   const rightsOf = async (parcelId: string) => {
-    const { status, body } = await call(DATA_ENTRY, "GET", `/manage/parcels/${parcelId}/rights`);
+    const { status, body } = await call(EDITOR, "GET", `/manage/parcels/${parcelId}/rights`);
     expect(status).toBe(200);
     const { rights, parties } = body as { rights: unknown[]; parties: unknown[] };
     return {
@@ -334,7 +341,7 @@ describe("rights", () => {
     expect(rights.map((r) => r.id)).toEqual([301, 302, 303].map((n) => id(n)));
     expect(rights[2]).toMatchObject({ type: "mortgage", shares: null, endDate: "2030-03-01" });
     expect(parties.map((p) => p.id)).toEqual([201, 202, 208].map((n) => id(n)));
-    expect(await call(DATA_ENTRY, "GET", `/manage/parcels/${uuid(9)}/rights`)).toEqual({
+    expect(await call(EDITOR, "GET", `/manage/parcels/${uuid(9)}/rights`)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });
@@ -347,10 +354,10 @@ describe("rights", () => {
       version: 1,
       parcelId: id(103),
       shares: 1200,
-      createdBy: DATA_ENTRY,
+      createdBy: EDITOR,
     });
     expect((await history("right", uuid(21))).rows).toEqual([
-      { version: 1, snapshot: created.body, actor_id: DATA_ENTRY },
+      { version: 1, snapshot: created.body, actor_id: EDITOR },
     ]);
     const over = await put(uuid(22), right({ partyId: id(204), shares: 1300 }));
     expect(over).toEqual({ status: 422, body: { error: "shares_exceeded" } });
@@ -382,18 +389,18 @@ describe("rights", () => {
     expect((await put(id(304), ended)).status).toBe(200);
     expect((await put(uuid(23), extra)).status).toBe(200);
 
-    expect(await call(DATA_ENTRY, "DELETE", `/manage/rights/${id(301)}`)).toEqual({
+    expect(await call(EDITOR, "DELETE", `/manage/rights/${id(301)}`)).toEqual({
       status: 204,
       body: null,
     });
     expect((await rightsOf(id(101))).rights.map((r) => r.id)).toEqual([id(302), id(303)]);
     const { rows } = await history("right", id(301));
     expect(rows.map((r) => r.version)).toEqual([2]);
-    expect(rows[0]!.snapshot).toMatchObject({ id: id(301), version: 2, updatedBy: DATA_ENTRY });
+    expect(rows[0]!.snapshot).toMatchObject({ id: id(301), version: 2, updatedBy: EDITOR });
     expect(rows[0]!.snapshot.deletedAt).toEqual(expect.any(String));
     // Deleting again answers 204; a deleted right is not edited.
-    expect((await call(DATA_ENTRY, "DELETE", `/manage/rights/${id(301)}`)).status).toBe(204);
-    expect(await call(DATA_ENTRY, "DELETE", `/manage/rights/${uuid(99)}`)).toEqual({
+    expect((await call(EDITOR, "DELETE", `/manage/rights/${id(301)}`)).status).toBe(204);
+    expect(await call(EDITOR, "DELETE", `/manage/rights/${uuid(99)}`)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });
@@ -435,7 +442,7 @@ describe("rights", () => {
 describe("parties", () => {
   const search = async (q?: string) => {
     const path = q === undefined ? "/manage/parties" : `/manage/parties?q=${encodeURIComponent(q)}`;
-    const { status, body } = await call(DATA_ENTRY, "GET", path);
+    const { status, body } = await call(EDITOR, "GET", path);
     expect(status).toBe(200);
     return (body as { parties: unknown[] }).parties.map((p) => partySchema.parse(p));
   };
@@ -463,7 +470,7 @@ describe("parties", () => {
     expect(ids(await search("SAMPLE-0003"))).toEqual([id(208)]);
     expect(ids(await search("٠٠٠٣"))).toEqual([id(208)]);
     expect(ids(await search("sample company"))).toEqual([id(204)]);
-    await call(DATA_ENTRY, "PUT", `/manage/parties/${uuid(31)}`, {
+    await call(EDITOR, "PUT", `/manage/parties/${uuid(31)}`, {
       kind: "person",
       name: { ar: "أحمد الإبراهيمي" },
       version: 0,
@@ -479,7 +486,7 @@ describe("parties", () => {
     await pool.query(
       `INSERT INTO realestate.parties (id, kind, name_ar, created_by, updated_by)
        SELECT gen_random_uuid(), 'person', 'طرف ' || n, $1, $1 FROM generate_series(1, 60) n`,
-      [DATA_ENTRY],
+      [EDITOR],
     );
     expect(await search()).toHaveLength(50);
     expect(await search("طرف")).toHaveLength(50);
@@ -492,64 +499,64 @@ describe("parties", () => {
       stateBody: "ministry_finance",
       version: 0,
     };
-    const created = await call(DATA_ENTRY, "PUT", `/manage/parties/${uuid(32)}`, body);
+    const created = await call(EDITOR, "PUT", `/manage/parties/${uuid(32)}`, body);
     expect(partySchema.parse(created.body)).toMatchObject({
       id: uuid(32),
       version: 1,
       stateBody: "ministry_finance",
       registrationNo: null,
-      createdBy: DATA_ENTRY,
+      createdBy: EDITOR,
     });
-    expect(await call(DATA_ENTRY, "PUT", `/manage/parties/${uuid(32)}`, body)).toEqual({
+    expect(await call(EDITOR, "PUT", `/manage/parties/${uuid(32)}`, body)).toEqual({
       status: 409,
       body: { error: "conflict" },
     });
-    const edited = await call(OTHER_ENTRY, "PUT", `/manage/parties/${uuid(32)}`, {
+    const edited = await call(OTHER_EDITOR, "PUT", `/manage/parties/${uuid(32)}`, {
       ...body,
       notes: "المالك المسجّل للقطع العامة",
       version: 1,
     });
-    expect(partySchema.parse(edited.body)).toMatchObject({ version: 2, updatedBy: OTHER_ENTRY });
+    expect(partySchema.parse(edited.body)).toMatchObject({ version: 2, updatedBy: OTHER_EDITOR });
     expect(
-      await call(DATA_ENTRY, "PUT", `/manage/parties/${uuid(32)}`, { ...body, version: 1 }),
+      await call(EDITOR, "PUT", `/manage/parties/${uuid(32)}`, { ...body, version: 1 }),
     ).toEqual({ status: 409, body: { error: "conflict" } });
     expect(
-      await call(DATA_ENTRY, "PUT", `/manage/parties/${uuid(33)}`, { ...body, version: 1 }),
+      await call(EDITOR, "PUT", `/manage/parties/${uuid(33)}`, { ...body, version: 1 }),
     ).toEqual({ status: 404, body: { error: "not_found" } });
     expect((await history("party", uuid(32))).rows.map((r) => r.actor_id)).toEqual([
-      DATA_ENTRY,
-      OTHER_ENTRY,
+      EDITOR,
+      OTHER_EDITOR,
     ]);
   });
 });
 
 describe("GET /manage/history/:entityType/:id", () => {
   const read = async (path: string) => {
-    const { status, body } = await call(DATA_ENTRY, "GET", `/manage/history/${path}`);
+    const { status, body } = await call(EDITOR, "GET", `/manage/history/${path}`);
     expect(status).toBe(200);
     return historySchema.parse(body);
   };
 
   it("answers a parcel's versions and status changes, oldest first", async () => {
-    await call(DATA_ENTRY, "PUT", `/manage/parcels/${id(101)}`, inputOf(101));
-    await call(REVIEWER, "POST", `/manage/parcels/${id(101)}/status`, {
+    await call(EDITOR, "PUT", `/manage/parcels/${id(101)}`, inputOf(101));
+    await call(SUPERVISOR, "POST", `/manage/parcels/${id(101)}/status`, {
       to: "published",
       version: 2,
     });
     const { history: versions, events: changes } = await read(`parcel/${id(101)}`);
     expect(versions.map((h) => [h.version, h.actorId])).toEqual([
-      [2, DATA_ENTRY],
-      [3, REVIEWER],
+      [2, EDITOR],
+      [3, SUPERVISOR],
     ]);
     expect(parcelSchema.parse(versions[1]!.snapshot)).toMatchObject({ status: "published" });
     expect(changes).toMatchObject([
-      { entityType: "parcel", fromStatus: "published", toStatus: "in_review", actorId: DATA_ENTRY },
-      { entityType: "parcel", fromStatus: "in_review", toStatus: "published", actorId: REVIEWER },
+      { entityType: "parcel", fromStatus: "published", toStatus: "in_review", actorId: EDITOR },
+      { entityType: "parcel", fromStatus: "in_review", toStatus: "published", actorId: SUPERVISOR },
     ]);
   });
 
   it("answers other records without events, and empty logs for untouched ones", async () => {
-    await call(DATA_ENTRY, "DELETE", `/manage/rights/${id(303)}`);
+    await call(EDITOR, "DELETE", `/manage/rights/${id(303)}`);
     const deletedRight = await read(`right/${id(303)}`);
     expect(deletedRight.history).toHaveLength(1);
     expect(deletedRight.history[0]!.snapshot).toMatchObject({ type: "mortgage", version: 2 });
@@ -572,7 +579,7 @@ describe("POST /parcels/:id/owners", () => {
          (id, user_id, document_type, document_keys, status, reviewed_by, reviewed_at, expires_at)
        VALUES (gen_random_uuid(), $1, 'national_id', '{id/x/front.webp}', 'approved', $2, now(),
          now() + interval '1 year')`,
-      [CLIENT, REVIEWER],
+      [CLIENT, SUPERVISOR],
     );
   });
 
@@ -617,7 +624,7 @@ describe("POST /parcels/:id/owners", () => {
     await pool.query("UPDATE realestate.rights SET end_date = '2026-01-01' WHERE id = $1", [
       id(303),
     ]);
-    await call(DATA_ENTRY, "DELETE", `/manage/rights/${id(302)}`);
+    await call(EDITOR, "DELETE", `/manage/rights/${id(302)}`);
     const later = parcelOwnersSchema.parse((await owners(CLIENT, id(101))).body);
     expect(later.owners.map((o) => o.partyId)).toEqual([id(201)]);
     expect((await views()).rows[1]).toMatchObject({ party_ids: [id(201)] });
@@ -653,11 +660,15 @@ describe("POST /parcels/:id/owners", () => {
     expect(await count("realestate.owner_name_views WHERE parcel_id = $1", [id(102)])).toBe(0);
   });
 
-  it("asks for an approved ID check, which staff do not need", async () => {
+  it("asks for an approved ID check, which editors do not have and supervisors do not need", async () => {
     expect(await owners(AGENT, id(101))).toEqual({
       status: 403,
       body: { error: "verification_required" },
     });
-    expect((await owners(DATA_ENTRY, id(101))).status).toBe(200);
+    expect(await owners(EDITOR, id(101))).toEqual({
+      status: 403,
+      body: { error: "verification_required" },
+    });
+    expect((await owners(SUPERVISOR, id(101))).status).toBe(200);
   });
 });

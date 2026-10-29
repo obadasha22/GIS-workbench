@@ -53,7 +53,7 @@ const REVEAL_CONTACT = `WITH l AS (
     l.contact_whatsapp AS whatsapp FROM l, ok`;
 
 export function contactRoutes(app: Hono<V1Env>, access: Access) {
-  app.post("/inquiries", access("signed_in"), async (c) => {
+  app.post("/inquiries", access("member"), async (c) => {
     const input = await readBody(c, inquiryInputSchema);
     if (!input) return fail(c, "invalid_input", 400);
     const [row] = await c
@@ -69,7 +69,7 @@ export function contactRoutes(app: Hono<V1Env>, access: Access) {
     return row.inquiry ? c.json(row.inquiry) : fail(c, "rate_limited", 429);
   });
 
-  app.get("/me/inquiries", access("signed_in"), async (c) => {
+  app.get("/me/inquiries", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ inquiries: unknown[] }>(
       `SELECT COALESCE(json_agg(${inquiryJson("i")} ORDER BY i.created_at DESC, i.id), '[]'::json)
          AS inquiries
@@ -79,7 +79,7 @@ export function contactRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ inquiries: row?.inquiries ?? [] });
   });
 
-  app.post("/listings/:id/contact", access("signed_in"), async (c) => {
+  app.post("/listings/:id/contact", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c

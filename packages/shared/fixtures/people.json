@@ -5,6 +5,8 @@
     {
       "id": "sample-admin-1",
       "role": "admin",
+      "status": "active",
+      "email": "sample-admin-1@example.org",
       "displayName": "Sample admin 1",
       "phone": null,
       "agencyId": null,
@@ -15,9 +17,11 @@
       "updatedAt": "2026-10-20T08:00:00Z"
     },
     {
-      "id": "sample-reviewer-1",
-      "role": "reviewer",
-      "displayName": "Sample reviewer 1",
+      "id": "sample-supervisor-1",
+      "role": "supervisor",
+      "status": "active",
+      "email": "sample-supervisor-1@example.org",
+      "displayName": "Sample supervisor 1",
       "phone": null,
       "agencyId": null,
       "agentVerified": false,
@@ -27,9 +31,25 @@
       "updatedAt": "2026-10-20T08:00:00Z"
     },
     {
-      "id": "sample-data-entry-1",
-      "role": "data_entry",
-      "displayName": "Sample data entry 1",
+      "id": "sample-editor-1",
+      "role": "editor",
+      "status": "active",
+      "email": "sample-editor-1@example.org",
+      "displayName": "Sample editor 1",
+      "phone": null,
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": false,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-observer-1",
+      "role": "observer",
+      "status": "active",
+      "email": "sample-observer-1@example.org",
+      "displayName": "Sample observer 1",
       "phone": null,
       "agencyId": null,
       "agentVerified": false,
@@ -41,6 +61,8 @@
     {
       "id": "sample-agent-1",
       "role": "agent",
+      "status": "active",
+      "email": "sample-agent-1@example.org",
       "displayName": "Sample agent 1",
       "phone": null,
       "agencyId": "00000000-0000-4000-8000-000000000801",
@@ -51,13 +73,29 @@
       "updatedAt": "2026-10-20T08:00:00Z"
     },
     {
-      "id": "sample-client-1",
-      "role": "client",
-      "displayName": "Sample client 1",
+      "id": "sample-member-1",
+      "role": "member",
+      "status": "active",
+      "email": "sample-member-1@example.org",
+      "displayName": "Sample member 1",
       "phone": null,
       "agencyId": null,
       "agentVerified": false,
       "idVerified": true,
+      "version": 1,
+      "createdAt": "2026-10-20T08:00:00Z",
+      "updatedAt": "2026-10-20T08:00:00Z"
+    },
+    {
+      "id": "sample-pending-1",
+      "role": null,
+      "status": "pending",
+      "email": "sample-pending-1@example.org",
+      "displayName": "Sample pending 1",
+      "phone": "+963110000099",
+      "agencyId": null,
+      "agentVerified": false,
+      "idVerified": false,
       "version": 1,
       "createdAt": "2026-10-20T08:00:00Z",
       "updatedAt": "2026-10-20T08:00:00Z"
@@ -78,6 +116,42 @@
       "licenseNo": "SAMPLE-LIC-1",
       "phone": "+963110000008",
       "verified": true
+    }
+  ],
+  "invitations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000901",
+      "email": "sample-invited-1@example.org",
+      "role": "agent",
+      "agencyId": "00000000-0000-4000-8000-000000000801",
+      "note": "Sample invitation note",
+      "status": "open",
+      "invitedBy": "sample-admin-1",
+      "expiresAt": "2026-11-01T08:00:00Z",
+      "acceptedBy": null,
+      "acceptedAt": null,
+      "revokedAt": null,
+      "createdAt": "2026-10-25T08:00:00Z"
+    }
+  ],
+  "accessRequests": [
+    {
+      "id": "00000000-0000-4000-8000-000000000951",
+      "userId": "sample-pending-1",
+      "email": "sample-pending-1@example.org",
+      "kind": "agent",
+      "displayName": "Sample pending 1",
+      "phone": "+963110000099",
+      "reason": "Sample reason requesting agent access to list commercial properties.",
+      "agencyName": "Sample agency 1",
+      "licenseNo": "SAMPLE-LIC-1",
+      "status": "pending",
+      "decidedBy": null,
+      "decidedAt": null,
+      "rejectionReason": null,
+      "version": 1,
+      "createdAt": "2026-10-20T08:30:00Z",
+      "updatedAt": "2026-10-20T08:30:00Z"
     }
   ]
 }

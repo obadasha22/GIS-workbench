@@ -60,6 +60,9 @@ export function createAccess(deps: V1Deps) {
         const claims = await deps.verify(c.req.header("Authorization"), c.env);
         if (!claims) return fail(c, "access_denied", 403);
         const user = await signedInUser(c.get("db"), claims);
+        if (level !== "account" && user.status !== "active") {
+          return fail(c, "not_approved", 403);
+        }
         if (!hasAccess(user, level))
           return fail(c, level === "verified" ? "verification_required" : "access_denied", 403);
         c.set("user", user);

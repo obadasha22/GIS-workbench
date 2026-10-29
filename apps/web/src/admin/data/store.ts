@@ -27,6 +27,7 @@ import {
   rightSchema,
   SHARES_TOTAL,
   subtypesOf,
+  transitionError,
   userSchema,
   type AccessLevel,
   type ApiError,
@@ -238,8 +239,9 @@ export class SampleBackOffice {
     extra: Partial<T> = {},
   ): T {
     if (record.version !== change.version) throw new BackOfficeError("conflict");
-    if (!canTransition(transitions, record.status, change.to, { role: user.role, isAuthor }))
-      throw new BackOfficeError("invalid_transition");
+    const actor = { role: user.role, isAuthor };
+    if (!canTransition(transitions, record.status, change.to, actor))
+      throw new BackOfficeError(transitionError(transitions, record.status, change.to, actor));
     // Whoever sends back someone else's record says why.
     if (record.status === "in_review" && change.to === "draft" && !isAuthor && !change.note)
       throw new BackOfficeError("invalid_input");
@@ -263,27 +265,27 @@ export class SampleBackOffice {
 
   /** GET /me */
   async me(): Promise<User> {
-    return this.require("signed_in");
+    return this.require("account");
   }
 
   /** GET /manage/listings?status= (agents see their own). Newest first. */
   async listings(status?: ListingStatus): Promise<Listing[]> {
-    const user = this.require("agent");
+    const user = this.require("back_office_read");
     return this.tables.listings
-      .filter((l) => hasAccess(user, "data_entry") || l.authorId === user.id)
+      .filter((l) => hasAccess(user, "staff_read") || l.authorId === user.id)
       .filter((l) => !status || l.status === status)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   /** GET /manage/parcels. Newest first. */
   async parcels(): Promise<Parcel[]> {
-    this.require("data_entry");
+    this.require("staff_read");
     return [...this.tables.parcels].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   /** GET /manage/parcels/:id */
   async parcel(id: string): Promise<Parcel> {
-    this.require("data_entry");
+    this.require("staff_read");
     return this.found(this.tables.parcels, id);
   }
 
@@ -292,7 +294,7 @@ export class SampleBackOffice {
    * shape that overlaps a parcel that is not retired, and derives area and centroid.
    */
   async putParcel(id: string, body: ParcelInput): Promise<Parcel> {
-    const user = this.require("data_entry");
+    const user = this.require("editor");
     const { version, ...input } = parse(parcelInputSchema, body);
     const existing = this.tables.parcels.find((p) => p.id === id);
     if (
@@ -318,7 +320,7 @@ export class SampleBackOffice {
 
   /** POST /manage/parcels/:id/status, following PARCEL_TRANSITIONS. */
   async parcelStatus(id: string, body: ParcelStatusChange): Promise<Parcel> {
-    const user = this.require("data_entry");
+    const user = this.require("editor");
     const change = parse(parcelStatusChangeSchema, body);
     const parcel = this.found(this.tables.parcels, id);
     if (
@@ -341,7 +343,7 @@ export class SampleBackOffice {
 
   /** GET /manage/parcels/:id/rights: the parcel's rights and the parties they name. */
   async parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }> {
-    this.require("data_entry");
+    this.require("editor");
     this.found(this.tables.parcels, parcelId);
     const rights = this.tables.rights.filter((r) => r.parcelId === parcelId);
     const ids = new Set(rights.map((r) => r.partyId));
@@ -350,7 +352,7 @@ export class SampleBackOffice {
 
   /** PUT /manage/rights/:id. Refuses current ownership shares above 2400 per parcel or unit. */
   async putRight(id: string, body: RightInput): Promise<Right> {
-    const user = this.require("data_entry");
+    const user = this.require("editor");
     const { version, ...input } = parse(rightInputSchema, body);
     this.found(this.tables.parcels, input.parcelId);
     this.found(this.tables.parties, input.partyId);
@@ -368,7 +370,7 @@ export class SampleBackOffice {
 
   /** DELETE /manage/rights/:id */
   async deleteRight(id: string): Promise<void> {
-    this.require("data_entry");
+    this.require("editor");
     this.found(this.tables.rights, id);
     this.tables.rights = this.tables.rights.filter((r) => r.id !== id);
     this.persist();
@@ -376,7 +378,7 @@ export class SampleBackOffice {
 
   /** GET /manage/parties?q= : up to 50 parties whose Arabic or English name holds `q`. */
   async parties(q: string): Promise<Party[]> {
-    this.require("data_entry");
+    this.require("editor");
     const query = q.trim().toLowerCase();
     return this.tables.parties
       .filter((p) => !query || `${p.name.ar} ${p.name.en ?? ""}`.toLowerCase().includes(query))
@@ -385,7 +387,7 @@ export class SampleBackOffice {
 
   /** PUT /manage/parties/:id */
   async putParty(id: string, body: PartyInput): Promise<Party> {
-    const user = this.require("data_entry");
+    const user = this.require("editor");
     const { version, ...input } = parse(partyInputSchema, body);
     const saved = this.write(this.tables.parties, "party", id, version, user, (meta) => ({
       ...input,
@@ -395,17 +397,17 @@ export class SampleBackOffice {
     return saved;
   }
 
-  /** The listing an agent may reach: their own; data entry and above reach all. */
+  /** The listing an agent may reach: their own; staff read and above reach all. */
   private ownListing(user: User, id: string): Listing {
     const listing = this.found(this.tables.listings, id);
-    if (!hasAccess(user, "data_entry") && listing.authorId !== user.id)
+    if (!hasAccess(user, "staff_read") && listing.authorId !== user.id)
       throw new BackOfficeError("not_found");
     return listing;
   }
 
   /** GET /manage/listings/:id, with its media in gallery order. */
   async listing(id: string): Promise<Listing & { media: Media[] }> {
-    const user = this.require("agent");
+    const user = this.require("back_office_read");
     const listing = this.ownListing(user, id);
     const media = this.media
       .filter((m) => m.ownerId === id)
@@ -414,7 +416,7 @@ export class SampleBackOffice {
   }
 
   /**
-   * PUT /manage/listings/:id. New listings are drafts of their author. An agent's content edit
+   * PUT /manage/listings/:id. New listings are drafts of their author. An edit below supervisor
    * of an active or under-offer listing sends it back to review.
    */
   async putListing(id: string, body: ListingInput): Promise<Listing> {
@@ -430,7 +432,7 @@ export class SampleBackOffice {
     if (existing) this.ownListing(user, id);
     const backToReview =
       existing &&
-      !hasAccess(user, "reviewer") &&
+      !hasAccess(user, "supervisor") &&
       (existing.status === "active" || existing.status === "under_offer");
     const saved = this.write(this.tables.listings, "listing", id, version, user, (meta, old) => ({
       ...input,
@@ -478,9 +480,9 @@ export class SampleBackOffice {
     return moved;
   }
 
-  /** GET /manage/review: listings and parcels waiting for a reviewer, oldest first. */
+  /** GET /manage/review: listings and parcels waiting for a supervisor, oldest first. */
   async review(): Promise<{ listings: Listing[]; parcels: Parcel[] }> {
-    this.require("reviewer");
+    this.require("supervisor");
     const waiting = <T extends { status: string; updatedAt: string }>(rows: T[]) =>
       rows
         .filter((row) => row.status === "in_review")
@@ -496,7 +498,8 @@ export class SampleBackOffice {
     entityType: EntityType,
     id: string,
   ): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }> {
-    this.require("data_entry");
+    // Party and right versions name owners.
+    this.require(entityType === "party" || entityType === "right" ? "editor" : "staff_read");
     const history = this.tables.history
       .filter((row) => row.entityType === entityType && row.entityId === id)
       .sort((a, b) => a.version - b.version)
@@ -510,7 +513,7 @@ export class SampleBackOffice {
 
   /** The projects a "project" listing can name. No contract route lists them yet. */
   async projects(): Promise<Project[]> {
-    this.require("agent");
+    this.require("back_office_read");
     return this.tables.projects;
   }
 

@@ -93,16 +93,16 @@ export function ownIdKey(userId: string, key: string): boolean {
 }
 
 export function meRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/me", access("signed_in"), (c) => c.json(caller(c)));
+  app.get("/me", access("account"), (c) => c.json(caller(c)));
 
-  app.put("/me", access("signed_in"), async (c) => {
+  app.put("/me", access("account"), async (c) => {
     const input = await readBody(c, profileInputSchema);
     if (!input) return fail(c, "invalid_input", 400);
     const user = await updateProfile(c.get("db"), caller(c).id, input);
     return user ? c.json(user) : fail(c, "conflict", 409);
   });
 
-  app.get("/me/favourites", access("signed_in"), async (c) => {
+  app.get("/me/favourites", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ favourites: unknown[] }>(
       `SELECT COALESCE(json_agg(${favouriteJson("f")} ORDER BY f.created_at DESC, f.listing_id),
          '[]'::json) AS favourites
@@ -112,7 +112,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ favourites: row?.favourites ?? [] });
   });
 
-  app.put("/me/favourites/:listingId", access("signed_in"), async (c) => {
+  app.put("/me/favourites/:listingId", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("listingId"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c
@@ -121,7 +121,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return row ? c.json(row.favourite) : fail(c, "not_found", 404);
   });
 
-  app.delete("/me/favourites/:listingId", access("signed_in"), async (c) => {
+  app.delete("/me/favourites/:listingId", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("listingId"));
     if (!id.success) return fail(c, "invalid_input", 400);
     await c
@@ -133,7 +133,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.body(null, 204);
   });
 
-  app.get("/me/saved-searches", access("signed_in"), async (c) => {
+  app.get("/me/saved-searches", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ savedSearches: unknown[] }>(
       `SELECT COALESCE(json_agg(${savedSearchJson("s")} ORDER BY s.created_at, s.id), '[]'::json)
          AS "savedSearches"
@@ -143,7 +143,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ savedSearches: row?.savedSearches ?? [] });
   });
 
-  app.put("/me/saved-searches/:id", access("signed_in"), async (c) => {
+  app.put("/me/saved-searches/:id", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, savedSearchInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
@@ -165,7 +165,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return row?.found ? fail(c, "conflict", 409) : fail(c, "not_found", 404);
   });
 
-  app.delete("/me/saved-searches/:id", access("signed_in"), async (c) => {
+  app.delete("/me/saved-searches/:id", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const params = [id.data, caller(c).id];
@@ -181,7 +181,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.body(null, 204);
   });
 
-  app.get("/me/notifications", access("signed_in"), async (c) => {
+  app.get("/me/notifications", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ notifications: unknown[] }>(
       `SELECT COALESCE(json_agg(${notificationJson("n")} ORDER BY n.created_at DESC, n.id),
          '[]'::json) AS notifications
@@ -192,7 +192,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ notifications: row?.notifications ?? [] });
   });
 
-  app.post("/me/notifications/read", access("signed_in"), async (c) => {
+  app.post("/me/notifications/read", access("member"), async (c) => {
     const input = await readBody(c, notificationsReadSchema);
     if (!input) return fail(c, "invalid_input", 400);
     await c.get("db").query(
@@ -203,7 +203,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.body(null, 204);
   });
 
-  app.get("/me/id-verification", access("signed_in"), async (c) => {
+  app.get("/me/id-verification", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ verification: unknown }>(
       `SELECT ${idVerificationJson("v")} AS verification FROM realestate.id_verifications v
        WHERE v.user_id = $1 ORDER BY v.submitted_at DESC, v.id LIMIT 1`,
@@ -212,7 +212,7 @@ export function meRoutes(app: Hono<V1Env>, access: Access) {
     return c.json(row?.verification ?? null);
   });
 
-  app.post("/me/id-verification", access("signed_in"), async (c) => {
+  app.post("/me/id-verification", access("member"), async (c) => {
     const user = caller(c);
     const input = await readBody(c, idVerificationInputSchema);
     if (!input || !input.documentKeys.every((key) => ownIdKey(user.id, key)))

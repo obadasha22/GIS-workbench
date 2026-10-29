@@ -28,9 +28,9 @@ const env = () => ({
 
 const AGENT = "sample-agent-1";
 const OTHER_AGENT = "test-agent-2";
-const DATA_ENTRY = "sample-data-entry-1";
-const REVIEWER = "sample-reviewer-1";
-const CLIENT = "sample-client-1";
+const EDITOR = "sample-editor-1";
+const SUPERVISOR = "sample-supervisor-1";
+const CLIENT = "sample-member-1";
 const id = (n: number) => `00000000-0000-4000-8000-000000000${n}`;
 const ACTIVE = id(501);
 const PROJECT = id(601);
@@ -142,8 +142,8 @@ describe("POST /manage/media", () => {
     expect((read.body as { media: unknown[] }).media).toEqual([body]);
   });
 
-  it("leaves the listing published for a reviewer, and the public page shows the photo", async () => {
-    const { status, body } = await upload(REVIEWER, "/manage/media", jpeg(800, 600), photo());
+  it("leaves the listing published for a supervisor, and the public page shows the photo", async () => {
+    const { status, body } = await upload(SUPERVISOR, "/manage/media", jpeg(800, 600), photo());
     expect(status).toBe(200);
     expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
     const page = await routes.request(`/listings/${ACTIVE}`, {}, env());
@@ -183,10 +183,10 @@ describe("POST /manage/media", () => {
     const project = photo(PROJECT, { ownerType: "project" });
     expect((await upload(AGENT, "/manage/media", png(10, 10), project)).status).toBe(404);
     expect(pub.objects.size).toBe(0);
-    expect((await upload(DATA_ENTRY, "/manage/media", png(10, 10), project)).status).toBe(200);
+    expect((await upload(EDITOR, "/manage/media", png(10, 10), project)).status).toBe(200);
     const parcel = photo(PARCEL, { ownerType: "parcel", kind: "drone" });
     expect((await upload(AGENT, "/manage/media", png(10, 10), parcel)).status).toBe(403);
-    expect((await upload(DATA_ENTRY, "/manage/media", png(10, 10), parcel)).status).toBe(200);
+    expect((await upload(EDITOR, "/manage/media", png(10, 10), parcel)).status).toBe(200);
     expect(pub.objects.size).toBe(2);
   });
 
@@ -214,13 +214,13 @@ describe("DELETE /manage/media/:id", () => {
   }
 
   it("soft-deletes with history, removes the file and sends the agent's listing to review", async () => {
-    const media = await stored(REVIEWER);
+    const media = await stored(SUPERVISOR);
     expect((await call(OTHER_AGENT, "DELETE", `/manage/media/${media.id}`)).status).toBe(404);
     expect((await call(AGENT, "DELETE", `/manage/media/${media.id}`)).status).toBe(204);
     expect(pub.objects.has(media.key)).toBe(false);
     const versions = await history("media", media.id);
     expect(versions.map((h) => [h.version, h.actor_id])).toEqual([
-      [1, REVIEWER],
+      [1, SUPERVISOR],
       [2, AGENT],
     ]);
     expect(versions[1]!.snapshot.deletedAt).toEqual(expect.any(String));
@@ -240,10 +240,10 @@ describe("DELETE /manage/media/:id", () => {
   });
 
   it("keeps parcel media from agents and the gallery of a closed listing", async () => {
-    const parcel = await stored(DATA_ENTRY, photo(PARCEL, { ownerType: "parcel" }));
+    const parcel = await stored(EDITOR, photo(PARCEL, { ownerType: "parcel" }));
     expect((await call(AGENT, "DELETE", `/manage/media/${parcel.id}`)).status).toBe(404);
-    expect((await call(DATA_ENTRY, "DELETE", `/manage/media/${parcel.id}`)).status).toBe(204);
-    const media = await stored(REVIEWER);
+    expect((await call(EDITOR, "DELETE", `/manage/media/${parcel.id}`)).status).toBe(204);
+    const media = await stored(SUPERVISOR);
     await pool.query("UPDATE realestate.listings SET status = 'closed' WHERE id = $1", [ACTIVE]);
     expect((await call(AGENT, "DELETE", `/manage/media/${media.id}`)).body).toEqual({
       error: "invalid_transition",
@@ -270,7 +270,7 @@ describe("ID images", () => {
     const path = (n: number) => `/manage/id-verifications/${checkId}/documents/${n}`;
     const res = await routes.request(
       path(1),
-      { headers: { Authorization: `Bearer ${REVIEWER}` } },
+      { headers: { Authorization: `Bearer ${SUPERVISOR}` } },
       env(),
     );
     expect(res.status).toBe(200);
@@ -278,12 +278,12 @@ describe("ID images", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(front);
-    expect((await call(REVIEWER, "GET", path(3))).status).toBe(404);
-    expect((await call(DATA_ENTRY, "GET", path(1))).status).toBe(403);
+    expect((await call(SUPERVISOR, "GET", path(3))).status).toBe(404);
+    expect((await call(EDITOR, "GET", path(1))).status).toBe(403);
     const missing = `/manage/id-verifications/${id(599)}/documents/1`;
-    expect((await call(REVIEWER, "GET", missing)).status).toBe(404);
+    expect((await call(SUPERVISOR, "GET", missing)).status).toBe(404);
     // A key whose file is gone.
     priv.objects.clear();
-    expect((await call(REVIEWER, "GET", path(2))).status).toBe(404);
+    expect((await call(SUPERVISOR, "GET", path(2))).status).toBe(404);
   });
 });

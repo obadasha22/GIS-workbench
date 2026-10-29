@@ -78,7 +78,7 @@ function reviewAgain(back: string, actor: string): string {
 }
 
 export function mediaRoutes(app: Hono<V1Env>, access: Access) {
-  app.post("/uploads/id", access("signed_in"), async (c) => {
+  app.post("/uploads/id", access("member"), async (c) => {
     const bucket = c.env.PRIVATE_MEDIA;
     if (!bucket) return fail(c, "setup_required", 503);
     const user = caller(c);
@@ -116,7 +116,7 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     const input = mediaInputSchema.safeParse(parsed);
     if (!form || !input.success) return fail(c, "invalid_input", 400);
     const media = input.data;
-    if (media.ownerType === "parcel" && !hasAccess(user, "data_entry"))
+    if (media.ownerType === "parcel" && !hasAccess(user, "editor"))
       return fail(c, "access_denied", 403);
     if (form.bytes.length > MEDIA_MAX_BYTES[media.kind]) return fail(c, "payload_too_large", 413);
     const type = sniff(form.bytes);
@@ -156,7 +156,7 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
       width: `${p.add(size?.width ?? null)}::int`,
       height: `${p.add(size?.height ?? null)}::int`,
     };
-    const back = `${p.add(!hasAccess(user, "reviewer"))}::boolean`;
+    const back = `${p.add(!hasAccess(user, "supervisor"))}::boolean`;
     // A closed listing is not editable, its gallery included.
     const sql = `${withHistory(
       "media",
@@ -204,7 +204,7 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const own = `${p.add(ownOnly(user))}::text`;
-    const back = `${p.add(!hasAccess(user, "reviewer"))}::boolean`;
+    const back = `${p.add(!hasAccess(user, "supervisor"))}::boolean`;
     const sql = `${withHistory(
       "media",
       [
@@ -244,7 +244,7 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     return c.body(null, 204);
   });
 
-  app.get("/manage/id-verifications/:id/documents/:n", access("reviewer"), async (c) => {
+  app.get("/manage/id-verifications/:id/documents/:n", access("supervisor"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     const n = /^[1-3]$/.test(c.req.param("n")) ? Number(c.req.param("n")) : 0;
     if (!id.success || !n) return fail(c, "invalid_input", 400);

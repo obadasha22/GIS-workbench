@@ -11,7 +11,7 @@ const CONTAINER = "gis-api-db";
 const IMAGE = "postgis/postgis:17-3.5";
 const PORT = 54329;
 const DATABASE = "gis_test";
-const MIGRATIONS = ["001_shared_map.sql", "002_realestate.sql"];
+const MIGRATIONS = ["001_shared_map.sql", "002_realestate.sql", "003_access.sql"];
 export const TEST_DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/${DATABASE}`;
 
 const docker = (...args) =>

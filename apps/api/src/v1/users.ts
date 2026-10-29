@@ -3,8 +3,8 @@ import type { TokenClaims } from "../auth";
 import { iso, type Db } from "../db";
 
 // idVerified is derived: an approved ID check that has not expired. The row is named `u`.
-export const USER_COLUMNS = `u.id, u.role, u.display_name AS "displayName", u.phone,
-  u.agency_id AS "agencyId", u.agent_verified AS "agentVerified",
+export const USER_COLUMNS = `u.id, u.role, u.status, u.email, u.display_name AS "displayName",
+  u.phone, u.agency_id AS "agencyId", u.agent_verified AS "agentVerified",
   EXISTS (SELECT 1 FROM realestate.id_verifications v WHERE v.user_id = u.id
     AND v.status = 'approved' AND v.expires_at > now()) AS "idVerified",
   u.version, ${iso("u.created_at")} AS "createdAt", ${iso("u.updated_at")} AS "updatedAt"`;
@@ -15,16 +15,21 @@ export function displayNameFrom(claims: TokenClaims): string {
   return name.slice(0, 100) || "user";
 }
 
-/** The caller's user row, created with role `client` on the first signed-in request. */
+/**
+ * The caller's user row, created on the first signed-in request as pending (no role) with the
+ * token's email. Only an invitation or an approved access request makes it active.
+ */
 export async function signedInUser(db: Db, claims: TokenClaims): Promise<User> {
+  const email = claims.email?.trim().toLowerCase() ?? null;
   const rows = await db.query(
     `WITH created AS (
-      INSERT INTO realestate.users (id, display_name) VALUES ($1, $2)
+      INSERT INTO realestate.users (id, role, status, email, display_name)
+      VALUES ($1, NULL, 'pending', $2, $3)
       ON CONFLICT (id) DO NOTHING RETURNING *
     ), u AS (
       SELECT * FROM created UNION ALL SELECT * FROM realestate.users WHERE id = $1
     ) SELECT ${USER_COLUMNS} FROM u LIMIT 1`,
-    [claims.sub, displayNameFrom(claims)],
+    [claims.sub, email, displayNameFrom(claims)],
   );
   if (!rows[0]) throw new Error("user_not_stored");
   return userSchema.parse(rows[0]);

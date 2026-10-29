@@ -25,9 +25,9 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
-const CLIENT = "sample-client-1";
+const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
-const REVIEWER = "sample-reviewer-1";
+const SUPERVISOR = "sample-supervisor-1";
 async function call(user: string, method: string, path: string, body?: unknown) {
   const res = await routes.request(
     path,
@@ -64,7 +64,7 @@ describe("PUT /me", () => {
     expect(saved.status).toBe(200);
     expect(userSchema.parse(saved.body)).toMatchObject({
       id: CLIENT,
-      role: "client",
+      role: "member",
       displayName: "سلمى",
       phone: "+963944000111",
       version: 2,
@@ -304,7 +304,7 @@ describe("ID verification", () => {
          rejection_reason = CASE WHEN $1 = 'rejected' THEN 'unreadable' END,
          expires_at = CASE WHEN $1 = 'approved' THEN now() + interval '1 year' END
        WHERE status = 'pending'`,
-      [status, REVIEWER],
+      [status, SUPERVISOR],
     );
 
   it("keeps one pending check and shows the latest", async () => {

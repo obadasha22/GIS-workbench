@@ -27,7 +27,7 @@ export const LEGAL_CLASSES = [
 export const legalClassSchema = z.enum(LEGAL_CLASSES);
 export type LegalClass = z.infer<typeof legalClassSchema>;
 
-// draft → in_review → published; a reviewer may send it back to draft. A parcel that is split,
+// draft → in_review → published; a supervisor may send it back to draft. A parcel that is split,
 // merged or replaced by registry data is retired, never deleted.
 export const PARCEL_STATUSES = ["draft", "in_review", "published", "retired"] as const;
 export const parcelStatusSchema = z.enum(PARCEL_STATUSES);

@@ -412,11 +412,12 @@
       "review": "Review"
     },
     "roles": {
-      "admin": "Admin",
-      "reviewer": "Reviewer",
-      "data_entry": "Data entry",
-      "agent": "Agent",
-      "client": "Client"
+      "admin": "System administrator",
+      "supervisor": "Data supervisor",
+      "editor": "Data editor",
+      "observer": "Observer",
+      "agent": "Approved agent",
+      "member": "Member"
     },
     "devRole": "Sample role",
     "devRoleHint": "Development only, until sign-in is wired in Phase 3.",
@@ -438,9 +439,12 @@
       "access_denied": "Your role cannot do this.",
       "read_only": "Your role cannot edit here.",
       "verification_required": "This needs an ID check.",
+      "not_approved": "Your account is not approved yet, or it is suspended.",
+      "self_review": "Another supervisor must approve your own record.",
       "not_found": "The record does not exist.",
       "conflict": "Someone else changed this record. Open it again and retry.",
       "invalid_transition": "The record cannot move to this status.",
+      "invitation_invalid": "This invitation is used, revoked or expired.",
       "outside_region": "The location is outside Damascus and Rif Dimashq.",
       "parcel_overlap": "The parcel overlaps another parcel.",
       "shares_exceeded": "Ownership shares add up to more than 2400.",

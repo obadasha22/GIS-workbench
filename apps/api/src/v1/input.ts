@@ -40,11 +40,11 @@ export function caller(c: Context<V1Env>): User {
 }
 
 /**
- * Agents reach only the records they authored; data entry and above reach all. The answer is
+ * Agents reach only the records they authored; staff read and above reach all. The answer is
  * the author id to filter on, or null for no filter.
  */
 export function ownOnly(user: User): string | null {
-  return hasAccess(user, "data_entry") ? null : user.id;
+  return hasAccess(user, "staff_read") ? null : user.id;
 }
 
 /** A rolling day for the per-user limits in `RATE_LIMITS`, counted from the logs. */

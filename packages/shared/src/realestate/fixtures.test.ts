@@ -9,8 +9,10 @@ import listingsFile from "../../fixtures/listings.json";
 import projectsFile from "../../fixtures/projects.json";
 import peopleFile from "../../fixtures/people.json";
 import {
+  accessRequestSchema,
   agencySchema,
   buildingUnitSchema,
+  invitationSchema,
   listingSchema,
   ownershipShares,
   parcelSchema,
@@ -64,6 +66,8 @@ const projects = parse(projectSchema, projectsFile.projects);
 const projectUnits = parse(projectUnitSchema, projectsFile.projectUnits);
 const users = parse(userSchema, peopleFile.users);
 const agencies = parse(agencySchema, peopleFile.agencies);
+const invitations = parse(invitationSchema, peopleFile.invitations);
+const accessRequests = parse(accessRequestSchema, peopleFile.accessRequests);
 
 describe("sample fixtures", () => {
   const files = [
@@ -88,6 +92,8 @@ describe("sample fixtures", () => {
     for (const agency of agencies) expect(agency.name.en).toMatch(/^Sample /);
     for (const user of users) expect(user.displayName).toMatch(/^Sample /);
     for (const listing of listings) expect(listing.contact.name).toMatch(/^Sample /);
+    for (const invitation of invitations) expect(invitation.email).toMatch(/@example\.org$/);
+    for (const request of accessRequests) expect(request.displayName).toMatch(/^Sample /);
   });
 
   it("lie inside Damascus and Rif Dimashq", () => {
@@ -142,6 +148,8 @@ describe("sample fixtures", () => {
     expect(new Set(listings.map((l) => l.category)).size).toBe(4);
     expect(new Set(listings.map((l) => l.dealType)).size).toBe(4);
     expect(new Set(listings.map((l) => l.status)).size).toBeGreaterThanOrEqual(4);
-    expect(new Set(users.map((u) => u.role)).size).toBe(5);
+    expect(new Set(users.map((u) => u.role)).size).toBe(7);
+    expect(invitations.length).toBeGreaterThanOrEqual(1);
+    expect(accessRequests.length).toBeGreaterThanOrEqual(1);
   });
 });

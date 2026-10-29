@@ -6,7 +6,7 @@ import { BackOfficeError, SampleBackOffice, sampleUsers, type ErrorCode } from "
 // sample user per role with the role switcher; production builds have no user.
 
 /** Sample staff and agent users the role switcher offers, highest role first. */
-export const devUsers = sampleUsers.filter((user) => user.role !== "client");
+export const devUsers = sampleUsers.filter((user) => user.role !== "member" && user.role !== null);
 const DEV_USER_KEY = "admin.devUser";
 
 function storedDevUser(): User | null {

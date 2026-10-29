@@ -1,15 +1,18 @@
 # GIS platform handoff
 
-Date: 2026-10-29 (Asia/Damascus).
+Date: 2026-10-30 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/plan-v3` (from `main` `15bb5a6`, not pushed): `docs/PLATFORM_PLAN.md` version 3.
-The owner revised the plan on 2026-10-29: a closed platform (staff, plus agents and members
-by invitation or approval), new names (أطلس دمشق العقاري / Damascus Property Atlas, back office
-Atlas Console), six roles, no satellite or hybrid view, no population layer. Phase 3 is
-rewritten as eight steps; no code changed yet. Plan v3 is the reference from here on.
+Branch: `p3/contract-access` (from `main` `4bc00e6`, pull request into `main`, not merged):
+Phase 3 step 1, the six roles, account status, invitations, access requests and user events in
+the shared contract, with the API and back office renamed to match. The API's database tests
+have not run on it yet (Docker would not start); run them before merging.
 
-`main` is at `15bb5a6`: the listing page's duplicate key and the compact map credits on small
-maps (record 36) were pushed on 2026-10-29 at the owner's request. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
+`main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
+owner revised the plan that day: a closed platform (staff, plus agents and members by
+invitation or approval), new names (أطلس دمشق العقاري / Damascus Property Atlas, back office
+Atlas Console), six roles, no satellite or hybrid view, no population layer, and Phase 3 as
+eight steps. Plan v3 is the reference from here on. Before it, `15bb5a6` added the listing
+page's duplicate key fix and the compact map credits on small maps (record 36). Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
 order, A → E → B → C → D) was merged on 2026-10-29 at the owner's request, after pull request #8
 (`contract/listing-shares`, `sharesOffered`). The merge needed one code fix: the portal's sample
 search cards now carry `sharesOffered`. The apps still run on the sample data; wiring them to
@@ -26,6 +29,8 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
+[Phase 3 step 1: six roles, account status and access contract](docs/handoffs/2026-10-30-38-p3-contract-access.md).
+Plan v3:
 [Plan v3: closed platform, names, roles, no satellite or population](docs/handoffs/2026-10-29-37-plan-v3.md).
 Phase 2 records:
 [Listing page key and compact map credits on small maps](docs/handoffs/2026-10-29-36-listing-key-credits.md),
@@ -93,8 +98,9 @@ chat.
   (`pnpm -C apps/api db:up`, Docker); nothing applied to Neon, no bucket created, nothing
   deployed. Open contract gaps are in record 30; after pull request #8, the API adds
   `shares_offered`.
-- Track C (back office): `/admin` in `apps/web`, pages by role (agent: listings; data entry:
-  parcels too; reviewer and admin: the review queue too) with a development-only role switcher.
+- Track C (back office): `/admin` in `apps/web`, pages by role (agent: listings; observer and
+  editor: parcels too, owners only from editor up; supervisor and admin: the review queue too,
+  on `p3/contract-access`) with a development-only role switcher.
   Parcel editor over the satellite view (draw, reshape, area, legal class, source, overlap
   warning), owners and shares of 2400, listing editor (required fields only, SYP or USD, photos
   shrunk to WebP), the review queue (approve, or return with a note; versions and status
@@ -247,7 +253,8 @@ local and unencrypted.
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` (version 3) and the latest linked record.
 Phase 3 follows the plan's eight steps, each on its own branch from `main`: first the contract
-change (six roles, invitations and access requests, the `member` access level), the removal of
+change (six roles, invitations and access requests, the `member` access level; done on
+`p3/contract-access`, record 38, waiting for its database tests and merge), the removal of
 the satellite, hybrid and population layers, and the new names; then the API, the back office
 and the members' app on the API, one Worker, and the closed pilot. Run the back office with
 `pnpm dev` (port 5173, `/admin`) and the portal with `pnpm -C apps/portal dev` (port 5174).

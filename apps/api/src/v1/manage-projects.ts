@@ -32,7 +32,7 @@ const BUILDING_UNITS = `SELECT COALESCE(json_agg(${unitRecord("u")}
   FROM realestate.building_units u WHERE u.building_source_id = $1 AND u.deleted_at IS NULL`;
 
 export function manageProjectRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/units", access("agent"), async (c) => {
+  app.get("/manage/units", access("back_office_read"), async (c) => {
     const query = readQuery(c, ["buildingSourceId"]);
     const source = buildingSourceIdSchema.safeParse(query?.buildingSourceId);
     if (!source.success) return fail(c, "invalid_input", 400);

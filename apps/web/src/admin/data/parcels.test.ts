@@ -40,7 +40,7 @@ describe("parcel geometry", () => {
 
 describe("parcel writes", () => {
   it("creates a draft with its area and centroid, and refuses stale versions", async () => {
-    const { data } = testBackOffice("data_entry");
+    const { data } = testBackOffice("editor");
     const saved = await data.putParcel(id, input());
     expect(saved).toMatchObject({ status: "draft", version: 1, adminArea: null });
     expect(saved.areaMeasuredM2).toBeGreaterThan(900);
@@ -49,22 +49,22 @@ describe("parcel writes", () => {
   });
 
   it("refuses overlapping shapes and agents", async () => {
-    const { data, as } = testBackOffice("data_entry");
+    const { data, as } = testBackOffice("editor");
     const mezzeh = sampleTables().parcels[0]!.geometry;
     await expect(data.putParcel(id, input(mezzeh))).rejects.toThrow("parcel_overlap");
     as("agent");
     await expect(data.putParcel(id, input())).rejects.toThrow("access_denied");
   });
 
-  it("sends a draft to review and only a reviewer publishes it", async () => {
-    const { data, as } = testBackOffice("data_entry");
+  it("sends a draft to review and only a supervisor publishes it", async () => {
+    const { data, as } = testBackOffice("editor");
     const draft = await data.putParcel(id, input());
     const inReview = await data.parcelStatus(id, { to: "in_review", note: null, version: 1 });
     expect(inReview.status).toBe("in_review");
     await expect(
       data.parcelStatus(id, { to: "published", note: null, version: inReview.version }),
     ).rejects.toThrow("invalid_transition");
-    as("reviewer");
+    as("supervisor");
     const published = await data.parcelStatus(id, {
       to: "published",
       note: null,

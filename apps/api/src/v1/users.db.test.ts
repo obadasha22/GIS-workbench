@@ -31,11 +31,17 @@ afterAll(async () => {
 });
 
 describe("signed-in users", () => {
-  it("creates a client on the first request and returns the same row after", async () => {
+  it("creates a pending user on the first request and returns the same row after", async () => {
     const first = await me("alice");
     expect(first.status).toBe(200);
     const user = (await first.json()) as Record<string, unknown>;
-    expect(user).toMatchObject({ id: "alice", role: "client", displayName: "Alice", version: 1 });
+    expect(user).toMatchObject({
+      id: "alice",
+      role: null,
+      status: "pending",
+      displayName: "Alice",
+      version: 1,
+    });
     expect(user.createdAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     expect(await meJson("alice")).toEqual(user);
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM realestate.users");
@@ -45,8 +51,14 @@ describe("signed-in users", () => {
   it("reads the role and the ID check from the database", async () => {
     await me("alice");
     await me("rania");
-    await pool.query("UPDATE realestate.users SET role = 'reviewer' WHERE id = 'rania'");
-    expect(await meJson("rania")).toMatchObject({ role: "reviewer", displayName: "user" });
+    await pool.query(
+      "UPDATE realestate.users SET role = 'supervisor', status = 'active' WHERE id = 'rania'",
+    );
+    expect(await meJson("rania")).toMatchObject({
+      role: "supervisor",
+      status: "active",
+      displayName: "user",
+    });
 
     const check = (expires: string) =>
       pool.query(

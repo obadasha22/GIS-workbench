@@ -22,9 +22,9 @@ export async function seedFixtures(pool: Pool) {
   );
   for (const u of peopleFile.users)
     await pool.query(
-      `INSERT INTO realestate.users (id, role, display_name, phone, agent_verified)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [u.id, u.role, u.displayName, u.phone, u.agentVerified],
+      `INSERT INTO realestate.users (id, role, status, email, display_name, phone,
+         agent_verified) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [u.id, u.role, u.status, u.email, u.displayName, u.phone, u.agentVerified],
     );
   for (const a of peopleFile.agencies)
     await pool.query(
@@ -39,6 +39,53 @@ export async function seedFixtures(pool: Pool) {
         u.id,
         u.agencyId,
       ]);
+  // The sample token is never used; only its hash shape matters.
+  for (const i of peopleFile.invitations)
+    await pool.query(
+      `INSERT INTO realestate.invitations (id, token_hash, email, role, agency_id, note, status,
+         invited_by, expires_at, accepted_by, accepted_at, revoked_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
+        i.id,
+        `sample-${i.id}`,
+        i.email,
+        i.role,
+        i.agencyId,
+        i.note,
+        i.status,
+        i.invitedBy,
+        i.expiresAt,
+        i.acceptedBy,
+        i.acceptedAt,
+        i.revokedAt,
+        i.createdAt,
+      ],
+    );
+  for (const r of peopleFile.accessRequests)
+    await pool.query(
+      `INSERT INTO realestate.access_requests (id, user_id, email, kind, display_name, phone,
+         reason, agency_name, license_no, status, decided_by, decided_at, rejection_reason,
+         version, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+      [
+        r.id,
+        r.userId,
+        r.email,
+        r.kind,
+        r.displayName,
+        r.phone,
+        r.reason,
+        r.agencyName,
+        r.licenseNo,
+        r.status,
+        r.decidedBy,
+        r.decidedAt,
+        r.rejectionReason,
+        r.version,
+        r.createdAt,
+        r.updatedAt,
+      ],
+    );
   for (const p of parcelsFile.parcels)
     await pool.query(
       `INSERT INTO realestate.parcels (id, status, geometry, cadastral_zone, parcel_number,

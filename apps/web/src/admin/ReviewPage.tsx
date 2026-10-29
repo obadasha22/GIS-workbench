@@ -9,7 +9,7 @@ import { useFormat } from "./format";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
-/** /admin/review: listings and parcels waiting for a reviewer, to approve or send back. */
+/** /admin/review: listings and parcels waiting for a supervisor, to approve or send back. */
 export default function ReviewPage() {
   return (
     <RequireAccess page="review">

@@ -4,18 +4,18 @@ import { listingStatusSchema, type ListingStatus } from "./listing";
 import { parcelStatusSchema, type ParcelStatus } from "./parcel";
 import type { UserRole } from "./people";
 
-// Review workflow. Nothing reaches the portal before a reviewer approves it. Every status
+// Review workflow. Nothing reaches members before a supervisor approves it. Every status
 // change is stored with its actor and note.
 
 /** Who may make a status change: the record's author, a role, or the daily expiry job. */
 export type TransitionActor = "author" | UserRole | "system";
 type Transitions<S extends string> = Record<S, Partial<Record<S, TransitionActor[]>>>;
 
-const REVIEW: TransitionActor[] = ["reviewer", "admin"];
-const OWNER: TransitionActor[] = ["author", "reviewer", "admin"];
+const REVIEW: TransitionActor[] = ["supervisor", "admin"];
+const OWNER: TransitionActor[] = ["author", "supervisor", "admin"];
 
 export const LISTING_TRANSITIONS: Transitions<ListingStatus> = {
-  draft: { in_review: ["author", "admin"], withdrawn: OWNER },
+  draft: { in_review: ["author", "supervisor", "admin"], withdrawn: OWNER },
   in_review: { active: REVIEW, draft: OWNER, withdrawn: OWNER },
   active: { under_offer: OWNER, closed: OWNER, withdrawn: OWNER, expired: ["system"] },
   under_offer: { active: OWNER, closed: OWNER, withdrawn: OWNER, expired: ["system"] },
@@ -25,16 +25,27 @@ export const LISTING_TRANSITIONS: Transitions<ListingStatus> = {
 };
 
 export const PARCEL_TRANSITIONS: Transitions<ParcelStatus> = {
-  draft: { in_review: ["author", "data_entry", "admin"] },
+  draft: { in_review: ["author", "editor", "supervisor", "admin"] },
   in_review: { published: REVIEW, draft: ["author", ...REVIEW] },
   published: { retired: REVIEW, draft: REVIEW },
   retired: {},
 };
 
-export type Actor = { role: UserRole; isAuthor: boolean } | "system";
+/** Status changes that publish a record. Nobody makes one on a record they authored. */
+export const APPROVALS = [
+  { from: "in_review", to: "active" },
+  { from: "in_review", to: "published" },
+] as const;
+
+export function isApproval(from: string, to: string): boolean {
+  return APPROVALS.some((a) => a.from === from && a.to === to);
+}
+
+export type Actor = { role: UserRole | null; isAuthor: boolean } | "system";
 /**
  * Whether `actor` may move a record from one status to another. Content edits are separate:
- * when an agent edits an active listing, the API moves it back to in_review.
+ * when an agent edits an active listing, the API moves it back to in_review. A pending user
+ * (no role) moves nothing.
  */
 export function canTransition<S extends string>(
   transitions: Transitions<S>,
@@ -45,7 +56,25 @@ export function canTransition<S extends string>(
   const allowed = transitions[from][to];
   if (!allowed) return false;
   if (actor === "system") return allowed.includes("system");
+  if (actor.isAuthor && isApproval(from, to)) return false;
+  if (actor.role === null) return false;
   return allowed.includes(actor.role) || (actor.isAuthor && allowed.includes("author"));
+}
+
+/**
+ * The error for a refused status change: `self_review` when only authorship stops an approval
+ * (a supervisor approving their own record), otherwise `invalid_transition`.
+ */
+export function transitionError<S extends string>(
+  transitions: Transitions<S>,
+  from: S,
+  to: S,
+  actor: Exclude<Actor, "system">,
+): "self_review" | "invalid_transition" {
+  const asReviewer = { role: actor.role, isAuthor: false };
+  return actor.isAuthor && isApproval(from, to) && canTransition(transitions, from, to, asReviewer)
+    ? "self_review"
+    : "invalid_transition";
 }
 
 const note = orNull(z.string().trim().min(1).max(1000));

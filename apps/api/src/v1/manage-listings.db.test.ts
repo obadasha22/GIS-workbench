@@ -25,11 +25,11 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
-const CLIENT = "sample-client-1";
+const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
 const OTHER_AGENT = "test-agent-2";
-const DATA_ENTRY = "sample-data-entry-1";
-const REVIEWER = "sample-reviewer-1";
+const EDITOR = "sample-editor-1";
+const SUPERVISOR = "sample-supervisor-1";
 async function call(user: string, method: string, path: string, body?: unknown) {
   const res = await routes.request(
     path,
@@ -142,7 +142,7 @@ describe("PUT /manage/listings/:id", () => {
   });
 
   it("lets reviewers edit a published listing without review", async () => {
-    const saved = await call(REVIEWER, "PUT", `/manage/listings/${id(506)}`, inputOf(506));
+    const saved = await call(SUPERVISOR, "PUT", `/manage/listings/${id(506)}`, inputOf(506));
     expect(listingSchema.parse(saved.body)).toMatchObject({ status: "active", version: 2 });
     expect(await count("realestate.status_events")).toBe(0);
   });
@@ -188,7 +188,7 @@ describe("GET /manage/listings", () => {
     const own = page.parse((await call(AGENT, "GET", "/manage/listings")).body);
     expect(own.total).toBe(7);
     expect(own.items.every((l) => l.authorId === AGENT)).toBe(true);
-    const all = page.parse((await call(DATA_ENTRY, "GET", "/manage/listings")).body);
+    const all = page.parse((await call(EDITOR, "GET", "/manage/listings")).body);
     expect(all).toMatchObject({ total: 8, page: 1, pageSize: 50 });
     const times = all.items.map((l) => l.updatedAt);
     expect(times).toEqual([...times].sort().reverse());
@@ -220,7 +220,7 @@ describe("GET /manage/listings", () => {
       { id: uuid(50), visibility: "staff", key: "staff/deed.pdf" },
     ]);
     expect((await call(AGENT, "GET", `/manage/listings/${id(505)}`)).status).toBe(404);
-    expect((await call(DATA_ENTRY, "GET", `/manage/listings/${id(505)}`)).status).toBe(200);
+    expect((await call(EDITOR, "GET", `/manage/listings/${id(505)}`)).status).toBe(200);
   });
 });
 
@@ -245,9 +245,9 @@ describe("POST /manage/listings/:id/status", () => {
       status: 409,
       body: { error: "invalid_transition" },
     });
-    const approved = await change(REVIEWER, 508, "active", 2);
+    const approved = await change(SUPERVISOR, 508, "active", 2);
     const listing = listingSchema.parse(approved.body);
-    expect(listing).toMatchObject({ status: "active", version: 3, updatedBy: REVIEWER });
+    expect(listing).toMatchObject({ status: "active", version: 3, updatedBy: SUPERVISOR });
     expect(listing.publishedAt).not.toBeNull();
     expect(await notifications(AGENT)).toMatchObject([
       { kind: "listing_approved", listingId: id(508), data: {} },
@@ -259,25 +259,35 @@ describe("POST /manage/listings/:id/status", () => {
     );
     expect(events.rows).toEqual([
       { from_status: "draft", to_status: "in_review", actor_id: AGENT },
-      { from_status: "in_review", to_status: "active", actor_id: REVIEWER },
+      { from_status: "in_review", to_status: "active", actor_id: SUPERVISOR },
     ]);
     expect((await history(id(508))).rows.map((r) => r.version)).toEqual([2, 3]);
   });
 
+  it("refuses self-approval by an author supervisor with self_review", async () => {
+    await change(AGENT, 508, "in_review", 1);
+    await pool.query("UPDATE realestate.listings SET author_id = $1 WHERE id = $2", [
+      SUPERVISOR,
+      id(508),
+    ]);
+    const res = await change(SUPERVISOR, 508, "active", 2);
+    expect(res).toEqual({ status: 403, body: { error: "self_review" } });
+  });
+
   it("keeps the first publication date when an edited listing is approved again", async () => {
     await call(AGENT, "PUT", `/manage/listings/${id(501)}`, inputOf(501));
-    const approved = await change(REVIEWER, 501, "active", 2);
+    const approved = await change(SUPERVISOR, 501, "active", 2);
     expect(listingSchema.parse(approved.body).publishedAt).toBe("2026-10-21T10:00:00.000Z");
   });
 
   it("asks a reason to send back someone else's listing and passes it on", async () => {
-    expect(await change(REVIEWER, 505, "draft", 1)).toEqual({
+    expect(await change(SUPERVISOR, 505, "draft", 1)).toEqual({
       status: 400,
       body: { error: "invalid_input" },
     });
-    const returned = await change(REVIEWER, 505, "draft", 1, "أضف رقم العقار");
+    const returned = await change(SUPERVISOR, 505, "draft", 1, "أضف رقم العقار");
     expect(listingSchema.parse(returned.body)).toMatchObject({ status: "draft", version: 2 });
-    expect(await notifications(DATA_ENTRY)).toMatchObject([
+    expect(await notifications(EDITOR)).toMatchObject([
       { kind: "listing_returned", listingId: id(505), data: { note: "أضف رقم العقار" } },
     ]);
     // Authors withdraw their own drafts without a note, and hear nothing.

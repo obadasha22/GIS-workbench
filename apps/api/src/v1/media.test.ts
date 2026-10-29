@@ -16,6 +16,8 @@ const base = {
 const user = (role: string) => ({
   id: "bob",
   role,
+  status: "active",
+  email: "bob@example.test",
   displayName: "Bob",
   phone: null,
   agencyId: null,
@@ -82,7 +84,7 @@ describe("file checks", () => {
 
 describe("POST /uploads/id", () => {
   it("stores an ID image in the private bucket under the caller's id", async () => {
-    const { send, pub, priv } = setup("client");
+    const { send, pub, priv } = setup("member");
     const res = await send("/uploads/id", { file: blob(jpeg(800, 500)) });
     expect(res.status).toBe(200);
     const { key } = (await res.json()) as { key: string };
@@ -92,7 +94,7 @@ describe("POST /uploads/id", () => {
   });
 
   it("refuses files that are not images, too large or missing", async () => {
-    const { send } = setup("client");
+    const { send } = setup("member");
     expect((await send("/uploads/id", { file: blob(pdf()) })).status).toBe(400);
     expect((await send("/uploads/id", { file: "not a file" })).status).toBe(400);
     expect((await send("/uploads/id", { other: blob(png(1, 1)) })).status).toBe(400);
@@ -102,7 +104,7 @@ describe("POST /uploads/id", () => {
   });
 
   it(`allows ${ID_UPLOADS_PER_DAY} uploads a day`, async () => {
-    const { send, priv } = setup("client");
+    const { send, priv } = setup("member");
     for (let i = 0; i < ID_UPLOADS_PER_DAY; i++)
       expect((await send("/uploads/id", { file: blob(png(10, 10)) })).status).toBe(200);
     const res = await send("/uploads/id", { file: blob(png(10, 10)) });
@@ -119,13 +121,13 @@ describe("POST /uploads/id", () => {
   });
 
   it("needs a signed-in caller and the bucket", async () => {
-    const { routes, env } = setup("client");
+    const { routes, env } = setup("member");
     const form = new FormData();
     form.append("file", blob(png(1, 1)));
     expect((await routes.request("/uploads/id", { method: "POST", body: form }, env)).status).toBe(
       403,
     );
-    const unset = setup("client", false);
+    const unset = setup("member", false);
     expect((await unset.send("/uploads/id", { file: blob(png(1, 1)) })).status).toBe(503);
   });
 });
@@ -174,8 +176,8 @@ describe("POST /manage/media", () => {
     );
   });
 
-  it("is closed to clients", async () => {
-    const { send } = setup("client");
+  it("is closed to members", async () => {
+    const { send } = setup("member");
     expect((await send("/manage/media", { file: blob(png(1, 1)), input: input() })).status).toBe(
       403,
     );
@@ -183,15 +185,15 @@ describe("POST /manage/media", () => {
 });
 
 describe("GET /manage/id-verifications/:id/documents/:n", () => {
-  it("is for reviewers, with a document number from 1 to 3", async () => {
-    const agent = setup("data_entry");
+  it("is for supervisors, with a document number from 1 to 3", async () => {
+    const editor = setup("editor");
     const path = `/manage/id-verifications/${OWNER}/documents/1`;
     const get = (s: ReturnType<typeof setup>, p: string) =>
       s.routes.request(p, { headers: { Authorization: "Bearer bob" } }, s.env);
-    expect((await get(agent, path)).status).toBe(403);
-    const reviewer = setup("reviewer");
+    expect((await get(editor, path)).status).toBe(403);
+    const supervisor = setup("supervisor");
     for (const p of ["0", "4", "x"].map((n) => path.replace(/1$/, n)))
-      expect((await get(reviewer, p)).status).toBe(400);
-    expect((await get(reviewer, "/manage/id-verifications/nope/documents/1")).status).toBe(400);
+      expect((await get(supervisor, p)).status).toBe(400);
+    expect((await get(supervisor, "/manage/id-verifications/nope/documents/1")).status).toBe(400);
   });
 });

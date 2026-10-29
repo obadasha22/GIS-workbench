@@ -8,6 +8,7 @@ import {
   listingInputSchema,
   listingStatusChangeSchema,
   listingStatusSchema,
+  transitionError,
   type ListingStatus,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
@@ -90,7 +91,7 @@ const UPDATE_INQUIRY = `WITH cur AS (
   ) SELECT ${inquiryJson("w")} AS inquiry FROM w`;
 
 export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/listings", access("agent"), async (c) => {
+  app.get("/manage/listings", access("back_office_read"), async (c) => {
     const query = readQuery(c, ["status", "page"]);
     const status = query?.status === undefined ? null : listingStatusSchema.safeParse(query.status);
     const page = pageNumber(query?.page);
@@ -105,7 +106,7 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ items: row?.items ?? [], total: row?.total ?? 0, page, pageSize: PAGE_SIZE });
   });
 
-  app.get("/manage/listings/:id", access("agent"), async (c) => {
+  app.get("/manage/listings/:id", access("back_office_read"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c
@@ -121,11 +122,7 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     if (!id.success || !input) return fail(c, "invalid_input", 400);
     if (!listingCodesKnown(input)) return fail(c, "unknown_code", 422);
     // The portal shows the agency and its badge, so agents may name only their own.
-    if (
-      !hasAccess(user, "data_entry") &&
-      input.agencyId !== null &&
-      input.agencyId !== user.agencyId
-    )
+    if (!hasAccess(user, "editor") && input.agencyId !== null && input.agencyId !== user.agencyId)
       return fail(c, "invalid_input", 400);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
@@ -184,8 +181,8 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
       return written(c, row);
     }
 
-    // An edit by a role below reviewer sends a published listing back to review.
-    const back = `${p.add(!hasAccess(user, "reviewer"))}::boolean`;
+    // An edit by a role below supervisor sends a published listing back to review.
+    const back = `${p.add(!hasAccess(user, "supervisor"))}::boolean`;
     const own = `${p.add(ownOnly(user))}::text`;
     const sql = `${withHistory(
       "listing",
@@ -232,8 +229,11 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     if (!cur) return fail(c, "not_found", 404);
     if (cur.version !== input.version) return fail(c, "conflict", 409);
     const isAuthor = cur.author_id === user.id;
-    if (!canTransition(LISTING_TRANSITIONS, cur.status, input.to, { role: user.role, isAuthor }))
-      return fail(c, "invalid_transition", 409);
+    const actor = { role: user.role, isAuthor };
+    if (!canTransition(LISTING_TRANSITIONS, cur.status, input.to, actor)) {
+      const error = transitionError(LISTING_TRANSITIONS, cur.status, input.to, actor);
+      return fail(c, error, error === "self_review" ? 403 : 409);
+    }
     const returned = cur.status === "in_review" && input.to === "draft";
     // Whoever sends back someone else's listing says why.
     if (returned && !isAuthor && !input.note) return fail(c, "invalid_input", 400);

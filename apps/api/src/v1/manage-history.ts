@@ -1,12 +1,14 @@
 import type { Hono } from "hono";
-import { idSchema } from "@damascus/shared";
+import { hasAccess, idSchema } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
+import { caller } from "./input";
 import { HISTORY_ENTITIES, type HistoryEntity } from "./records";
 
-// A record's stored versions and, for listings and parcels, its status changes (data entry and
-// up). Both logs are append-only; each answer holds the latest 500 entries, oldest first.
+// A record's stored versions and, for listings and parcels, its status changes (staff read
+// and up; party and right versions name owners, so editor and up). Both logs are append-only;
+// each answer holds the latest 500 entries, oldest first.
 
 export const HISTORY_LIMIT = 500;
 
@@ -22,11 +24,13 @@ const HISTORY = `SELECT
         ORDER BY id DESC LIMIT ${HISTORY_LIMIT}) e), '[]'::json) AS events`;
 
 export function manageHistoryRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/manage/history/:entityType/:id", access("data_entry"), async (c) => {
+  app.get("/manage/history/:entityType/:id", access("staff_read"), async (c) => {
     const entity = c.req.param("entityType");
     const id = idSchema.safeParse(c.req.param("id"));
     if (!HISTORY_ENTITIES.includes(entity as HistoryEntity) || !id.success)
       return fail(c, "invalid_input", 400);
+    if ((entity === "party" || entity === "right") && !hasAccess(caller(c), "editor"))
+      return fail(c, "access_denied", 403);
     // Records loaded before the back office (and ids never written) have no entries yet.
     const [row] = await c
       .get("db")

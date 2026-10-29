@@ -10,9 +10,16 @@ const env = {
   NEON_AUTH_URL: "https://auth.example.test/auth",
   WEB_ORIGINS: "https://app.example.test",
 };
-const userRow = (role: string, idVerified = false) => ({
+const userRow = (
+  role: string | null,
+  idVerified = false,
+  status = "active",
+  email: string | null = "alice@example.test",
+) => ({
   id: "alice",
   role,
+  status,
+  email,
   displayName: "Alice",
   phone: null,
   agencyId: null,
@@ -72,7 +79,7 @@ describe("/api/v1 mounting", () => {
 
 describe("GET /me", () => {
   it("refuses a missing or invalid token without touching the database", async () => {
-    const db = fakeDb([userRow("client")]);
+    const db = fakeDb([userRow("member")]);
     const routes = v1Routes({ db: () => db, verify });
     for (const init of [{}, { headers: { Authorization: "Bearer someone-else" } }]) {
       const res = await routes.request("/me", init, env);
@@ -90,6 +97,7 @@ describe("GET /me", () => {
     expect(await res.json()).toEqual(userRow("agent"));
     expect(db.query).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (id) DO NOTHING"), [
       "alice",
+      null,
       "Alice",
     ]);
   });
@@ -111,31 +119,51 @@ describe("GET /me", () => {
 });
 
 describe("access levels", () => {
-  function guarded(role: string, idVerified = false) {
-    const access = createAccess({ db: () => fakeDb([userRow(role, idVerified)]), verify });
+  function guarded(role: string | null, idVerified = false, status = "active") {
+    const access = createAccess({ db: () => fakeDb([userRow(role, idVerified, status)]), verify });
     const routes = new Hono<V1Env>();
-    for (const level of ["public", "verified", "agent", "reviewer", "admin"] as const)
+    for (const level of [
+      "public",
+      "account",
+      "member",
+      "verified",
+      "agent",
+      "editor",
+      "supervisor",
+      "admin",
+      "staff_read",
+      "back_office_read",
+    ] as const)
       routes.get(`/${level}`, access(level), (c) => c.json({ ok: true, user: c.get("user")?.id }));
     return (level: string, init = signedIn) => routes.request(`/${level}`, init, env);
   }
 
   it("lets anyone through public routes without reading the token", async () => {
-    const res = await guarded("client")("public", { headers: { Authorization: "Bearer bad" } });
+    const res = await guarded("member")("public", { headers: { Authorization: "Bearer bad" } });
     expect(await res.json()).toEqual({ ok: true });
   });
 
-  it("ranks roles and asks clients for an ID check before owner names", async () => {
-    const client = guarded("client");
-    expect((await client("agent")).status).toBe(403);
-    const unverified = await client("verified");
+  it("blocks non-active users with not_approved on protected routes, but allows /account", async () => {
+    const pending = guarded(null, false, "pending");
+    expect((await pending("public")).status).toBe(200);
+    expect((await pending("account")).status).toBe(200);
+    const memberRes = await pending("member");
+    expect(memberRes.status).toBe(403);
+    expect(await memberRes.json()).toEqual({ error: "not_approved" });
+  });
+
+  it("ranks roles and asks members for an ID check before owner names", async () => {
+    const member = guarded("member");
+    expect((await member("agent")).status).toBe(403);
+    const unverified = await member("verified");
     expect(unverified.status).toBe(403);
     expect(await unverified.json()).toEqual({ error: "verification_required" });
-    expect((await guarded("client", true)("verified")).status).toBe(200);
-    expect((await guarded("data_entry")("verified")).status).toBe(200);
-    expect((await guarded("reviewer")("reviewer")).status).toBe(200);
-    const reviewer = await guarded("reviewer")("admin");
-    expect(reviewer.status).toBe(403);
-    expect(await reviewer.json()).toEqual({ error: "access_denied" });
+    expect((await guarded("member", true)("verified")).status).toBe(200);
+    expect((await guarded("supervisor")("verified")).status).toBe(200);
+    expect((await guarded("supervisor")("supervisor")).status).toBe(200);
+    const supervisor = await guarded("supervisor")("admin");
+    expect(supervisor.status).toBe(403);
+    expect(await supervisor.json()).toEqual({ error: "access_denied" });
     expect(await (await guarded("admin")("admin")).json()).toEqual({ ok: true, user: "alice" });
   });
 });

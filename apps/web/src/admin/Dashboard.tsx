@@ -11,7 +11,7 @@ export default function Dashboard() {
   const format = useFormat();
   const { data } = useLoad(async (back) => {
     const listings = await back.listings();
-    const staff = user && hasAccess(user, "data_entry");
+    const staff = user && hasAccess(user, "staff_read");
     return {
       drafts: listings.filter((l) => l.status === "draft").length,
       listingsInReview: listings.filter((l) => l.status === "in_review").length,
@@ -24,7 +24,7 @@ export default function Dashboard() {
     { to: "/admin/listings", label: t("admin.home.listings"), value: data?.listings },
     { to: "/admin/listings", label: t("admin.home.drafts"), value: data?.drafts },
     {
-      to: hasAccess(user, "reviewer") ? "/admin/review" : "/admin/listings",
+      to: hasAccess(user, "supervisor") ? "/admin/review" : "/admin/listings",
       label: t("admin.home.inReview"),
       value: data?.listingsInReview,
     },

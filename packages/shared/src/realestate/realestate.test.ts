@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACCESS_LEVELS,
+  accessRequestDecisionSchema,
+  accessRequestInputSchema,
   buildingUnitInputSchema,
   canTransition,
   hasAccess,
   idVerificationDecisionSchema,
+  INVITER_ROLES,
   LISTING_TRANSITIONS,
   listingInputSchema,
   listingQueryFromParams,
@@ -19,6 +23,9 @@ import {
   partyInputSchema,
   rightInputSchema,
   savedSearchInputSchema,
+  transitionError,
+  USER_ROLES,
+  userSchema,
 } from "./index";
 
 const ID = "00000000-0000-4000-8000-000000000101";
@@ -337,33 +344,232 @@ describe("search contract", () => {
 describe("workflow and access", () => {
   const agent = { role: "agent" as const, isAuthor: true };
   const otherAgent = { role: "agent" as const, isAuthor: false };
-  const reviewer = { role: "reviewer" as const, isAuthor: false };
+  const supervisor = { role: "supervisor" as const, isAuthor: false };
 
-  it("lets authors submit and reviewers approve listings", () => {
+  it("lets authors submit and supervisors approve listings", () => {
     expect(canTransition(LISTING_TRANSITIONS, "draft", "in_review", agent)).toBe(true);
     expect(canTransition(LISTING_TRANSITIONS, "draft", "in_review", otherAgent)).toBe(false);
     expect(canTransition(LISTING_TRANSITIONS, "in_review", "active", agent)).toBe(false);
-    expect(canTransition(LISTING_TRANSITIONS, "in_review", "active", reviewer)).toBe(true);
+    expect(canTransition(LISTING_TRANSITIONS, "in_review", "active", supervisor)).toBe(true);
     expect(canTransition(LISTING_TRANSITIONS, "active", "expired", "system")).toBe(true);
-    expect(canTransition(LISTING_TRANSITIONS, "active", "expired", reviewer)).toBe(false);
-    expect(canTransition(LISTING_TRANSITIONS, "closed", "active", reviewer)).toBe(false);
+    expect(canTransition(LISTING_TRANSITIONS, "active", "expired", supervisor)).toBe(false);
+    expect(canTransition(LISTING_TRANSITIONS, "closed", "active", supervisor)).toBe(false);
   });
 
-  it("lets data entry submit parcels and only reviewers publish them", () => {
-    const entry = { role: "data_entry" as const, isAuthor: false };
-    expect(canTransition(PARCEL_TRANSITIONS, "draft", "in_review", entry)).toBe(true);
-    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", entry)).toBe(false);
-    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", reviewer)).toBe(true);
+  it("lets editors submit parcels and only supervisors publish them", () => {
+    const editor = { role: "editor" as const, isAuthor: false };
+    expect(canTransition(PARCEL_TRANSITIONS, "draft", "in_review", editor)).toBe(true);
+    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", editor)).toBe(false);
+    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", supervisor)).toBe(true);
+  });
+
+  it("refuses self-approval for authors who are supervisors", () => {
+    const authorSupervisor = { role: "supervisor" as const, isAuthor: true };
+    expect(canTransition(LISTING_TRANSITIONS, "in_review", "active", authorSupervisor)).toBe(false);
+    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", authorSupervisor)).toBe(
+      false,
+    );
+    expect(canTransition(LISTING_TRANSITIONS, "in_review", "active", supervisor)).toBe(true);
+    expect(canTransition(PARCEL_TRANSITIONS, "in_review", "published", supervisor)).toBe(true);
+    // self_review only where the role could approve someone else's record.
+    expect(transitionError(LISTING_TRANSITIONS, "in_review", "active", authorSupervisor)).toBe(
+      "self_review",
+    );
+    expect(transitionError(LISTING_TRANSITIONS, "in_review", "active", agent)).toBe(
+      "invalid_transition",
+    );
+    expect(transitionError(PARCEL_TRANSITIONS, "draft", "published", authorSupervisor)).toBe(
+      "invalid_transition",
+    );
   });
 
   it("gates owner names behind an approved ID check", () => {
     expect(hasAccess(null, "public")).toBe(true);
-    expect(hasAccess(null, "signed_in")).toBe(false);
-    expect(hasAccess({ role: "client", idVerified: false }, "verified")).toBe(false);
-    expect(hasAccess({ role: "client", idVerified: true }, "verified")).toBe(true);
-    expect(hasAccess({ role: "data_entry", idVerified: false }, "verified")).toBe(true);
-    expect(hasAccess({ role: "agent", idVerified: true }, "data_entry")).toBe(false);
-    expect(hasAccess({ role: "admin", idVerified: false }, "reviewer")).toBe(true);
+    expect(hasAccess(null, "account")).toBe(false);
+    expect(hasAccess({ role: "member", status: "active", idVerified: false }, "verified")).toBe(
+      false,
+    );
+    expect(hasAccess({ role: "member", status: "active", idVerified: true }, "verified")).toBe(
+      true,
+    );
+    expect(hasAccess({ role: "editor", status: "active", idVerified: true }, "verified")).toBe(
+      false,
+    );
+    expect(hasAccess({ role: "agent", status: "active", idVerified: true }, "editor")).toBe(false);
+    expect(hasAccess({ role: "admin", status: "active", idVerified: false }, "supervisor")).toBe(
+      true,
+    );
+  });
+
+  it("evaluates the full hasAccess matrix across roles and levels", () => {
+    const active = (role: (typeof USER_ROLES)[number], idVerified = false) => ({
+      role,
+      status: "active" as const,
+      idVerified,
+    });
+
+    const expected: Record<
+      (typeof USER_ROLES)[number],
+      Record<(typeof ACCESS_LEVELS)[number], boolean>
+    > = {
+      admin: {
+        public: true,
+        account: true,
+        member: true,
+        verified: true,
+        back_office_read: true,
+        agent: true,
+        staff_read: true,
+        editor: true,
+        supervisor: true,
+        admin: true,
+      },
+      supervisor: {
+        public: true,
+        account: true,
+        member: true,
+        verified: true,
+        back_office_read: true,
+        agent: true,
+        staff_read: true,
+        editor: true,
+        supervisor: true,
+        admin: false,
+      },
+      editor: {
+        public: true,
+        account: true,
+        member: true,
+        verified: false,
+        back_office_read: true,
+        agent: true,
+        staff_read: true,
+        editor: true,
+        supervisor: false,
+        admin: false,
+      },
+      observer: {
+        public: true,
+        account: true,
+        member: true,
+        verified: false,
+        back_office_read: true,
+        agent: false,
+        staff_read: true,
+        editor: false,
+        supervisor: false,
+        admin: false,
+      },
+      agent: {
+        public: true,
+        account: true,
+        member: true,
+        verified: false,
+        back_office_read: true,
+        agent: true,
+        staff_read: false,
+        editor: false,
+        supervisor: false,
+        admin: false,
+      },
+      member: {
+        public: true,
+        account: true,
+        member: true,
+        verified: false,
+        back_office_read: false,
+        agent: false,
+        staff_read: false,
+        editor: false,
+        supervisor: false,
+        admin: false,
+      },
+    };
+
+    for (const role of USER_ROLES) {
+      for (const level of ACCESS_LEVELS) {
+        expect(hasAccess(active(role), level), `${role} at ${level}`).toBe(expected[role][level]);
+      }
+    }
+
+    // null user fails all except public
+    for (const level of ACCESS_LEVELS) {
+      expect(hasAccess(null, level), `null at ${level}`).toBe(level === "public");
+    }
+
+    // pending user with role null passes public and account only
+    const pendingUser = { role: null, status: "pending" as const, idVerified: false };
+    for (const level of ACCESS_LEVELS) {
+      expect(hasAccess(pendingUser, level), `pending at ${level}`).toBe(
+        level === "public" || level === "account",
+      );
+    }
+
+    // suspended supervisor passes public and account only
+    const suspendedSupervisor = {
+      role: "supervisor" as const,
+      status: "suspended" as const,
+      idVerified: false,
+    };
+    for (const level of ACCESS_LEVELS) {
+      expect(hasAccess(suspendedSupervisor, level), `suspended supervisor at ${level}`).toBe(
+        level === "public" || level === "account",
+      );
+    }
+  });
+
+  it("enforces invitation and access request schema rules", () => {
+    expect(INVITER_ROLES.supervisor.includes("editor")).toBe(false);
+    expect(INVITER_ROLES.supervisor.includes("agent")).toBe(true);
+    expect(INVITER_ROLES.supervisor.includes("member")).toBe(true);
+    expect(INVITER_ROLES.admin.includes("editor")).toBe(true);
+
+    const agentWithoutAgency = {
+      kind: "agent",
+      displayName: "Samer",
+      phone: "+963110000001",
+      reason: "Valid reason for access request 12345",
+      agencyName: null,
+      licenseNo: null,
+    };
+    expect(accessRequestInputSchema.safeParse(agentWithoutAgency).success).toBe(false);
+
+    const agentWithAgency = {
+      ...agentWithoutAgency,
+      agencyName: "Sample agency",
+    };
+    expect(accessRequestInputSchema.safeParse(agentWithAgency).success).toBe(true);
+
+    const rejectWithoutReason = {
+      decision: "reject",
+      role: null,
+      agencyId: null,
+      reason: null,
+      version: 1,
+    };
+    expect(accessRequestDecisionSchema.safeParse(rejectWithoutReason).success).toBe(false);
+
+    const rejectWithReason = {
+      ...rejectWithoutReason,
+      reason: "Not eligible at this time.",
+    };
+    expect(accessRequestDecisionSchema.safeParse(rejectWithReason).success).toBe(true);
+
+    const activeUserNullRole = {
+      id: "alice",
+      role: null,
+      status: "active",
+      email: "alice@example.org",
+      displayName: "Alice",
+      phone: null,
+      agencyId: null,
+      agentVerified: false,
+      idVerified: false,
+      version: 1,
+      createdAt: "2026-10-20T08:00:00Z",
+      updatedAt: "2026-10-20T08:00:00Z",
+    };
+    expect(userSchema.safeParse(activeUserNullRole).success).toBe(false);
   });
 
   it("requires a reason to reject an ID check", () => {

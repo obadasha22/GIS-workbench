@@ -13,8 +13,8 @@ const pool = new pg.Pool({ connectionString: url });
 const db = pgDb(pool);
 
 const AGENT = "sample-agent-1";
-const CLIENT = "sample-client-1";
-const REVIEWER = "sample-reviewer-1";
+const CLIENT = "sample-member-1";
+const SUPERVISOR = "sample-supervisor-1";
 const id = (n: number) => `00000000-0000-4000-8000-000000000${n}`;
 const uuid = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const PUBLISHED = [501, 502, 503, 504, 506, 507].map(id);
@@ -114,7 +114,7 @@ describe("ID approvals", () => {
          (id, user_id, document_type, document_keys, status, reviewed_by, reviewed_at, expires_at)
        VALUES ($1, $3, 'national_id', ARRAY['id/a/1.jpg'], 'approved', $4, now(), '2027-01-10'),
               ($2, $4, 'passport', ARRAY['id/b/1.jpg'], 'approved', $3, now(), '2027-03-01')`,
-      [uuid(1), uuid(2), CLIENT, REVIEWER],
+      [uuid(1), uuid(2), CLIENT, SUPERVISOR],
     );
     expect((await dailyJob(db, at("2027-01-12"))).expiredIdApprovals).toBe(1);
     const checks = await rows(

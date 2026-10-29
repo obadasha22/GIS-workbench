@@ -7,7 +7,7 @@ import { sampleTables } from "./data/store";
 import { memoryStorage, sampleUser, testBackOffice } from "./data/testing";
 import { ADMIN_PAGES, pageLevel, pagesFor, type AdminPage } from "./pages";
 
-const ROLES: User["role"][] = ["client", "agent", "data_entry", "reviewer", "admin"];
+const ROLES: User["role"][] = ["member", "agent", "editor", "observer", "supervisor", "admin"];
 const listingId = sampleTables().listings[0]!.id;
 
 describe("the data layer guards each role as the API does", () => {
@@ -30,7 +30,7 @@ describe("the data layer guards each role as the API does", () => {
           else await expect(result).rejects.toThrow("access_denied");
         }
       const history = data.history("listing", listingId);
-      if (hasAccess(sampleUser(role), "data_entry")) await expect(history).resolves.toBeDefined();
+      if (hasAccess(sampleUser(role), "staff_read")) await expect(history).resolves.toBeDefined();
       else await expect(history).rejects.toThrow("access_denied");
     });
 
@@ -81,8 +81,8 @@ describe("every admin page refuses roles below its menu level", () => {
   ];
   for (const [name, page, { refusalsOnly }] of guarded)
     it(`guards ${name}`, () => {
-      // Clients are not offered in the role switcher; agents are the lowest role there.
-      for (const role of ROLES.filter((r) => r !== "client")) {
+      // Members are not offered in the role switcher; agents are the lowest role there.
+      for (const role of ROLES.filter((r) => r !== "member")) {
         const allowed = hasAccess(sampleUser(role), pageLevel(page));
         if (allowed && refusalsOnly) continue;
         const html = render(role, pages[name]);

@@ -12,31 +12,57 @@ import {
 import { partyKindSchema, rightTypeSchema, SHARES_TOTAL } from "./parcel";
 import { listingSearchQuerySchema } from "./search";
 
-// admin: everything, including roles. reviewer: approves listings, parcels and ID checks.
-// data_entry: traces parcels, enters parties, rights and listings. agent: own listings.
-// client: favourites, saved searches, inquiries; owner names after an approved ID check.
-export const USER_ROLES = ["admin", "reviewer", "data_entry", "agent", "client"] as const;
+// admin: everything, including users, invitations, roles, suspensions and the exchange rate.
+// supervisor: publishes, returns and retires records; approves access requests and ID checks;
+//   invites agents and members.
+// editor: creates and changes parcels, rights, units, listings and projects as drafts and sends
+//   them to review; never publishes.
+// observer: reads what staff read, and the dashboards; never writes or sees owner names.
+// agent: own listings and projects (always reviewed), own inquiries; browses like a member.
+// member: browses, reveals contacts, sends inquiries, keeps favourites and saved searches; owner
+//   names only after an ID check (logged).
+export const USER_ROLES = ["admin", "supervisor", "editor", "observer", "agent", "member"] as const;
 export const userRoleSchema = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof userRoleSchema>;
-export const STAFF_ROLES = ["admin", "reviewer", "data_entry"] as const satisfies UserRole[];
+export const STAFF_ROLES = [
+  "admin",
+  "supervisor",
+  "editor",
+  "observer",
+] as const satisfies readonly UserRole[];
 
-export const userSchema = z
-  .object({
-    id: userIdSchema,
-    role: userRoleSchema,
-    displayName: z.string().trim().min(1).max(100),
-    phone: orNull(phoneSchema),
-    agencyId: orNull(idSchema),
-    // The team checked the agent's licence or identity.
-    agentVerified: z.boolean(),
-    // An approved, unexpired ID check exists (derived).
-    idVerified: z.boolean(),
-    version: z.number().int().min(1),
-    createdAt: dateTimeSchema,
-    updatedAt: dateTimeSchema,
-  })
-  .strict();
+export const USER_STATUSES = ["pending", "active", "suspended", "closed"] as const;
+export const userStatusSchema = z.enum(USER_STATUSES);
+export type UserStatus = z.infer<typeof userStatusSchema>;
+
+const userFields = z.object({
+  id: userIdSchema,
+  role: orNull(userRoleSchema),
+  status: userStatusSchema,
+  email: orNull(z.email().max(254)),
+  displayName: z.string().trim().min(1).max(100),
+  phone: orNull(phoneSchema),
+  agencyId: orNull(idSchema),
+  // The team checked the agent's licence or identity.
+  agentVerified: z.boolean(),
+  // An approved, unexpired ID check exists (derived).
+  idVerified: z.boolean(),
+  version: z.number().int().min(1),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+});
+
+export const userSchema = userFields.strict().superRefine((user, ctx) => {
+  if ((user.role === null) !== (user.status === "pending")) {
+    ctx.addIssue({
+      code: "custom",
+      message: "role_status_mismatch",
+      path: user.role === null ? ["role"] : ["status"],
+    });
+  }
+});
 export type User = z.infer<typeof userSchema>;
+
 /** What a user may change about themselves. */
 export const profileInputSchema = z
   .object({
@@ -45,14 +71,185 @@ export const profileInputSchema = z
     version: z.number().int().min(1),
   })
   .strict();
-export const roleChangeSchema = z
+
+export const userAccessChangeSchema = z
   .object({
     role: userRoleSchema,
+    status: z.enum(["active", "suspended", "closed"]),
     agencyId: orNull(idSchema),
     agentVerified: z.boolean(),
+    reason: orNull(z.string().trim().min(1).max(500)),
     version: z.number().int().min(1),
   })
+  .strict()
+  .superRefine((data, ctx) => {
+    if ((data.status === "suspended" || data.status === "closed") && !data.reason) {
+      ctx.addIssue({
+        code: "custom",
+        message: "reason_required",
+        path: ["reason"],
+      });
+    }
+  });
+export type UserAccessChange = z.infer<typeof userAccessChangeSchema>;
+
+export const INVITATION_DAYS = 7;
+export const INVITER_ROLES: Record<"admin" | "supervisor", readonly UserRole[]> = {
+  admin: USER_ROLES,
+  supervisor: ["agent", "member"] as const,
+} as const;
+
+export const INVITATION_STATUSES = ["open", "accepted", "revoked", "expired"] as const;
+export const invitationStatusSchema = z.enum(INVITATION_STATUSES);
+export type InvitationStatus = z.infer<typeof invitationStatusSchema>;
+
+export const invitationInputSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    role: userRoleSchema,
+    agencyId: orNull(idSchema),
+    note: orNull(z.string().trim().min(1).max(300)),
+  })
   .strict();
+export type InvitationInput = z.infer<typeof invitationInputSchema>;
+
+const invitationFields = z.object({
+  id: idSchema,
+  email: z.email().max(254),
+  role: userRoleSchema,
+  agencyId: orNull(idSchema),
+  note: orNull(z.string().max(300)),
+  status: invitationStatusSchema,
+  invitedBy: userIdSchema,
+  expiresAt: dateTimeSchema,
+  acceptedBy: orNull(userIdSchema),
+  acceptedAt: orNull(dateTimeSchema),
+  revokedAt: orNull(dateTimeSchema),
+  createdAt: dateTimeSchema,
+});
+export const invitationSchema = invitationFields.strict();
+export type Invitation = z.infer<typeof invitationSchema>;
+
+export const invitationCreatedSchema = invitationFields
+  .extend({
+    token: z.string().min(1).max(128),
+  })
+  .strict();
+export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
+
+export const invitationPreviewSchema = z
+  .object({
+    role: userRoleSchema,
+    inviterName: z.string().min(1).max(100),
+    expiresAt: dateTimeSchema,
+    status: invitationStatusSchema,
+  })
+  .strict();
+export type InvitationPreview = z.infer<typeof invitationPreviewSchema>;
+
+export const ACCESS_REQUEST_KINDS = ["agent", "member"] as const;
+export const accessRequestKindSchema = z.enum(ACCESS_REQUEST_KINDS);
+export type AccessRequestKind = z.infer<typeof accessRequestKindSchema>;
+
+export const accessRequestInputSchema = z
+  .object({
+    kind: accessRequestKindSchema,
+    displayName: z.string().trim().min(1).max(100),
+    phone: phoneSchema,
+    reason: z.string().trim().min(10).max(500),
+    agencyName: orNull(z.string().trim().min(1).max(200)),
+    licenseNo: orNull(z.string().trim().min(1).max(50)),
+  })
+  .strict()
+  .superRefine((req, ctx) => {
+    if (req.kind === "agent" && !req.agencyName) {
+      ctx.addIssue({
+        code: "custom",
+        message: "agency_name_required",
+        path: ["agencyName"],
+      });
+    }
+  });
+export type AccessRequestInput = z.infer<typeof accessRequestInputSchema>;
+
+export const ACCESS_REQUEST_STATUSES = ["pending", "approved", "rejected", "withdrawn"] as const;
+export const accessRequestStatusSchema = z.enum(ACCESS_REQUEST_STATUSES);
+export type AccessRequestStatus = z.infer<typeof accessRequestStatusSchema>;
+
+const accessRequestFields = z.object({
+  id: idSchema,
+  userId: userIdSchema,
+  email: z.email().max(254),
+  kind: accessRequestKindSchema,
+  displayName: z.string().trim().min(1).max(100),
+  phone: phoneSchema,
+  reason: z.string().trim().min(10).max(500),
+  agencyName: orNull(z.string().trim().min(1).max(200)),
+  licenseNo: orNull(z.string().trim().min(1).max(50)),
+  status: accessRequestStatusSchema,
+  decidedBy: orNull(userIdSchema),
+  decidedAt: orNull(dateTimeSchema),
+  rejectionReason: orNull(z.string().trim().min(1).max(500)),
+  version: z.number().int().min(1),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+});
+export const accessRequestSchema = accessRequestFields.strict();
+export type AccessRequest = z.infer<typeof accessRequestSchema>;
+
+export const accessRequestDecisionSchema = z
+  .object({
+    decision: z.enum(["approve", "reject"]),
+    role: orNull(accessRequestKindSchema),
+    agencyId: orNull(idSchema),
+    reason: orNull(z.string().trim().min(1).max(500)),
+    version: z.number().int().min(1),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.decision === "approve" && !data.role) {
+      ctx.addIssue({
+        code: "custom",
+        message: "role_required",
+        path: ["role"],
+      });
+    }
+    if (data.decision === "reject" && !data.reason) {
+      ctx.addIssue({
+        code: "custom",
+        message: "reason_required",
+        path: ["reason"],
+      });
+    }
+  });
+export type AccessRequestDecision = z.infer<typeof accessRequestDecisionSchema>;
+
+export const USER_EVENT_KINDS = [
+  "invited",
+  "invitation_accepted",
+  "request_submitted",
+  "request_approved",
+  "request_rejected",
+  "access_changed",
+] as const;
+export const userEventKindSchema = z.enum(USER_EVENT_KINDS);
+export type UserEventKind = z.infer<typeof userEventKindSchema>;
+
+export const userEventSchema = z
+  .object({
+    id: z.number().int().positive(),
+    userId: userIdSchema,
+    kind: userEventKindSchema,
+    fromRole: orNull(userRoleSchema),
+    toRole: orNull(userRoleSchema),
+    fromStatus: orNull(userStatusSchema),
+    toStatus: orNull(userStatusSchema),
+    reason: orNull(z.string().max(500)),
+    actorId: orNull(userIdSchema),
+    createdAt: dateTimeSchema,
+  })
+  .strict();
+export type UserEvent = z.infer<typeof userEventSchema>;
 
 const agencyFields = z.object({
   name: localizedText(200),

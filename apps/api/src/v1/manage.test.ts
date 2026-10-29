@@ -14,6 +14,8 @@ const AGENCY = "00000000-0000-4000-8000-000000000801";
 const user = (role: string) => ({
   id: "bob",
   role,
+  status: "active",
+  email: "bob@example.test",
   displayName: "Bob",
   phone: null,
   agencyId: role === "agent" ? AGENCY : null,
@@ -109,8 +111,8 @@ const ROUTES: [string, string][] = [
   ["PUT", `/manage/projects/${PROJECT}/units/${ID}`],
   ["DELETE", `/manage/projects/${PROJECT}/units/${ID}`],
 ];
-// Data entry and up: agents are refused too.
-const DATA_ENTRY_ROUTES: [string, string][] = [
+// Staff routes (reads from the observer up, writes from the editor up): agents are refused.
+const EDITOR_ROUTES: [string, string][] = [
   ["GET", "/manage/parcels"],
   ["GET", `/manage/parcels/${ID}`],
   ["PUT", `/manage/parcels/${ID}`],
@@ -122,20 +124,26 @@ const DATA_ENTRY_ROUTES: [string, string][] = [
   ["PUT", `/manage/parties/${ID}`],
   ["GET", `/manage/history/parcel/${ID}`],
 ];
-const REVIEWER_ROUTES: [string, string][] = [
+const SUPERVISOR_ROUTES: [string, string][] = [
   ["GET", "/manage/review"],
   ["GET", "/manage/id-verifications"],
   ["POST", `/manage/id-verifications/${ID}/decision`],
 ];
 const ADMIN_ROUTES: [string, string][] = [
   ["GET", "/manage/users"],
-  ["PUT", "/manage/users/alice/role"],
+  ["PUT", "/manage/users/alice/access"],
   ["PUT", `/manage/agencies/${ID}`],
   ["GET", "/manage/owner-views"],
   ["PUT", "/manage/fx-rates/2026-10-28"],
 ];
 const APPROVE = { decision: "approve", rejectionReason: null, version: 1 };
-const ROLE = { role: "agent", agencyId: AGENCY, agentVerified: true, version: 1 };
+const ACCESS = {
+  role: "agent",
+  status: "active",
+  agencyId: AGENCY,
+  agentVerified: true,
+  version: 1,
+};
 const AGENCY_INPUT = {
   name: { ar: "مكتب" },
   licenseNo: null,
@@ -145,11 +153,11 @@ const AGENCY_INPUT = {
 };
 
 describe("back-office routes", () => {
-  it("refuse callers without a token and clients", async () => {
+  it("refuse callers without a token and members", async () => {
     for (const [method, path] of [
       ...ROUTES,
-      ...DATA_ENTRY_ROUTES,
-      ...REVIEWER_ROUTES,
+      ...EDITOR_ROUTES,
+      ...SUPERVISOR_ROUTES,
       ...ADMIN_ROUTES,
     ]) {
       const body = method === "GET" ? undefined : {};
@@ -157,14 +165,14 @@ describe("back-office routes", () => {
       const res = await anonymous.send(method, path, body, false);
       expect(res.status, path).toBe(403);
       expect(anonymous.query).not.toHaveBeenCalled();
-      const client = setup("client");
-      const refused = await client.send(method, path, body);
+      const member = setup("member");
+      const refused = await member.send(method, path, body);
       expect([refused.status, await refused.json()], path).toEqual([
         403,
         { error: "access_denied" },
       ]);
       // Only the caller was loaded.
-      expect(client.query).toHaveBeenCalledTimes(1);
+      expect(member.query).toHaveBeenCalledTimes(1);
     }
   });
 
@@ -197,8 +205,8 @@ describe("back-office routes", () => {
     }
   });
 
-  it("refuse agents on the data-entry routes", async () => {
-    for (const [method, path] of DATA_ENTRY_ROUTES) {
+  it("refuse agents on the editor routes", async () => {
+    for (const [method, path] of EDITOR_ROUTES) {
       const { query, send } = setup();
       const res = await send(method, path, method === "GET" ? undefined : {});
       expect([res.status, await res.json()], path).toEqual([403, { error: "access_denied" }]);
@@ -206,7 +214,24 @@ describe("back-office routes", () => {
     }
   });
 
-  it("refuse bad data-entry ids, bodies and queries before any route query", async () => {
+  it("refuse the observer every write, owner names and inquiries", async () => {
+    const writes = [...ROUTES, ...EDITOR_ROUTES].filter(([method]) => method !== "GET");
+    const personal: [string, string][] = [
+      ["GET", `/manage/parcels/${ID}/rights`],
+      ["GET", "/manage/parties?q=x"],
+      ["GET", `/manage/history/party/${ID}`],
+      ["GET", `/manage/history/right/${ID}`],
+      ["GET", `/manage/listings/${ID}/inquiries`],
+    ];
+    for (const [method, path] of [...writes, ...personal, ...SUPERVISOR_ROUTES, ...ADMIN_ROUTES]) {
+      const { query, send } = setup("observer");
+      const res = await send(method, path, method === "GET" ? undefined : {});
+      expect([res.status, await res.json()], path).toEqual([403, { error: "access_denied" }]);
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("refuse bad editor ids, bodies and queries before any route query", async () => {
     const cases: [string, string, unknown?][] = [
       ["GET", "/manage/parcels?bbox=36.2,33.5,36.3"],
       ["GET", "/manage/parcels?bbox=36.3,33.5,36.2,33.6"],
@@ -232,7 +257,7 @@ describe("back-office routes", () => {
       ["GET", "/manage/history/parcel/x"],
     ];
     for (const [method, path, body] of cases) {
-      const { query, send } = setup("data_entry");
+      const { query, send } = setup("editor");
       const res = await send(method, path, body);
       expect([res.status, await res.json()], `${method} ${path}`).toEqual([
         400,
@@ -242,11 +267,11 @@ describe("back-office routes", () => {
     }
   });
 
-  it("refuse data entry on the reviewer routes and reviewers on the admin routes", async () => {
+  it("refuse editors on the supervisor routes and supervisors on the admin routes", async () => {
     const cases: [string, [string, string][]][] = [
-      ["data_entry", REVIEWER_ROUTES],
-      ["data_entry", ADMIN_ROUTES],
-      ["reviewer", ADMIN_ROUTES],
+      ["editor", SUPERVISOR_ROUTES],
+      ["editor", ADMIN_ROUTES],
+      ["supervisor", ADMIN_ROUTES],
     ];
     for (const [role, routes] of cases)
       for (const [method, path] of routes) {
@@ -260,21 +285,21 @@ describe("back-office routes", () => {
       }
   });
 
-  it("refuse bad reviewer and admin ids, bodies and queries before any route query", async () => {
+  it("refuse bad supervisor and admin ids, bodies and queries before any route query", async () => {
     const cases: [string, string, string, unknown?][] = [
-      ["reviewer", "GET", "/manage/id-verifications?status=waiting"],
-      ["reviewer", "GET", "/manage/id-verifications?page=0"],
-      ["reviewer", "GET", "/manage/id-verifications?userId=bob"],
-      ["reviewer", "POST", "/manage/id-verifications/x/decision", APPROVE],
+      ["supervisor", "GET", "/manage/id-verifications?status=waiting"],
+      ["supervisor", "GET", "/manage/id-verifications?page=0"],
+      ["supervisor", "GET", "/manage/id-verifications?userId=bob"],
+      ["supervisor", "POST", "/manage/id-verifications/x/decision", APPROVE],
       // A rejection names its reason, an approval none.
       [
-        "reviewer",
+        "supervisor",
         "POST",
         `/manage/id-verifications/${ID}/decision`,
         { ...APPROVE, decision: "reject" },
       ],
       [
-        "reviewer",
+        "supervisor",
         "POST",
         `/manage/id-verifications/${ID}/decision`,
         { ...APPROVE, rejectionReason: "other" },
@@ -283,11 +308,16 @@ describe("back-office routes", () => {
       ["admin", "GET", "/manage/users?q=%20"],
       ["admin", "GET", `/manage/users?q=${"a".repeat(201)}`],
       ["admin", "GET", "/manage/users?page=1001"],
-      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "owner" }],
+      ["admin", "PUT", "/manage/users/alice/access", { ...ACCESS, role: "owner" }],
       // Only agents belong to an agency or carry the agent check.
-      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "client" }],
-      ["admin", "PUT", "/manage/users/alice/role", { ...ROLE, role: "reviewer", agencyId: null }],
-      ["admin", "PUT", `/manage/users/${"a".repeat(129)}/role`, ROLE],
+      ["admin", "PUT", "/manage/users/alice/access", { ...ACCESS, role: "member" }],
+      [
+        "admin",
+        "PUT",
+        "/manage/users/alice/access",
+        { ...ACCESS, role: "supervisor", agencyId: null },
+      ],
+      ["admin", "PUT", `/manage/users/${"a".repeat(129)}/access`, ACCESS],
       ["admin", "PUT", "/manage/agencies/x", AGENCY_INPUT],
       ["admin", "PUT", `/manage/agencies/${ID}`, { ...AGENCY_INPUT, phone: "0933" }],
       ["admin", "GET", "/manage/owner-views?parcelId=x"],
@@ -310,15 +340,15 @@ describe("back-office routes", () => {
     }
   });
 
-  it("never let an admin change their own role", async () => {
+  it("never let an admin change their own access", async () => {
     const { query, send } = setup("admin");
-    const res = await send("PUT", "/manage/users/bob/role", {
-      ...ROLE,
-      role: "client",
+    const res = await send("PUT", "/manage/users/bob/access", {
+      ...ACCESS,
+      role: "member",
       agencyId: null,
       agentVerified: false,
     });
-    expect([res.status, await res.json()]).toEqual([409, { error: "invalid_transition" }]);
+    expect([res.status, await res.json()]).toEqual([403, { error: "self_review" }]);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
@@ -337,7 +367,7 @@ describe("back-office routes", () => {
       [`/manage/parties/${ID}`, { ...PARTY, kind: "state_body", stateBody: "ministry_of_magic" }],
     ];
     for (const [path, body] of cases) {
-      const { query, send } = setup("data_entry");
+      const { query, send } = setup("editor");
       const res = await send("PUT", path, body);
       expect([res.status, await res.json()], path).toEqual([422, { error: "unknown_code" }]);
       expect(query).toHaveBeenCalledTimes(1);
@@ -350,7 +380,7 @@ describe("back-office routes", () => {
     const res = await agent.send("PUT", `/manage/listings/${ID}`, { ...LISTING, agencyId: other });
     expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
     expect(agent.query).toHaveBeenCalledTimes(1);
-    const staff = setup("data_entry");
+    const staff = setup("editor");
     await staff.send("PUT", `/manage/listings/${ID}`, { ...LISTING, agencyId: other });
     expect(staff.query).toHaveBeenCalledTimes(2);
   });

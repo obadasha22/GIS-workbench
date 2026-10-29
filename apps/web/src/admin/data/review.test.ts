@@ -7,23 +7,23 @@ const waitingListing = sampleTables().listings.find((l) => l.status === "in_revi
 const waitingParcel = sampleTables().parcels.find((p) => p.status === "in_review")!;
 
 describe("review queue", () => {
-  it("lists records in review for reviewers only, oldest first", async () => {
+  it("lists records in review for supervisors only, oldest first", async () => {
     const { data, as } = testBackOffice("agent");
     const draft = sampleTables().listings.find(
       (l) => l.status === "draft" && l.authorId === "sample-agent-1",
     )!;
     await data.listingStatus(draft.id, { to: "in_review", note: null, version: draft.version });
     await expect(data.review()).rejects.toThrow("access_denied");
-    as("data_entry");
+    as("editor");
     await expect(data.review()).rejects.toThrow("access_denied");
-    as("reviewer");
+    as("supervisor");
     const queue = await data.review();
     expect(queue.listings.map((l) => l.id)).toEqual([waitingListing.id, draft.id]);
     expect(queue.parcels.map((p) => p.id)).toEqual([waitingParcel.id]);
   });
 
   it("approves a listing and a parcel", async () => {
-    const { data } = testBackOffice("reviewer");
+    const { data } = testBackOffice("supervisor");
     const listing = await data.listingStatus(waitingListing.id, {
       to: "active",
       note: null,
@@ -40,7 +40,7 @@ describe("review queue", () => {
   });
 
   it("returns someone else's record only with a note", async () => {
-    const { data } = testBackOffice("reviewer");
+    const { data } = testBackOffice("supervisor");
     for (const note of [null, "  "])
       await expect(
         data.listingStatus(waitingListing.id, {
@@ -83,13 +83,13 @@ describe("history", () => {
     });
     await data.listingStatus(id, { to: "in_review", note: null, version: edited.version });
     await expect(data.history("listing", id)).rejects.toThrow("access_denied");
-    as("reviewer");
+    as("supervisor");
     await data.listingStatus(id, { to: "draft", note: "Add photos", version: edited.version + 1 });
     const { history, events } = await data.history("listing", id);
     expect(history.map((h) => [h.version, h.actorId])).toEqual([
       [2, "sample-agent-1"],
       [3, "sample-agent-1"],
-      [4, "sample-reviewer-1"],
+      [4, "sample-supervisor-1"],
     ]);
     expect(history[0]?.snapshot).toMatchObject({ title: { ar: "عنوان جديد" } });
     expect(events.map((e) => [e.fromStatus, e.toStatus, e.note])).toEqual([

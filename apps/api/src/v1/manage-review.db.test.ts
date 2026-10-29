@@ -12,7 +12,7 @@ import { pgDb } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
 
-// The reviewer's queue and the ID-check routes against the shared sample data in the local
+// The supervisor's queue and the ID-check routes against the shared sample data in the local
 // PostGIS (`pnpm db:up`).
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
@@ -22,9 +22,9 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
-const CLIENT = "sample-client-1";
+const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
-const REVIEWER = "sample-reviewer-1";
+const SUPERVISOR = "sample-supervisor-1";
 const ADMIN = "sample-admin-1";
 async function call(user: string, method: string, path: string, body?: unknown) {
   const res = await routes.request(
@@ -82,7 +82,7 @@ describe("GET /manage/review", () => {
        WHERE id = $1`,
       [id(508)],
     );
-    const { status, body } = await call(REVIEWER, "GET", "/manage/review");
+    const { status, body } = await call(SUPERVISOR, "GET", "/manage/review");
     expect(status).toBe(200);
     const { listings, parcels } = body as { listings: unknown[]; parcels: unknown[] };
     expect(listings.map((l) => listingSchema.parse(l).id)).toEqual([id(508), id(505)]);
@@ -110,13 +110,13 @@ describe("GET /manage/id-verifications", () => {
   });
 
   it("lists pending checks oldest first and the rest newest first", async () => {
-    const pending = await call(REVIEWER, "GET", "/manage/id-verifications?status=pending");
+    const pending = await call(SUPERVISOR, "GET", "/manage/id-verifications?status=pending");
     expect(pending.status).toBe(200);
     const page = idPage.parse(pending.body);
     expect(page.items.map((v) => v.id)).toEqual([uuid(2), uuid(1)]);
     expect([page.total, page.page, page.pageSize]).toEqual([2, 1, 50]);
 
-    const all = idPage.parse((await call(REVIEWER, "GET", "/manage/id-verifications")).body);
+    const all = idPage.parse((await call(SUPERVISOR, "GET", "/manage/id-verifications")).body);
     expect(all.items.map((v) => v.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4), uuid(5)]);
     expect(all.total).toBe(5);
   });
@@ -124,7 +124,7 @@ describe("GET /manage/id-verifications", () => {
   it("filters on the status as read, expired included", async () => {
     const statusOf = async (status: string) =>
       idPage
-        .parse((await call(REVIEWER, "GET", `/manage/id-verifications?status=${status}`)).body)
+        .parse((await call(SUPERVISOR, "GET", `/manage/id-verifications?status=${status}`)).body)
         .items.map((v) => [v.id, v.status]);
     expect(await statusOf("approved")).toEqual([[uuid(4), "approved"]]);
     expect(await statusOf("expired")).toEqual([[uuid(5), "expired"]]);
@@ -138,7 +138,7 @@ describe("GET /manage/id-verifications", () => {
       await idCheck(n, user, "rejected", n);
     }
     const second = idPage.parse(
-      (await call(REVIEWER, "GET", "/manage/id-verifications?status=rejected&page=2")).body,
+      (await call(SUPERVISOR, "GET", "/manage/id-verifications?status=rejected&page=2")).body,
     );
     expect([second.total, second.page, second.items.length]).toEqual([53, 2, 3]);
     expect(second.items.at(-1)!.id).toBe(uuid(61));
@@ -160,7 +160,7 @@ describe("POST /manage/id-verifications/:id/decision", () => {
     ).rows;
 
   it("approves for a year, sets idVerified and tells the user", async () => {
-    const { status, body } = await decide(REVIEWER, 1, {
+    const { status, body } = await decide(SUPERVISOR, 1, {
       decision: "approve",
       rejectionReason: null,
       version: 1,
@@ -170,7 +170,7 @@ describe("POST /manage/id-verifications/:id/decision", () => {
     expect(check).toMatchObject({
       status: "approved",
       rejectionReason: null,
-      reviewedBy: REVIEWER,
+      reviewedBy: SUPERVISOR,
       version: 2,
     });
     const year = new Date(check.expiresAt!).getTime() - new Date(check.reviewedAt!).getTime();
@@ -214,28 +214,28 @@ describe("POST /manage/id-verifications/:id/decision", () => {
     ]);
   });
 
-  it("never lets a reviewer decide their own check", async () => {
-    await idCheck(2, REVIEWER, "pending", 1);
+  it("never lets a supervisor decide their own check", async () => {
+    await idCheck(2, SUPERVISOR, "pending", 1);
     const approve = { decision: "approve", rejectionReason: null, version: 1 };
-    expect(await decide(REVIEWER, 2, approve)).toEqual({
-      status: 409,
-      body: { error: "invalid_transition" },
+    expect(await decide(SUPERVISOR, 2, approve)).toEqual({
+      status: 403,
+      body: { error: "self_review" },
     });
     expect((await decide(ADMIN, 2, approve)).status).toBe(200);
   });
 
   it("refuses a stale version, a decided check and a missing one", async () => {
     const approve = { decision: "approve", rejectionReason: null, version: 1 };
-    expect(await decide(REVIEWER, 1, { ...approve, version: 2 })).toEqual({
+    expect(await decide(SUPERVISOR, 1, { ...approve, version: 2 })).toEqual({
       status: 409,
       body: { error: "conflict" },
     });
-    expect((await decide(REVIEWER, 1, approve)).status).toBe(200);
+    expect((await decide(SUPERVISOR, 1, approve)).status).toBe(200);
     // Decided: the stored version no longer matters.
     expect(
       await decide(ADMIN, 1, { decision: "reject", rejectionReason: "other", version: 2 }),
     ).toEqual({ status: 409, body: { error: "invalid_transition" } });
-    expect(await decide(REVIEWER, 99, approve)).toEqual({
+    expect(await decide(SUPERVISOR, 99, approve)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });

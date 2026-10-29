@@ -16,17 +16,17 @@ describe("sample back office", () => {
     const own = await data.listings();
     expect(own.length).toBeGreaterThan(0);
     expect(own.every((l) => l.authorId === "sample-agent-1")).toBe(true);
-    as("data_entry");
+    as("editor");
     expect(await data.listings()).toHaveLength(8);
     expect(await data.listings("draft")).toHaveLength(1);
   });
 
-  it("refuses parcels below data entry and everything without a user", async () => {
+  it("refuses parcels below editor and everything without a user", async () => {
     const { data, as } = testBackOffice("agent");
     await expect(data.parcels()).rejects.toEqual(new BackOfficeError("access_denied"));
     as(null);
     await expect(data.me()).rejects.toThrow("access_denied");
-    as("data_entry");
+    as("editor");
     expect(await data.parcels()).toHaveLength(6);
   });
 
@@ -43,10 +43,12 @@ describe("sample back office", () => {
 describe("admin pages by role", () => {
   it("opens more pages the higher the role", () => {
     expect(pagesFor(null)).toEqual([]);
-    expect(pagesFor(sampleUser("client"))).toEqual([]);
+    expect(pagesFor(sampleUser("member"))).toEqual([]);
     expect(pagesFor(sampleUser("agent"))).toEqual(["listings"]);
-    expect(pagesFor(sampleUser("data_entry"))).toEqual(["listings", "parcels"]);
-    expect(pagesFor(sampleUser("reviewer"))).toEqual(["listings", "parcels", "review"]);
+    // The observer reads what staff read, and reviews nothing.
+    expect(pagesFor(sampleUser("observer"))).toEqual(["listings", "parcels"]);
+    expect(pagesFor(sampleUser("editor"))).toEqual(["listings", "parcels"]);
+    expect(pagesFor(sampleUser("supervisor"))).toEqual(["listings", "parcels", "review"]);
     expect(pagesFor(sampleUser("admin"))).toEqual(["listings", "parcels", "review"]);
   });
 });

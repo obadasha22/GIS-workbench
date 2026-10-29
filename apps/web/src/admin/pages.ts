@@ -2,9 +2,9 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 
 /** Back-office pages under /admin and the lowest access level that opens each one. */
 export const ADMIN_PAGES = [
-  { path: "listings", level: "agent" },
-  { path: "parcels", level: "data_entry" },
-  { path: "review", level: "reviewer" },
+  { path: "listings", level: "back_office_read" },
+  { path: "parcels", level: "staff_read" },
+  { path: "review", level: "supervisor" },
 ] as const satisfies readonly { path: string; level: AccessLevel }[];
 export type AdminPage = (typeof ADMIN_PAGES)[number]["path"];
 

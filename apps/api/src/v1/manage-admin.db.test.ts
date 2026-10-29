@@ -22,7 +22,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
-const CLIENT = "sample-client-1";
+const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
 const ADMIN = "sample-admin-1";
 const OTHER_ADMIN = "test-admin-2";
@@ -67,69 +67,100 @@ describe("GET /manage/users", () => {
 
   it("pages every user, newest first", async () => {
     const page = userPage.parse((await call(ADMIN, "GET", "/manage/users")).body);
-    expect([page.total, page.page, page.pageSize]).toEqual([6, 1, 50]);
+    expect([page.total, page.page, page.pageSize]).toEqual([8, 1, 50]);
     expect(page.items[0]!.id).toBe(OTHER_ADMIN);
     expect(page.items.find((u) => u.id === AGENT)).toMatchObject({
       role: "agent",
       agencyId: AGENCY,
     });
     const second = userPage.parse((await call(ADMIN, "GET", "/manage/users?page=2")).body);
-    expect([second.total, second.items]).toEqual([6, []]);
+    expect([second.total, second.items]).toEqual([8, []]);
   });
 
   it("filters by role and by the words of the name, id or phone", async () => {
     expect(await ids("?role=admin")).toEqual([OTHER_ADMIN, ADMIN]);
-    expect(await ids("?role=client")).toEqual([CLIENT]);
+    expect(await ids("?role=member")).toEqual([CLIENT]);
     expect(await ids(`?q=${encodeURIComponent("الاختبار")}`)).toEqual([OTHER_ADMIN]);
     expect(await ids("?q=sample%20AGENT")).toEqual([AGENT]);
     expect(await ids("?q=963110000099")).toEqual([OTHER_ADMIN]);
-    expect(await ids("?role=client&q=admin")).toEqual([]);
+    expect(await ids("?role=member&q=admin")).toEqual([]);
   });
 });
 
-describe("PUT /manage/users/:id/role", () => {
-  const ROLE = { role: "agent", agencyId: AGENCY, agentVerified: true, version: 1 };
+describe("PUT /manage/users/:id/access", () => {
+  const ACCESS = {
+    role: "agent",
+    status: "active",
+    agencyId: AGENCY,
+    agentVerified: true,
+    version: 1,
+  };
 
-  it("makes a client an agent of an agency", async () => {
-    const { status, body } = await call(ADMIN, "PUT", `/manage/users/${CLIENT}/role`, ROLE);
+  it("makes a member an agent of an agency and logs a user event", async () => {
+    const { status, body } = await call(ADMIN, "PUT", `/manage/users/${CLIENT}/access`, ACCESS);
     expect(status).toBe(200);
     expect(userSchema.parse(body)).toMatchObject({
       id: CLIENT,
       role: "agent",
+      status: "active",
       agencyId: AGENCY,
       agentVerified: true,
       version: 2,
     });
     expect(userSchema.parse((await call(CLIENT, "GET", "/me")).body).role).toBe("agent");
+    const { rows } = await pool.query(
+      `SELECT kind, from_role, to_role, from_status, to_status, reason, actor_id
+       FROM realestate.user_events WHERE user_id = $1`,
+      [CLIENT],
+    );
+    expect(rows).toEqual([
+      {
+        kind: "access_changed",
+        from_role: "member",
+        to_role: "agent",
+        from_status: "active",
+        to_status: "active",
+        reason: null,
+        actor_id: ADMIN,
+      },
+    ]);
   });
 
-  it("lets another admin change an admin", async () => {
-    const { status, body } = await call(OTHER_ADMIN, "PUT", `/manage/users/${ADMIN}/role`, {
-      role: "reviewer",
+  it("lets another admin change an admin and refuses self-change", async () => {
+    const selfRes = await call(ADMIN, "PUT", `/manage/users/${ADMIN}/access`, {
+      ...ACCESS,
+      role: "admin",
+    });
+    expect(selfRes.status).toBe(403);
+    expect(selfRes.body).toEqual({ error: "self_review" });
+
+    const { status, body } = await call(OTHER_ADMIN, "PUT", `/manage/users/${ADMIN}/access`, {
+      role: "supervisor",
+      status: "active",
       agencyId: null,
       agentVerified: false,
       version: 1,
     });
-    expect([status, (body as { role: string }).role]).toEqual([200, "reviewer"]);
-    // Now a reviewer, the former admin is refused here.
+    expect([status, (body as { role: string }).role]).toEqual([200, "supervisor"]);
+    // Now a supervisor, the former admin is refused here.
     expect((await call(ADMIN, "GET", "/manage/users")).status).toBe(403);
   });
 
   it("refuses a stale version, a missing user and a missing agency", async () => {
     expect(
-      await call(ADMIN, "PUT", `/manage/users/${CLIENT}/role`, { ...ROLE, version: 2 }),
+      await call(ADMIN, "PUT", `/manage/users/${CLIENT}/access`, { ...ACCESS, version: 2 }),
     ).toEqual({ status: 409, body: { error: "conflict" } });
-    expect(await call(ADMIN, "PUT", "/manage/users/nobody/role", ROLE)).toEqual({
+    expect(await call(ADMIN, "PUT", "/manage/users/nobody/access", ACCESS)).toEqual({
       status: 404,
       body: { error: "not_found" },
     });
     expect(
-      await call(ADMIN, "PUT", `/manage/users/${CLIENT}/role`, { ...ROLE, agencyId: uuid(9) }),
+      await call(ADMIN, "PUT", `/manage/users/${CLIENT}/access`, { ...ACCESS, agencyId: uuid(9) }),
     ).toEqual({ status: 400, body: { error: "invalid_input" } });
     const { rows } = await pool.query("SELECT role, version FROM realestate.users WHERE id = $1", [
       CLIENT,
     ]);
-    expect(rows).toEqual([{ role: "client", version: 1 }]);
+    expect(rows).toEqual([{ role: "member", version: 1 }]);
   });
 });
 
