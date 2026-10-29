@@ -261,6 +261,7 @@ function card(row: Row, distanceM: number | null): ListingCard {
     price: listing.price,
     rentPeriod: listing.rentPeriod,
     areaM2: listing.areaM2,
+    sharesOffered: listing.sharesOffered,
     rooms: listing.rooms,
     location: { type: "Point", coordinates: row.shown },
     locationPrecision: listing.locationPrecision,

@@ -2,17 +2,15 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `release/platform-v1` (from `main` `d2e5df1`, with a pull request into `main`). It
-merges the five Phase 2 tracks in the plan's order, A → E → B → C → D: `track/research`
-(`c23a1ed`), `track/basemap` (`880cbad`), `track/api` (`a177cc2`), `track/backoffice`
-(`5541cc4`) and `track/portal` (`b5e4f6c`). The only conflict was this file; the code merged
-without conflicts. The apps still run on the sample data; wiring them to the API is the rest of
-Phase 3.
+Branch: `main`. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
+order, A → E → B → C → D) was merged on 2026-10-29 at the owner's request, after pull request #8
+(`contract/listing-shares`, `sharesOffered`). The merge needed one code fix: the portal's sample
+search cards now carry `sharesOffered`. The apps still run on the sample data; wiring them to
+the API is the rest of Phase 3.
 
-`main` is at `d2e5df1`: pull request #9 merged `contract/b5-gaps` (upload rules, two media
-routes, Web Push deferred, `interpreted` without defaults) on 2026-10-29, after pull request #7
-merged `track/contract`, the Phase 1 contract. Pull request #8 (`contract/listing-shares`,
-`sharesOffered`) is still open and is not in this branch.
+`main` also holds pull request #9 (`contract/b5-gaps`: upload rules, two media routes, Web Push
+deferred, `interpreted` without defaults) and pull request #7 (`track/contract`, the Phase 1
+contract).
 
 Before the contract, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything that
 was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
@@ -21,8 +19,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Release branch: the five Phase 2 tracks merged](docs/handoffs/2026-10-29-34-release-platform-v1.md).
+[Phase 2 in main: release/platform-v1 merged after listing shares](docs/handoffs/2026-10-29-35-platform-v1-in-main.md).
 Phase 2 records:
+[Release branch: the five Phase 2 tracks merged](docs/handoffs/2026-10-29-34-release-platform-v1.md),
 [Contract change: a listing may offer shares of a parcel](docs/handoffs/2026-10-29-29-contract-listing-shares.md),
 [Track D (portal): first light version](docs/handoffs/2026-10-29-33-portal-first-version.md),
 [Track C (back office): first light version](docs/handoffs/2026-10-29-32-backoffice-first-version.md),
@@ -238,10 +237,9 @@ local and unencrypted.
 ## Next agent
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. Phase 3
-continues from this branch once it is in `main`: review and merge pull request #8 and add
-`shares_offered` to the API; switch the back office (`src/admin/data/store.ts`) and the portal
-(`src/data/index.ts`) from the sample data to the API; serve `/` (portal) and `/admin` (back
-office) from one Worker; wire Neon Auth and R2; then the pilot area. Run the back office with
+continues from `main`: add `shares_offered` to the API (reads, writes and search cards); switch
+the back office (`src/admin/data/store.ts`) and the portal (`src/data/index.ts`) from the sample
+data to the API; serve `/` (portal) and `/admin` (back office) from one Worker; wire Neon Auth and R2; then the pilot area. Run the back office with
 `pnpm dev` (port 5173, `/admin`) and the portal with `pnpm -C apps/portal dev` (port 5174).
 Each track's deferred items are in its record. Contract changes go through a small contract
 pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
