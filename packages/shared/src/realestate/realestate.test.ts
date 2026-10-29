@@ -10,6 +10,7 @@ import {
   listingQueryToParams,
   listingSearchQuerySchema,
   mediaInputSchema,
+  mediaUpdateSchema,
   ownershipShares,
   PARCEL_TRANSITIONS,
   parcelInputSchema,
@@ -209,6 +210,18 @@ describe("listing", () => {
     };
     expect(mediaInputSchema.safeParse({ ...media, visibility: "public" }).success).toBe(false);
     expect(mediaInputSchema.safeParse({ ...media, visibility: "staff" }).success).toBe(true);
+  });
+
+  it("updates only the caption and position of a stored item", () => {
+    expect(mediaUpdateSchema.parse({ position: 2, version: 1 })).toEqual({
+      caption: null,
+      position: 2,
+      version: 1,
+    });
+    for (const change of [{ version: 0 }, { kind: "photo" }, { visibility: "public" }])
+      expect(mediaUpdateSchema.safeParse({ position: 2, version: 1, ...change }).success).toBe(
+        false,
+      );
   });
 });
 

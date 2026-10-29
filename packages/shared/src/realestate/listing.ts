@@ -182,6 +182,11 @@ export const mediaSchema = mediaFields
   })
   .strict()
   .superRefine(mediaRules);
+/** Changes a stored item's caption or gallery position; the file, kind and visibility stay. */
+export const mediaUpdateSchema = mediaFields
+  .pick({ caption: true, position: true })
+  .extend({ version: recordMeta.version })
+  .strict();
 export const mediaPublicSchema = z
   .object({
     id: idSchema,
@@ -195,6 +200,7 @@ export const mediaPublicSchema = z
   })
   .strict();
 export type MediaInput = z.input<typeof mediaInputSchema>;
+export type MediaUpdate = z.input<typeof mediaUpdateSchema>;
 export type Media = z.infer<typeof mediaSchema>;
 export type MediaPublic = z.infer<typeof mediaPublicSchema>;
 

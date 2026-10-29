@@ -117,6 +117,7 @@ rights only (not deleted, not ended).
 | GET    | `/manage/listings/:id/inquiries`            | agent      | none                                  | `{ inquiries: inquirySchema[] }`                                                  |
 | PUT    | `/manage/inquiries/:id`                     | agent      | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
 | POST   | `/manage/media`                             | agent      | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
+| PUT    | `/manage/media/:id`                         | agent      | `mediaUpdateSchema`                   | `mediaSchema`                                                                     |
 | DELETE | `/manage/media/:id`                         | agent      | none                                  | 204                                                                               |
 | GET    | `/manage/media/:id/file`                    | agent      | none                                  | the file of a staff-only item, from the private bucket                            |
 | GET    | `/manage/units?buildingSourceId=`           | agent      | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
@@ -173,6 +174,9 @@ file type from its first bytes, never from the declared type.
   deletes a public item of an `active` or `under_offer` listing, the listing goes back to
   `in_review`, as with a content edit; a closed listing's media cannot change
   (`invalid_transition`).
+- `PUT /manage/media/:id` changes only the caption and the gallery position (`0` is the cover)
+  of a stored item, with the `version` last read; it never creates one. Changing a public
+  item follows the same rules as adding one.
 - `GET /manage/media/:id/file` streams a staff-only item to whoever may reach its owner, with
   `private, no-store`. A public item answers `404` there: it is read from `MEDIA_BASE_URL` +
   `key`, which costs no Worker request.
