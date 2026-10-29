@@ -2,12 +2,14 @@ import type { Context, Hono } from "hono";
 import {
   idSchema,
   listingQueryFromParams,
+  listingQueryToParams,
   listingSearchQuerySchema,
   PINS_LIMIT,
   PUBLIC_LISTING_STATUSES,
 } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
+import { edgeCache } from "./cache";
 import { fail } from "./errors";
 import { pinsSql, priceBuckets, searchSql, type SearchRow } from "./search";
 import { day, localized, money, point, publicMedia, publicParcel, shownLocation } from "./sql";
@@ -18,6 +20,12 @@ const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
 export function publicCache(c: Context, seconds: number) {
   c.header("Cache-Control", `public, max-age=${seconds}`);
 }
+
+/** The edge-cache key of a search: its canonical URL form, or null when the query is invalid. */
+const canonicalSearch = edgeCache((url) => {
+  const query = listingSearchQuerySchema.safeParse(listingQueryFromParams(url.searchParams));
+  return query.success ? `${url.origin}${url.pathname}?${listingQueryToParams(query.data)}` : null;
+});
 
 function searchQuery(c: Context) {
   return listingSearchQuerySchema.safeParse(
@@ -82,7 +90,7 @@ const PROJECT_PAGE = `SELECT json_build_object('id', pr.id, 'name', ${localized(
     AND l.deal_type = 'project' AND l.status IN (${PUBLIC_STATUSES}))`;
 
 export function listingRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/listings/search", access("public"), async (c) => {
+  app.get("/listings/search", access("public"), canonicalSearch, async (c) => {
     const query = searchQuery(c);
     if (!query.success) return fail(c, "invalid_input", 400);
     const { text, params } = searchSql(query.data);
@@ -101,7 +109,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  app.get("/listings/pins", access("public"), async (c) => {
+  app.get("/listings/pins", access("public"), canonicalSearch, async (c) => {
     const query = searchQuery(c);
     if (!query.success) return fail(c, "invalid_input", 400);
     const { text, params } = pinsSql(query.data);
@@ -111,7 +119,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
   });
 
-  app.get("/listings/:id", access("public"), async (c) => {
+  app.get("/listings/:id", access("public"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ listing: unknown }>(LISTING_PAGE, [id.data]);
@@ -120,7 +128,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     return c.json(row.listing);
   });
 
-  app.get("/projects/:id", access("public"), async (c) => {
+  app.get("/projects/:id", access("public"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ project: unknown }>(PROJECT_PAGE, [id.data]);

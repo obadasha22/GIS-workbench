@@ -9,6 +9,7 @@ import {
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
 import { caller, RATE_WINDOW, readBody } from "./input";
+import { edgeCache } from "./cache";
 import { publicCache } from "./listings";
 import { localized, publicParcel } from "./sql";
 
@@ -58,7 +59,7 @@ const OWNER_NAMES = `WITH p AS (
   FROM p, ok`;
 
 export function parcelRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/parcels", access("public"), async (c) => {
+  app.get("/parcels", access("public"), edgeCache(), async (c) => {
     const box = parcelBbox(c.req.query("bbox"));
     if (!box) return fail(c, "invalid_input", 400);
     // One more than the limit tells the portal the answer was cut.
@@ -79,7 +80,7 @@ export function parcelRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  app.get("/parcels/:id", access("public"), async (c) => {
+  app.get("/parcels/:id", access("public"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ parcel: unknown }>(
