@@ -160,6 +160,8 @@ export default function ResultsMap(props: ResultsMapProps) {
           bounds: START_BBOX,
           maxBounds: REGION_BBOX,
           maxZoom: 19,
+          // Phones fold the credits into MapLibre's "i" button, as the back office does.
+          attributionControl: { compact: !matchMedia("(min-width: 768px)").matches },
           dragRotate: false,
           pitchWithRotate: false,
           renderWorldCopies: false,

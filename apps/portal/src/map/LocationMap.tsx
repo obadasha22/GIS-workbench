@@ -98,6 +98,8 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
           bounds,
           fitBoundsOptions: { padding: 48, maxZoom: 16 },
           maxBounds: REGION_BBOX,
+          // Phones fold the credits into MapLibre's "i" button, as the back office does.
+          attributionControl: { compact: !matchMedia("(min-width: 768px)").matches },
           dragRotate: false,
           pitchWithRotate: false,
           cooperativeGestures: true,

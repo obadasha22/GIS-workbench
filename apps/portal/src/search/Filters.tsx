@@ -22,7 +22,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Count({ value }: { value: number | undefined }) {
-  return <span className="ms-auto text-sm text-ink-faint ltr-nums">{value ?? 0}</span>;
+  return (
+    <span className="ms-auto text-sm text-ink-faint">
+      <span className="ltr-nums">{value ?? 0}</span>
+    </span>
+  );
 }
 
 /** Checkbox options with their counts; an option with no results stays visible but dim. */

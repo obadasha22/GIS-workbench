@@ -105,7 +105,7 @@ export default function SearchPage() {
           </button>
         </form>
         <div
-          className="-mx-1 flex gap-1 overflow-x-auto px-1"
+          className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
           role="tablist"
           aria-label={t("filters.dealType")}
         >
@@ -133,7 +133,11 @@ export default function SearchPage() {
                 }`}
               >
                 {deal ? catalogLabel("deal_type", deal, language) : t("filters.allDeals")}
-                {count !== undefined && <span className="ms-1.5 opacity-70 ltr-nums">{count}</span>}
+                {count !== undefined && (
+                  <span className="ms-1.5 opacity-70">
+                    <span className="ltr-nums">{count}</span>
+                  </span>
+                )}
               </button>
             );
           })}
