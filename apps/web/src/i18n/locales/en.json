@@ -401,5 +401,53 @@
   "theme": {
     "dark": "Switch to dark mode",
     "light": "Switch to light mode"
+  },
+  "admin": {
+    "title": "Back office",
+    "nav": {
+      "home": "Home",
+      "listings": "Listings",
+      "parcels": "Parcels",
+      "review": "Review"
+    },
+    "roles": {
+      "admin": "Admin",
+      "reviewer": "Reviewer",
+      "data_entry": "Data entry",
+      "agent": "Agent",
+      "client": "Client"
+    },
+    "devRole": "Sample role",
+    "devRoleHint": "Development only, until sign-in is wired in Phase 3.",
+    "resetSample": "Reset sample data",
+    "resetConfirm": "Drop every change saved in this browser and go back to the sample data?",
+    "sampleData": "Fictional sample data; changes are kept in this browser only.",
+    "signInLater": "Signing in to the back office arrives with accounts in Phase 3.",
+    "noAccess": "Your role cannot open this page.",
+    "loading": "Loading…",
+    "home": {
+      "welcome": "Welcome ({{name}})",
+      "listings": "Listings",
+      "drafts": "Drafts",
+      "inReview": "Waiting for review",
+      "parcels": "Parcels"
+    },
+    "errors": {
+      "invalid_input": "Some fields are missing or invalid.",
+      "access_denied": "Your role cannot do this.",
+      "read_only": "Your role cannot edit here.",
+      "verification_required": "This needs an ID check.",
+      "not_found": "The record does not exist.",
+      "conflict": "Someone else changed this record. Open it again and retry.",
+      "invalid_transition": "The record cannot move to this status.",
+      "outside_region": "The location is outside Damascus and Rif Dimashq.",
+      "parcel_overlap": "The parcel overlaps another parcel.",
+      "shares_exceeded": "Ownership shares add up to more than 2400.",
+      "unknown_code": "A value is not in the code lists.",
+      "payload_too_large": "The file is too large.",
+      "rate_limited": "Too many requests. Try again shortly.",
+      "setup_required": "The service is not set up yet.",
+      "storage_unavailable": "File storage is unavailable right now."
+    }
   }
 }
