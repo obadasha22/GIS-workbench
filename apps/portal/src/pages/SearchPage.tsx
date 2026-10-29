@@ -1,6 +1,305 @@
+import {
+  DEAL_TYPES,
+  type ListingSearchQueryInput,
+  SORT_OPTIONS,
+  type ListingSearchQuery,
+} from "@damascus/shared";
+import { List, Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
+import { queryFromSearch, searchFromQuery } from "../data";
+import { useAreaName } from "../lib/areas";
+import { catalogLabel, formatNumber } from "../lib/format";
+import Filters from "../search/Filters";
+import ResultCard from "../search/ResultCard";
+import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
+import ResultsMap from "../map/ResultsMap";
+
+// Sorts that need no point to measure from.
+const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
+
+/** How many filters are set, for the phone's filter button. */
+function activeFilters(query: ListingSearchQuery): number {
+  const keys = ["category", "adminArea"] as const;
+  return (
+    keys.filter((key) => query[key]?.length).length +
+    Number(query.priceMin !== undefined || query.priceMax !== undefined) +
+    Number(query.roomsMin !== undefined || query.roomsMax !== undefined) +
+    Number(query.areaMin !== undefined || query.areaMax !== undefined)
+  );
+}
 
 export default function SearchPage() {
-  const { t } = useTranslation();
-  return <h1 className="p-4 text-lg font-semibold">{t("search.title")}</h1>;
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const query = useMemo(() => queryFromSearch(location.search), [location.search]);
+  const { list, pins } = useSearch(query);
+  const areaName = useAreaName(language);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "map">("list");
+  const [sheet, setSheet] = useState(false);
+  const [text, setText] = useState(query.q ?? "");
+
+  const update = (patch: Partial<ListingSearchQueryInput>) => {
+    const next = { ...query, page: 1, ...patch };
+    navigate({ search: searchFromQuery(next) }, { replace: true });
+  };
+  // The text box joins the search once typing pauses, so pins are not asked for per letter.
+  useEffect(() => setText(query.q ?? ""), [query.q]);
+  useEffect(() => {
+    const q = text.trim() || undefined;
+    if (q === query.q) return;
+    const timer = setTimeout(() => update({ q }), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  });
+
+  const result = list.data;
+  const facets = result?.facets;
+  const filterCount = activeFilters(query);
+  const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
+  const dealTotal = facets ? Object.values(facets.dealType).reduce((a, b) => a + b, 0) : undefined;
+
+  const filters = (
+    <Filters query={query} facets={facets} update={update} areaName={(code) => areaName(code)} />
+  );
+
+  return (
+    <div className="flex h-[calc(100svh-3.5rem)] min-h-0 flex-col">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface-elevated px-4 py-3">
+        <form
+          role="search"
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update({ q: text.trim() || undefined });
+          }}
+        >
+          <label className="flex flex-1 items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 focus-within:border-primary">
+            <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
+            <span className="sr-only">{t("search.box")}</span>
+            <input
+              type="search"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={t("search.placeholder")}
+              maxLength={200}
+              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-faint"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            className="relative flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-sm lg:hidden"
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            {t("filters.title")}
+            {filterCount > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-xs text-white ltr-nums">
+                {filterCount}
+              </span>
+            )}
+          </button>
+        </form>
+        <div
+          className="-mx-1 flex gap-1 overflow-x-auto px-1"
+          role="tablist"
+          aria-label={t("filters.dealType")}
+        >
+          {[undefined, ...DEAL_TYPES].map((deal) => {
+            const chosen =
+              deal === undefined
+                ? !query.dealType
+                : query.dealType?.length === 1 && query.dealType[0] === deal;
+            const count = deal === undefined ? dealTotal : (facets?.dealType[deal] ?? 0);
+            return (
+              <button
+                key={deal ?? "all"}
+                type="button"
+                role="tab"
+                aria-selected={chosen}
+                onClick={() =>
+                  update({
+                    dealType: deal ? [deal] : undefined,
+                    priceMin: undefined,
+                    priceMax: undefined,
+                  })
+                }
+                className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
+                  chosen ? "bg-ink font-semibold text-white" : "text-ink-muted hover:bg-surface"
+                }`}
+              >
+                {deal ? catalogLabel("deal_type", deal, language) : t("filters.allDeals")}
+                {count !== undefined && <span className="ms-1.5 opacity-70 ltr-nums">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)_minmax(0,42%)]">
+        <aside className="hidden min-h-0 overflow-y-auto border-e border-line bg-surface-elevated px-4 lg:block">
+          {filters}
+        </aside>
+
+        <section
+          className={`min-h-0 flex-col overflow-y-auto px-4 py-3 ${view === "list" ? "flex" : "hidden"} lg:flex`}
+          aria-busy={list.loading}
+        >
+          <div className="mb-3 flex items-center gap-3">
+            <h1 className="font-semibold" aria-live="polite">
+              {result
+                ? t("search.results", { value: formatNumber(result.total, language) })
+                : t("search.loading")}
+            </h1>
+            {filterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate({ search: "" }, { replace: true })}
+                className="flex items-center gap-1 text-sm text-primary"
+              >
+                <X className="size-4" aria-hidden />
+                {t("filters.clear")}
+              </button>
+            )}
+            <label className="ms-auto flex items-center gap-2 text-sm text-ink-muted">
+              {t("search.sort")}
+              <select
+                value={query.sort}
+                onChange={(event) =>
+                  update({ sort: event.target.value as ListingSearchQuery["sort"] })
+                }
+                className="rounded-md border border-line bg-surface-elevated px-2 py-1 text-ink"
+              >
+                {SORTS.map((sort) => (
+                  <option key={sort} value={sort}>
+                    {t(`search.sorts.${sort}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {list.failed ? (
+            <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
+          ) : result && result.items.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
+              {t("search.empty")}
+            </p>
+          ) : (
+            <ul
+              className={`flex flex-col gap-3 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+            >
+              {result?.items.map((item) => (
+                <ResultCard
+                  key={item.id}
+                  item={item}
+                  areaName={areaName(item.adminArea)}
+                  active={item.id === selected || item.id === hovered}
+                  onHover={setHovered}
+                  search={location.search}
+                />
+              ))}
+            </ul>
+          )}
+
+          {pages > 1 && (
+            <nav
+              className="mt-4 flex items-center justify-center gap-3 text-sm"
+              aria-label={t("search.pages")}
+            >
+              <button
+                type="button"
+                disabled={query.page <= 1}
+                onClick={() => update({ page: query.page - 1 })}
+                className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+              >
+                {t("search.previous")}
+              </button>
+              <span className="ltr-nums">
+                {query.page} / {pages}
+              </span>
+              <button
+                type="button"
+                disabled={query.page >= pages}
+                onClick={() => update({ page: query.page + 1 })}
+                className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+              >
+                {t("search.next")}
+              </button>
+            </nav>
+          )}
+        </section>
+
+        <section className={`relative min-h-0 ${view === "map" ? "block" : "hidden"} lg:block`}>
+          <ResultsMap
+            pins={pins.data?.pins ?? []}
+            failed={pins.failed}
+            hovered={hovered}
+            selected={selected}
+            onHover={setHovered}
+            onSelect={setSelected}
+            visible={view === "map"}
+            search={location.search}
+          />
+        </section>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setView(view === "list" ? "map" : "list")}
+        className="fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 font-semibold text-white shadow-lg lg:hidden"
+      >
+        {view === "list" ? (
+          <MapIcon className="size-5" aria-hidden />
+        ) : (
+          <List className="size-5" aria-hidden />
+        )}
+        {t(view === "list" ? "search.showMap" : "search.showList")}
+      </button>
+
+      {sheet && (
+        <div
+          className="fixed inset-0 z-40 flex flex-col bg-surface-elevated lg:hidden"
+          role="dialog"
+          aria-modal
+          aria-label={t("filters.title")}
+        >
+          <div className="flex h-14 shrink-0 items-center border-b border-line px-4">
+            <h2 className="font-semibold">{t("filters.title")}</h2>
+            <button
+              type="button"
+              onClick={() => setSheet(false)}
+              className="ms-auto rounded-full p-2 hover:bg-surface"
+              aria-label={t("filters.close")}
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4">{filters}</div>
+          <div className="flex shrink-0 gap-2 border-t border-line p-3">
+            <button
+              type="button"
+              onClick={() => navigate({ search: "" }, { replace: true })}
+              className="rounded-lg border border-line px-4 py-2.5"
+            >
+              {t("filters.clear")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheet(false)}
+              className="flex-1 rounded-lg bg-primary py-2.5 font-semibold text-white"
+            >
+              {result
+                ? t("filters.show", { value: formatNumber(result.total, language) })
+                : t("search.loading")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

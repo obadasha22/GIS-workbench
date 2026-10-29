@@ -4,10 +4,58 @@
     "title": "Damascus & Rif Dimashq Real Estate | Land, homes, shops and projects",
     "switchLanguage": "العربية"
   },
+  "money": { "USD": "${{amount}}", "SYP": "{{amount}} SYP" },
   "search": {
-    "title": "Find a property"
+    "title": "Find a property",
+    "box": "Search in your own words",
+    "placeholder": "Search in your own words… e.g. flat in Mezzeh",
+    "results": "{{value}} properties",
+    "loading": "Loading…",
+    "sort": "Sort",
+    "sorts": {
+      "relevance": "Best match",
+      "newest": "Newest",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "price_m2_asc": "Price per m²: low to high",
+      "area_desc": "Area: largest first"
+    },
+    "busy": "The site is busy right now. Please try again later.",
+    "empty": "No results. Try removing a filter.",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "showMap": "Map",
+    "showList": "List"
+  },
+  "filters": {
+    "title": "Filters",
+    "dealType": "Deal type",
+    "allDeals": "All",
+    "category": "Property type",
+    "area": "Area",
+    "noAreas": "No areas in this search.",
+    "price": "Price",
+    "currency": { "USD": "US dollar", "SYP": "Syrian pound" },
+    "priceFrom": "{{value}} and up",
+    "priceUnder": "Under {{value}}",
+    "min": "Min",
+    "max": "Max",
+    "rooms": "Rooms",
+    "areaM2": "Area (m²)",
+    "clear": "Clear filters",
+    "close": "Close",
+    "show": "Show {{value}} results"
   },
   "listing": {
-    "back": "Back to results"
+    "back": "Back to results",
+    "priceOnRequest": "Price on request",
+    "perMonth": "per month",
+    "perYear": "per year",
+    "underOffer": "Under offer",
+    "m2": "m²",
+    "roomsValue": "Rooms: {{value}}",
+    "approximate": "approximate location",
+    "verifiedAgent": "Verified agent"
   }
 }
