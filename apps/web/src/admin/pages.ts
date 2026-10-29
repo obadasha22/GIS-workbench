@@ -1,0 +1,19 @@
+import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
+
+/** Back-office pages under /admin and the lowest access level that opens each one. */
+export const ADMIN_PAGES = [
+  { path: "listings", level: "agent" },
+  { path: "parcels", level: "data_entry" },
+  { path: "review", level: "reviewer" },
+] as const satisfies readonly { path: string; level: AccessLevel }[];
+export type AdminPage = (typeof ADMIN_PAGES)[number]["path"];
+
+/** The lowest access level that opens `page`; the menu and the page guard both use it. */
+export function pageLevel(page: AdminPage): AccessLevel {
+  return ADMIN_PAGES.find((p) => p.path === page)!.level;
+}
+
+/** The pages a user's role opens: agents their listings, data entry parcels too, and so on. */
+export function pagesFor(user: User | null): AdminPage[] {
+  return ADMIN_PAGES.filter((page) => user && hasAccess(user, page.level)).map((p) => p.path);
+}
