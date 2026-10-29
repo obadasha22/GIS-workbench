@@ -8,13 +8,17 @@ import {
   canTransition,
   hasAccess,
   listingSchema,
+  ownershipShares,
   PARCEL_TRANSITIONS,
   parcelInputSchema,
   parcelSchema,
   parcelStatusChangeSchema,
+  partyInputSchema,
   partySchema,
   projectSchema,
+  rightInputSchema,
   rightSchema,
+  SHARES_TOTAL,
   userSchema,
   type AccessLevel,
   type ApiError,
@@ -25,8 +29,10 @@ import {
   type ParcelInput,
   type ParcelStatusChange,
   type Party,
+  type PartyInput,
   type Project,
   type Right,
+  type RightInput,
   type StatusEvent,
   type User,
 } from "@damascus/shared";
@@ -304,5 +310,61 @@ export class SampleBackOffice {
     );
     this.persist();
     return moved;
+  }
+
+  /** GET /manage/parcels/:id/rights: the parcel's rights and the parties they name. */
+  async parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }> {
+    this.require("data_entry");
+    this.found(this.tables.parcels, parcelId);
+    const rights = this.tables.rights.filter((r) => r.parcelId === parcelId);
+    const ids = new Set(rights.map((r) => r.partyId));
+    return { rights, parties: this.tables.parties.filter((p) => ids.has(p.id)) };
+  }
+
+  /** PUT /manage/rights/:id. Refuses current ownership shares above 2400 per parcel or unit. */
+  async putRight(id: string, body: RightInput): Promise<Right> {
+    const user = this.require("data_entry");
+    const { version, ...input } = parse(rightInputSchema, body);
+    this.found(this.tables.parcels, input.parcelId);
+    this.found(this.tables.parties, input.partyId);
+    const others = this.tables.rights.filter((r) => r.id !== id);
+    const key = input.unitId ? `${input.parcelId}/${input.unitId}` : input.parcelId;
+    if ((ownershipShares([...others, input], this.today()).get(key) ?? 0) > SHARES_TOTAL)
+      throw new BackOfficeError("shares_exceeded");
+    const saved = this.write(this.tables.rights, "right", id, version, user, (meta) => ({
+      ...input,
+      ...meta,
+    }));
+    this.persist();
+    return saved;
+  }
+
+  /** DELETE /manage/rights/:id */
+  async deleteRight(id: string): Promise<void> {
+    this.require("data_entry");
+    this.found(this.tables.rights, id);
+    this.tables.rights = this.tables.rights.filter((r) => r.id !== id);
+    this.persist();
+  }
+
+  /** GET /manage/parties?q= : up to 50 parties whose Arabic or English name holds `q`. */
+  async parties(q: string): Promise<Party[]> {
+    this.require("data_entry");
+    const query = q.trim().toLowerCase();
+    return this.tables.parties
+      .filter((p) => !query || `${p.name.ar} ${p.name.en ?? ""}`.toLowerCase().includes(query))
+      .slice(0, 50);
+  }
+
+  /** PUT /manage/parties/:id */
+  async putParty(id: string, body: PartyInput): Promise<Party> {
+    const user = this.require("data_entry");
+    const { version, ...input } = parse(partyInputSchema, body);
+    const saved = this.write(this.tables.parties, "party", id, version, user, (meta) => ({
+      ...input,
+      ...meta,
+    }));
+    this.persist();
+    return saved;
   }
 }

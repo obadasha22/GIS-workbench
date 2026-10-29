@@ -493,6 +493,26 @@
         "medium": "Medium",
         "high": "High"
       }
+    },
+    "choose": "Choose…",
+    "rights": {
+      "title": "Owners and rights",
+      "sharesHeld": "Ownership shares",
+      "sharesSummary": "Ownership shares: {{held}} of {{total}}",
+      "sharesValue": "{{shares}} shares",
+      "none": "No rights recorded yet.",
+      "add": "Add an owner or right",
+      "delete": "Delete right",
+      "deleteConfirm": "Delete this right?",
+      "change": "Change",
+      "findParty": "Find the owner by name",
+      "newParty": "Owner not listed? Add them",
+      "partyKind": "Party kind",
+      "partyName": "Name in Arabic",
+      "stateBody": "State body",
+      "type": "Right type",
+      "shares": "Shares (of 2400)",
+      "free": "Shares left: {{free}}"
     }
   }
 }

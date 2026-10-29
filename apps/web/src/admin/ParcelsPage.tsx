@@ -19,6 +19,7 @@ import { editableShape, parcelFeatures, parcelInput, parcelLayers } from "./parc
 import { errorCode, useLoad, useSession } from "./session";
 import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
+import ParcelRights from "./ParcelRights";
 
 export default function ParcelsPage() {
   return (
@@ -326,6 +327,7 @@ function ParcelsEditor() {
               )}
               <Button onClick={close}>{t("admin.cancel")}</Button>
             </div>
+            {saved && <ParcelRights parcel={saved} />}
           </div>
         )}
       </aside>
