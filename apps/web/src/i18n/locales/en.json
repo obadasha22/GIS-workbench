@@ -513,6 +513,59 @@
       "type": "Right type",
       "shares": "Shares (of 2400)",
       "free": "Shares left: {{free}}"
+    },
+    "listings": {
+      "new": "New listing",
+      "none": "No listings here.",
+      "statusFilter": "Status",
+      "allStatuses": "All statuses",
+      "onRequest": "Price on request",
+      "currency": "Currency",
+      "currencies": {
+        "SYP": "SYP",
+        "USD": "USD"
+      },
+      "perMonth": "Per month",
+      "perYear": "Per year",
+      "setLocation": "Set on the map",
+      "moveLocation": "Change location",
+      "locationHint": "Click the map where the property is.",
+      "contactName": "Contact name",
+      "contactPhone": "Phone number",
+      "whatsapp": "Reachable on WhatsApp",
+      "validDays": "The listing stays valid for {{days}} days from today.",
+      "validUntil": "Valid until {{day}}.",
+      "check": "Check: {{fields}}.",
+      "saved": "Listing saved.",
+      "sentToReview": "Listing sent for review.",
+      "editGoesToReview": "This listing is live; any edit sends it back to review before it shows.",
+      "fields": {
+        "category": "Category",
+        "subtype": "Type",
+        "dealType": "Deal",
+        "projectId": "Project",
+        "title": "Title",
+        "description": "Description",
+        "price": "Price",
+        "rentPeriod": "Rent period",
+        "areaM2": "Area (m²)",
+        "location": "Location",
+        "contact": "Contact",
+        "validUntil": "Validity",
+        "form": "The form"
+      }
+    },
+    "photos": {
+      "title": "Photos",
+      "add": "Add photos",
+      "hint": "Photos are shrunk in the browser before upload. The first photo is the cover. In this sample version photos last until the page is reloaded.",
+      "afterSave": "Save the listing first, then add photos.",
+      "cover": "Cover",
+      "earlier": "Move photo earlier",
+      "later": "Move photo later",
+      "delete": "Delete photo",
+      "deleteConfirm": "Delete this photo?",
+      "unreadable": "The photo could not be read."
     }
   }
 }

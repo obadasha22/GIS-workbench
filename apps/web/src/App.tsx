@@ -4,6 +4,8 @@ import HomePage from "./pages/HomePage";
 import AdminLayout from "./admin/AdminLayout";
 import Dashboard from "./admin/Dashboard";
 import ParcelsPage from "./admin/ParcelsPage";
+import ListingsPage from "./admin/ListingsPage";
+import ListingEditorPage from "./admin/ListingEditor";
 
 export default function App() {
   return (
@@ -14,6 +16,8 @@ export default function App() {
           {/* The back office; the public portal (apps/portal) takes / at the merge stage. */}
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path="listings" element={<ListingsPage />} />
+            <Route path="listings/:id" element={<ListingEditorPage />} />
             <Route path="parcels" element={<ParcelsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

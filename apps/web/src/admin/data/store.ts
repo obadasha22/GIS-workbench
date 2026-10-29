@@ -6,8 +6,15 @@ import projectsFile from "@damascus/shared/fixtures/projects.json";
 import peopleFile from "@damascus/shared/fixtures/people.json";
 import {
   canTransition,
+  catalogSeed,
   hasAccess,
+  isCatalogCode,
+  LISTING_TRANSITIONS,
+  listingInputSchema,
   listingSchema,
+  listingStatusChangeSchema,
+  MEDIA_MAX_BYTES,
+  mediaInputSchema,
   ownershipShares,
   PARCEL_TRANSITIONS,
   parcelInputSchema,
@@ -19,11 +26,16 @@ import {
   rightInputSchema,
   rightSchema,
   SHARES_TOTAL,
+  subtypesOf,
   userSchema,
   type AccessLevel,
   type ApiError,
   type HistoryEntry,
   type Listing,
+  type ListingInput,
+  type ListingStatusChange,
+  type Media,
+  type MediaInput,
   type ListingStatus,
   type Parcel,
   type ParcelInput,
@@ -92,6 +104,12 @@ function parse<T>(
   return result.data;
 }
 
+/**
+ * Body of PUT /manage/media/:id, added by contract pull request #9 (not yet in main): the
+ * gallery order and caption of an uploaded item.
+ */
+export type MediaUpdate = Pick<Media, "position" | "caption" | "version">;
+
 /** Server-owned fields of a stored record. */
 export type Meta = {
   id: string;
@@ -104,6 +122,9 @@ export type Meta = {
 
 export class SampleBackOffice {
   protected tables: Tables;
+  // Uploads stay in memory for this visit: records and object URLs of the shrunk files.
+  private media: Media[] = [];
+  private files = new Map<string, string>();
 
   constructor(
     protected readonly currentUser: () => User | null,
@@ -367,4 +388,157 @@ export class SampleBackOffice {
     this.persist();
     return saved;
   }
+
+  /** The listing an agent may reach: their own; data entry and above reach all. */
+  private ownListing(user: User, id: string): Listing {
+    const listing = this.found(this.tables.listings, id);
+    if (!hasAccess(user, "data_entry") && listing.authorId !== user.id)
+      throw new BackOfficeError("not_found");
+    return listing;
+  }
+
+  /** GET /manage/listings/:id, with its media in gallery order. */
+  async listing(id: string): Promise<Listing & { media: Media[] }> {
+    const user = this.require("agent");
+    const listing = this.ownListing(user, id);
+    const media = this.media
+      .filter((m) => m.ownerId === id)
+      .sort((a, b) => a.position - b.position);
+    return { ...listing, media };
+  }
+
+  /**
+   * PUT /manage/listings/:id. New listings are drafts of their author. An agent's content edit
+   * of an active or under-offer listing sends it back to review.
+   */
+  async putListing(id: string, body: ListingInput): Promise<Listing> {
+    const user = this.require("agent");
+    const { version, ...input } = parse(listingInputSchema, body);
+    const codesKnown =
+      subtypesOf(catalogSeed, input.category).includes(input.subtype) &&
+      (!input.titleDocument || isCatalogCode(catalogSeed, "title_document", input.titleDocument)) &&
+      input.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code));
+    if (!codesKnown) throw new BackOfficeError("unknown_code");
+    if (input.projectId) this.found(this.tables.projects, input.projectId);
+    const existing = this.tables.listings.find((l) => l.id === id);
+    if (existing) this.ownListing(user, id);
+    const backToReview =
+      existing &&
+      !hasAccess(user, "reviewer") &&
+      (existing.status === "active" || existing.status === "under_offer");
+    const saved = this.write(this.tables.listings, "listing", id, version, user, (meta, old) => ({
+      ...input,
+      ...meta,
+      status: backToReview ? "in_review" : (old?.status ?? "draft"),
+      authorId: old?.authorId ?? user.id,
+      publishedAt: old?.publishedAt ?? null,
+      priceUsd: priceUsd(input),
+      adminArea:
+        old && JSON.stringify(old.location) === JSON.stringify(input.location)
+          ? old.adminArea
+          : null,
+    }));
+    if (backToReview)
+      this.tables.events.push({
+        entityType: "listing",
+        entityId: id,
+        fromStatus: existing.status,
+        toStatus: "in_review",
+        actorId: user.id,
+        note: null,
+        createdAt: saved.updatedAt,
+      });
+    this.persist();
+    return saved;
+  }
+
+  /** POST /manage/listings/:id/status, following LISTING_TRANSITIONS. */
+  async listingStatus(id: string, body: ListingStatusChange): Promise<Listing> {
+    const user = this.require("agent");
+    const change = parse(listingStatusChangeSchema, body);
+    const listing = this.ownListing(user, id);
+    const approved = change.to === "active" && listing.status === "in_review";
+    const moved = this.move(
+      this.tables.listings,
+      "listing",
+      LISTING_TRANSITIONS,
+      listing,
+      change,
+      user,
+      listing.authorId === user.id,
+      approved ? { publishedAt: listing.publishedAt ?? this.now() } : {},
+    );
+    this.persist();
+    return moved;
+  }
+
+  /** The projects a "project" listing can name. No contract route lists them yet. */
+  async projects(): Promise<Project[]> {
+    this.require("agent");
+    return this.tables.projects;
+  }
+
+  /** POST /manage/media: one shrunk file with its owner and gallery place. */
+  async uploadMedia(
+    file: Blob,
+    body: MediaInput,
+    size: { width: number; height: number } | null = null,
+  ): Promise<Media> {
+    const user = this.require("agent");
+    const input = parse(mediaInputSchema, body);
+    if (input.ownerType === "listing") this.ownListing(user, input.ownerId);
+    if (file.size > MEDIA_MAX_BYTES[input.kind]) throw new BackOfficeError("payload_too_large");
+    const id = crypto.randomUUID();
+    const contentType = file.type as Media["contentType"];
+    const extension = contentType.split("/")[1] === "jpeg" ? "jpg" : contentType.split("/")[1];
+    const saved = this.write(this.media, "media", id, 0, user, (meta) => ({
+      ...input,
+      ...meta,
+      key: `${input.ownerType}/${input.ownerId}/${id}.${extension}`,
+      contentType,
+      bytes: file.size,
+      width: size?.width ?? null,
+      height: size?.height ?? null,
+    }));
+    this.files.set(id, URL.createObjectURL(file));
+    return saved;
+  }
+
+  /** PUT /manage/media/:id (contract pull request #9): gallery order and caption. */
+  async updateMedia(id: string, body: MediaUpdate): Promise<Media> {
+    const user = this.require("agent");
+    const media = this.found(this.media, id);
+    if (media.ownerType === "listing") this.ownListing(user, media.ownerId);
+    return this.write(this.media, "media", id, body.version, user, (meta) => ({
+      ...media,
+      ...meta,
+      position: body.position,
+      caption: body.caption,
+    }));
+  }
+
+  /** DELETE /manage/media/:id */
+  async deleteMedia(id: string): Promise<void> {
+    const user = this.require("agent");
+    const media = this.found(this.media, id);
+    if (media.ownerType === "listing") this.ownListing(user, media.ownerId);
+    this.media = this.media.filter((m) => m.id !== id);
+    const url = this.files.get(id);
+    if (url) URL.revokeObjectURL(url);
+    this.files.delete(id);
+  }
+
+  /** Where to show an uploaded file; MEDIA_BASE_URL + key once R2 serves it. */
+  mediaUrl(media: Media): string | undefined {
+    return this.files.get(media.id);
+  }
+}
+
+/**
+ * USD price per month for sorting, as the API sets `price_usd`. Without exchange rates in the
+ * sample data, SYP prices have none.
+ */
+function priceUsd(input: Omit<ListingInput, "version">): number | null {
+  if (!input.price || input.price.currency !== "USD") return null;
+  return input.rentPeriod === "year" ? Math.round(input.price.amount / 12) : input.price.amount;
 }
