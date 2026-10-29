@@ -62,7 +62,60 @@
     "m2": "م²",
     "roomsValue": "غرف: {{value}}",
     "approximate": "موقع تقريبي",
-    "verifiedAgent": "وكيل موثّق"
+    "verifiedAgent": "وكيل موثّق",
+    "copied": "انتسخ الرابط",
+    "share": "شارك",
+    "negotiable": "قابل للتفاوض",
+    "advertiser": "المعلن",
+    "verifiedAgency": "مكتب موثّق",
+    "showPhone": "اعرض رقم الهاتف",
+    "signInForPhone": "الرقم بيبيّن بعد تسجيل الدخول (قريباً)، وكل عرض للرقم بينسجّل.",
+    "hasWhatsapp": "عنده واتساب",
+    "notFound": "هالإعلان مش موجود أو انتهى.",
+    "notGiven": "غير مذكور",
+    "approximateShort": "تقريباً",
+    "breadcrumb": "مكان الإعلان",
+    "number": "رقم الإعلان {{value}}",
+    "published": "نُشر {{value}}",
+    "noPhotos": "ما في صور لهالإعلان لسا.",
+    "description": "الوصف",
+    "location": "الموقع",
+    "locationApproximate": "الموقع تقريبي: الدائرة بتبيّن المنطقة (حوالي 300 م)، مش المكان بالزبط.",
+    "parcelApproximate": "حدود القطعة مرسومة تقريبياً (الخط المتقطع)، ومش بديل عن المخطط الرسمي.",
+    "locationExact": "الموقع كما حدده المعلن.",
+    "facts": {
+      "title": "معلومات العقار",
+      "type": "النوع",
+      "deal": "العرض",
+      "area": "المساحة",
+      "rooms": "الغرف",
+      "bathrooms": "الحمامات",
+      "floor": "الطابق",
+      "buildYear": "سنة البناء",
+      "place": "المنطقة",
+      "validUntil": "الإعلان صالح لـ"
+    },
+    "legal": {
+      "title": "المعلومات القانونية",
+      "class": "الصفة القانونية",
+      "titleDocument": "وثيقة الملكية",
+      "landUse": "استعمال الأرض",
+      "drawn": "كيف انرسمت القطعة",
+      "confidence": "دقة الرسم",
+      "parcelArea": "مساحة القطعة"
+    },
+    "sources": {
+      "team_trace": "رسمها الفريق فوق صور القمر الصناعي",
+      "gps_survey": "قياس GPS بالموقع",
+      "owner_plan": "من مخطط المالك",
+      "registry": "من السجل العقاري",
+      "import": "مستوردة"
+    },
+    "confidence": {
+      "low": "منخفضة",
+      "medium": "متوسطة",
+      "high": "عالية"
+    }
   },
   "map": {
     "title": "خريطة العقارات",

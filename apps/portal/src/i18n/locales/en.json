@@ -62,7 +62,60 @@
     "m2": "m²",
     "roomsValue": "Rooms: {{value}}",
     "approximate": "approximate location",
-    "verifiedAgent": "Verified agent"
+    "verifiedAgent": "Verified agent",
+    "copied": "Link copied",
+    "share": "Share",
+    "negotiable": "Negotiable",
+    "advertiser": "Advertiser",
+    "verifiedAgency": "Verified agency",
+    "showPhone": "Show phone number",
+    "signInForPhone": "The number shows after signing in (coming soon), and every view is logged.",
+    "hasWhatsapp": "On WhatsApp",
+    "notFound": "This listing does not exist or has ended.",
+    "notGiven": "Not given",
+    "approximateShort": "approx.",
+    "breadcrumb": "Listing location",
+    "number": "Listing {{value}}",
+    "published": "Published {{value}}",
+    "noPhotos": "No photos for this listing yet.",
+    "description": "Description",
+    "location": "Location",
+    "locationApproximate": "Approximate location: the circle shows the area (about 300 m), not the exact spot.",
+    "parcelApproximate": "The parcel outline is drawn approximately (dashed line) and does not replace the official plan.",
+    "locationExact": "Location as given by the advertiser.",
+    "facts": {
+      "title": "Property facts",
+      "type": "Type",
+      "deal": "Deal",
+      "area": "Area",
+      "rooms": "Rooms",
+      "bathrooms": "Bathrooms",
+      "floor": "Floor",
+      "buildYear": "Year built",
+      "place": "Area",
+      "validUntil": "Listed until"
+    },
+    "legal": {
+      "title": "Legal facts",
+      "class": "Legal class",
+      "titleDocument": "Title document",
+      "landUse": "Land use",
+      "drawn": "How the parcel was drawn",
+      "confidence": "Drawing confidence",
+      "parcelArea": "Parcel area"
+    },
+    "sources": {
+      "team_trace": "Traced by the team over satellite imagery",
+      "gps_survey": "GPS survey on site",
+      "owner_plan": "From the owner's plan",
+      "registry": "From the land registry",
+      "import": "Imported"
+    },
+    "confidence": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    }
   },
   "map": {
     "title": "Property map",

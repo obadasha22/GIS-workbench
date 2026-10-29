@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CONFIDENCE_LEVELS, CURRENCIES, PARCEL_SOURCES, SORT_OPTIONS } from "@damascus/shared";
 import ar from "./locales/ar.json";
 import en from "./locales/en.json";
 
@@ -45,7 +46,18 @@ describe("locales", () => {
   it("define every literal key the interface uses", () => {
     const defined = new Set(leafKeys(en));
     const keys = usedKeys();
-    expect(keys.length).toBeGreaterThan(3);
+    expect(keys.length).toBeGreaterThan(60);
+    expect(keys.filter((key) => !defined.has(key))).toEqual([]);
+  });
+
+  it("define the keys built from code lists", () => {
+    const defined = new Set(leafKeys(en));
+    const keys = [
+      ...CURRENCIES.flatMap((code) => [`money.${code}`, `filters.currency.${code}`]),
+      ...SORT_OPTIONS.filter((sort) => sort !== "distance").map((sort) => `search.sorts.${sort}`),
+      ...PARCEL_SOURCES.map((source) => `listing.sources.${source}`),
+      ...CONFIDENCE_LEVELS.map((level) => `listing.confidence.${level}`),
+    ];
     expect(keys.filter((key) => !defined.has(key))).toEqual([]);
   });
 });
