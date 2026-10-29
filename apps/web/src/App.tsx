@@ -3,6 +3,7 @@ import Shell from "./components/Shell";
 import HomePage from "./pages/HomePage";
 import AdminLayout from "./admin/AdminLayout";
 import Dashboard from "./admin/Dashboard";
+import ParcelsPage from "./admin/ParcelsPage";
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
           {/* The back office; the public portal (apps/portal) takes / at the merge stage. */}
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path="parcels" element={<ParcelsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

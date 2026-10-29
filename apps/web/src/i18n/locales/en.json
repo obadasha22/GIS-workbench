@@ -448,6 +448,51 @@
       "rate_limited": "Too many requests. Try again shortly.",
       "setup_required": "The service is not set up yet.",
       "storage_unavailable": "File storage is unavailable right now."
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "back": "Back",
+    "sendToReview": "Send for review",
+    "status": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "published": "Published",
+      "retired": "Retired",
+      "active": "Active",
+      "under_offer": "Under offer",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn",
+      "expired": "Expired"
+    },
+    "parcels": {
+      "new": "New parcel",
+      "unnamed": "Parcel without a number",
+      "areaValue": "Measured area: {{area}} m²",
+      "drawHint": "Draw the parcel's boundary on the map: click at each corner, then click the first point to close the shape.",
+      "reshape": "Edit boundary",
+      "reshapeHint": "Drag the corners on the map to change the boundary, then save.",
+      "multiShape": "This parcel has several parts or a hole; its boundary cannot be edited here yet.",
+      "overlapWarning": "The boundary overlaps: {{parcels}}. Shared edges are fine; an overlap is not saved.",
+      "legalClass": "Legal class",
+      "unknown": "Unknown",
+      "source": "Source",
+      "confidence": "Confidence",
+      "approximate": "Approximate boundary",
+      "approximateHint": "Traced or surveyed boundaries stay approximate; only registry data clears this.",
+      "saved": "Parcel saved.",
+      "sentToReview": "Parcel sent for review.",
+      "sources": {
+        "team_trace": "Team trace",
+        "gps_survey": "GPS survey",
+        "owner_plan": "Owner's plan",
+        "registry": "Land registry",
+        "import": "Import"
+      },
+      "confidenceLevels": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
     }
   }
 }
