@@ -4,8 +4,8 @@ Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
 Branch: `track/api` (Track B of the platform plan, from `main` `a5e3825`; pushed on
 2026-10-28 and 2026-10-29 at the owner's request, no pull request). It adds the real-estate API
-in `apps/api/`: the foundation, the public search routes, the signed-in routes and the back
-office (`/manage`).
+in `apps/api/`: the foundation, the public search routes, the signed-in routes, the back
+office (`/manage`), R2 uploads, the daily Cron job, the edge cache and the smart search.
 
 `main` is at `a5e3825` (pull request #7 merged `track/contract`, the Phase 1 contract). Other
 Phase 2 tracks are on their own branches: `track/research` (A) and `track/basemap` (E).
@@ -17,8 +17,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Track B (API): signed-in and back-office routes](docs/handoffs/2026-10-29-28-api-signed-in-and-back-office.md).
+[Track B (API): R2 uploads, daily job, edge cache, smart search](docs/handoffs/2026-10-29-30-api-storage-cron-cache-smart-search.md).
 Previous:
+[Track B (API): signed-in and back-office routes](docs/handoffs/2026-10-29-28-api-signed-in-and-back-office.md),
 [Track B (API): foundation and public search routes](docs/handoffs/2026-10-28-27-api-public-routes.md),
 [Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
@@ -53,12 +54,15 @@ chat.
   no token), `GET /me`, and the public routes: `/listings/search` with facet counts, pins,
   listing, project and parcel pages, built as one SQL statement each. Signed-in routes
   (profile, favourites, saved searches, notifications, inquiries, logged contact reveal, ID
-  check) and every `/manage` route of `docs/api/realestate.md` except the R2 ones (media and
-  ID documents): listings, units, projects, parcels, rights, parties, history, the review
-  queue, ID decisions, users and roles, agencies, the owner-names log and the exchange rate.
-  Every back-office write is one statement that also stores its `history` snapshot. Local
-  PostGIS for tests (`pnpm -C apps/api db:up`, Docker); nothing applied to Neon. R2, the
-  smart search, the Cron job and caching come next (B5).
+  check) and every `/manage` route of `docs/api/realestate.md`: listings, media, units,
+  projects, parcels, rights, parties, history, the review queue, ID decisions and documents,
+  users and roles, agencies, the owner-names log and the exchange rate. Every back-office write
+  is one statement that also stores its `history` snapshot. Uploads go to two R2 buckets
+  (public media, private ID images and staff media); a daily Cron Trigger expires listings and
+  ID approvals and sends expiry notices and saved-search alerts; public answers keep a Cache API
+  copy; `q` is read into filters by Workers AI with a fallback to text matching. Local PostGIS
+  for tests (`pnpm -C apps/api db:up`, Docker), with R2 and AI faked; nothing applied to Neon,
+  no bucket created, nothing deployed.
 - Phase 1 contract (in `main`): Zod schemas in `packages/shared/src/realestate/`
   (parcel, party, right in shares of 2400, building unit, listing, media, project, inquiry,
   favourite, saved search, notification, roles, ID check, owner-name view log, the search
@@ -168,9 +172,9 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/api`: types, unit tests (web 71, API 46, shared 44), the
-production build and the database tests against a local PostGIS (105/105) passed; Neon, E2E
-and deployment were not run. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
+See the latest records. On `track/api`: types, unit tests (web 71, API 70, shared 44), the
+production build and the database tests against a local PostGIS (126/126) passed; Neon, R2,
+Workers AI, the Cache API, Cron Triggers, E2E and deployment were not run. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
 parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
 shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
@@ -196,7 +200,7 @@ Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `m
 (`a5e3825`) holds the Phase 1 contract. Each Phase 2 track branches from `main`, edits only its
 own folders (plan section 5) and builds against `@damascus/shared` and
 `docs/api/realestate.md`; C and D start on `packages/shared/fixtures/`. Contract changes go
-through a small contract pull request. On `track/api`, B5 (R2, smart search, Cron, caching) is next.
+through a small contract pull request. On `track/api`, every contract route exists; open contract gaps are in record 30.
 The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
 Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
