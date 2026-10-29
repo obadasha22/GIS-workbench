@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1460" width="1280" height="1460" font-family="Segoe UI, Tahoma, Arial, sans-serif">
+  <title>Listing page, desktop (RTL)</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .pane { fill: #f6f6f6; stroke: #bbbbbb; }
+    .box { fill: #ffffff; stroke: #999999; }
+    .dark { fill: #333333; }
+    .soft { fill: #e3e3e3; }
+    .line { stroke: #dddddd; }
+    .t { font-size: 13px; fill: #222222; }
+    .s { font-size: 11px; fill: #666666; }
+    .h { font-size: 15px; font-weight: 700; fill: #111111; }
+    .big { font-size: 22px; font-weight: 700; fill: #111111; }
+    .w { font-size: 12px; fill: #ffffff; font-weight: 700; }
+    .note { font-size: 11px; fill: #b00020; }
+  </style>
+  <rect class="bg" width="1280" height="1460"/>
+
+  <!-- Header -->
+  <rect class="dark" x="0" y="0" width="1280" height="56"/>
+  <text class="w" x="1260" y="34" text-anchor="start" direction="rtl" font-size="16">الشعار</text>
+  <rect x="360" y="12" width="560" height="32" rx="16" fill="#ffffff"/>
+  <text class="s" x="905" y="33" text-anchor="start" direction="rtl">ابحث بكلماتك…</text>
+  <text class="w" x="60" y="34" text-anchor="start" direction="rtl">English</text>
+
+  <!-- Breadcrumb and title -->
+  <text class="s" x="1260" y="84" text-anchor="start" direction="rtl">‹ رجوع للنتائج · دمشق › المزة › أرض للبناء</text>
+  <text class="big" x="1260" y="120" text-anchor="start" direction="rtl">أرض للبناء في المزة</text>
+  <text class="s" x="1260" y="144" text-anchor="start" direction="rtl">رقم الإعلان 505 · نُشر 2026-10-21</text>
+  <rect class="box" x="20" y="100" width="110" height="32" rx="16"/>
+  <text class="t" x="75" y="121" text-anchor="middle" direction="rtl">♡ حفظ</text>
+  <rect class="box" x="140" y="100" width="130" height="32" rx="16"/>
+  <text class="t" x="205" y="121" text-anchor="middle" direction="rtl">↗ مشاركة الرابط</text>
+
+  <!-- Gallery (right) -->
+  <rect class="soft" x="760" y="164" width="500" height="340" rx="6"/>
+  <text class="t" x="1010" y="340" text-anchor="middle" direction="rtl">الصورة الرئيسية · 1 / 8</text>
+  <text class="h" x="1240" y="340">›</text>
+  <text class="h" x="776" y="340">‹</text>
+  <g>
+    <rect class="soft" x="1166" y="514" width="94" height="66" rx="4"/>
+    <rect class="soft" x="1066" y="514" width="94" height="66" rx="4"/>
+    <rect class="soft" x="966" y="514" width="94" height="66" rx="4"/>
+    <rect class="soft" x="866" y="514" width="94" height="66" rx="4"/>
+    <rect class="soft" x="766" y="514" width="94" height="66" rx="4"/>
+    <text class="s" x="813" y="552" text-anchor="middle" direction="rtl">درون</text>
+  </g>
+
+  <!-- Facts table (middle) -->
+  <rect class="pane" x="410" y="164" width="336" height="416" rx="6"/>
+  <text class="big" x="730" y="200" text-anchor="start" direction="rtl">250,000 $</text>
+  <rect x="426" y="184" width="130" height="22" rx="11" fill="#fff3cd" stroke="#c9a227"/>
+  <text class="s" x="548" y="199" text-anchor="start" direction="rtl" fill="#6b5300">1200 سهم من 2400</text>
+  <text class="s" x="730" y="224" text-anchor="start" direction="rtl">السعر لنصف العقار · غير قابل للتفاوض</text>
+  <g class="t">
+    <line class="line" x1="426" y1="240" x2="730" y2="240"/>
+    <text x="730" y="262" text-anchor="start" direction="rtl">النوع</text><text x="560" y="262" text-anchor="start" direction="rtl">أرض للبناء</text>
+    <line class="line" x1="426" y1="274" x2="730" y2="274"/>
+    <text x="730" y="296" text-anchor="start" direction="rtl">نوع الصفقة</text><text x="560" y="296" text-anchor="start" direction="rtl">بيع</text>
+    <line class="line" x1="426" y1="308" x2="730" y2="308"/>
+    <text x="730" y="330" text-anchor="start" direction="rtl">مساحة العقار</text><text x="560" y="330" text-anchor="start" direction="rtl">720 م²</text>
+    <line class="line" x1="426" y1="342" x2="730" y2="342"/>
+    <text x="730" y="364" text-anchor="start" direction="rtl">حصة المعروض</text><text x="560" y="364" text-anchor="start" direction="rtl">360 م² تقريباً</text>
+    <line class="line" x1="426" y1="376" x2="730" y2="376"/>
+    <text x="730" y="398" text-anchor="start" direction="rtl">سعر المتر</text><text x="560" y="398" text-anchor="start" direction="rtl">694 $ تقريباً</text>
+    <line class="line" x1="426" y1="410" x2="730" y2="410"/>
+    <text x="730" y="432" text-anchor="start" direction="rtl">المنطقة</text><text x="560" y="432" text-anchor="start" direction="rtl">المزة، دمشق</text>
+    <line class="line" x1="426" y1="444" x2="730" y2="444"/>
+    <text x="730" y="466" text-anchor="start" direction="rtl">صالح حتى</text><text x="560" y="466" text-anchor="start" direction="rtl">2027-01-19</text>
+    <line class="line" x1="426" y1="478" x2="730" y2="478"/>
+  </g>
+  <text class="s" x="730" y="504" text-anchor="start" direction="rtl">الغرف والطوابق تظهر فقط إذا انذكرت</text>
+
+  <!-- Contact box (left) -->
+  <rect class="pane" x="20" y="164" width="376" height="300" rx="6"/>
+  <circle cx="356" cy="204" r="22" class="soft"/>
+  <text class="h" x="320" y="200" text-anchor="start" direction="rtl">فريق البيانات</text>
+  <text class="s" x="320" y="220" text-anchor="start" direction="rtl">✓ راجعه الفريق في 2026-10-21</text>
+  <rect class="dark" x="36" y="248" width="344" height="40" rx="6"/>
+  <text class="w" x="208" y="273" text-anchor="middle" direction="rtl">📞 إظهار رقم الهاتف</text>
+  <text class="s" x="208" y="304" text-anchor="middle" direction="rtl">يتطلب تسجيل الدخول · كل إظهار يُسجَّل</text>
+  <rect class="box" x="36" y="318" width="344" height="40" rx="6"/>
+  <text class="t" x="208" y="343" text-anchor="middle" direction="rtl">✉ أرسل استفساراً</text>
+  <rect class="box" x="36" y="368" width="344" height="40" rx="6"/>
+  <text class="t" x="208" y="393" text-anchor="middle" direction="rtl">واتساب</text>
+  <text class="s" x="208" y="440" text-anchor="middle" direction="rtl">إبلاغ عن مشكلة بالإعلان</text>
+  <text class="note" x="208" y="490" text-anchor="middle" direction="rtl">مربع التواصل يبقى ظاهراً أثناء التمرير</text>
+
+  <!-- Legal facts (fixed block) -->
+  <rect x="410" y="600" width="850" height="150" rx="6" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+  <text class="h" x="1240" y="630" text-anchor="start" direction="rtl">المعلومات القانونية</text>
+  <g class="t">
+    <text x="1240" y="664" text-anchor="start" direction="rtl">الصفة القانونية</text><text x="1060" y="664" text-anchor="start" direction="rtl">ملك</text>
+    <text x="1240" y="694" text-anchor="start" direction="rtl">وثيقة الملكية</text><text x="1060" y="694" text-anchor="start" direction="rtl">طابو أخضر</text>
+    <text x="1240" y="724" text-anchor="start" direction="rtl">الأسهم المعروضة</text><text x="1060" y="724" text-anchor="start" direction="rtl">1200 من 2400</text>
+    <text x="820" y="664" text-anchor="start" direction="rtl">حدود القطعة</text><text x="640" y="664" text-anchor="start" direction="rtl">رسمها الفريق · تقريبية</text>
+    <text x="820" y="694" text-anchor="start" direction="rtl">درجة الثقة</text><text x="640" y="694" text-anchor="start" direction="rtl">متوسطة</text>
+    <text x="820" y="724" text-anchor="start" direction="rtl">الاستعمال</text><text x="640" y="724" text-anchor="start" direction="rtl">غير مذكور</text>
+  </g>
+  <text class="note" x="400" y="680" text-anchor="start" direction="rtl">مربع ثابت بكل إعلان؛</text>
+  <text class="note" x="400" y="696" text-anchor="start" direction="rtl">الناقص يظهر "غير مذكور"</text>
+
+  <!-- Description -->
+  <text class="h" x="1260" y="790" text-anchor="start" direction="rtl">الوصف</text>
+  <rect class="soft" x="410" y="804" width="850" height="12" rx="3"/>
+  <rect class="soft" x="410" y="824" width="850" height="12" rx="3"/>
+  <rect class="soft" x="610" y="844" width="650" height="12" rx="3"/>
+
+  <!-- Map with parcel -->
+  <text class="h" x="1260" y="900" text-anchor="start" direction="rtl">الموقع</text>
+  <rect x="410" y="914" width="850" height="300" fill="#e8eee4" stroke="#bbbbbb"/>
+  <path d="M410 1060 C 600 1020, 900 1100, 1260 1040" stroke="#ffffff" stroke-width="9" fill="none"/>
+  <path d="M790 1000 L 900 990 L 915 1090 L 800 1100 Z" fill="#ffe08a" fill-opacity="0.6" stroke="#b8860b" stroke-width="2" stroke-dasharray="6 4"/>
+  <circle cx="855" cy="1045" r="7" fill="#111111"/>
+  <rect class="box" x="1110" y="926" width="138" height="28" rx="4"/>
+  <text class="t" x="1238" y="945" text-anchor="start" direction="rtl">قمر صناعي | هجين</text>
+  <text class="note" x="1240" y="1200" text-anchor="start" direction="rtl">حدود القطعة (خط متقطع = تقريبية)</text>
+
+  <!-- Nearby places -->
+  <text class="h" x="1260" y="1250" text-anchor="start" direction="rtl">أماكن قريبة</text>
+  <g class="t">
+    <text x="1260" y="1280" text-anchor="start" direction="rtl">🏫 مدرسة</text><text x="1080" y="1280" text-anchor="start" direction="rtl">350 م</text>
+    <text x="1260" y="1306" text-anchor="start" direction="rtl">🏥 مشفى</text><text x="1080" y="1306" text-anchor="start" direction="rtl">1.2 كم</text>
+    <text x="1260" y="1332" text-anchor="start" direction="rtl">🚌 موقف باص</text><text x="1080" y="1332" text-anchor="start" direction="rtl">200 م</text>
+    <text x="1260" y="1358" text-anchor="start" direction="rtl">🕌 جامع</text><text x="1080" y="1358" text-anchor="start" direction="rtl">150 م</text>
+  </g>
+  <text class="s" x="1260" y="1384" text-anchor="start" direction="rtl">مسافة على خط مستقيم، من OpenStreetMap</text>
+
+  <!-- Price comparison -->
+  <rect class="pane" x="680" y="1236" width="330" height="164" rx="6"/>
+  <text class="h" x="994" y="1262" text-anchor="start" direction="rtl">سعر المتر مقارنة بالمنطقة</text>
+  <text class="t" x="994" y="1292" text-anchor="start" direction="rtl">هذا الإعلان: 694 $</text>
+  <rect x="696" y="1300" width="250" height="12" rx="6" fill="#333333"/>
+  <text class="t" x="994" y="1334" text-anchor="start" direction="rtl">متوسط المزة: 800 $</text>
+  <rect x="696" y="1342" width="288" height="12" rx="6" fill="#999999"/>
+  <text class="s" x="994" y="1380" text-anchor="start" direction="rtl">من الأسعار المطلوبة بإعلانات المنصة، وليست أسعار بيع فعلية</text>
+  <text class="s" x="994" y="1394" text-anchor="start" direction="rtl">(المرحلة 5)</text>
+
+  <!-- Instalment calculator -->
+  <rect class="pane" x="410" y="1236" width="256" height="164" rx="6"/>
+  <text class="h" x="650" y="1262" text-anchor="start" direction="rtl">حاسبة التقسيط</text>
+  <text class="s" x="650" y="1288" text-anchor="start" direction="rtl">الدفعة الأولى</text>
+  <rect class="box" x="426" y="1276" width="130" height="22" rx="4"/>
+  <text class="t" x="546" y="1292" text-anchor="start" direction="rtl">50,000 $</text>
+  <text class="s" x="650" y="1318" text-anchor="start" direction="rtl">عدد الأشهر</text>
+  <rect class="box" x="426" y="1306" width="130" height="22" rx="4"/>
+  <text class="t" x="546" y="1322" text-anchor="start" direction="rtl">48</text>
+  <text class="t" x="650" y="1360" text-anchor="start" direction="rtl">القسط الشهري ≈ 4,167 $</text>
+  <text class="s" x="650" y="1384" text-anchor="start" direction="rtl">بدون فوائد · للتقدير فقط</text>
+
+  <!-- Similar listings -->
+  <text class="h" x="1260" y="1432" text-anchor="start" direction="rtl">إعلانات مشابهة قريبة ›</text>
+</svg>

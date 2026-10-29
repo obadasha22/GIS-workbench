@@ -7,7 +7,16 @@ import {
   RIGHT_TYPES,
 } from "../realestate";
 import { catalogSeed } from "./seed";
-import { catalogCodes, catalogLabel, catalogSchema, isCatalogCode, subtypesOf } from "./schema";
+import {
+  type CatalogEntry,
+  CATALOG_LISTS,
+  catalogCodes,
+  catalogLabel,
+  catalogSchema,
+  isCatalogCode,
+  subtypesOf,
+} from "./schema";
+import { isLadmValue, isLbcsValue, isResoValue } from "./standards";
 
 describe("catalog", () => {
   it("validates the seed", () => {
@@ -32,6 +41,43 @@ describe("catalog", () => {
     expect(catalogLabel(catalogSeed, "amenity", "missing", "ar")).toBeUndefined();
     for (const category of LISTING_CATEGORIES)
       expect(subtypesOf(catalogSeed, category).length).toBeGreaterThan(0);
+  });
+
+  it("maps only to known standard values", () => {
+    const bad: string[] = [];
+    for (const list of CATALOG_LISTS)
+      for (const { code, standards } of catalogSeed.lists[list] as CatalogEntry[]) {
+        if (!standards) continue;
+        const { ladm, lbcs, reso } = standards;
+        if (ladm !== undefined && !isLadmValue(ladm)) bad.push(`${list}.${code} ladm ${ladm}`);
+        if (lbcs !== undefined && !isLbcsValue(lbcs)) bad.push(`${list}.${code} lbcs ${lbcs}`);
+        if (reso !== undefined && !isResoValue(reso)) bad.push(`${list}.${code} reso ${reso}`);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it("maps the legal classes, rights and party kinds", () => {
+    const lists = ["legal_class", "right_type", "party_kind", "listing_category"] as const;
+    const mapped = (list: (typeof lists)[number]) =>
+      catalogSeed.lists[list].filter((entry) => "standards" in entry).length /
+      catalogSeed.lists[list].length;
+    // Every party kind and listing category has a mapping; legal classes and rights all but
+    // the ones no standard covers (documented in docs/research/standards-mapping.md).
+    expect(mapped("party_kind")).toBe(1);
+    expect(mapped("listing_category")).toBe(1);
+    expect(mapped("legal_class")).toBe(1);
+    expect(mapped("right_type")).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it("checks standard value formats", () => {
+    expect(isLbcsValue("function:1000")).toBe(true);
+    expect(isLbcsValue("function:1234")).toBe(false);
+    expect(isLbcsValue("colour:1000")).toBe(false);
+    expect(isLbcsValue("function:100")).toBe(false);
+    expect(isLadmValue("LA_RightType.ownership")).toBe(true);
+    expect(isLadmValue("LA_RightType.owner")).toBe(false);
+    expect(isResoValue("PropertySubType.Apartment")).toBe(true);
+    expect(isResoValue("PropertySubType.Castle")).toBe(false);
   });
 
   it("hides deprecated codes from new records", () => {
