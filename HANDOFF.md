@@ -1,19 +1,23 @@
 # GIS platform handoff
 
-Date: 2026-10-27 (Asia/Damascus).
+Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/contract` (Phase 1 of the platform plan, from `main` `27ec65a`; pushed on
-2026-10-27 at the owner's request with a pull request into `main`, not merged). It adds the shared real-estate contract and changes no app code.
+Branch: `contract/listing-shares` (a small contract change, from `main` `a5e3825`; pushed on
+2026-10-29 at the owner's request with a pull request into `main`, not merged). A listing may
+offer shares of a parcel (`sharesOffered`); no app code changes.
 
-`main` is at `27ec65a` (pull requests #5 and #6, merged 2026-10-27). It holds everything that
-was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
+`main` is at `a5e3825`: pull request #7 merged `track/contract`, the Phase 1 contract. Phase 2
+tracks are on their own branches: `track/research` (A), `track/api` (B) and `track/basemap`
+(E). Before it, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything
+that was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
 `obada/map-overhaul`, `obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1
 and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
 branches, it is now in `main`.
 
 Latest record:
-[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md).
+[Contract change: a listing may offer shares of a parcel](docs/handoffs/2026-10-29-29-contract-listing-shares.md).
 Previous:
+[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
 [Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
@@ -174,8 +178,9 @@ local and unencrypted.
 ## Next agent
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
-(`27ec65a`) holds all earlier branches. `track/contract` (pull request into `main`) waits for the owner's review and merge; after it
-is merged into `main`, each Phase 2 track branches from `main`, edits only its own folders
+(`a5e3825`) holds the Phase 1 contract. `contract/listing-shares` (pull request into `main`)
+waits for the owner's review and merge; after it, `track/api` merges `main` and adds
+`shares_offered` to its listing routes. Each Phase 2 track branches from `main`, edits only its own folders
 (plan section 5) and builds against `@damascus/shared` and `docs/api/realestate.md`; C and D
 start on `packages/shared/fixtures/`. Contract changes go through a small contract pull
 request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
