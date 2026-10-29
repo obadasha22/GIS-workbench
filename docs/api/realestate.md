@@ -187,8 +187,12 @@ file type from its first bytes, never from the declared type.
 
 One Cron Trigger a day (free plan): expires listings past `validUntil` (actor `system`, which
 leaves `updated_by` unchanged), notifies authors seven days before (`listing_expiring`), sends
-daily saved-search alerts (`saved_search_match`, Web Push plus the in-app inbox) and expires
-ID approvals.
+daily saved-search alerts (`saved_search_match`, in the in-app inbox) and expires ID
+approvals.
+
+Web Push is deferred to a later contract change, which would add a subscription table,
+`PUT`/`DELETE /me/push-subscriptions` and the VAPID key settings. Until then there is no push
+and `instant` alerts go out with the daily run.
 
 ## Request budget (Workers Free, 100,000 requests a day)
 
