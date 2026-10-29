@@ -1,0 +1,284 @@
+import {
+  type CatalogList,
+  type FacetCounts,
+  LISTING_CATEGORIES,
+  type ListingSearchQuery,
+  type ListingSearchQueryInput,
+  ROOM_BUCKETS,
+} from "@damascus/shared";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { catalogLabel, formatMoney } from "../lib/format";
+
+type Patch = Partial<ListingSearchQueryInput>;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="border-b border-line py-4 last:border-b-0">
+      <legend className="mb-2 font-semibold text-ink">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function Count({ value }: { value: number | undefined }) {
+  return (
+    <span className="ms-auto text-sm text-ink-faint">
+      <span className="ltr-nums">{value ?? 0}</span>
+    </span>
+  );
+}
+
+/** Checkbox options with their counts; an option with no results stays visible but dim. */
+function Options({
+  codes,
+  label,
+  counts,
+  chosen,
+  onChange,
+}: {
+  codes: readonly string[];
+  label: (code: string) => string;
+  counts: Record<string, number> | undefined;
+  chosen: readonly string[] | undefined;
+  onChange: (next: string[] | undefined) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {codes.map((code) => {
+        const checked = chosen?.includes(code) ?? false;
+        const count = counts?.[code] ?? 0;
+        return (
+          <li key={code}>
+            <label
+              className={`flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+                count === 0 && !checked ? "opacity-50" : ""
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={checked}
+                onChange={() => {
+                  const next = checked
+                    ? (chosen ?? []).filter((item) => item !== code)
+                    : [...(chosen ?? []), code];
+                  onChange(next.length ? next : undefined);
+                }}
+              />
+              <span>{label(code)}</span>
+              <Count value={count} />
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A number box that applies its value on Enter or when it loses focus. */
+function NumberBox({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string;
+  value: number | undefined;
+  onCommit: (value: number | undefined) => void;
+}) {
+  const [text, setText] = useState(value === undefined ? "" : String(value));
+  useEffect(() => setText(value === undefined ? "" : String(value)), [value]);
+  const commit = () => {
+    const number = Number(text);
+    onCommit(
+      text.trim() === "" || !Number.isFinite(number) || number < 0 ? undefined : Math.round(number),
+    );
+  };
+  return (
+    <label className="flex flex-1 flex-col gap-1 text-sm text-ink-muted">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => event.key === "Enter" && commit()}
+        className="w-full rounded-md border border-line bg-surface-elevated px-2 py-1.5 text-ink ltr-nums"
+      />
+    </label>
+  );
+}
+
+export default function Filters({
+  query,
+  facets,
+  update,
+  areaName,
+}: {
+  query: ListingSearchQuery;
+  facets: FacetCounts | undefined;
+  update: (patch: Patch) => void;
+  areaName: (pcode: string) => string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const catalog = (list: CatalogList) => (code: string) => catalogLabel(list, code, language);
+  const areaCodes = Object.entries(facets?.adminArea ?? {})
+    .sort(([, a], [, b]) => b - a)
+    .map(([code]) => code);
+  // Keep chosen areas listed even when another filter leaves them without results.
+  for (const code of query.adminArea ?? []) if (!areaCodes.includes(code)) areaCodes.push(code);
+  const roomBucket = (bucket: string) =>
+    bucket === "5+"
+      ? query.roomsMin === 5 && query.roomsMax === undefined
+      : query.roomsMin === Number(bucket) && query.roomsMax === Number(bucket);
+  const money = (amount: number) =>
+    formatMoney({ amount: Math.max(amount, 1), currency: query.currency }, t, language, true);
+
+  return (
+    <div className="flex flex-col">
+      <Section title={t("filters.category")}>
+        <Options
+          codes={LISTING_CATEGORIES}
+          label={catalog("listing_category")}
+          counts={facets?.category}
+          chosen={query.category}
+          onChange={(category) => update({ category: category as ListingSearchQuery["category"] })}
+        />
+      </Section>
+
+      <Section title={t("filters.area")}>
+        {areaCodes.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t("filters.noAreas")}</p>
+        ) : (
+          <Options
+            codes={areaCodes}
+            label={(code) => areaName(code) ?? code}
+            counts={facets?.adminArea}
+            chosen={query.adminArea}
+            onChange={(adminArea) => update({ adminArea })}
+          />
+        )}
+      </Section>
+
+      <Section title={t("filters.price")}>
+        <div className="mb-3 flex gap-1 rounded-lg bg-surface p-1" role="radiogroup">
+          {(["USD", "SYP"] as const).map((currency) => (
+            <button
+              key={currency}
+              type="button"
+              role="radio"
+              aria-checked={query.currency === currency}
+              onClick={() => update({ currency, priceMin: undefined, priceMax: undefined })}
+              className={`flex-1 rounded-md py-1 text-sm ${
+                query.currency === currency
+                  ? "bg-surface-elevated font-semibold shadow-sm"
+                  : "text-ink-muted"
+              }`}
+            >
+              {t(`filters.currency.${currency}`)}
+            </button>
+          ))}
+        </div>
+        <ul className="flex flex-col gap-1">
+          {(facets?.price ?? []).map((bucket) => {
+            const max = bucket.max === null ? undefined : bucket.max - 1;
+            const checked = query.priceMin === bucket.min && query.priceMax === max;
+            return (
+              <li key={bucket.min}>
+                <label
+                  className={`flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+                    bucket.count === 0 && !checked ? "opacity-50" : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={checked}
+                    onChange={() =>
+                      update(
+                        checked
+                          ? { priceMin: undefined, priceMax: undefined }
+                          : { priceMin: bucket.min, priceMax: max },
+                      )
+                    }
+                  />
+                  <span className="ltr-nums">
+                    {bucket.max === null
+                      ? t("filters.priceFrom", { value: money(bucket.min) })
+                      : bucket.min === 0
+                        ? t("filters.priceUnder", { value: money(bucket.max) })
+                        : `${money(bucket.min)} – ${money(bucket.max)}`}
+                  </span>
+                  <Count value={bucket.count} />
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-3 flex gap-2">
+          <NumberBox
+            label={t("filters.min")}
+            value={query.priceMin}
+            onCommit={(priceMin) => update({ priceMin })}
+          />
+          <NumberBox
+            label={t("filters.max")}
+            value={query.priceMax}
+            onCommit={(priceMax) => update({ priceMax })}
+          />
+        </div>
+      </Section>
+
+      <Section title={t("filters.rooms")}>
+        <div className="flex flex-wrap gap-1.5">
+          {ROOM_BUCKETS.map((bucket) => {
+            const checked = roomBucket(bucket);
+            const count = facets?.rooms[bucket] ?? 0;
+            return (
+              <button
+                key={bucket}
+                type="button"
+                aria-pressed={checked}
+                onClick={() =>
+                  update(
+                    checked
+                      ? { roomsMin: undefined, roomsMax: undefined }
+                      : bucket === "5+"
+                        ? { roomsMin: 5, roomsMax: undefined }
+                        : { roomsMin: Number(bucket), roomsMax: Number(bucket) },
+                  )
+                }
+                className={`flex min-w-12 flex-col items-center rounded-lg border px-2 py-1 text-sm ${
+                  checked
+                    ? "border-primary bg-primary-subtle font-semibold text-primary-strong"
+                    : "border-line"
+                } ${count === 0 && !checked ? "opacity-50" : ""}`}
+              >
+                <span className="ltr-nums">{bucket}</span>
+                <span className="text-xs text-ink-faint ltr-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title={t("filters.areaM2")}>
+        <div className="flex gap-2">
+          <NumberBox
+            label={t("filters.min")}
+            value={query.areaMin}
+            onCommit={(areaMin) => update({ areaMin })}
+          />
+          <NumberBox
+            label={t("filters.max")}
+            value={query.areaMax}
+            onCommit={(areaMax) => update({ areaMax })}
+          />
+        </div>
+      </Section>
+    </div>
+  );
+}

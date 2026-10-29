@@ -2,13 +2,12 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/backoffice` (Track C of the platform plan, from `main` `a5e3825`; no pull
-request). It adds the back office at `/admin` in `apps/web` as a light first version on the
-sample data.
+Branch: `track/portal` (Track D of the platform plan, from `main` `a5e3825`; no pull request).
+It adds the public portal in `apps/portal/` as a light first version on the sample data.
 
 `main` is at `a5e3825` (pull request #7 merged `track/contract`, the Phase 1 contract). Other
 Phase 2 tracks are on their own branches: `track/research` (A), `track/basemap` (E),
-`track/api` (B) and `track/portal` (D).
+`track/api` (B) and `track/backoffice` (C).
 
 Before the contract, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything that
 was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
@@ -17,7 +16,7 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Track C (back office): first light version](docs/handoffs/2026-10-29-32-backoffice-first-version.md).
+[Track D (portal): first light version](docs/handoffs/2026-10-29-33-portal-first-version.md).
 Previous:
 [Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
@@ -48,14 +47,14 @@ chat.
   `docs/PLATFORM_PLAN.md` (plan v2): Phase 1 is the shared contract, then independent tracks
   (A research, B API, C back office, D portal, E basemap) merged once in
   `release/platform-v1`.
-- Track C (on `track/backoffice`): `/admin` in `apps/web`, Arabic RTL first and English, with
-  pages by role (agent: listings; data entry: parcels too; reviewer and admin: the review
-  queue too) and a development-only role switcher until sign-in. Parcel editor over the
-  satellite view (draw, reshape, area, legal class, source, overlap warning), owners and shares
-  of 2400, listing editor (required fields only, SYP or USD, photos shrunk to WebP), and the
-  review queue (approve, or return with a note; versions and status changes). It runs the
-  `/manage` routes on `packages/shared/fixtures/` through `src/admin/data/store.ts`, which
-  Phase 3 swaps for the API, and keeps changes in the browser.
+- Track D (on `track/portal`): `apps/portal`, served at `/`, Arabic RTL first and English. A
+  search page (deal tabs, filters with counts, text box, sort, pages; three panes on wide
+  screens, one column with a map button and a filter sheet on phones), a results map (the back
+  office's self-hosted basemap, clustered price pills, list ↔ map hover, mini card) and a
+  listing page (facts, legal facts, location map with the parcel outline or a 300 m circle,
+  contact box without the phone until sign-in, share link). It reads
+  `packages/shared/fixtures/` through `src/data/` (`portalData`), which Phase 3 swaps for the
+  API, and keeps the contract's request budget.
 - Phase 1 contract (in `main`): Zod schemas in `packages/shared/src/realestate/`
   (parcel, party, right in shares of 2400, building unit, listing, media, project, inquiry,
   favourite, saved search, notification, roles, ID check, owner-name view log, the search
@@ -165,10 +164,9 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/backoffice`: types, unit tests (shared 44, API 11,
-web 106) and the production build passed; every `/admin` page and the review flow were
-screenshotted in Playwright Chromium in Arabic and English at 375 px and 1280 px; E2E, real
-phones and the real API were not run. On
+See the latest records. On `track/portal`: types, unit tests (shared 44, API 11, portal 16,
+web 71) and the production build passed; the portal was checked in the built-in Chromium in
+Arabic and English at 1400 px and 375 px; E2E, real phones and the real API were not run. On
 `track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
 parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
@@ -194,9 +192,9 @@ local and unencrypted.
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
 (`a5e3825`) holds the Phase 1 contract. Each Phase 2 track branches from `main`, edits only its
 own folders (plan section 5) and builds against `@damascus/shared` and
-`docs/api/realestate.md`. On `track/backoffice`, the deferred items, contract gaps and known
-limits are in record 32; open `/admin` on the dev server and pick a role in the menu. Contract
-changes go through a small contract pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
+`docs/api/realestate.md`. On `track/portal`, the portal's deferred items and contract notes are
+in record 33; run it with `pnpm -C apps/portal dev` (port 5174). Contract changes go through a small contract pull
+request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
 Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
