@@ -1,0 +1,13 @@
+{
+  "app": {
+    "name": "Damascus & Rif Real Estate",
+    "title": "Damascus & Rif Dimashq Real Estate | Land, homes, shops and projects",
+    "switchLanguage": "العربية"
+  },
+  "search": {
+    "title": "Find a property"
+  },
+  "listing": {
+    "back": "Back to results"
+  }
+}
