@@ -4,7 +4,10 @@
     "title": "عقارات دمشق وريفها | أراضٍ وبيوت ومحلات ومشاريع",
     "switchLanguage": "English"
   },
-  "money": { "USD": "${{amount}}", "SYP": "{{amount}} ل.س" },
+  "money": {
+    "USD": "${{amount}}",
+    "SYP": "{{amount}} ل.س"
+  },
   "search": {
     "title": "ابحث عن عقار",
     "box": "ابحث بكلماتك",
@@ -36,7 +39,10 @@
     "area": "المنطقة",
     "noAreas": "ما في مناطق بهالبحث.",
     "price": "السعر",
-    "currency": { "USD": "دولار", "SYP": "ليرة سورية" },
+    "currency": {
+      "USD": "دولار",
+      "SYP": "ليرة سورية"
+    },
     "priceFrom": "{{value}} وأكثر",
     "priceUnder": "أقل من {{value}}",
     "min": "من",
@@ -57,5 +63,13 @@
     "roomsValue": "غرف: {{value}}",
     "approximate": "موقع تقريبي",
     "verifiedAgent": "وكيل موثّق"
+  },
+  "map": {
+    "title": "خريطة العقارات",
+    "onRequest": "عند الطلب",
+    "failed": "ما قدرنا نحمّل الخريطة. جرّب تحدّث الصفحة.",
+    "gestureDesktop": "استعمل Ctrl مع عجلة الماوس للتكبير",
+    "gestureMac": "استعمل ⌘ مع عجلة الماوس للتكبير",
+    "gesturePhone": "استعمل إصبعين لتحريك الخريطة"
   }
 }

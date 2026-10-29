@@ -4,7 +4,10 @@
     "title": "Damascus & Rif Dimashq Real Estate | Land, homes, shops and projects",
     "switchLanguage": "العربية"
   },
-  "money": { "USD": "${{amount}}", "SYP": "{{amount}} SYP" },
+  "money": {
+    "USD": "${{amount}}",
+    "SYP": "{{amount}} SYP"
+  },
   "search": {
     "title": "Find a property",
     "box": "Search in your own words",
@@ -36,7 +39,10 @@
     "area": "Area",
     "noAreas": "No areas in this search.",
     "price": "Price",
-    "currency": { "USD": "US dollar", "SYP": "Syrian pound" },
+    "currency": {
+      "USD": "US dollar",
+      "SYP": "Syrian pound"
+    },
     "priceFrom": "{{value}} and up",
     "priceUnder": "Under {{value}}",
     "min": "Min",
@@ -57,5 +63,13 @@
     "roomsValue": "Rooms: {{value}}",
     "approximate": "approximate location",
     "verifiedAgent": "Verified agent"
+  },
+  "map": {
+    "title": "Property map",
+    "onRequest": "On request",
+    "failed": "The map could not load. Try reloading the page.",
+    "gestureDesktop": "Use Ctrl + scroll to zoom the map",
+    "gestureMac": "Use ⌘ + scroll to zoom the map",
+    "gesturePhone": "Use two fingers to move the map"
   }
 }
