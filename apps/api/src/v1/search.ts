@@ -37,7 +37,7 @@ export function textWords(q: string | undefined): string[] {
 }
 
 const SORTS: Record<ListingSearchQuery["sort"], string> = {
-  // Until the smart search (B5) ranks matches, relevance is newest first.
+  // Relevance is newest first: the smart search turns text into filters, it does not rank.
   relevance: "published_at DESC, id",
   newest: "published_at DESC, id",
   price_asc: "price_usd ASC NULLS LAST, published_at DESC, id",

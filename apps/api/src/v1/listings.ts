@@ -12,6 +12,7 @@ import type { Access, V1Env } from "./app";
 import { edgeCache } from "./cache";
 import { fail } from "./errors";
 import { pinsSql, priceBuckets, searchSql, type SearchRow } from "./search";
+import { smartQuery } from "./smart";
 import { day, localized, money, point, publicMedia, publicParcel, shownLocation } from "./sql";
 
 const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
@@ -91,28 +92,30 @@ const PROJECT_PAGE = `SELECT json_build_object('id', pr.id, 'name', ${localized(
 
 export function listingRoutes(app: Hono<V1Env>, access: Access) {
   app.get("/listings/search", access("public"), canonicalSearch, async (c) => {
-    const query = searchQuery(c);
-    if (!query.success) return fail(c, "invalid_input", 400);
-    const { text, params } = searchSql(query.data);
+    const parsed = searchQuery(c);
+    if (!parsed.success) return fail(c, "invalid_input", 400);
+    const { query, interpreted } = await smartQuery(c.env.AI, c.get("db"), parsed.data);
+    const { text, params } = searchSql(query);
     const [row] = await c.get("db").query<SearchRow>(text, params);
     if (!row) throw new Error("search_failed");
     const { total, items, priceEdges, priceCounts, ...facets } = row;
     publicCache(c, 60);
     return c.json({
       total,
-      page: query.data.page,
-      pageSize: query.data.pageSize,
+      page: query.page,
+      pageSize: query.pageSize,
       items,
       facets: { ...facets, price: priceBuckets(priceEdges, priceCounts) },
-      // Filled once the smart search reads filters from `q` (B5).
-      interpreted: null,
+      interpreted,
     });
   });
 
   app.get("/listings/pins", access("public"), canonicalSearch, async (c) => {
-    const query = searchQuery(c);
-    if (!query.success) return fail(c, "invalid_input", 400);
-    const { text, params } = pinsSql(query.data);
+    const parsed = searchQuery(c);
+    if (!parsed.success) return fail(c, "invalid_input", 400);
+    // The same reading of `q` as the list, so the map shows the same listings.
+    const { query } = await smartQuery(c.env.AI, c.get("db"), parsed.data);
+    const { text, params } = pinsSql(query);
     const [row] = await c.get("db").query<{ pins: unknown[] }>(text, params);
     const pins = row?.pins ?? [];
     publicCache(c, 60);

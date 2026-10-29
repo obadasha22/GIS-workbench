@@ -17,6 +17,7 @@ import { manageReviewRoutes } from "./manage-review";
 import { manageRightRoutes } from "./manage-rights";
 import { mediaRoutes, UPLOAD_LIMITS, type Bucket } from "./media";
 import { meRoutes } from "./me";
+import type { SmartAi } from "./smart";
 import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
 
@@ -30,6 +31,8 @@ export type V1Bindings = {
   MEDIA?: Bucket;
   /** R2: ID images and staff-only media, read only through the Worker. */
   PRIVATE_MEDIA?: Bucket;
+  /** Workers AI for the smart search; without it `q` is matched as text. */
+  AI?: SmartAi;
 };
 export type V1Env = { Bindings: V1Bindings; Variables: { db: Db; user: User | null } };
 /** Swappable for the tests: the database and the token check. */
