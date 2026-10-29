@@ -1,19 +1,25 @@
 # GIS platform handoff
 
-Date: 2026-10-27 (Asia/Damascus).
+Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/contract` (Phase 1 of the platform plan, from `main` `27ec65a`; pushed on
-2026-10-27 at the owner's request with a pull request into `main`, not merged). It adds the shared real-estate contract and changes no app code.
+Branch: `track/backoffice` (Track C of the platform plan, from `main` `a5e3825`; no pull
+request). It adds the back office at `/admin` in `apps/web` as a light first version on the
+sample data.
 
-`main` is at `27ec65a` (pull requests #5 and #6, merged 2026-10-27). It holds everything that
+`main` is at `a5e3825` (pull request #7 merged `track/contract`, the Phase 1 contract). Other
+Phase 2 tracks are on their own branches: `track/research` (A), `track/basemap` (E),
+`track/api` (B) and `track/portal` (D).
+
+Before the contract, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything that
 was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
 `obada/map-overhaul`, `obada/fix-undo-seed`, `fix/editor-bugs`, the reviewed DeepSeek wave 1
 and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
 branches, it is now in `main`.
 
 Latest record:
-[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md).
+[Track C (back office): first light version](docs/handoffs/2026-10-29-32-backoffice-first-version.md).
 Previous:
+[Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
 [Integration branch, security headers, glued search names, dark airfields](docs/handoffs/2026-10-26-21-integration-hardening.md),
@@ -42,7 +48,15 @@ chat.
   `docs/PLATFORM_PLAN.md` (plan v2): Phase 1 is the shared contract, then independent tracks
   (A research, B API, C back office, D portal, E basemap) merged once in
   `release/platform-v1`.
-- Phase 1 contract (on `track/contract`): Zod schemas in `packages/shared/src/realestate/`
+- Track C (on `track/backoffice`): `/admin` in `apps/web`, Arabic RTL first and English, with
+  pages by role (agent: listings; data entry: parcels too; reviewer and admin: the review
+  queue too) and a development-only role switcher until sign-in. Parcel editor over the
+  satellite view (draw, reshape, area, legal class, source, overlap warning), owners and shares
+  of 2400, listing editor (required fields only, SYP or USD, photos shrunk to WebP), and the
+  review queue (approve, or return with a note; versions and status changes). It runs the
+  `/manage` routes on `packages/shared/fixtures/` through `src/admin/data/store.ts`, which
+  Phase 3 swaps for the API, and keeps changes in the browser.
+- Phase 1 contract (in `main`): Zod schemas in `packages/shared/src/realestate/`
   (parcel, party, right in shares of 2400, building unit, listing, media, project, inquiry,
   favourite, saved search, notification, roles, ID check, owner-name view log, the search
   contract and the review workflow), bilingual code lists in `packages/shared/src/catalog/`,
@@ -151,7 +165,11 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
+See the latest records. On `track/backoffice`: types, unit tests (shared 44, API 11,
+web 106) and the production build passed; every `/admin` page and the review flow were
+screenshotted in Playwright Chromium in Arabic and English at 375 px and 1280 px; E2E, real
+phones and the real API were not run. On
+`track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
 parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
 shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
@@ -174,11 +192,11 @@ local and unencrypted.
 ## Next agent
 
 Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
-(`27ec65a`) holds all earlier branches. `track/contract` (pull request into `main`) waits for the owner's review and merge; after it
-is merged into `main`, each Phase 2 track branches from `main`, edits only its own folders
-(plan section 5) and builds against `@damascus/shared` and `docs/api/realestate.md`; C and D
-start on `packages/shared/fixtures/`. Contract changes go through a small contract pull
-request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
+(`a5e3825`) holds the Phase 1 contract. Each Phase 2 track branches from `main`, edits only its
+own folders (plan section 5) and builds against `@damascus/shared` and
+`docs/api/realestate.md`. On `track/backoffice`, the deferred items, contract gaps and known
+limits are in record 32; open `/admin` on the dev server and pick a role in the menu. Contract
+changes go through a small contract pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
 Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
