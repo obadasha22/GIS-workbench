@@ -71,13 +71,18 @@ export function listingRecord(l: string): string {
     'validUntil', ${day(`${l}.valid_until`)})`;
 }
 
+/** `mediaSchema`. */
+export function mediaRecord(m: string): string {
+  return `json_build_object(${meta(m)}, 'ownerType', ${m}.owner_type,
+    'ownerId', ${m}.owner_id, 'kind', ${m}.kind, 'caption', ${localized(`${m}.caption`)},
+    'position', ${m}.position, 'visibility', ${m}.visibility, 'key', ${m}.key,
+    'contentType', ${m}.content_type, 'bytes', ${m}.bytes, 'width', ${m}.width,
+    'height', ${m}.height)`;
+}
+
 /** `mediaSchema[]` of one owner in gallery order, staff-only media included. */
 export function mediaRecords(ownerType: "listing" | "project" | "parcel", ownerId: string): string {
-  return `COALESCE((SELECT json_agg(json_build_object(${meta("m")}, 'ownerType', m.owner_type,
-      'ownerId', m.owner_id, 'kind', m.kind, 'caption', ${localized("m.caption")},
-      'position', m.position, 'visibility', m.visibility, 'key', m.key,
-      'contentType', m.content_type, 'bytes', m.bytes, 'width', m.width, 'height', m.height)
-      ORDER BY m.position, m.id)
+  return `COALESCE((SELECT json_agg(${mediaRecord("m")} ORDER BY m.position, m.id)
     FROM realestate.media m
     WHERE m.owner_type = '${ownerType}' AND m.owner_id = ${ownerId}
       AND m.deleted_at IS NULL), '[]'::json)`;

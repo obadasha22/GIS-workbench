@@ -15,13 +15,22 @@ import { manageParcelRoutes } from "./manage-parcels";
 import { manageProjectRoutes } from "./manage-projects";
 import { manageReviewRoutes } from "./manage-review";
 import { manageRightRoutes } from "./manage-rights";
+import { mediaRoutes, UPLOAD_LIMITS, type Bucket } from "./media";
 import { meRoutes } from "./me";
 import { parcelRoutes } from "./parcels";
 import { signedInUser } from "./users";
 
 // The real-estate API (docs/api/realestate.md), mounted at /api/v1 ahead of the map routes so
 // their editor-only middleware never runs here.
-export type V1Bindings = { DATABASE_URL: string; NEON_AUTH_URL: string; WEB_ORIGINS: string };
+export type V1Bindings = {
+  DATABASE_URL: string;
+  NEON_AUTH_URL: string;
+  WEB_ORIGINS: string;
+  /** R2: public media, served from MEDIA_BASE_URL. */
+  MEDIA?: Bucket;
+  /** R2: ID images and staff-only media, read only through the Worker. */
+  PRIVATE_MEDIA?: Bucket;
+};
 export type V1Env = { Bindings: V1Bindings; Variables: { db: Db; user: User | null } };
 /** Swappable for the tests: the database and the token check. */
 export type V1Deps = {
@@ -77,10 +86,13 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
       maxAge: 600,
     })(c, next);
   });
-  app.use(
-    "*",
-    bodyLimit({ maxSize: 128 * 1024, onError: (c) => fail(c, "payload_too_large", 413) }),
-  );
+  app.use("*", (c, next) => {
+    const upload = UPLOAD_LIMITS.find(([path]) => c.req.path.endsWith(path));
+    return bodyLimit({
+      maxSize: upload?.[1] ?? 128 * 1024,
+      onError: (c) => fail(c, "payload_too_large", 413),
+    })(c, next);
+  });
   app.onError((error, c) => {
     const code = triggerError(error);
     if (code) return fail(c, code, 422);
@@ -102,6 +114,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   manageHistoryRoutes(app, access);
   manageReviewRoutes(app, access);
   manageAdminRoutes(app, access);
+  mediaRoutes(app, access);
 
   app.all("*", (c) => fail(c, "not_found", 404));
   return app;

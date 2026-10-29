@@ -1,0 +1,289 @@
+import pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { listingPublicSchema, listingSchema, mediaSchema } from "@damascus/shared";
+import { jpeg, pdf, png, webp } from "../testing/files";
+import { memoryBucket } from "../testing/memory-bucket";
+import { pgDb } from "../testing/pg-db";
+import { seedFixtures } from "../testing/seed";
+import { v1Routes } from "./app";
+import { MEDIA_PER_OWNER } from "./media";
+
+// Media and ID images against the shared sample data in the local PostGIS (`pnpm db:up`), with
+// R2 buckets in memory.
+const url =
+  process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
+const pool = new pg.Pool({ connectionString: url });
+const verify = async (header: string | undefined) =>
+  header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
+const routes = v1Routes({ db: () => pgDb(pool), verify });
+let pub = memoryBucket();
+let priv = memoryBucket();
+const env = () => ({
+  DATABASE_URL: url,
+  NEON_AUTH_URL: "https://auth.example.test/auth",
+  WEB_ORIGINS: "",
+  MEDIA: pub.bucket,
+  PRIVATE_MEDIA: priv.bucket,
+});
+
+const AGENT = "sample-agent-1";
+const OTHER_AGENT = "test-agent-2";
+const DATA_ENTRY = "sample-data-entry-1";
+const REVIEWER = "sample-reviewer-1";
+const CLIENT = "sample-client-1";
+const id = (n: number) => `00000000-0000-4000-8000-000000000${n}`;
+const ACTIVE = id(501);
+const PROJECT = id(601);
+const PARCEL = id(101);
+
+async function call(user: string, method: string, path: string, body?: unknown) {
+  const res = await routes.request(
+    path,
+    {
+      method,
+      headers: { Authorization: `Bearer ${user}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    env(),
+  );
+  const text = await res.text();
+  return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null };
+}
+async function upload(user: string, path: string, file: Uint8Array, input?: unknown) {
+  const form = new FormData();
+  form.append("file", new Blob([file as Uint8Array<ArrayBuffer>]));
+  if (input !== undefined) form.append("input", JSON.stringify(input));
+  const res = await routes.request(
+    path,
+    { method: "POST", headers: { Authorization: `Bearer ${user}` }, body: form },
+    env(),
+  );
+  expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+const photo = (ownerId = ACTIVE, fields: Record<string, unknown> = {}) => ({
+  ownerType: "listing",
+  ownerId,
+  kind: "photo",
+  caption: { ar: "الواجهة" },
+  position: 0,
+  visibility: "public",
+  ...fields,
+});
+const listing = async (listingId: string) =>
+  (
+    await pool.query<{ status: string; version: number }>(
+      "SELECT status, version FROM realestate.listings WHERE id = $1",
+      [listingId],
+    )
+  ).rows[0]!;
+const events = async (listingId: string) =>
+  (
+    await pool.query<{ from_status: string; to_status: string; actor_id: string }>(
+      `SELECT from_status, to_status, actor_id FROM realestate.status_events
+       WHERE entity_id = $1 ORDER BY id`,
+      [listingId],
+    )
+  ).rows;
+const history = async (entity: string, entityId: string) =>
+  (
+    await pool.query<{ version: number; snapshot: Record<string, unknown>; actor_id: string }>(
+      `SELECT version, snapshot, actor_id FROM realestate.history
+       WHERE entity_type = $1 AND entity_id = $2 ORDER BY version`,
+      [entity, entityId],
+    )
+  ).rows;
+
+beforeEach(async () => {
+  pub = memoryBucket();
+  priv = memoryBucket();
+  await seedFixtures(pool);
+  await pool.query(
+    `INSERT INTO realestate.users (id, role, display_name) VALUES ($1, 'agent', 'Agent 2')`,
+    [OTHER_AGENT],
+  );
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("POST /manage/media", () => {
+  it("stores a photo with its size and history, and sends the agent's listing to review", async () => {
+    const { status, body } = await upload(AGENT, "/manage/media", webp(1600, 1200), photo());
+    expect(status).toBe(200);
+    const media = mediaSchema.parse(body);
+    expect(media).toMatchObject({
+      ownerType: "listing",
+      ownerId: ACTIVE,
+      kind: "photo",
+      caption: { ar: "الواجهة" },
+      visibility: "public",
+      contentType: "image/webp",
+      width: 1600,
+      height: 1200,
+      version: 1,
+      createdBy: AGENT,
+    });
+    expect(media.key).toBe(`listing/${ACTIVE}/${media.id}.webp`);
+    expect(pub.objects.get(media.key)?.contentType).toBe("image/webp");
+    expect(priv.objects.size).toBe(0);
+    expect((await history("media", media.id)).map((h) => [h.version, h.snapshot])).toEqual([
+      [1, body],
+    ]);
+    // The new photo has not been reviewed.
+    expect(await listing(ACTIVE)).toEqual({ status: "in_review", version: 2 });
+    expect(await events(ACTIVE)).toEqual([
+      { from_status: "active", to_status: "in_review", actor_id: AGENT },
+    ]);
+    const versions = await history("listing", ACTIVE);
+    expect(versions.map((h) => h.version)).toEqual([2]);
+    expect(listingSchema.parse(versions[0]!.snapshot).status).toBe("in_review");
+    const read = await call(AGENT, "GET", `/manage/listings/${ACTIVE}`);
+    expect((read.body as { media: unknown[] }).media).toEqual([body]);
+  });
+
+  it("leaves the listing published for a reviewer, and the public page shows the photo", async () => {
+    const { status, body } = await upload(REVIEWER, "/manage/media", jpeg(800, 600), photo());
+    expect(status).toBe(200);
+    expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
+    const page = await routes.request(`/listings/${ACTIVE}`, {}, env());
+    const shown = listingPublicSchema.parse(await page.json());
+    expect(shown.media).toEqual([
+      {
+        id: body.id,
+        kind: "photo",
+        key: body.key,
+        contentType: "image/jpeg",
+        width: 800,
+        height: 600,
+        caption: { ar: "الواجهة" },
+        position: 0,
+      },
+    ]);
+  });
+
+  it("keeps staff documents in the private bucket, off the public page and out of review", async () => {
+    const doc = photo(ACTIVE, { kind: "document", visibility: "staff", caption: null });
+    const { status, body } = await upload(AGENT, "/manage/media", pdf(), doc);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ contentType: "application/pdf", width: null, height: null });
+    expect(body.key).toBe(`staff/listing/${ACTIVE}/${body.id}.pdf`);
+    expect([...priv.objects.keys()]).toEqual([body.key]);
+    expect(pub.objects.size).toBe(0);
+    expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
+    const page = listingPublicSchema.parse(
+      await (await routes.request(`/listings/${ACTIVE}`, {}, env())).json(),
+    );
+    expect(page.media).toEqual([]);
+  });
+
+  it("reaches only the owners the caller may edit, and removes refused files", async () => {
+    expect((await upload(OTHER_AGENT, "/manage/media", png(10, 10), photo())).status).toBe(404);
+    expect((await upload(AGENT, "/manage/media", png(10, 10), photo(id(599)))).status).toBe(404);
+    const project = photo(PROJECT, { ownerType: "project" });
+    expect((await upload(AGENT, "/manage/media", png(10, 10), project)).status).toBe(404);
+    expect(pub.objects.size).toBe(0);
+    expect((await upload(DATA_ENTRY, "/manage/media", png(10, 10), project)).status).toBe(200);
+    const parcel = photo(PARCEL, { ownerType: "parcel", kind: "drone" });
+    expect((await upload(AGENT, "/manage/media", png(10, 10), parcel)).status).toBe(403);
+    expect((await upload(DATA_ENTRY, "/manage/media", png(10, 10), parcel)).status).toBe(200);
+    expect(pub.objects.size).toBe(2);
+  });
+
+  it("refuses a closed listing and an owner that is full", async () => {
+    await pool.query("UPDATE realestate.listings SET status = 'closed' WHERE id = $1", [id(502)]);
+    const closed = await upload(AGENT, "/manage/media", png(10, 10), photo(id(502)));
+    expect(closed).toEqual({ status: 409, body: { error: "invalid_transition" } });
+    await pool.query(
+      `INSERT INTO realestate.media (id, owner_type, owner_id, kind, position, visibility, key,
+         content_type, bytes, created_by, updated_by)
+       SELECT gen_random_uuid(), 'listing', $1, 'photo', 0, 'public', 'test/' || g,
+         'image/png', 1, $2, $2 FROM generate_series(1, ${MEDIA_PER_OWNER}) g`,
+      [id(503), AGENT],
+    );
+    const full = await upload(AGENT, "/manage/media", png(10, 10), photo(id(503)));
+    expect(full).toEqual({ status: 400, body: { error: "invalid_input" } });
+    expect(pub.objects.size).toBe(0);
+  });
+});
+
+describe("DELETE /manage/media/:id", () => {
+  async function stored(user: string, input = photo()) {
+    const { body } = await upload(user, "/manage/media", png(10, 10), input);
+    return body as { id: string; key: string };
+  }
+
+  it("soft-deletes with history, removes the file and sends the agent's listing to review", async () => {
+    const media = await stored(REVIEWER);
+    expect((await call(OTHER_AGENT, "DELETE", `/manage/media/${media.id}`)).status).toBe(404);
+    expect((await call(AGENT, "DELETE", `/manage/media/${media.id}`)).status).toBe(204);
+    expect(pub.objects.has(media.key)).toBe(false);
+    const versions = await history("media", media.id);
+    expect(versions.map((h) => [h.version, h.actor_id])).toEqual([
+      [1, REVIEWER],
+      [2, AGENT],
+    ]);
+    expect(versions[1]!.snapshot.deletedAt).toEqual(expect.any(String));
+    expect(await listing(ACTIVE)).toEqual({ status: "in_review", version: 2 });
+    const read = await call(AGENT, "GET", `/manage/listings/${ACTIVE}`);
+    expect((read.body as { media: unknown[] }).media).toEqual([]);
+    // Again: nothing changes.
+    expect((await call(AGENT, "DELETE", `/manage/media/${media.id}`)).status).toBe(204);
+    expect((await history("media", media.id)).length).toBe(2);
+  });
+
+  it("deletes staff files from the private bucket without a review", async () => {
+    const doc = await stored(AGENT, photo(ACTIVE, { kind: "document", visibility: "staff" }));
+    expect((await call(AGENT, "DELETE", `/manage/media/${doc.id}`)).status).toBe(204);
+    expect(priv.objects.size).toBe(0);
+    expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
+  });
+
+  it("keeps parcel media from agents and the gallery of a closed listing", async () => {
+    const parcel = await stored(DATA_ENTRY, photo(PARCEL, { ownerType: "parcel" }));
+    expect((await call(AGENT, "DELETE", `/manage/media/${parcel.id}`)).status).toBe(404);
+    expect((await call(DATA_ENTRY, "DELETE", `/manage/media/${parcel.id}`)).status).toBe(204);
+    const media = await stored(REVIEWER);
+    await pool.query("UPDATE realestate.listings SET status = 'closed' WHERE id = $1", [ACTIVE]);
+    expect((await call(AGENT, "DELETE", `/manage/media/${media.id}`)).body).toEqual({
+      error: "invalid_transition",
+    });
+    expect(pub.objects.has(media.key)).toBe(true);
+    expect((await call(AGENT, "DELETE", `/manage/media/${id(599)}`)).status).toBe(404);
+  });
+});
+
+describe("ID images", () => {
+  it("are uploaded by the user and shown to reviewers from the private bucket", async () => {
+    const front = png(640, 400);
+    const keys = [
+      (await upload(CLIENT, "/uploads/id", front)).body.key,
+      (await upload(CLIENT, "/uploads/id", jpeg(640, 400))).body.key,
+    ];
+    expect(keys.every((key) => String(key).startsWith(`id/${CLIENT}/`))).toBe(true);
+    const sent = await call(CLIENT, "POST", "/me/id-verification", {
+      documentType: "national_id",
+      documentKeys: keys,
+    });
+    expect(sent.status).toBe(200);
+    const checkId = (sent.body as { id: string }).id;
+    const path = (n: number) => `/manage/id-verifications/${checkId}/documents/${n}`;
+    const res = await routes.request(
+      path(1),
+      { headers: { Authorization: `Bearer ${REVIEWER}` } },
+      env(),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(front);
+    expect((await call(REVIEWER, "GET", path(3))).status).toBe(404);
+    expect((await call(DATA_ENTRY, "GET", path(1))).status).toBe(403);
+    const missing = `/manage/id-verifications/${id(599)}/documents/1`;
+    expect((await call(REVIEWER, "GET", missing)).status).toBe(404);
+    // A key whose file is gone.
+    priv.objects.clear();
+    expect((await call(REVIEWER, "GET", path(2))).status).toBe(404);
+  });
+});
