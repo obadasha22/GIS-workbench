@@ -55,7 +55,8 @@ Search rules:
 - Only `active` and `under_offer` listings are searched.
 - `q` is free text. The API may turn it into filters with Workers AI (Arabic first) and returns
   them in `interpreted`; when the daily allowance runs out it falls back to text matching on
-  `search_folded` (title and description folded with `foldName`).
+  `search_folded` (title and description folded with `foldName`). `interpreted` holds only the
+  filters read from `q` and used (not `q`, `sort` or the page), or `null`.
 - Each facet counts listings matching every filter except its own, so choosing an option never
   hides the others. Rooms use `ROOM_BUCKETS`; price buckets are in the query currency.
 - Prices filter and sort on `price_usd` (per month for rent), converted to the query currency

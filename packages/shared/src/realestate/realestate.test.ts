@@ -9,6 +9,7 @@ import {
   listingQueryFromParams,
   listingQueryToParams,
   listingSearchQuerySchema,
+  listingSearchResultSchema,
   mediaInputSchema,
   mediaUpdateSchema,
   ownershipShares,
@@ -275,6 +276,15 @@ describe("search contract", () => {
       { unknown: 1 },
     ])
       expect(listingSearchQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it("returns only the filters read from the text, without defaults", () => {
+    const interpreted = listingSearchResultSchema.shape.interpreted;
+    const read = { category: ["residential"], priceMax: 90000, currency: "USD" };
+    expect(interpreted.parse(read)).toEqual(read);
+    expect(interpreted.parse({ dealType: ["sale"] })).toEqual({ dealType: ["sale"] });
+    for (const extra of [{ q: "شقة" }, { sort: "newest" }, { page: 2 }])
+      expect(interpreted.safeParse({ dealType: ["sale"], ...extra }).success).toBe(false);
   });
 
   it("writes canonical URL parameters and reads them back", () => {

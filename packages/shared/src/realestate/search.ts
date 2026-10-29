@@ -164,8 +164,12 @@ export const listingSearchResultSchema = z
     pageSize: z.number().int().min(1),
     items: z.array(listingCardSchema).max(50),
     facets: facetCountsSchema,
-    // Filters the API read from `q`, so the portal can show them as removable chips.
-    interpreted: listingSearchFields.partial().nullable(),
+    // Filters the API read from `q`, so the portal can show them as removable chips. No
+    // defaults: parsing adds nothing that was not read (`currency` comes with a price).
+    interpreted: listingSearchFields
+      .omit({ q: true, sort: true, page: true, pageSize: true })
+      .extend({ currency: currencySchema.optional() })
+      .nullable(),
   })
   .strict();
 export type ListingSearchResult = z.infer<typeof listingSearchResultSchema>;
