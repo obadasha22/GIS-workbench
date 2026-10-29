@@ -8,7 +8,10 @@ import {
   canTransition,
   hasAccess,
   listingSchema,
+  PARCEL_TRANSITIONS,
+  parcelInputSchema,
   parcelSchema,
+  parcelStatusChangeSchema,
   partySchema,
   projectSchema,
   rightSchema,
@@ -19,12 +22,15 @@ import {
   type Listing,
   type ListingStatus,
   type Parcel,
+  type ParcelInput,
+  type ParcelStatusChange,
   type Party,
   type Project,
   type Right,
   type StatusEvent,
   type User,
 } from "@damascus/shared";
+import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
 // The back office's data layer. Until the API is deployed (Phase 3) it runs the `/manage`
 // routes of docs/api/realestate.md against the fictional sample data in
@@ -69,6 +75,16 @@ export function sampleTables(): Tables {
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const STORAGE_KEY = "admin.sampleData.v1";
+
+/** The request body after the contract schema, or `invalid_input` as the API answers. */
+function parse<T>(
+  schema: { safeParse(body: unknown): { success: true; data: T } | { success: false } },
+  body: unknown,
+): T {
+  const result = schema.safeParse(body);
+  if (!result.success) throw new BackOfficeError("invalid_input");
+  return result.data;
+}
 
 /** Server-owned fields of a stored record. */
 export type Meta = {
@@ -174,6 +190,12 @@ export class SampleBackOffice {
     return record;
   }
 
+  protected found<T extends { id: string }>(rows: T[], id: string): T {
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw new BackOfficeError("not_found");
+    return row;
+  }
+
   /** Moves a listing or parcel to another status and stores the event with its note. */
   protected move<S extends string, T extends Meta & { status: S }>(
     rows: T[],
@@ -224,5 +246,63 @@ export class SampleBackOffice {
   async parcels(): Promise<Parcel[]> {
     this.require("data_entry");
     return [...this.tables.parcels].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /** GET /manage/parcels/:id */
+  async parcel(id: string): Promise<Parcel> {
+    this.require("data_entry");
+    return this.found(this.tables.parcels, id);
+  }
+
+  /**
+   * PUT /manage/parcels/:id. New parcels start as drafts. Like the database trigger, refuses a
+   * shape that overlaps a parcel that is not retired, and derives area and centroid.
+   */
+  async putParcel(id: string, body: ParcelInput): Promise<Parcel> {
+    const user = this.require("data_entry");
+    const { version, ...input } = parse(parcelInputSchema, body);
+    const existing = this.tables.parcels.find((p) => p.id === id);
+    if (
+      existing?.status !== "retired" &&
+      overlappingParcels(input.geometry, this.tables.parcels, id).length > 0
+    )
+      throw new BackOfficeError("parcel_overlap");
+    const saved = this.write(this.tables.parcels, "parcel", id, version, user, (meta, old) => ({
+      ...input,
+      ...meta,
+      status: old?.status ?? "draft",
+      areaMeasuredM2: areaM2(input.geometry),
+      // The API finds the OCHA area from the centroid; here it is kept while the shape is.
+      adminArea:
+        old && JSON.stringify(old.geometry) === JSON.stringify(input.geometry)
+          ? old.adminArea
+          : null,
+      centroid: pointOnSurface(input.geometry),
+    }));
+    this.persist();
+    return saved;
+  }
+
+  /** POST /manage/parcels/:id/status, following PARCEL_TRANSITIONS. */
+  async parcelStatus(id: string, body: ParcelStatusChange): Promise<Parcel> {
+    const user = this.require("data_entry");
+    const change = parse(parcelStatusChangeSchema, body);
+    const parcel = this.found(this.tables.parcels, id);
+    if (
+      change.to !== "retired" &&
+      overlappingParcels(parcel.geometry, this.tables.parcels, id).length > 0
+    )
+      throw new BackOfficeError("parcel_overlap");
+    const moved = this.move(
+      this.tables.parcels,
+      "parcel",
+      PARCEL_TRANSITIONS,
+      parcel,
+      change,
+      user,
+      parcel.createdBy === user.id,
+    );
+    this.persist();
+    return moved;
   }
 }
