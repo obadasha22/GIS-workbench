@@ -2,12 +2,17 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/portal` (Track D of the platform plan, from `main` `a5e3825`; no pull request).
-It adds the public portal in `apps/portal/` as a light first version on the sample data.
+Branch: `release/platform-v1` (from `main` `d2e5df1`, with a pull request into `main`). It
+merges the five Phase 2 tracks in the plan's order, A → E → B → C → D: `track/research`
+(`c23a1ed`), `track/basemap` (`880cbad`), `track/api` (`a177cc2`), `track/backoffice`
+(`5541cc4`) and `track/portal` (`b5e4f6c`). The only conflict was this file; the code merged
+without conflicts. The apps still run on the sample data; wiring them to the API is the rest of
+Phase 3.
 
-`main` is at `a5e3825` (pull request #7 merged `track/contract`, the Phase 1 contract). Other
-Phase 2 tracks are on their own branches: `track/research` (A), `track/basemap` (E),
-`track/api` (B) and `track/backoffice` (C).
+`main` is at `d2e5df1`: pull request #9 merged `contract/b5-gaps` (upload rules, two media
+routes, Web Push deferred, `interpreted` without defaults) on 2026-10-29, after pull request #7
+merged `track/contract`, the Phase 1 contract. Pull request #8 (`contract/listing-shares`,
+`sharesOffered`) is still open and is not in this branch.
 
 Before the contract, `main` `27ec65a` (pull requests #5 and #6, merged 2026-10-27) took everything that
 was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
@@ -16,7 +21,16 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Track D (portal): first light version](docs/handoffs/2026-10-29-33-portal-first-version.md).
+[Release branch: the five Phase 2 tracks merged](docs/handoffs/2026-10-29-34-release-platform-v1.md).
+Phase 2 records:
+[Track D (portal): first light version](docs/handoffs/2026-10-29-33-portal-first-version.md),
+[Track C (back office): first light version](docs/handoffs/2026-10-29-32-backoffice-first-version.md),
+[Contract change: uploads, media routes, Web Push deferred, interpreted filters](docs/handoffs/2026-10-29-31-contract-b5-gaps.md),
+[Track B (API): R2 uploads, daily job, edge cache, smart search](docs/handoffs/2026-10-29-30-api-storage-cron-cache-smart-search.md),
+[Track B (API): signed-in and back-office routes](docs/handoffs/2026-10-29-28-api-signed-in-and-back-office.md),
+[Track B (API): foundation and public search routes](docs/handoffs/2026-10-28-27-api-public-routes.md),
+[Track E: hybrid satellite view, Douma drone imagery, WorldPop density](docs/handoffs/2026-10-28-26-basemap.md) and
+[Track A: catalog v2, standards mapping, market study, wireframes, brief draft](docs/handoffs/2026-10-28-25-research.md).
 Previous:
 [Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
@@ -43,11 +57,41 @@ chat.
   (marked approximate) until official data exists, free now and paid later, the team plus
   verified agents publish, owner names only for ID-checked clients with every view logged,
   prices in SYP and USD, no fixed launch date. `docs/PROJECT_BRIEF.md` still describes the
-  earlier scope and needs updating with the team. The phased plan is
+  earlier scope; a draft update with five contradictions for the team is in
+  `docs/research/project-brief-update.md`. The phased plan is
   `docs/PLATFORM_PLAN.md` (plan v2): Phase 1 is the shared contract, then independent tracks
-  (A research, B API, C back office, D portal, E basemap) merged once in
+  (A research, B API, C back office, D portal, E basemap), now merged in
   `release/platform-v1`.
-- Track D (on `track/portal`): `apps/portal`, served at `/`, Arabic RTL first and English. A
+- Track A (research): catalog v2 in `packages/shared/src/catalog/` mapped to LADM, LBCS and
+  RESO, the market study, the portal wireframes and the brief draft in `docs/research/`. Open:
+  a specialist review of the legal terms and ministry names, the brief's five contradictions,
+  and talks with local councils about drone sets and zoning plans.
+- Track E (basemap): the satellite switch is always hybrid (thin light roads, white names on a
+  dark halo, `style.metadata["gis:hybrid"]` applied by `map-theme.ts`); the Douma Local
+  Council drone pilot from OpenAerialMap (2.9 cm, CC BY 4.0) shows from z16 to z21
+  (`drone.pmtiles`, `pnpm build:drone`, `scripts/basemap/drone.md` to add a council set); a
+  "Population density (2020 estimate)" switch shows WorldPop 2020 in six classes
+  (`population.pmtiles`, `pnpm build:population`). No zoning plan has been shared
+  (`scripts/basemap/zoning.md`). `scripts/basemap/file-budget.test.mjs` keeps the served files
+  under the Worker's 20,000.
+- Track B (API): `/api/v1` with access levels, `GET /me`, the public routes (search with facet
+  counts, pins, listing, project and parcel pages, one SQL statement each), the signed-in
+  routes (profile, favourites, saved searches, notifications, inquiries, logged contact reveal,
+  ID check) and every `/manage` route of `docs/api/realestate.md`. Every back-office write is
+  one statement that also stores its `history` snapshot. Uploads go to two R2 buckets; a daily
+  Cron Trigger expires listings and ID approvals and sends notices; public answers keep a Cache
+  API copy; `q` is read into filters by Workers AI with a text fallback. Local PostGIS for tests
+  (`pnpm -C apps/api db:up`, Docker); nothing applied to Neon, no bucket created, nothing
+  deployed. Open contract gaps are in record 30; after pull request #8, the API adds
+  `shares_offered`.
+- Track C (back office): `/admin` in `apps/web`, pages by role (agent: listings; data entry:
+  parcels too; reviewer and admin: the review queue too) with a development-only role switcher.
+  Parcel editor over the satellite view (draw, reshape, area, legal class, source, overlap
+  warning), owners and shares of 2400, listing editor (required fields only, SYP or USD, photos
+  shrunk to WebP), the review queue (approve, or return with a note; versions and status
+  changes). It runs the `/manage` rules on `packages/shared/fixtures/` through
+  `src/admin/data/store.ts`, which Phase 3 swaps for the API, and keeps changes in the browser.
+- Track D (portal): `apps/portal`, served at `/`, Arabic RTL first and English. A
   search page (deal tabs, filters with counts, text box, sort, pages; three panes on wide
   screens, one column with a map button and a filter sheet on phones), a results map (the back
   office's self-hosted basemap, clustered price pills, list ↔ map hover, mini card) and a
@@ -164,10 +208,13 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/portal`: types, unit tests (shared 44, API 11, portal 16,
-web 71) and the production build passed; the portal was checked in the built-in Chromium in
-Arabic and English at 1400 px and 375 px; E2E, real phones and the real API were not run. On
-`track/contract`: types, unit tests (web 71, API 11, shared 44)
+See the latest records. On `release/platform-v1`: types, unit tests (shared 49, portal 16, API 70,
+web 108), basemap tests (62) and the production build (web 11,489 files, portal 9) passed; the
+API's database tests were not run there (Docker was off). Each track was
+checked on its own branch (records 25–33); the owner then tried the portal, the back office,
+the basemap layers, the API tests and the research documents by hand on 2026-10-29 from a
+written test list, all passing. E2E, real phones, Neon, R2, Workers AI and deployment were not
+run. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
 parser), never applied. On `obada/integration` (now `main`) with the satellite layer: types, unit tests (web 71, API 11,
 shared 12), basemap tests (54), local E2E (28/28) and the production build (9,948 files)
@@ -189,12 +236,14 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. `main`
-(`a5e3825`) holds the Phase 1 contract. Each Phase 2 track branches from `main`, edits only its
-own folders (plan section 5) and builds against `@damascus/shared` and
-`docs/api/realestate.md`. On `track/portal`, the portal's deferred items and contract notes are
-in record 33; run it with `pnpm -C apps/portal dev` (port 5174). Contract changes go through a small contract pull
-request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
+Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. Phase 3
+continues from this branch once it is in `main`: review and merge pull request #8 and add
+`shares_offered` to the API; switch the back office (`src/admin/data/store.ts`) and the portal
+(`src/data/index.ts`) from the sample data to the API; serve `/` (portal) and `/admin` (back
+office) from one Worker; wire Neon Auth and R2; then the pilot area. Run the back office with
+`pnpm dev` (port 5173, `/admin`) and the portal with `pnpm -C apps/portal dev` (port 5174).
+Each track's deferred items are in its record. Contract changes go through a small contract
+pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
 Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
 After any change, validate the map, drawing tools, the place search and both languages, and
 record actual results in a new handoff.
