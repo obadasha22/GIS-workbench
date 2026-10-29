@@ -9,7 +9,7 @@ contract pull request to `main`.
 ## Conventions
 
 - Base path `/api/v1`. JSON in and out, UTF-8. Bodies are limited to 128 KB, uploads to the
-  limits in `MEDIA_MAX_BYTES`.
+  limits in `MEDIA_MAX_BYTES` and `ID_IMAGE_MAX_BYTES` (see "Uploads").
 - Sign-in: Neon Auth. Signed-in requests send `Authorization: Bearer <JWT>`, verified as the map
   API does (`apps/api/src/auth.ts`). The user's role comes from `realestate.users`, created
   with role `client` on the first signed-in request.
@@ -55,7 +55,8 @@ Search rules:
 - Only `active` and `under_offer` listings are searched.
 - `q` is free text. The API may turn it into filters with Workers AI (Arabic first) and returns
   them in `interpreted`; when the daily allowance runs out it falls back to text matching on
-  `search_folded` (title and description folded with `foldName`).
+  `search_folded` (title and description folded with `foldName`). `interpreted` holds only the
+  filters read from `q` and used (not `q`, `sort` or the page), or `null`.
 - Each facet counts listings matching every filter except its own, so choosing an option never
   hides the others. Rooms use `ROOM_BUCKETS`; price buckets are in the query currency.
 - Prices filter and sort on `price_usd` (per month for rent), converted to the query currency
@@ -88,7 +89,7 @@ Search rules:
 | GET    | `/me/inquiries`             | none                        | `{ inquiries: inquirySchema[] }`                                                 |
 | POST   | `/inquiries`                | `inquiryInputSchema`        | `inquirySchema`; `RATE_LIMITS.inquiries`                                         |
 | POST   | `/listings/:id/contact`     | none                        | `contactRevealSchema`; logged in `contact_reveals`, `RATE_LIMITS.contactReveals` |
-| POST   | `/uploads/id`               | one image (multipart)       | `uploadResultSchema`, key under `id/` in the private bucket                      |
+| POST   | `/uploads/id`               | part `file` (multipart)     | `uploadResultSchema`, key under `id/` in the private bucket                      |
 | POST   | `/me/id-verification`       | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
 | GET    | `/me/id-verification`       | none                        | `idVerificationSchema` or `null`                                                 |
 
@@ -117,7 +118,9 @@ rights only (not deleted, not ended).
 | GET    | `/manage/listings/:id/inquiries`            | agent      | none                                  | `{ inquiries: inquirySchema[] }`                                                  |
 | PUT    | `/manage/inquiries/:id`                     | agent      | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
 | POST   | `/manage/media`                             | agent      | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
+| PUT    | `/manage/media/:id`                         | agent      | `mediaUpdateSchema`                   | `mediaSchema`                                                                     |
 | DELETE | `/manage/media/:id`                         | agent      | none                                  | 204                                                                               |
+| GET    | `/manage/media/:id/file`                    | agent      | none                                  | the file of a staff-only item, from the private bucket                            |
 | GET    | `/manage/units?buildingSourceId=`           | agent      | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
 | PUT    | `/manage/units/:id`                         | agent      | `buildingUnitInputSchema`             | `buildingUnitSchema`                                                              |
 | PUT    | `/manage/projects/:id`                      | agent      | `projectInputSchema`                  | `projectSchema`                                                                   |
@@ -155,12 +158,42 @@ Back-office rules:
   Shared edges are expected: the back office snaps to neighbours.
 - ID approvals last a year (`expires_at`); approving sets the user's `idVerified`.
 
+## Uploads
+
+Both upload routes take `multipart/form-data`. The server makes the object key and reads the
+file type from its first bytes, never from the declared type.
+
+- `POST /uploads/id`: one part, `file`, a WebP, JPEG or PNG image of at most
+  `ID_IMAGE_MAX_BYTES` (`payload_too_large`). At most `RATE_LIMITS.idUploads` a day
+  (`rate_limited`). The returned keys go into `idVerificationInputSchema.documentKeys`.
+- `POST /manage/media`: two parts, `file` and `input` (JSON, `mediaInputSchema`). The type
+  must suit the kind and the size `MEDIA_MAX_BYTES[kind]`; width and height are read from
+  image headers (`null` for PDF and video). At most 100 media per owner. Public media go to
+  the public bucket, staff media to the private one.
+- Media reach: a listing's media belong to its author and data entry and up, a project's to
+  its creator and data entry and up, a parcel's to data entry and up. When an agent adds or
+  deletes a public item of an `active` or `under_offer` listing, the listing goes back to
+  `in_review`, as with a content edit; a closed listing's media cannot change
+  (`invalid_transition`).
+- `PUT /manage/media/:id` changes only the caption and the gallery position (`0` is the cover)
+  of a stored item, with the `version` last read; it never creates one. Changing a public
+  item follows the same rules as adding one.
+- `GET /manage/media/:id/file` streams a staff-only item to whoever may reach its owner, with
+  `private, no-store`. A public item answers `404` there: it is read from `MEDIA_BASE_URL` +
+  `key`, which costs no Worker request.
+- `GET /manage/id-verifications/:id/documents/:n`: `n` counts from 1, in the order of the
+  check's `documentKeys`.
+
 ## Scheduled job
 
 One Cron Trigger a day (free plan): expires listings past `validUntil` (actor `system`, which
 leaves `updated_by` unchanged), notifies authors seven days before (`listing_expiring`), sends
-daily saved-search alerts (`saved_search_match`, Web Push plus the in-app inbox) and expires
-ID approvals.
+daily saved-search alerts (`saved_search_match`, in the in-app inbox) and expires ID
+approvals.
+
+Web Push is deferred to a later contract change, which would add a subscription table,
+`PUT`/`DELETE /me/push-subscriptions` and the VAPID key settings. Until then there is no push
+and `instant` alerts go out with the daily run.
 
 ## Request budget (Workers Free, 100,000 requests a day)
 

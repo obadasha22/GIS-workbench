@@ -9,7 +9,9 @@ import {
   listingQueryFromParams,
   listingQueryToParams,
   listingSearchQuerySchema,
+  listingSearchResultSchema,
   mediaInputSchema,
+  mediaUpdateSchema,
   ownershipShares,
   PARCEL_TRANSITIONS,
   parcelInputSchema,
@@ -210,6 +212,18 @@ describe("listing", () => {
     expect(mediaInputSchema.safeParse({ ...media, visibility: "public" }).success).toBe(false);
     expect(mediaInputSchema.safeParse({ ...media, visibility: "staff" }).success).toBe(true);
   });
+
+  it("updates only the caption and position of a stored item", () => {
+    expect(mediaUpdateSchema.parse({ position: 2, version: 1 })).toEqual({
+      caption: null,
+      position: 2,
+      version: 1,
+    });
+    for (const change of [{ version: 0 }, { kind: "photo" }, { visibility: "public" }])
+      expect(mediaUpdateSchema.safeParse({ position: 2, version: 1, ...change }).success).toBe(
+        false,
+      );
+  });
 });
 
 describe("search contract", () => {
@@ -262,6 +276,15 @@ describe("search contract", () => {
       { unknown: 1 },
     ])
       expect(listingSearchQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it("returns only the filters read from the text, without defaults", () => {
+    const interpreted = listingSearchResultSchema.shape.interpreted;
+    const read = { category: ["residential"], priceMax: 90000, currency: "USD" };
+    expect(interpreted.parse(read)).toEqual(read);
+    expect(interpreted.parse({ dealType: ["sale"] })).toEqual({ dealType: ["sale"] });
+    for (const extra of [{ q: "شقة" }, { sort: "newest" }, { page: 2 }])
+      expect(interpreted.safeParse({ dealType: ["sale"], ...extra }).success).toBe(false);
   });
 
   it("writes canonical URL parameters and reads them back", () => {
