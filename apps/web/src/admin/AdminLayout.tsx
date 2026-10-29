@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 import { ClipboardCheck, LayoutDashboard, LandPlot, Megaphone, RotateCcw } from "lucide-react";
-import type { AccessLevel } from "@damascus/shared";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
-import { pagesFor, type AdminPage } from "./pages";
+import { pageLevel, pagesFor, type AdminPage } from "./pages";
 
 const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
@@ -99,16 +98,10 @@ function DevRoleSwitcher() {
   );
 }
 
-/** Shows the page only to roles that reach `level`; the data layer checks again. */
-export function RequireAccess({
-  level,
-  children,
-}: {
-  level: AccessLevel;
-  children: React.ReactNode;
-}) {
+/** Shows `page` only to roles its menu entry is shown to; the data layer checks again. */
+export function RequireAccess({ page, children }: { page: AdminPage; children: React.ReactNode }) {
   const { t } = useTranslation();
-  return useCan(level) ? children : <Notice>{t("admin.noAccess")}</Notice>;
+  return useCan(pageLevel(page)) ? children : <Notice>{t("admin.noAccess")}</Notice>;
 }
 
 export function Notice({ children }: { children: React.ReactNode }) {

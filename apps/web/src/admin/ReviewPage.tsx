@@ -12,7 +12,7 @@ import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 /** /admin/review: listings and parcels waiting for a reviewer, to approve or send back. */
 export default function ReviewPage() {
   return (
-    <RequireAccess level="reviewer">
+    <RequireAccess page="review">
       <ReviewQueue />
     </RequireAccess>
   );

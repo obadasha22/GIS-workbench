@@ -11,7 +11,7 @@ import { StatusBadge } from "./ui";
 /** /admin/listings: the user's listings (all of them for staff), filtered by status. */
 export default function ListingsPage() {
   return (
-    <RequireAccess level="agent">
+    <RequireAccess page="listings">
       <ListingList />
     </RequireAccess>
   );

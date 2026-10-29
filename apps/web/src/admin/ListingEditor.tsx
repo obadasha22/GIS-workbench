@@ -34,7 +34,7 @@ import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 export default function ListingEditorPage() {
   const { id = "new" } = useParams();
   return (
-    <RequireAccess level="agent">
+    <RequireAccess page="listings">
       <Loaded key={id} id={id} />
     </RequireAccess>
   );

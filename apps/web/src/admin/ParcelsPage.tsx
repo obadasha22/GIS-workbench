@@ -24,7 +24,7 @@ import ParcelRights from "./ParcelRights";
 
 export default function ParcelsPage() {
   return (
-    <RequireAccess level="data_entry">
+    <RequireAccess page="parcels">
       <ParcelsEditor />
     </RequireAccess>
   );

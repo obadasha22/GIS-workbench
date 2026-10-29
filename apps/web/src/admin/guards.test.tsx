@@ -1,0 +1,94 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { hasAccess, type User } from "@damascus/shared";
+import { sampleTables } from "./data/store";
+import { memoryStorage, sampleUser, testBackOffice } from "./data/testing";
+import { ADMIN_PAGES, pageLevel, pagesFor, type AdminPage } from "./pages";
+
+const ROLES: User["role"][] = ["client", "agent", "data_entry", "reviewer", "admin"];
+const listingId = sampleTables().listings[0]!.id;
+
+describe("the data layer guards each role as the API does", () => {
+  // What each admin page reads first; history is read on the review page.
+  const reads: Record<AdminPage, ((data: ReturnType<typeof testBackOffice>["data"]) => unknown)[]> =
+    {
+      listings: [(data) => data.listings()],
+      parcels: [(data) => data.parcels()],
+      review: [(data) => data.review()],
+    };
+
+  for (const role of ROLES)
+    it(`lets ${role} read only behind the pages its menu shows`, async () => {
+      const { data } = testBackOffice(role);
+      const open = pagesFor(sampleUser(role));
+      for (const { path } of ADMIN_PAGES)
+        for (const read of reads[path]) {
+          const result = Promise.resolve().then(() => read(data));
+          if (open.includes(path)) await expect(result).resolves.toBeDefined();
+          else await expect(result).rejects.toThrow("access_denied");
+        }
+      const history = data.history("listing", listingId);
+      if (hasAccess(sampleUser(role), "data_entry")) await expect(history).resolves.toBeDefined();
+      else await expect(history).rejects.toThrow("access_denied");
+    });
+
+  it("opens no page and reads nothing without a user", async () => {
+    const { data, as } = testBackOffice("admin");
+    as(null);
+    expect(pagesFor(null)).toEqual([]);
+    await expect(data.listings()).rejects.toThrow("access_denied");
+  });
+});
+
+describe("every admin page refuses roles below its menu level", () => {
+  const storage = memoryStorage();
+  let pages: Record<AdminPage | "listingEditor", ComponentType>;
+  let SessionProvider: ComponentType<{ children: React.ReactNode }>;
+
+  beforeAll(async () => {
+    // The session and i18n read localStorage when they load.
+    vi.stubGlobal("localStorage", storage);
+    storage.setItem("locale", "en");
+    ({ SessionProvider } = await import("./session"));
+    await import("../i18n");
+    pages = {
+      listings: (await import("./ListingsPage")).default,
+      listingEditor: (await import("./ListingEditor")).default,
+      parcels: (await import("./ParcelsPage")).default,
+      review: (await import("./ReviewPage")).default,
+    };
+  });
+
+  const render = (role: User["role"], Page: ComponentType) => {
+    storage.setItem("admin.devUser", sampleUser(role).id);
+    return renderToString(
+      <MemoryRouter>
+        <SessionProvider>
+          <Page />
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  // The parcel editor draws its map at once, which needs a browser: only refusals render here.
+  const guarded: [keyof typeof pages, AdminPage, { refusalsOnly?: true }][] = [
+    ["listings", "listings", {}],
+    ["listingEditor", "listings", {}],
+    ["parcels", "parcels", { refusalsOnly: true }],
+    ["review", "review", {}],
+  ];
+  for (const [name, page, { refusalsOnly }] of guarded)
+    it(`guards ${name}`, () => {
+      // Clients are not offered in the role switcher; agents are the lowest role there.
+      for (const role of ROLES.filter((r) => r !== "client")) {
+        const allowed = hasAccess(sampleUser(role), pageLevel(page));
+        if (allowed && refusalsOnly) continue;
+        const html = render(role, pages[name]);
+        expect(html.includes("Your role cannot open this page."), `${name} as ${role}`).toBe(
+          !allowed,
+        );
+      }
+    });
+});
