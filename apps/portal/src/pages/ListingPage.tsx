@@ -26,9 +26,10 @@ function Facts({ title, rows }: { title: string; rows: Row[] }) {
     <section className="rounded-xl border border-line bg-surface-elevated p-4">
       <h2 className="mb-3 font-semibold">{title}</h2>
       <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-        {rows.map(([label, value]) => (
+        {/* Labels can repeat in a language ("Area" is both the size and the place). */}
+        {rows.map(([label, value], index) => (
           <div
-            key={label}
+            key={`${index}:${label}`}
             className="flex justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
           >
             <dt className="text-ink-muted">{label}</dt>

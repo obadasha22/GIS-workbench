@@ -2,7 +2,11 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `main`. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
+Branch: `obada/listing-key-credits` (from `main` `12cec95`, not pushed): two small fixes found
+while running v1, a duplicate React key on the portal's listing page and the map credits that
+covered the back office's small maps.
+
+`main` is at `12cec95`. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
 order, A → E → B → C → D) was merged on 2026-10-29 at the owner's request, after pull request #8
 (`contract/listing-shares`, `sharesOffered`). The merge needed one code fix: the portal's sample
 search cards now carry `sharesOffered`. The apps still run on the sample data; wiring them to
@@ -19,8 +23,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Phase 2 in main: release/platform-v1 merged after listing shares](docs/handoffs/2026-10-29-35-platform-v1-in-main.md).
+[Listing page key and compact map credits on small maps](docs/handoffs/2026-10-29-36-listing-key-credits.md).
 Phase 2 records:
+[Phase 2 in main: release/platform-v1 merged after listing shares](docs/handoffs/2026-10-29-35-platform-v1-in-main.md),
 [Release branch: the five Phase 2 tracks merged](docs/handoffs/2026-10-29-34-release-platform-v1.md),
 [Contract change: a listing may offer shares of a parcel](docs/handoffs/2026-10-29-29-contract-listing-shares.md),
 [Track D (portal): first light version](docs/handoffs/2026-10-29-33-portal-first-version.md),

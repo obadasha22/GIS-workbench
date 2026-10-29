@@ -658,7 +658,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           container.current.clientHeight,
           regionPadding,
         );
-        const phone = !matchMedia("(min-width: 768px)").matches;
+        // A phone, or a small map such as the back office's parcel and listing maps.
+        const compact =
+          !matchMedia("(min-width: 768px)").matches ||
+          container.current.clientWidth < 768 ||
+          container.current.clientHeight < 560;
         instance = new Map({
           container: container.current,
           style,
@@ -666,10 +670,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           fitBoundsOptions: { padding: regionPadding },
           ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
           maxZoom: 20,
-          // Wider screens keep the credits expanded: OpenStreetMap and the other sources stay
-          // visible. Phones use MapLibre's own compact control, which shows them on load and
-          // folds them on the first move; the timer below folds a map nobody moved.
-          attributionControl: { compact: phone, customAttribution: styleAttribution },
+          // Large maps keep the credits expanded: OpenStreetMap and the other sources stay
+          // visible. Compact maps use MapLibre's own compact control, which shows them on load
+          // and folds them on the first move; the timer below folds a map nobody moved.
+          attributionControl: { compact, customAttribution: styleAttribution },
           locale: {
             "Map.Title": t("map.canvas"),
             "AttributionControl.ToggleAttribution": t("map.credits"),
@@ -692,8 +696,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             applyInset(instance, current.current.inset ?? noInset, homed.current);
         });
         // Dragging, zooming and keys move the map away from the opening view; MapLibre also
-        // passes window resizes as the original event, and those keep it. On phones the first
-        // movement (MapLibre folds the credits itself on a drag) also folds the credits here.
+        // passes window resizes as the original event, and those keep it. On compact maps the
+        // first movement (MapLibre folds the credits itself on a drag) also folds the credits here.
         instance.on("movestart", (event) => {
           const cause = "originalEvent" in event ? event.originalEvent : undefined;
           if (!cause || cause.type === "resize") return;
@@ -716,7 +720,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           );
           credits.observe(corner);
         }
-        attribution = phone
+        attribution = compact
           ? instance.getContainer().querySelector(".maplibregl-ctrl-attrib")
           : null;
         if (attribution) {

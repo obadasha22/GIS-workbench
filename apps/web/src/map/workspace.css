@@ -234,6 +234,11 @@
   .gis-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
     float: inline-end;
   }
+
+  /* The back office's maps have no workspace panel beside them, only their map controls. */
+  .gis-map-plain .gis-map .maplibregl-ctrl-bottom-right {
+    max-width: calc(100% - 4.5rem);
+  }
 }
 
 /* MapLibre controls styling */

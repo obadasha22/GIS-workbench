@@ -342,7 +342,7 @@ function ParcelsEditor() {
         )}
       </aside>
 
-      <div className="relative h-[60svh] min-h-[360px] shrink-0 md:h-auto md:flex-1">
+      <div className="gis-map-plain relative h-[60svh] min-h-[360px] shrink-0 md:h-auto md:flex-1">
         <MapCanvas
           ref={canvas}
           features={features}

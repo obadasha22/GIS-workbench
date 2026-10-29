@@ -319,7 +319,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
           </Button>
         </div>
         {placing && <p className="mb-1 text-xs text-primary">{t("admin.listings.locationHint")}</p>}
-        <div className="relative h-72 overflow-hidden rounded-xl border border-line">
+        <div className="gis-map-plain relative h-72 overflow-hidden rounded-xl border border-line">
           <MapCanvas
             ref={canvas}
             features={features}
