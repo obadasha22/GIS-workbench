@@ -9,7 +9,7 @@ contract pull request to `main`.
 ## Conventions
 
 - Base path `/api/v1`. JSON in and out, UTF-8. Bodies are limited to 128 KB, uploads to the
-  limits in `MEDIA_MAX_BYTES`.
+  limits in `MEDIA_MAX_BYTES` and `ID_IMAGE_MAX_BYTES` (see "Uploads").
 - Sign-in: Neon Auth. Signed-in requests send `Authorization: Bearer <JWT>`, verified as the map
   API does (`apps/api/src/auth.ts`). The user's role comes from `realestate.users`, created
   with role `client` on the first signed-in request.
@@ -88,7 +88,7 @@ Search rules:
 | GET    | `/me/inquiries`             | none                        | `{ inquiries: inquirySchema[] }`                                                 |
 | POST   | `/inquiries`                | `inquiryInputSchema`        | `inquirySchema`; `RATE_LIMITS.inquiries`                                         |
 | POST   | `/listings/:id/contact`     | none                        | `contactRevealSchema`; logged in `contact_reveals`, `RATE_LIMITS.contactReveals` |
-| POST   | `/uploads/id`               | one image (multipart)       | `uploadResultSchema`, key under `id/` in the private bucket                      |
+| POST   | `/uploads/id`               | part `file` (multipart)     | `uploadResultSchema`, key under `id/` in the private bucket                      |
 | POST   | `/me/id-verification`       | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
 | GET    | `/me/id-verification`       | none                        | `idVerificationSchema` or `null`                                                 |
 
@@ -154,6 +154,26 @@ Back-office rules:
 - A parcel may be published only while it does not overlap another parcel that is not retired.
   Shared edges are expected: the back office snaps to neighbours.
 - ID approvals last a year (`expires_at`); approving sets the user's `idVerified`.
+
+## Uploads
+
+Both upload routes take `multipart/form-data`. The server makes the object key and reads the
+file type from its first bytes, never from the declared type.
+
+- `POST /uploads/id`: one part, `file`, a WebP, JPEG or PNG image of at most
+  `ID_IMAGE_MAX_BYTES` (`payload_too_large`). At most `RATE_LIMITS.idUploads` a day
+  (`rate_limited`). The returned keys go into `idVerificationInputSchema.documentKeys`.
+- `POST /manage/media`: two parts, `file` and `input` (JSON, `mediaInputSchema`). The type
+  must suit the kind and the size `MEDIA_MAX_BYTES[kind]`; width and height are read from
+  image headers (`null` for PDF and video). At most 100 media per owner. Public media go to
+  the public bucket, staff media to the private one.
+- Media reach: a listing's media belong to its author and data entry and up, a project's to
+  its creator and data entry and up, a parcel's to data entry and up. When an agent adds or
+  deletes a public item of an `active` or `under_offer` listing, the listing goes back to
+  `in_review`, as with a content edit; a closed listing's media cannot change
+  (`invalid_transition`).
+- `GET /manage/id-verifications/:id/documents/:n`: `n` counts from 1, in the order of the
+  check's `documentKeys`.
 
 ## Scheduled job
 

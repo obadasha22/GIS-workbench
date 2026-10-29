@@ -80,10 +80,14 @@ export function pageOf<T extends z.ZodType>(item: T) {
 /** Answer to a file upload: the object key to reference. */
 export const uploadResultSchema = z.object({ key: z.string().min(1).max(200) }).strict();
 
-/** Per user and day, counted from the logs. */
+/** An ID image (WebP, JPEG or PNG) sent to `/uploads/id`, in bytes. */
+export const ID_IMAGE_MAX_BYTES = 2_000_000;
+
+/** Per user and day, counted from the logs (ID images from the private bucket's listing). */
 export const RATE_LIMITS = {
   contactReveals: 30,
   ownerNameParcels: 20,
   inquiries: 20,
   idVerificationSubmissions: 3,
+  idUploads: 10,
 } as const;
