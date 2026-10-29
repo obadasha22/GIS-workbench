@@ -1,7 +1,9 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
+import { setMapHybrid } from "./map-theme";
 
-export type MapLayerId = "imagery" | "terrain" | "landcover" | "contours" | "buildings3d";
+export type MapLayerId =
+  "imagery" | "terrain" | "landcover" | "contours" | "buildings3d" | "population";
 export type MapLayerState = Record<MapLayerId, boolean>;
 
 export const MAP_LAYER_IDS: readonly MapLayerId[] = [
@@ -10,6 +12,7 @@ export const MAP_LAYER_IDS: readonly MapLayerId[] = [
   "landcover",
   "contours",
   "buildings3d",
+  "population",
 ];
 
 export const DEFAULT_MAP_LAYERS: MapLayerState = {
@@ -18,10 +21,11 @@ export const DEFAULT_MAP_LAYERS: MapLayerState = {
   landcover: true,
   contours: false,
   buildings3d: false,
+  population: false,
 };
 
 // Basemap fills drawn above the satellite layer; hidden while it is on so roads, names and
-// the user's own layers stay over the photo.
+// the user's own layers stay over the photo. Roads and names switch to the hybrid colours.
 const IMAGERY_COVERS = [
   "water",
   "aeroway_fill",
@@ -98,7 +102,9 @@ function applyMapLayer(
     case "imagery":
       setVisibility(map, "imagery", visible);
       setVisibility(map, "imagery-detail", visible);
+      setVisibility(map, "drone", visible);
       for (const cover of IMAGERY_COVERS) setVisibility(map, cover, !visible);
+      setMapHybrid(map, visible);
       break;
     case "terrain":
       setVisibility(map, "hillshade", visible);
@@ -120,6 +126,9 @@ function applyMapLayer(
     case "buildings3d":
       setVisibility(map, "building-3d", visible);
       if (previous !== visible) applyPitch(map, visible, animate);
+      break;
+    case "population":
+      setVisibility(map, "population", visible);
       break;
   }
 }

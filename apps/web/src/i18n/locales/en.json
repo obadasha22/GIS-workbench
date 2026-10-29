@@ -58,6 +58,7 @@
       "landcover": "Land cover",
       "contours": "Contour lines",
       "buildings3d": "3D buildings",
+      "population": "Population density (2020 estimate)",
       "metres": "m"
     },
     "features": "Features",

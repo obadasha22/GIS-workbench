@@ -119,6 +119,21 @@
     "retrieved": "2026-10-27",
     "note": "About 10 m per pixel. Tiles touching the region are downloaded once at build time (z0-13, plus z14 over Damascus and the Ghouta, the map's opening view) and committed in apps/web/basemap/imagery.pmtiles; the app never calls EOX. Static data, not part of the quarterly refresh."
   },
+  "worldpop": {
+    "title": "WorldPop Syria 2020, 100 m population estimates (unconstrained)",
+    "publisher": "WorldPop, University of Southampton",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://hub.worldpop.org/data/licence.txt",
+    "attribution": "<a href=\"https://www.worldpop.org\" target=\"_blank\" rel=\"noopener\">WorldPop</a> 2020 (CC BY 4.0)",
+    "catalogue": "https://www.worldpop.org/rest/data/pop/wpgp?iso3=SYR",
+    "year": 2020,
+    "url": "https://data.worldpop.org/GIS/Population/Global_2000_2020/2020/SYR/syr_ppp_2020.tif",
+    "file": "worldpop/syr_ppp_2020.tif",
+    "sha256": "1f9ed80a5caec24718042f9292fa2c3fb70799e028d31c15c8f089ecf8cc8bbc",
+    "zooms": [6, 11],
+    "retrieved": "2026-10-28",
+    "note": "Modelled people per 100 m cell for 2020, drawn as people per km2 in six classes (z6-z11, clipped to the region). Estimates, not a census; displacement since 2011 makes them rough. Static, not part of the quarterly refresh."
+  },
   "geonames": {
     "title": "GeoNames gazetteer, Syria country file",
     "publisher": "GeoNames",

@@ -2,10 +2,12 @@
 
 Date: 2026-10-28 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `track/research` (Track A of Phase 2, from `main` `a5e3825`; pushed on 2026-10-28 at
-the owner's request, no pull request). It changes only `docs/research/` and
-`packages/shared/src/catalog/`: catalog v2 mapped to LADM, LBCS and RESO, the market study, the
-portal wireframes and a draft update of the project brief. No app code changed.
+Branch: `track/basemap` (Track E of Phase 2, from `main` `a5e3825`; no pull request). It adds
+the hybrid satellite view, the Douma drone imagery from OpenAerialMap, a WorldPop population
+density layer, a note on adding zoning plans and a served-file budget test. Besides its own
+folders it touches a few `apps/web` map files and two locale keys, agreed with the owner.
+Track A is on `track/research` (catalog v2, market study, wireframes, brief draft; its record
+25 is on that branch).
 
 `main` is at `a5e3825`: pull request #7 merged `track/contract` (Phase 1, the shared
 real-estate contract) on 2026-10-27. Before it, `27ec65a` (pull requests #5 and #6, merged
@@ -16,8 +18,8 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Track A: catalog v2, standards mapping, market study, wireframes, brief draft](docs/handoffs/2026-10-28-25-research.md).
-Previous:
+[Track E: hybrid satellite view, Douma drone imagery, WorldPop density](docs/handoffs/2026-10-28-26-basemap.md).
+Previous (on this branch):
 [Phase 1: shared real-estate contract](docs/handoffs/2026-10-27-24-contract.md),
 [Satellite imagery (EOxCloudless 2025) and Overture businesses on the map](docs/handoffs/2026-10-27-23-satellite-imagery.md),
 [DeepSeek wave 1: phone sheet, start view, credits, coordinates, header](docs/handoffs/2026-10-27-22-deepseek-wave-1.md),
@@ -96,6 +98,15 @@ chat.
   Overture businesses (`public/data/businesses.geojson`, built by `pnpm build:search`) draw
   with icons from z15 (landmarks) and z16 (shops, cafés, offices) and name their source when
   clicked.
+- On `track/basemap` (Track E): the satellite switch is always hybrid, with thin light roads
+  and white names on a dark halo (`style.metadata["gis:hybrid"]`, applied by `map-theme.ts`
+  ahead of the dark values). Over it, the Douma Local Council drone pilot from OpenAerialMap
+  (2.9 cm, CC BY 4.0) shows from z16 to z21 (`drone.pmtiles`, 16.58 MiB, built by
+  `pnpm build:drone` from `scripts/basemap/drone-sets.json`; `scripts/basemap/drone.md` adds a
+  council set). A "Population density (2020 estimate)" switch shows WorldPop 2020 people per
+  km² in six classes (`population.pmtiles`, 0.21 MiB, `pnpm build:population`). No zoning plan
+  has been shared; `scripts/basemap/zoning.md` describes how to add one.
+  `scripts/basemap/file-budget.test.mjs` keeps the served files under the Worker's 20,000.
 - Buildings, residential areas, POIs and street names now draw at street zoom (the
   building layer was capped at z14); house numbers show from z17.
 - COD-AB also provides the 10 districts, 37 sub-districts and 100 OCHA neighbourhood
@@ -157,7 +168,10 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `track/research`: types, unit tests (web 71, API 11, shared 47)
+See the latest records. On `track/basemap`: types, unit tests (web 73, API 11, shared 44),
+basemap tests (62) and the production build (11,489 files) passed; the hybrid view, the drone
+imagery and the population layer were checked in Chromium in Arabic at desktop width only.
+On `track/research`: types, unit tests (web 71, API 11, shared 47)
 and the production build (9,948 files) passed; documentation and code lists only, no browser
 check. On `track/contract`: types, unit tests (web 71, API 11, shared 44)
 and the production build passed; the migration was only parsed offline (PostgreSQL's own
@@ -187,6 +201,10 @@ from `main`, edits only its own folders (plan section 5) and builds against `@da
 and `docs/api/realestate.md`; C and D start on `packages/shared/fixtures/`. Track A is on
 `track/research` (merge order A → E → B → C → D in Phase 3); its open points are the specialist
 review of legal terms and ministry names and the brief's five contradictions for the team.
+Track E is on `track/basemap`; it touched `map-layers.ts`, `map-theme.ts`, `basemap.ts` and two
+locale keys in Track C's `apps/web`, so expect small conflicts there in Phase 3. The population
+layer has no legend yet (the classes are in `population.meta.json`); the layer pickers of C
+and D should show one. Each new drone set adds to the repository's size.
 Contract changes go through a small contract pull request; one, `sharesOffered` on the listing,
 exists only on a local branch (`contract/listing-shares`) so far. The phone sheet still needs a
 check on a real iPhone (Safari, `100svh`, touch drag). Pushes to `main`, deployments, applying
