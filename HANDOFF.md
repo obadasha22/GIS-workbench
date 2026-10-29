@@ -2,11 +2,14 @@
 
 Date: 2026-10-29 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `obada/listing-key-credits` (from `main` `12cec95`, not pushed): two small fixes found
-while running v1, a duplicate React key on the portal's listing page and the map credits that
-covered the back office's small maps.
+Branch: `obada/plan-v3` (from `main` `15bb5a6`, not pushed): `docs/PLATFORM_PLAN.md` version 3.
+The owner revised the plan on 2026-10-29: a closed platform (staff, plus agents and members
+by invitation or approval), new names (أطلس دمشق العقاري / Damascus Property Atlas, back office
+Atlas Console), six roles, no satellite or hybrid view, no population layer. Phase 3 is
+rewritten as eight steps; no code changed yet. Plan v3 is the reference from here on.
 
-`main` is at `12cec95`. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
+`main` is at `15bb5a6`: the listing page's duplicate key and the compact map credits on small
+maps (record 36) were pushed on 2026-10-29 at the owner's request. Pull request #10 (`release/platform-v1`, the five Phase 2 tracks in the plan's
 order, A → E → B → C → D) was merged on 2026-10-29 at the owner's request, after pull request #8
 (`contract/listing-shares`, `sharesOffered`). The merge needed one code fix: the portal's sample
 search cards now carry `sharesOffered`. The apps still run on the sample data; wiring them to
@@ -23,8 +26,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Listing page key and compact map credits on small maps](docs/handoffs/2026-10-29-36-listing-key-credits.md).
+[Plan v3: closed platform, names, roles, no satellite or population](docs/handoffs/2026-10-29-37-plan-v3.md).
 Phase 2 records:
+[Listing page key and compact map credits on small maps](docs/handoffs/2026-10-29-36-listing-key-credits.md),
 [Phase 2 in main: release/platform-v1 merged after listing shares](docs/handoffs/2026-10-29-35-platform-v1-in-main.md),
 [Release branch: the five Phase 2 tracks merged](docs/handoffs/2026-10-29-34-release-platform-v1.md),
 [Contract change: a listing may offer shares of a parcel](docs/handoffs/2026-10-29-29-contract-listing-shares.md),
@@ -241,10 +245,11 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` and the latest linked record. Phase 3
-continues from `main`: add `shares_offered` to the API (reads, writes and search cards); switch
-the back office (`src/admin/data/store.ts`) and the portal (`src/data/index.ts`) from the sample
-data to the API; serve `/` (portal) and `/admin` (back office) from one Worker; wire Neon Auth and R2; then the pilot area. Run the back office with
+Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` (version 3) and the latest linked record.
+Phase 3 follows the plan's eight steps, each on its own branch from `main`: first the contract
+change (six roles, invitations and access requests, the `member` access level), the removal of
+the satellite, hybrid and population layers, and the new names; then the API, the back office
+and the members' app on the API, one Worker, and the closed pilot. Run the back office with
 `pnpm dev` (port 5173, `/admin`) and the portal with `pnpm -C apps/portal dev` (port 5174).
 Each track's deferred items are in its record. Contract changes go through a small contract
 pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
