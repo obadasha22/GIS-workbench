@@ -126,6 +126,17 @@ function candidates(query: ListingSearchQuery, p: Params) {
   return { sql, matching, currency };
 }
 
+/**
+ * A saved search's new matches for its daily alert: how many listings matching `query` were
+ * first published inside (`since`, `until`], and the newest of them.
+ */
+export function newMatchesSql(query: ListingSearchQuery, p: Params, since: string, until: string) {
+  const { sql, matching } = candidates(query, p);
+  return `${sql} SELECT count(*)::int AS n,
+      (array_agg(id ORDER BY published_at DESC, id))[1] AS newest
+    FROM c WHERE ${matching()} AND published_at > ${since} AND published_at <= ${until}`;
+}
+
 /** A result card (`listingCardSchema`) from a row of `c`. */
 const CARD = `json_build_object('id', id, 'category', category, 'subtype', subtype,
   'dealType', deal_type, 'status', status, 'title', ${localized("title")},

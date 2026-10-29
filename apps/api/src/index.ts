@@ -4,10 +4,12 @@ import { DEFAULT_LOCALE } from "@damascus/shared";
 import { mapRoutes } from "./map";
 import type { MapBindings } from "./auth";
 import { v1Routes } from "./v1/app";
+import { neonDb } from "./db";
+import { dailyJob } from "./v1/daily";
 
 type Bindings = MapBindings;
 
-const app = new Hono<{ Bindings: Bindings }>();
+export const app = new Hono<{ Bindings: Bindings }>();
 // Before the map routes: their middleware covers every path under /api.
 app.route("/api/v1", v1Routes());
 app.route("/api", mapRoutes);
@@ -33,4 +35,16 @@ app.get("/healthz/db", async (c) => {
   }
 });
 
-export default app;
+// The daily Cron Trigger (wrangler.jsonc): expiries, notices and saved-search alerts.
+async function scheduled(controller: { scheduledTime: number }, env: Bindings) {
+  if (!env.DATABASE_URL) return;
+  try {
+    const result = await dailyJob(neonDb(env.DATABASE_URL), new Date(controller.scheduledTime));
+    console.log(JSON.stringify({ event: "daily_job", ...result }));
+  } catch {
+    // Never log database errors: they can contain queries, credentials, or private attributes.
+    console.error(JSON.stringify({ event: "daily_job_failed" }));
+  }
+}
+
+export default { fetch: app.fetch, scheduled };

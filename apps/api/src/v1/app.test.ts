@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
-import app from "../index";
+import { app } from "../index";
 import type { Db } from "../db";
 import { createAccess, v1Routes, type V1Env } from "./app";
 import { displayNameFrom } from "./users";

@@ -17,6 +17,8 @@
       },
       // Public media (served from MEDIA_BASE_URL, not the Worker) and the private bucket for ID
       // images and staff-only media. Both must be created before a deployment.
+      // The daily job (src/v1/daily.ts) at 06:00 in Damascus; the free plan allows few crons.
+      "triggers": { "crons": ["0 3 * * *"] },
       "r2_buckets": [
         { "binding": "MEDIA", "bucket_name": "damascus-media-preview" },
         { "binding": "PRIVATE_MEDIA", "bucket_name": "damascus-private-preview" },
