@@ -1,0 +1,128 @@
+{
+  "app": {
+    "name": "عقارات دمشق وريفها",
+    "title": "عقارات دمشق وريفها | أراضٍ وبيوت ومحلات ومشاريع",
+    "switchLanguage": "English"
+  },
+  "money": {
+    "USD": "${{amount}}",
+    "SYP": "{{amount}} ل.س"
+  },
+  "search": {
+    "title": "ابحث عن عقار",
+    "box": "ابحث بكلماتك",
+    "placeholder": "ابحث بكلماتك… مثلاً شقة بالمزة",
+    "results": "{{value}} عقار",
+    "loading": "عم نحمّل…",
+    "sort": "الترتيب",
+    "sorts": {
+      "relevance": "الأنسب",
+      "newest": "الأحدث",
+      "price_asc": "السعر: من الأقل",
+      "price_desc": "السعر: من الأعلى",
+      "price_m2_asc": "سعر المتر: من الأقل",
+      "area_desc": "المساحة: من الأكبر"
+    },
+    "busy": "الموقع مشغول هلّق، جرّب بعد شوي.",
+    "empty": "ما في نتائج. جرّب تشيل فلتر.",
+    "pages": "الصفحات",
+    "previous": "السابق",
+    "next": "التالي",
+    "showMap": "الخريطة",
+    "showList": "القائمة"
+  },
+  "filters": {
+    "title": "الفلاتر",
+    "dealType": "نوع العرض",
+    "allDeals": "الكل",
+    "category": "نوع العقار",
+    "area": "المنطقة",
+    "noAreas": "ما في مناطق بهالبحث.",
+    "price": "السعر",
+    "currency": {
+      "USD": "دولار",
+      "SYP": "ليرة سورية"
+    },
+    "priceFrom": "{{value}} وأكثر",
+    "priceUnder": "أقل من {{value}}",
+    "min": "من",
+    "max": "إلى",
+    "rooms": "الغرف",
+    "areaM2": "المساحة (م²)",
+    "clear": "امسح الفلاتر",
+    "close": "سكّر",
+    "show": "اعرض {{value}} نتيجة"
+  },
+  "listing": {
+    "back": "رجوع للنتائج",
+    "priceOnRequest": "السعر عند الطلب",
+    "perMonth": "بالشهر",
+    "perYear": "بالسنة",
+    "underOffer": "عليه عرض",
+    "m2": "م²",
+    "roomsValue": "غرف: {{value}}",
+    "approximate": "موقع تقريبي",
+    "verifiedAgent": "وكيل موثّق",
+    "copied": "انتسخ الرابط",
+    "share": "شارك",
+    "negotiable": "قابل للتفاوض",
+    "advertiser": "المعلن",
+    "verifiedAgency": "مكتب موثّق",
+    "showPhone": "اعرض رقم الهاتف",
+    "signInForPhone": "الرقم بيبيّن بعد تسجيل الدخول (قريباً)، وكل عرض للرقم بينسجّل.",
+    "hasWhatsapp": "عنده واتساب",
+    "notFound": "هالإعلان مش موجود أو انتهى.",
+    "notGiven": "غير مذكور",
+    "approximateShort": "تقريباً",
+    "breadcrumb": "مكان الإعلان",
+    "number": "رقم الإعلان {{value}}",
+    "published": "نُشر {{value}}",
+    "noPhotos": "ما في صور لهالإعلان لسا.",
+    "description": "الوصف",
+    "location": "الموقع",
+    "locationApproximate": "الموقع تقريبي: الدائرة بتبيّن المنطقة (حوالي 300 م)، مش المكان بالزبط.",
+    "parcelApproximate": "حدود القطعة مرسومة تقريبياً (الخط المتقطع)، ومش بديل عن المخطط الرسمي.",
+    "locationExact": "الموقع كما حدده المعلن.",
+    "facts": {
+      "title": "معلومات العقار",
+      "type": "النوع",
+      "deal": "العرض",
+      "area": "المساحة",
+      "rooms": "الغرف",
+      "bathrooms": "الحمامات",
+      "floor": "الطابق",
+      "buildYear": "سنة البناء",
+      "place": "المنطقة",
+      "validUntil": "الإعلان صالح لـ"
+    },
+    "legal": {
+      "title": "المعلومات القانونية",
+      "class": "الصفة القانونية",
+      "titleDocument": "وثيقة الملكية",
+      "landUse": "استعمال الأرض",
+      "drawn": "كيف انرسمت القطعة",
+      "confidence": "دقة الرسم",
+      "parcelArea": "مساحة القطعة"
+    },
+    "sources": {
+      "team_trace": "رسمها الفريق فوق صور القمر الصناعي",
+      "gps_survey": "قياس GPS بالموقع",
+      "owner_plan": "من مخطط المالك",
+      "registry": "من السجل العقاري",
+      "import": "مستوردة"
+    },
+    "confidence": {
+      "low": "منخفضة",
+      "medium": "متوسطة",
+      "high": "عالية"
+    }
+  },
+  "map": {
+    "title": "خريطة العقارات",
+    "onRequest": "عند الطلب",
+    "failed": "ما قدرنا نحمّل الخريطة. جرّب تحدّث الصفحة.",
+    "gestureDesktop": "استعمل Ctrl مع عجلة الماوس للتكبير",
+    "gestureMac": "استعمل ⌘ مع عجلة الماوس للتكبير",
+    "gesturePhone": "استعمل إصبعين لتحريك الخريطة"
+  }
+}

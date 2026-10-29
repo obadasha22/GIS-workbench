@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { installMapTheme, refreshMapTheme } from "./map-theme";
+import { installMapTheme, refreshMapTheme, setMapHybrid } from "./map-theme";
 
 class FakeMutationObserver {
   static instances: FakeMutationObserver[] = [];
@@ -120,6 +120,32 @@ describe("map theme", () => {
       "text-halo-color",
       "#15181b",
     );
+  });
+
+  it("puts hybrid values ahead of dark ones and restores both", () => {
+    const fake = fakeMap({
+      layers: { road: { "line-color": "#fff", "line-opacity": 1 } },
+      metadata: {
+        "gis:dark": { road: { "line-color": "#333" } },
+        "gis:hybrid": { road: { "line-color": "rgba(255,255,255,0.5)", "line-opacity": 0.8 } },
+      },
+    });
+    installMapTheme(fake.map);
+    setMapHybrid(fake.map, true);
+    expect(fake.paint.get("road.line-color")).toBe("rgba(255,255,255,0.5)");
+    expect(fake.paint.get("road.line-opacity")).toBe(0.8);
+
+    classList.add("dark");
+    FakeMutationObserver.instances.at(-1)?.trigger();
+    expect(fake.paint.get("road.line-color")).toBe("rgba(255,255,255,0.5)");
+
+    setMapHybrid(fake.map, false);
+    expect(fake.paint.get("road.line-color")).toBe("#333");
+    expect(fake.paint.get("road.line-opacity")).toBe(1);
+
+    classList.remove("dark");
+    FakeMutationObserver.instances.at(-1)?.trigger();
+    expect(fake.paint.get("road.line-color")).toBe("#fff");
   });
 
   it("restores contour light colors after the dark class is removed", async () => {

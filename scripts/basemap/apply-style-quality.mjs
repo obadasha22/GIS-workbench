@@ -3,6 +3,7 @@
 // local iteration and must produce the same layers.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { droneSets } from "./drone.mjs";
 import { log, sources } from "./lib.mjs";
 import { applyBasemapQuality } from "./style-quality.mjs";
 import { output } from "./tiles.mjs";
@@ -15,6 +16,8 @@ applyBasemapQuality(style, {
   landcoverAttribution: sources.worldcover.attribution,
   placesAttribution: sources.geonames.attribution,
   imagery: sources.imagery,
+  drone: droneSets,
+  populationAttribution: sources.worldpop.attribution,
   businessesAttribution: sources.overturePlaces.attribution,
 });
 writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);

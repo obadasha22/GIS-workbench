@@ -11,6 +11,13 @@ Two subcommands share this module:
     Re-encode cached Terrarium PNGs as lossless RGB WebP. ``--round-metres``
     zeroes the blue channel first, rounding the encoded elevations to whole
     metres.
+``drone``
+    Cut cached OpenAerialMap JPEG tiles to each set's footprint (outside is
+    transparent), draw later sets over earlier ones and write lossy WebP.
+``population``
+    Average the WorldPop people-per-cell GeoTIFF into Web Mercator tiles,
+    convert it to people per km2, colour it in six classes, clip it to the
+    region and write lossy RGBA WebP.
 
 Progress goes to stderr. The last line on stdout is a JSON summary so the Node
 build scripts can pack the tiles and write provenance without parsing log lines.
@@ -33,6 +40,7 @@ import rasterio
 from rasterio.crs import CRS
 from rasterio.enums import Resampling
 from rasterio.errors import NotGeoreferencedWarning
+from rasterio.features import geometry_mask
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 from rasterio.vrt import WarpedVRT
@@ -66,6 +74,18 @@ PALETTE = {
     80: "#a9cde1",
     90: "#bcd8ca",
 }
+
+
+# People per km2: lower bound of each class and its colour (a yellow-to-red ramp). Below the
+# first bound stays transparent, so empty desert and farmland do not tint the map.
+DENSITY_CLASSES = [
+    (25, "#fff3b0"),
+    (100, "#fed976"),
+    (500, "#feb24c"),
+    (2_500, "#fd8d3c"),
+    (10_000, "#f03b20"),
+    (25_000, "#bd0026"),
+]
 
 
 def log(message: str) -> None:
@@ -416,6 +436,166 @@ def run_terrain(args: argparse.Namespace) -> dict:
     }
 
 
+def mercator(lon: float, lat: float) -> tuple[float, float]:
+    """Web Mercator metres of a longitude and latitude."""
+    return (
+        lon * WORLD_HALF / 180.0,
+        math.log(math.tan(math.pi / 4.0 + math.radians(lat) / 2.0)) * WORLD_HALF / math.pi,
+    )
+
+
+def run_drone(args: argparse.Namespace) -> dict:
+    job = json.loads(args.job.read_text(encoding="utf8"))
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    size = args.tile_size
+
+    # Every cached tile of every set, in set order, so later sets are drawn on top.
+    layers: dict[tuple[int, int, int], list[tuple[Path, dict]]] = {}
+    for drone_set in job["sets"]:
+        source = Path(drone_set["cache"]).resolve()
+        footprint = {
+            "type": "Polygon",
+            "coordinates": [[mercator(lon, lat) for lon, lat in drone_set["footprint"]]],
+        }
+        for image in sorted([*source.glob("*/*/*.jpg"), *source.glob("*/*/*.png")]):
+            key = (int(image.parent.parent.name), int(image.parent.name), int(image.stem))
+            layers.setdefault(key, []).append((image, footprint))
+    if not layers:
+        raise SystemExit("No cached drone tiles; run pnpm build:drone to download them")
+
+    count = 0
+    total = 0
+    zooms: set[int] = set()
+    for (zoom, x, y), tile_layers in sorted(layers.items()):
+        transform = from_bounds(*tile_mercator_bounds(zoom, x, y), size, size)
+        rgba = np.zeros((4, size, size), dtype=np.uint8)
+        for image, footprint in tile_layers:
+            with rasterio.open(image) as dataset:
+                rgb = dataset.read(
+                    [1, 2, 3], out_shape=(size, size), resampling=Resampling.bilinear
+                )
+                # Edge tiles come as PNG with their own transparency; keep it.
+                alpha = (
+                    dataset.read(4, out_shape=(size, size), resampling=Resampling.nearest)
+                    if dataset.count >= 4
+                    else None
+                )
+            inside = geometry_mask(
+                [footprint], out_shape=(size, size), transform=transform, invert=True
+            )
+            if alpha is not None:
+                inside &= alpha > 0
+            rgba[:3, inside] = rgb[:, inside]
+            rgba[3, inside] = 255
+        if not rgba[3].any():
+            continue
+        # Fully covered tiles need no alpha band.
+        bands = rgba[:3] if rgba[3].all() else rgba
+        payload = encode_webp(np.ascontiguousarray(bands), quality=args.quality)
+        total += write_tile(output / str(zoom) / str(x) / f"{y}{WEBP_EXTENSION}", payload)
+        count += 1
+        zooms.add(zoom)
+
+    log(f"wrote {count} drone tiles ({total} bytes) to {output}")
+    return {
+        "kind": "drone",
+        "tiles": count,
+        "bytes": total,
+        "zooms": [min(zooms), max(zooms)],
+        "tileSize": size,
+        "format": "webp",
+        "quality": args.quality,
+        "output": str(output),
+    }
+
+
+def mercator_geometry(geometry: dict) -> dict:
+    """The same GeoJSON polygon geometry with its positions in Web Mercator metres."""
+
+    def project(node):
+        if isinstance(node[0], (int, float)):
+            return mercator(node[0], node[1])
+        return [project(child) for child in node]
+
+    return {"type": geometry["type"], "coordinates": project(geometry["coordinates"])}
+
+
+def density_rgba(density: np.ndarray) -> np.ndarray:
+    """(4, rows, cols) colours for a people-per-km2 array; below the first class is clear."""
+    rgba = np.zeros((4, *density.shape), dtype=np.uint8)
+    for bound, color in DENSITY_CLASSES:
+        selected = density >= bound
+        for band, value in enumerate(hex_to_rgb(color)):
+            rgba[band][selected] = value
+        rgba[3][selected] = 255
+    return rgba
+
+
+def run_population(args: argparse.Namespace) -> dict:
+    union = json.loads(args.union.read_text(encoding="utf8"))
+    bounds = geojson_bbox(union)
+    clip = [mercator_geometry(geometry) for geometry in _geometries(union)]
+    min_zoom, max_zoom = args.zooms
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    size = args.tile_size
+
+    count = 0
+    total = 0
+    with rasterio.open(args.input) as dataset:
+        cell_x, cell_y = dataset.res
+        nodata = dataset.nodata
+        for zoom in range(min_zoom, max_zoom + 1):
+            min_x, max_x, min_y, max_y = tile_range(bounds, zoom)
+            for x in range(min_x, max_x + 1):
+                for y in range(min_y, max_y + 1):
+                    transform = from_bounds(*tile_mercator_bounds(zoom, x, y), size, size)
+                    with WarpedVRT(
+                        dataset,
+                        crs=WEB_MERCATOR,
+                        transform=transform,
+                        width=size,
+                        height=size,
+                        resampling=Resampling.average,
+                        src_nodata=nodata,
+                        nodata=nodata,
+                    ) as warped:
+                        people = warped.read(1, masked=True).filled(0).astype(np.float64)
+                    # Mean people per source cell over each output pixel, divided by the
+                    # cell's area at this tile's latitude.
+                    west, south, east, north = tile_lonlat_bounds(zoom, x, y)
+                    latitude = math.radians((south + north) / 2.0)
+                    cell_km2 = (cell_x * 111.32 * math.cos(latitude)) * (cell_y * 110.57)
+                    rgba = density_rgba(np.clip(people, 0, None) / cell_km2)
+                    inside = geometry_mask(
+                        clip, out_shape=(size, size), transform=transform, invert=True
+                    )
+                    rgba[3][~inside] = 0
+                    if not rgba[3].any():
+                        continue
+                    payload = encode_webp(rgba, quality=args.quality)
+                    total += write_tile(
+                        output / str(zoom) / str(x) / f"{y}{WEBP_EXTENSION}", payload
+                    )
+                    count += 1
+            log(f"z{zoom}: {count} tiles so far")
+
+    log(f"wrote {count} population tiles ({total} bytes) to {output}")
+    return {
+        "kind": "population",
+        "tiles": count,
+        "bytes": total,
+        "zooms": [min_zoom, max_zoom],
+        "tileSize": size,
+        "format": "webp",
+        "quality": args.quality,
+        "bounds": [round(value, 6) for value in bounds],
+        "classes": [{"from": bound, "color": color} for bound, color in DENSITY_CLASSES],
+        "output": str(output),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Build raster basemap tiles.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -448,6 +628,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="zero the Terrarium blue channel, rounding elevations to whole metres",
     )
     terrain.set_defaults(handler=run_terrain)
+
+    drone = commands.add_parser("drone", help="cut OpenAerialMap tiles to their footprints")
+    drone.add_argument("--job", type=Path, required=True, help="JSON list of sets to merge")
+    drone.add_argument("--output", type=Path, required=True, help="tile output folder")
+    drone.add_argument("--tile-size", type=int, default=256, help="output tile size in px")
+    drone.add_argument("--quality", type=int, default=75, help="lossy WebP quality")
+    drone.set_defaults(handler=run_drone)
+
+    population = commands.add_parser("population", help="build WorldPop density tiles")
+    population.add_argument("--input", type=Path, required=True, help="WorldPop GeoTIFF")
+    population.add_argument("--union", type=Path, required=True, help="region union GeoJSON")
+    population.add_argument("--output", type=Path, required=True, help="tile output folder")
+    population.add_argument(
+        "--zooms", type=parse_zooms, default=(6, 11), help="inclusive zoom range, e.g. 6-11"
+    )
+    population.add_argument("--tile-size", type=int, default=256, help="output tile size in px")
+    population.add_argument("--quality", type=int, default=80, help="lossy WebP quality")
+    population.set_defaults(handler=run_population)
     return parser
 
 

@@ -10,6 +10,8 @@
     "build:landcover": "node scripts/basemap/build-landcover.mjs",
     "build:terrain": "node scripts/basemap/build-terrain.mjs",
     "build:imagery": "node scripts/basemap/build-imagery.mjs",
+    "build:drone": "node scripts/basemap/build-drone.mjs",
+    "build:population": "node scripts/basemap/build-population.mjs",
     "build:places": "node scripts/basemap/prepare-boundaries.mjs && node scripts/basemap/build-places.mjs && node scripts/basemap/build-search.mjs",
     "build:overture-places": "node scripts/basemap/build-overture-places.mjs",
     "build:search": "node scripts/basemap/build-search.mjs",

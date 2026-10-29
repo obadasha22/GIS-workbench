@@ -1,0 +1,113 @@
+import { useTranslation } from "react-i18next";
+import { NavLink, Outlet } from "react-router";
+import { ClipboardCheck, LayoutDashboard, LandPlot, Megaphone, RotateCcw } from "lucide-react";
+import { devUsers, SessionProvider, useCan, useSession } from "./session";
+import { pageLevel, pagesFor, type AdminPage } from "./pages";
+
+const icons: Record<AdminPage, typeof Megaphone> = {
+  listings: Megaphone,
+  parcels: LandPlot,
+  review: ClipboardCheck,
+};
+
+export default function AdminLayout() {
+  return (
+    <SessionProvider>
+      <AdminFrame />
+    </SessionProvider>
+  );
+}
+
+function AdminFrame() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      isActive ? "bg-primary-subtle text-primary" : "text-ink-muted hover:bg-surface hover:text-ink"
+    }`;
+
+  return (
+    <div className="flex min-h-full flex-col md:h-full md:flex-row">
+      <nav
+        aria-label={t("admin.title")}
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface-elevated p-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-e"
+      >
+        <span className="hidden px-3 pb-2 pt-1 text-xs font-bold text-ink-faint md:block">
+          {t("admin.title")}
+        </span>
+        <NavLink to="/admin" end className={link}>
+          <LayoutDashboard className="size-4" aria-hidden="true" />
+          {t("admin.nav.home")}
+        </NavLink>
+        {pagesFor(user).map((page) => {
+          const Icon = icons[page];
+          return (
+            <NavLink key={page} to={`/admin/${page}`} className={link}>
+              <Icon className="size-4" aria-hidden="true" />
+              {t(`admin.nav.${page}`)}
+            </NavLink>
+          );
+        })}
+        {import.meta.env.DEV && <DevRoleSwitcher />}
+      </nav>
+      <div className="min-w-0 flex-1 md:overflow-y-auto">
+        {user ? <Outlet /> : <Notice>{t("admin.signInLater")}</Notice>}
+      </div>
+    </div>
+  );
+}
+
+/** Development only: act as a sample user of each role until sign-in exists. */
+function DevRoleSwitcher() {
+  const { t } = useTranslation();
+  const { user, data, switchUser, changed } = useSession();
+  return (
+    <div className="ms-auto flex shrink-0 items-center gap-1 md:ms-0 md:mt-auto md:flex-col md:items-stretch md:gap-2 md:border-t md:border-line md:px-1 md:pt-3">
+      <label className="flex items-center gap-1.5 text-xs text-ink-muted md:flex-col md:items-stretch">
+        <span className="max-md:sr-only">{t("admin.devRole")}</span>
+        <select
+          data-testid="dev-role"
+          value={user?.id ?? ""}
+          onChange={(event) => switchUser(event.target.value)}
+          className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink"
+        >
+          {devUsers.map((u) => (
+            <option key={u.id} value={u.id}>
+              {t(`admin.roles.${u.role}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        title={t("admin.resetSample")}
+        onClick={() => {
+          if (!confirm(t("admin.resetConfirm"))) return;
+          data.reset();
+          changed();
+        }}
+        className="flex items-center justify-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-muted hover:bg-surface hover:text-ink"
+      >
+        <RotateCcw className="size-3.5" aria-hidden="true" />
+        <span className="max-md:sr-only">{t("admin.resetSample")}</span>
+      </button>
+      <span className="hidden text-[10px] leading-snug text-ink-faint md:block">
+        {t("admin.devRoleHint")}
+      </span>
+    </div>
+  );
+}
+
+/** Shows `page` only to roles its menu entry is shown to; the data layer checks again. */
+export function RequireAccess({ page, children }: { page: AdminPage; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  return useCan(pageLevel(page)) ? children : <Notice>{t("admin.noAccess")}</Notice>;
+}
+
+export function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="m-4 rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+      {children}
+    </p>
+  );
+}

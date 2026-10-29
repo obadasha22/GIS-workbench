@@ -1,0 +1,37 @@
+{
+  "id": "drone-openaerialmap",
+  "title": "OpenAerialMap drone imagery",
+  "archive": "apps/web/basemap/drone.pmtiles",
+  "archiveBytes": 17389570,
+  "archiveSha256": "683a56a85060c12cd097247e79685a9aec74eadef97a55427136292b0a03b157",
+  "format": "webp",
+  "tileSize": 256,
+  "quality": 75,
+  "zooms": [
+    16,
+    21
+  ],
+  "count": 1470,
+  "bytes": 17385958,
+  "bounds": [
+    36.390926,
+    33.569847,
+    36.396895,
+    33.574456
+  ],
+  "attribution": "Douma drone imagery 2025 by Omran NAJJAR via <a href=\"https://map.openaerialmap.org\" target=\"_blank\" rel=\"noopener\">OpenAerialMap</a> (CC BY 4.0)",
+  "sets": [
+    {
+      "id": "douma-2025-12",
+      "title": "Douma pilot, Local Council area",
+      "acquired": "2025-12-24",
+      "gsd": 0.029,
+      "provider": "Omran NAJJAR",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "oamId": "695780da7a6cf4cc4f7e0e13",
+      "retrieved": "2026-10-28"
+    }
+  ],
+  "built": "2026-10-28"
+}

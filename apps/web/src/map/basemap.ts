@@ -15,7 +15,10 @@ export type TileIndex = {
 };
 
 const indexes = new Map<string, Promise<TileIndex>>();
-function familyIndex(family: "tiles" | "imagery") {
+type IndexedRaster = "imagery" | "drone" | "population";
+const INDEXED_RASTERS = new Set<string>(["imagery", "drone", "population"]);
+
+function familyIndex(family: "tiles" | IndexedRaster) {
   let index = indexes.get(family);
   if (!index) {
     index = fetch(`/basemap/${family}/index.json`)
@@ -33,8 +36,8 @@ function familyIndex(family: "tiles" | "imagery") {
 }
 export const tileIndex = () => familyIndex("tiles");
 
-// Satellite tiles exist only where they touch the region; the rest of each source's bounds
-// draws this 1x1 transparent PNG instead.
+// Satellite, drone and population tiles exist only where they touch the region, a drone set or
+// people; the rest of each source's bounds draws this 1x1 transparent PNG instead.
 const EMPTY_RASTER = Uint8Array.from(
   atob(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -62,21 +65,24 @@ let registered = false;
 /**
  * Registers the single same-origin "basemap" protocol for every un-packed tile family:
  * vector tiles need the run-length index and gzip decoding, the land-cover and terrain
- * WebP rasters and the satellite JPEGs are passed through with their bytes (the raster/DEM
- * decoders run in the map, and gzip would corrupt the images). Exported so MapCanvas
- * registers it early.
+ * WebP rasters, the satellite JPEGs and the drone and population WebPs are passed through with
+ * their bytes (the raster/DEM decoders run in the map, and gzip would corrupt the images).
+ * Exported so MapCanvas registers it early.
  */
 export function registerBasemapProtocol() {
   if (registered) return;
   registered = true;
   addProtocol("basemap", async (params, abortController) => {
-    const raster = /^(landcover|terrain|imagery)\/(\d+)\/(\d+)\/(\d+)$/.exec(
+    const raster = /^(landcover|terrain|imagery|drone|population)\/(\d+)\/(\d+)\/(\d+)$/.exec(
       params.url.slice("basemap://".length),
     );
     if (raster) {
       const [family, z, x, y] = raster.slice(1) as [string, string, string, string];
       const imagery = family === "imagery";
-      if (imagery && !hasTile(await familyIndex("imagery"), +z, +x, +y))
+      if (
+        INDEXED_RASTERS.has(family) &&
+        !hasTile(await familyIndex(family as IndexedRaster), +z, +x, +y)
+      )
         return { data: EMPTY_RASTER.slice().buffer };
       const response = await fetch(
         `/basemap/${family}/${z}/${x}/${y}.${imagery ? "jpg" : "webp"}`,

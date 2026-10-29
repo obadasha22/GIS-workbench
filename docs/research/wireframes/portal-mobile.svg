@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 800" width="820" height="800" font-family="Segoe UI, Tahoma, Arial, sans-serif">
+  <title>Portal, phone: list and map (RTL)</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .phone { fill: #ffffff; stroke: #333333; stroke-width: 3; }
+    .box { fill: #ffffff; stroke: #999999; }
+    .dark { fill: #333333; }
+    .soft { fill: #e3e3e3; }
+    .t { font-size: 13px; fill: #222222; }
+    .s { font-size: 11px; fill: #666666; }
+    .h { font-size: 15px; font-weight: 700; fill: #111111; }
+    .w { font-size: 12px; fill: #ffffff; font-weight: 700; }
+    .cap { font-size: 14px; font-weight: 700; fill: #111111; }
+    .note { font-size: 11px; fill: #b00020; }
+  </style>
+  <rect class="bg" width="820" height="800"/>
+
+  <!-- ===== Phone 1: list (right) ===== -->
+  <text class="cap" x="610" y="28" text-anchor="middle" direction="rtl">١ القائمة</text>
+  <rect class="phone" x="430" y="40" width="360" height="740" rx="28"/>
+  <rect class="dark" x="432" y="70" width="356" height="52"/>
+  <text class="w" x="770" y="102" text-anchor="start" direction="rtl" font-size="15">الشعار</text>
+  <rect x="470" y="82" width="230" height="28" rx="14" fill="#ffffff"/>
+  <text class="s" x="690" y="100" text-anchor="start" direction="rtl">ابحث بكلماتك…</text>
+  <text class="w" x="452" y="102">☰</text>
+
+  <!-- Filter chips -->
+  <rect class="dark" x="682" y="132" width="96" height="28" rx="14"/>
+  <text class="w" x="768" y="151" text-anchor="start" direction="rtl">الفلاتر (3)</text>
+  <rect class="box" x="618" y="132" width="56" height="28" rx="14"/>
+  <text class="t" x="664" y="151" text-anchor="start" direction="rtl">بيع</text>
+  <rect class="box" x="520" y="132" width="90" height="28" rx="14"/>
+  <text class="t" x="600" y="151" text-anchor="start" direction="rtl">أراضٍ ✕</text>
+  <rect class="box" x="444" y="132" width="68" height="28" rx="14"/>
+  <text class="t" x="502" y="151" text-anchor="start" direction="rtl">السعر</text>
+  <text class="s" x="776" y="182" text-anchor="start" direction="rtl">42 نتيجة · الترتيب: الأحدث ▾</text>
+
+  <!-- Card 1 -->
+  <rect class="box" x="444" y="194" width="332" height="250" rx="8"/>
+  <rect class="soft" x="452" y="202" width="316" height="140" rx="6"/>
+  <text class="s" x="610" y="276" text-anchor="middle">صورة · 1 / 8</text>
+  <text x="462" y="226" font-size="20" fill="#999999">♡</text>
+  <text class="h" x="766" y="368" text-anchor="start" direction="rtl">250,000 $</text>
+  <rect x="456" y="354" width="120" height="20" rx="10" fill="#fff3cd" stroke="#c9a227"/>
+  <text class="s" x="568" y="368" text-anchor="start" direction="rtl" fill="#6b5300">1200 سهم من 2400</text>
+  <text class="t" x="766" y="392" text-anchor="start" direction="rtl">أرض للبناء في المزة</text>
+  <text class="s" x="766" y="414" text-anchor="start" direction="rtl">720 م² · ملك · طابو أخضر</text>
+  <text class="s" x="766" y="434" text-anchor="start" direction="rtl">✓ راجعه الفريق</text>
+
+  <!-- Card 2 (cut) -->
+  <rect class="box" x="444" y="456" width="332" height="250" rx="8"/>
+  <rect class="soft" x="452" y="464" width="316" height="140" rx="6"/>
+  <text class="s" x="610" y="538" text-anchor="middle">صورة</text>
+  <text class="h" x="766" y="630" text-anchor="start" direction="rtl">60,000 $</text>
+  <text class="t" x="766" y="654" text-anchor="start" direction="rtl">أرض زراعية في الغوطة الشرقية</text>
+  <text class="s" x="766" y="676" text-anchor="start" direction="rtl">9,579 م² · أميرية</text>
+
+  <!-- Floating map button -->
+  <rect class="dark" x="550" y="712" width="120" height="40" rx="20"/>
+  <text class="w" x="610" y="737" text-anchor="middle" direction="rtl">🗺 الخريطة</text>
+
+  <!-- ===== Phone 2: map (left) ===== -->
+  <text class="cap" x="210" y="28" text-anchor="middle" direction="rtl">٢ الخريطة</text>
+  <rect class="phone" x="30" y="40" width="360" height="740" rx="28"/>
+  <rect x="32" y="70" width="356" height="680" fill="#e8eee4"/>
+  <path d="M32 380 C 120 340, 260 420, 388 360" stroke="#ffffff" stroke-width="9" fill="none"/>
+  <path d="M190 70 C 210 260, 160 480, 230 750" stroke="#ffffff" stroke-width="6" fill="none"/>
+
+  <!-- Top bar over the map -->
+  <rect x="44" y="82" width="332" height="40" rx="20" fill="#ffffff" stroke="#999999"/>
+  <text class="t" x="362" y="107" text-anchor="start" direction="rtl">الفلاتر (3)</text>
+  <text class="s" x="240" y="107" text-anchor="middle" direction="rtl">بيع · أراضٍ</text>
+  <text class="t" x="60" y="107">✎</text>
+
+  <!-- Layer and location buttons -->
+  <rect class="box" x="332" y="134" width="44" height="44" rx="8"/>
+  <text class="t" x="354" y="161" text-anchor="middle">◧</text>
+  <rect class="box" x="332" y="186" width="44" height="44" rx="8"/>
+  <text class="t" x="354" y="213" text-anchor="middle">◎</text>
+
+  <!-- Pins -->
+  <rect x="230" y="250" width="66" height="24" rx="12" fill="#ffffff" stroke="#333333"/>
+  <text class="t" x="263" y="267" text-anchor="middle">250k $</text>
+  <rect x="80" y="300" width="66" height="24" rx="12" fill="#ffffff" stroke="#333333"/>
+  <text class="t" x="113" y="317" text-anchor="middle">95k $</text>
+  <rect x="250" y="460" width="66" height="24" rx="12" fill="#111111"/>
+  <text class="w" x="283" y="477" text-anchor="middle">60k $</text>
+  <circle cx="120" cy="520" r="22" fill="#555555"/>
+  <text class="w" x="120" y="525" text-anchor="middle">12</text>
+
+  <!-- Bottom mini card -->
+  <rect x="44" y="586" width="332" height="110" rx="10" fill="#ffffff" stroke="#111111"/>
+  <rect class="soft" x="268" y="596" width="98" height="90" rx="6"/>
+  <text class="h" x="258" y="620" text-anchor="start" direction="rtl">60,000 $</text>
+  <text class="t" x="258" y="644" text-anchor="start" direction="rtl">أرض زراعية، الغوطة</text>
+  <text class="s" x="258" y="666" text-anchor="start" direction="rtl">9,579 م² · أميرية</text>
+  <text x="58" y="616" font-size="20" fill="#b00020">♥</text>
+  <text class="note" x="210" y="716" text-anchor="middle" direction="rtl">اسحب البطاقة يمين ويسار للتنقل بين النتائج</text>
+
+  <!-- Floating list button -->
+  <rect class="dark" x="150" y="726" width="120" height="40" rx="20"/>
+  <text class="w" x="210" y="751" text-anchor="middle" direction="rtl">☰ القائمة</text>
+</svg>

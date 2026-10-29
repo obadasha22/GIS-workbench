@@ -18,6 +18,7 @@ import { dirname, join, relative } from "node:path";
 import buffer from "@turf/buffer";
 import { PMTiles } from "pmtiles";
 import { mergeBuildings } from "./buildings.mjs";
+import { droneSets } from "./drone.mjs";
 import { cache, dataDir, ensureSource, hashFile, log, sources } from "./lib.mjs";
 import { applyBasemapQuality } from "./style-quality.mjs";
 import { archive, eachTile, fileSource, output, unpackTiles } from "./tiles.mjs";
@@ -328,6 +329,8 @@ async function assets() {
     landcoverAttribution: sources.worldcover.attribution,
     placesAttribution: sources.geonames.attribution,
     imagery: sources.imagery,
+    drone: droneSets,
+    populationAttribution: sources.worldpop.attribution,
     businessesAttribution: sources.overturePlaces.attribution,
   });
   writeFileSync(join(output, "style.json"), `${JSON.stringify(style, null, 2)}\n`);

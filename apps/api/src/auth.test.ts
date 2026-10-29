@@ -1,6 +1,6 @@
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { authenticate, memberRole, type MapBindings } from "./auth";
+import { authenticate, memberRole, verifyToken, type MapBindings } from "./auth";
 
 describe("Neon identity and map membership", () => {
   let keys: Awaited<ReturnType<typeof generateKeyPair>>;
@@ -54,5 +54,28 @@ describe("Neon identity and map membership", () => {
     ).toBeNull();
     expect(await authenticate("Bearer invalid", env)).toBeNull();
     expect(await authenticate(undefined, env)).toBeNull();
+  });
+  it("keeps the subject, name and e-mail of any valid token for the real-estate API", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ keys: [publicKey] })),
+    );
+    const named = await new SignJWT({ name: " Rania ", email: "rania@example.test" })
+      .setProtectedHeader({ alg: "EdDSA", kid: "test" })
+      .setSubject("stranger")
+      .setIssuer(env.NEON_AUTH_URL)
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(keys.privateKey);
+    expect(await verifyToken(`Bearer ${named}`, env.NEON_AUTH_URL)).toEqual({
+      sub: "stranger",
+      name: "Rania",
+      email: "rania@example.test",
+    });
+    expect(await verifyToken(`Bearer ${await token("other")}`, env.NEON_AUTH_URL)).toEqual({
+      sub: "other",
+      name: null,
+      email: null,
+    });
   });
 });

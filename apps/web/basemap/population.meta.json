@@ -1,0 +1,60 @@
+{
+  "id": "population-worldpop-2020",
+  "title": "WorldPop Syria 2020, 100 m population estimates (unconstrained)",
+  "archive": "apps/web/basemap/population.pmtiles",
+  "archiveBytes": 219392,
+  "archiveSha256": "0fcd6c908af88d49701b5973462b8e721a7f3688c02f900d87319d1056279162",
+  "format": "webp",
+  "tileSize": 256,
+  "quality": 80,
+  "zooms": [
+    6,
+    11
+  ],
+  "count": 69,
+  "bytes": 218744,
+  "bounds": [
+    35.81552861000006,
+    32.66404023200005,
+    39.12533184800003,
+    34.241510392000066
+  ],
+  "unit": "people per km2",
+  "classes": [
+    {
+      "color": "#fff3b0",
+      "from": 25
+    },
+    {
+      "color": "#fed976",
+      "from": 100
+    },
+    {
+      "color": "#feb24c",
+      "from": 500
+    },
+    {
+      "color": "#fd8d3c",
+      "from": 2500
+    },
+    {
+      "color": "#f03b20",
+      "from": 10000
+    },
+    {
+      "color": "#bd0026",
+      "from": 25000
+    }
+  ],
+  "source": "WorldPop Syria 2020, 100 m population estimates (unconstrained)",
+  "publisher": "WorldPop, University of Southampton",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://hub.worldpop.org/data/licence.txt",
+  "attribution": "<a href=\"https://www.worldpop.org\" target=\"_blank\" rel=\"noopener\">WorldPop</a> 2020 (CC BY 4.0)",
+  "url": "https://data.worldpop.org/GIS/Population/Global_2000_2020/2020/SYR/syr_ppp_2020.tif",
+  "sourceSha256": "1f9ed80a5caec24718042f9292fa2c3fb70799e028d31c15c8f089ecf8cc8bbc",
+  "retrieved": "2026-10-28",
+  "union": "apps/web/public/data/damascus-rif-union.geojson",
+  "unionSha256": "7f61d361027b7b7a3c8c3cb97e0e25bad7eef4d52340274df34242161e038cc0",
+  "built": "2026-10-28"
+}
