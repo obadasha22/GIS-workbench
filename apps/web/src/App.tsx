@@ -6,6 +6,7 @@ import Dashboard from "./admin/Dashboard";
 import ParcelsPage from "./admin/ParcelsPage";
 import ListingsPage from "./admin/ListingsPage";
 import ListingEditorPage from "./admin/ListingEditor";
+import ReviewPage from "./admin/ReviewPage";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:id" element={<ListingEditorPage />} />
             <Route path="parcels" element={<ParcelsPage />} />
+            <Route path="review" element={<ReviewPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

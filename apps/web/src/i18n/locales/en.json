@@ -566,6 +566,25 @@
       "delete": "Delete photo",
       "deleteConfirm": "Delete this photo?",
       "unreadable": "The photo could not be read."
+    },
+    "review": {
+      "listings": "Listings",
+      "parcels": "Parcels",
+      "empty": "Nothing waits for review.",
+      "sent": "Sent {{when}}",
+      "by": "By {{name}}",
+      "openEditor": "Open in editor",
+      "note": "Note to the author",
+      "noteHint": "Needed to return it to draft; the author receives it.",
+      "approve": "Approve and publish",
+      "return": "Return to draft",
+      "approved": "Approved and published.",
+      "returned": "Returned to draft with your note.",
+      "history": "History",
+      "noHistory": "No changes to this record are saved in this browser yet.",
+      "version": "Saved version {{version}}",
+      "moved": "{{from}} → {{to}}",
+      "system": "Daily job"
     }
   }
 }

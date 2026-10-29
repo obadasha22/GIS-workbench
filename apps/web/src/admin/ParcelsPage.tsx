@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, Pencil, Plus, Send } from "lucide-react";
 import {
   CONFIDENCE_LEVELS,
@@ -65,6 +66,15 @@ function ParcelsEditor() {
     if (!getMapLayerState().imagery) setMapLayer("imagery", true);
   });
   const parcels = useLoad((back) => back.parcels(), []).data ?? [];
+  // A link from the review queue (?id=) opens its parcel once the list is in.
+  const wanted = useSearchParams()[0].get("id");
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    const parcel = parcels.find((p) => p.id === wanted);
+    if (!parcel || opened === wanted) return;
+    setOpened(wanted);
+    open(parcel);
+  }, [parcels, wanted]);
 
   const label = (p: Pick<Parcel, "cadastralZone" | "parcelNumber">) =>
     [p.cadastralZone, p.parcelNumber].filter(Boolean).join(" ") || t("admin.parcels.unnamed");

@@ -91,6 +91,9 @@ export function sampleTables(): Tables {
   };
 }
 
+/** Entries per log in one history answer, as the API caps them. */
+const HISTORY_LIMIT = 500;
+
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const STORAGE_KEY = "admin.sampleData.v1";
 
@@ -237,6 +240,9 @@ export class SampleBackOffice {
     if (record.version !== change.version) throw new BackOfficeError("conflict");
     if (!canTransition(transitions, record.status, change.to, { role: user.role, isAuthor }))
       throw new BackOfficeError("invalid_transition");
+    // Whoever sends back someone else's record says why.
+    if (record.status === "in_review" && change.to === "draft" && !isAuthor && !change.note)
+      throw new BackOfficeError("invalid_input");
     const moved = this.write(rows, entityType, record.id, record.version, user, (meta) => ({
       ...record,
       ...extra,
@@ -470,6 +476,36 @@ export class SampleBackOffice {
     );
     this.persist();
     return moved;
+  }
+
+  /** GET /manage/review: listings and parcels waiting for a reviewer, oldest first. */
+  async review(): Promise<{ listings: Listing[]; parcels: Parcel[] }> {
+    this.require("reviewer");
+    const waiting = <T extends { status: string; updatedAt: string }>(rows: T[]) =>
+      rows
+        .filter((row) => row.status === "in_review")
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+    return { listings: waiting(this.tables.listings), parcels: waiting(this.tables.parcels) };
+  }
+
+  /**
+   * GET /manage/history/:entityType/:id: the record's stored versions and status changes, the
+   * latest 500 of each, oldest first. Records from the sample data have none until written.
+   */
+  async history(
+    entityType: EntityType,
+    id: string,
+  ): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }> {
+    this.require("data_entry");
+    const history = this.tables.history
+      .filter((row) => row.entityType === entityType && row.entityId === id)
+      .sort((a, b) => a.version - b.version)
+      .slice(-HISTORY_LIMIT)
+      .map(({ entityType: _type, entityId: _id, ...entry }) => entry);
+    const events = this.tables.events
+      .filter((e) => e.entityType === entityType && e.entityId === id)
+      .slice(-HISTORY_LIMIT);
+    return { history, events };
   }
 
   /** The projects a "project" listing can name. No contract route lists them yet. */

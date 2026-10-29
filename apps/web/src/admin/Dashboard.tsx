@@ -23,7 +23,11 @@ export default function Dashboard() {
   const cards = [
     { to: "/admin/listings", label: t("admin.home.listings"), value: data?.listings },
     { to: "/admin/listings", label: t("admin.home.drafts"), value: data?.drafts },
-    { to: "/admin/listings", label: t("admin.home.inReview"), value: data?.listingsInReview },
+    {
+      to: hasAccess(user, "reviewer") ? "/admin/review" : "/admin/listings",
+      label: t("admin.home.inReview"),
+      value: data?.listingsInReview,
+    },
     ...(data?.parcels != null
       ? [{ to: "/admin/parcels", label: t("admin.home.parcels"), value: data.parcels }]
       : []),
