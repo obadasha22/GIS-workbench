@@ -1,5 +1,7 @@
 {
-  "appName": "Damascus & Rif Dimashq GIS",
+  "appName": "Damascus Property Atlas",
+  "shortName": "Atlas",
+  "workspaceTitle": "Map — Atlas",
   "tagline": "Damascus and Rif Dimashq map workspace · OpenStreetMap data",
   "login": {
     "title": "Sign in",
@@ -26,7 +28,7 @@
     "short": "عربي"
   },
   "map": {
-    "title": "Damascus and Rif Dimashq GIS workspace",
+    "title": "Damascus Property Atlas workspace",
     "subtitle": "Draw, inspect and analyse Damascus and Rif Dimashq. Your work saves in this browser.",
     "canvas": "Detailed map of Damascus and Rif Dimashq",
     "credits": "Map credits",
@@ -113,7 +115,7 @@
       "import_properties": "Feature {{feature}}: attributes must be text, numbers, true/false or empty; nested values and lists are not supported yet. No data was imported.",
       "import_outside": "Feature {{feature}} lies outside the Damascus and Rif Dimashq governorates. No data was imported."
     },
-    "preview": "Damascus and Rif Dimashq GIS workspace",
+    "preview": "Damascus Property Atlas workspace",
     "previewNote": "Edits are saved in this browser.",
     "select": "Select and pan",
     "controls": "Map controls",
@@ -403,7 +405,7 @@
     "light": "Switch to light mode"
   },
   "admin": {
-    "title": "Back office",
+    "title": "Atlas Console",
     "nav": {
       "home": "Home",
       "listings": "Listings",
@@ -482,11 +484,11 @@
       "source": "Source",
       "confidence": "Confidence",
       "approximate": "Approximate boundary",
-      "approximateHint": "Traced or surveyed boundaries stay approximate; only registry data clears this.",
+      "approximateHint": "Parcels are approximate unless registry data replaces them.",
       "saved": "Parcel saved.",
       "sentToReview": "Parcel sent for review.",
       "sources": {
-        "team_trace": "Team trace",
+        "team_trace": "Traced by the team on the map",
         "gps_survey": "GPS survey",
         "owner_plan": "Owner's plan",
         "registry": "Land registry",

@@ -154,7 +154,7 @@ export default function ListingPage() {
   const listing = state.listing;
   const title = listing ? localized(listing.title, language) : "";
   useEffect(() => {
-    document.title = title ? `${title} | ${t("app.name")}` : t("app.title");
+    document.title = title ? `${title} — ${t("app.shortName")}` : t("app.title");
     return () => {
       document.title = t("app.title");
     };

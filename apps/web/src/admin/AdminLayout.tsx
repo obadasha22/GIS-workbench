@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { ClipboardCheck, LayoutDashboard, LandPlot, Megaphone, RotateCcw } from "lucide-react";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
 import { pageLevel, pagesFor, type AdminPage } from "./pages";
@@ -21,6 +22,16 @@ export default function AdminLayout() {
 function AdminFrame() {
   const { t } = useTranslation();
   const { user } = useSession();
+  const location = useLocation();
+
+  useEffect(() => {
+    const segment = location.pathname.split("/")[2];
+    if (segment && segment in icons) {
+      document.title = `${t(`admin.nav.${segment}`)} — ${t("shortName")}`;
+    } else {
+      document.title = t("admin.title");
+    }
+  }, [location.pathname, t]);
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? "bg-primary-subtle text-primary" : "text-ink-muted hover:bg-surface hover:text-ink"

@@ -1,7 +1,8 @@
 {
   "app": {
-    "name": "Damascus & Rif Real Estate",
-    "title": "Damascus & Rif Dimashq Real Estate | Land, homes, shops and projects",
+    "name": "Damascus Property Atlas",
+    "title": "أطلس دمشق العقاري | Damascus Property Atlas",
+    "shortName": "Atlas",
     "switchLanguage": "العربية"
   },
   "money": {
@@ -81,7 +82,7 @@
     "description": "Description",
     "location": "Location",
     "locationApproximate": "Approximate location: the circle shows the area (about 300 m), not the exact spot.",
-    "parcelApproximate": "The parcel outline is drawn approximately (dashed line) and does not replace the official plan.",
+    "parcelApproximate": "Parcels are approximate unless registry data replaces them.",
     "locationExact": "Location as given by the advertiser.",
     "facts": {
       "title": "Property facts",

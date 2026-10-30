@@ -31,7 +31,7 @@ export default function Shell() {
             aria-hidden="true"
             className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm shadow-primary/30"
           >
-            <span className="font-bold text-xs tracking-tight">GIS</span>
+            <span className="font-bold text-xs tracking-tight">أ</span>
           </div>
           {/* Truncated beside the buttons; below 360px only the logo is left. */}
           <div className="block min-w-0 max-[359px]:hidden">
