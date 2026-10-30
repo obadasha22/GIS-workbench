@@ -5,6 +5,9 @@ export const ADMIN_PAGES = [
   { path: "listings", level: "back_office_read" },
   { path: "parcels", level: "staff_read" },
   { path: "review", level: "supervisor" },
+  { path: "requests", level: "supervisor" },
+  { path: "invitations", level: "supervisor" },
+  { path: "users", level: "admin" },
 ] as const satisfies readonly { path: string; level: AccessLevel }[];
 export type AdminPage = (typeof ADMIN_PAGES)[number]["path"];
 

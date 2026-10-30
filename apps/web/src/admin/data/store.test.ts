@@ -38,6 +38,90 @@ describe("sample back office", () => {
     data.reset();
     expect(storage.items.size).toBe(0);
   });
+
+  it("manages users and records access change events", async () => {
+    const { data, as } = testBackOffice("admin");
+    const users = await data.users();
+    expect(users.length).toBeGreaterThan(0);
+
+    const target = users.find((u) => u.id === "sample-agent-1")!;
+    const updated = await data.changeUserAccess(target.id, {
+      role: "agent",
+      status: "suspended",
+      agencyId: target.agencyId,
+      agentVerified: target.agentVerified,
+      reason: "Temporary suspension for review",
+      version: target.version,
+    });
+    expect(updated.status).toBe("suspended");
+
+    const events = await data.userEvents(target.id);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events[0]?.kind).toBe("access_changed");
+    expect(events[0]?.reason).toBe("Temporary suspension for review");
+
+    as("supervisor");
+    await expect(data.users()).rejects.toMatchObject({ code: "access_denied" });
+  });
+
+  it("handles invitations with role restrictions", async () => {
+    const { data, as } = testBackOffice("supervisor");
+    const list = await data.invitations();
+    expect(list.length).toBeGreaterThan(0);
+
+    const created = await data.createInvitation({
+      email: "new-member@example.org",
+      role: "member",
+      agencyId: null,
+      note: "Invited by supervisor",
+    });
+    expect(created.token).toBeDefined();
+    expect(created.status).toBe("open");
+
+    // Supervisor cannot invite admin or editor
+    await expect(
+      data.createInvitation({
+        email: "staff@example.org",
+        role: "editor",
+        agencyId: null,
+        note: null,
+      }),
+    ).rejects.toMatchObject({ code: "access_denied" });
+
+    // Admin can invite editor
+    as("admin");
+    const editorInv = await data.createInvitation({
+      email: "staff@example.org",
+      role: "editor",
+      agencyId: null,
+      note: null,
+    });
+    expect(editorInv.role).toBe("editor");
+
+    // Revoking
+    await data.revokeInvitation(editorInv.id);
+    const updatedList = await data.invitations();
+    expect(updatedList.find((i) => i.id === editorInv.id)?.status).toBe("revoked");
+  });
+
+  it("approves and rejects access requests", async () => {
+    const { data } = testBackOffice("supervisor");
+    const pending = await data.accessRequests("pending");
+    expect(pending.length).toBeGreaterThan(0);
+
+    const req = pending[0]!;
+    const approved = await data.decideAccessRequest(req.id, {
+      decision: "approve",
+      role: "agent",
+      agencyId: null,
+      reason: null,
+      version: req.version,
+    });
+    expect(approved.status).toBe("approved");
+
+    const approvedList = await data.accessRequests("approved");
+    expect(approvedList.some((r) => r.id === req.id)).toBe(true);
+  });
 });
 
 describe("admin pages by role", () => {
@@ -48,7 +132,20 @@ describe("admin pages by role", () => {
     // The observer reads what staff read, and reviews nothing.
     expect(pagesFor(sampleUser("observer"))).toEqual(["listings", "parcels"]);
     expect(pagesFor(sampleUser("editor"))).toEqual(["listings", "parcels"]);
-    expect(pagesFor(sampleUser("supervisor"))).toEqual(["listings", "parcels", "review"]);
-    expect(pagesFor(sampleUser("admin"))).toEqual(["listings", "parcels", "review"]);
+    expect(pagesFor(sampleUser("supervisor"))).toEqual([
+      "listings",
+      "parcels",
+      "review",
+      "requests",
+      "invitations",
+    ]);
+    expect(pagesFor(sampleUser("admin"))).toEqual([
+      "listings",
+      "parcels",
+      "review",
+      "requests",
+      "invitations",
+      "users",
+    ]);
   });
 });

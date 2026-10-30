@@ -5,9 +5,15 @@ import listingsFile from "@damascus/shared/fixtures/listings.json";
 import projectsFile from "@damascus/shared/fixtures/projects.json";
 import peopleFile from "@damascus/shared/fixtures/people.json";
 import {
+  accessRequestDecisionSchema,
+  accessRequestSchema,
+  agencySchema,
   canTransition,
   catalogSeed,
   hasAccess,
+  invitationInputSchema,
+  invitationSchema,
+  INVITER_ROLES,
   isCatalogCode,
   LISTING_TRANSITIONS,
   listingInputSchema,
@@ -28,16 +34,25 @@ import {
   SHARES_TOTAL,
   subtypesOf,
   transitionError,
+  userAccessChangeSchema,
+  userEventSchema,
   userSchema,
   type AccessLevel,
+  type AccessRequest,
+  type AccessRequestDecision,
+  type AccessRequestStatus,
+  type Agency,
   type ApiError,
   type HistoryEntry,
+  type Invitation,
+  type InvitationCreated,
+  type InvitationInput,
   type Listing,
   type ListingInput,
+  type ListingStatus,
   type ListingStatusChange,
   type Media,
   type MediaInput,
-  type ListingStatus,
   type Parcel,
   type ParcelInput,
   type ParcelStatusChange,
@@ -48,6 +63,10 @@ import {
   type RightInput,
   type StatusEvent,
   type User,
+  type UserAccessChange,
+  type UserEvent,
+  type UserRole,
+  type UserStatus,
 } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
@@ -75,6 +94,11 @@ export type Tables = {
   projects: Project[];
   history: HistoryRow[];
   events: StatusEvent[];
+  users: User[];
+  invitations: Invitation[];
+  accessRequests: AccessRequest[];
+  userEvents: UserEvent[];
+  agencies: Agency[];
 };
 
 /** The sample users, one per role. */
@@ -89,7 +113,49 @@ export function sampleTables(): Tables {
     projects: projectSchema.array().parse(projectsFile.projects),
     history: [],
     events: [],
+    users: userSchema.array().parse(peopleFile.users),
+    invitations: invitationSchema.array().parse(peopleFile.invitations),
+    accessRequests: accessRequestSchema.array().parse(peopleFile.accessRequests),
+    userEvents: [],
+    agencies: agencySchema.array().parse(peopleFile.agencies),
   };
+}
+
+export interface BackOffice {
+  me(): Promise<User>;
+  listings(status?: ListingStatus): Promise<Listing[]>;
+  parcels(): Promise<Parcel[]>;
+  parcel(id: string): Promise<Parcel>;
+  putParcel(id: string, body: ParcelInput): Promise<Parcel>;
+  parcelStatus(id: string, body: ParcelStatusChange): Promise<Parcel>;
+  parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }>;
+  putRight(id: string, body: RightInput): Promise<Right>;
+  deleteRight(id: string): Promise<void>;
+  parties(q: string): Promise<Party[]>;
+  putParty(id: string, body: PartyInput): Promise<Party>;
+  listing(id: string): Promise<Listing & { media: Media[] }>;
+  putListing(id: string, body: ListingInput): Promise<Listing>;
+  listingStatus(id: string, body: ListingStatusChange): Promise<Listing>;
+  review(): Promise<{ listings: Listing[]; parcels: Parcel[] }>;
+  history(entityType: EntityType, id: string): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
+  projects(): Promise<Project[]>;
+  uploadMedia(file: Blob, body: MediaInput, size?: { width: number; height: number } | null): Promise<Media>;
+  updateMedia(id: string, body: MediaUpdate): Promise<Media>;
+  deleteMedia(id: string): Promise<void>;
+  mediaUrl(media: Media): string | undefined;
+
+  // Management routes
+  users(filter?: { role?: UserRole; status?: UserStatus }): Promise<User[]>;
+  changeUserAccess(id: string, body: UserAccessChange): Promise<User>;
+  userEvents(id: string): Promise<UserEvent[]>;
+  invitations(): Promise<Invitation[]>;
+  createInvitation(body: InvitationInput): Promise<InvitationCreated>;
+  revokeInvitation(id: string): Promise<void>;
+  accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]>;
+  decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest>;
+  agencies(): Promise<Agency[]>;
+
+  reset?(): void;
 }
 
 /** Entries per log in one history answer, as the API caps them. */
@@ -124,7 +190,7 @@ export type Meta = {
   updatedBy: string;
 };
 
-export class SampleBackOffice {
+export class SampleBackOffice implements BackOffice {
   protected tables: Tables;
   // Uploads stay in memory for this visit: records and object URLs of the shrunk files.
   private media: Media[] = [];
@@ -570,6 +636,192 @@ export class SampleBackOffice {
   /** Where to show an uploaded file; MEDIA_BASE_URL + key once R2 serves it. */
   mediaUrl(media: Media): string | undefined {
     return this.files.get(media.id);
+  }
+
+  /** GET /manage/users (admin only) */
+  async users(filter?: { role?: UserRole; status?: UserStatus }): Promise<User[]> {
+    this.require("admin");
+    return this.tables.users
+      .filter((u) => !filter?.role || u.role === filter.role)
+      .filter((u) => !filter?.status || u.status === filter.status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /** POST /manage/users/:id/access (admin only) */
+  async changeUserAccess(id: string, body: UserAccessChange): Promise<User> {
+    const caller = this.require("admin");
+    const input = parse(userAccessChangeSchema, body);
+    const user = this.found(this.tables.users, id);
+    if (user.version !== input.version) throw new BackOfficeError("conflict");
+    const now = this.now();
+    const updated: User = {
+      ...user,
+      role: input.role,
+      status: input.status,
+      agencyId: input.agencyId,
+      agentVerified: input.agentVerified,
+      version: user.version + 1,
+      updatedAt: now,
+    };
+    const index = this.tables.users.findIndex((u) => u.id === id);
+    this.tables.users[index] = updated;
+
+    // When a user is suspended or closed, revoke open invitations
+    if (input.status === "suspended" || input.status === "closed") {
+      for (const inv of this.tables.invitations) {
+        if (inv.email === user.email && inv.status === "open") {
+          inv.status = "revoked";
+          inv.revokedAt = now;
+        }
+      }
+    }
+
+    this.tables.userEvents.push({
+      id: this.tables.userEvents.length + 1,
+      userId: id,
+      kind: "access_changed",
+      fromRole: user.role,
+      toRole: input.role,
+      fromStatus: user.status,
+      toStatus: input.status,
+      reason: input.reason,
+      actorId: caller.id,
+      createdAt: now,
+    });
+    this.persist();
+    return updated;
+  }
+
+  /** GET /manage/users/:id/events (admin only) */
+  async userEvents(id: string): Promise<UserEvent[]> {
+    this.require("admin");
+    return this.tables.userEvents
+      .filter((e) => e.userId === id)
+      .sort((a, b) => b.id - a.id);
+  }
+
+  /** GET /manage/invitations (supervisor+) */
+  async invitations(): Promise<Invitation[]> {
+    this.require("supervisor");
+    return [...this.tables.invitations].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /** POST /manage/invitations (supervisor can invite agent/member; admin can invite any role) */
+  async createInvitation(body: InvitationInput): Promise<InvitationCreated> {
+    const caller = this.require("supervisor");
+    const input = parse(invitationInputSchema, body);
+    const allowed = INVITER_ROLES[caller.role as "admin" | "supervisor"];
+    if (!allowed || !allowed.includes(input.role)) {
+      throw new BackOfficeError("access_denied");
+    }
+    const open = this.tables.invitations.find((i) => i.email === input.email && i.status === "open");
+    if (open) throw new BackOfficeError("conflict");
+    const now = this.now();
+    const token = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+    const inv: Invitation = {
+      id,
+      email: input.email,
+      role: input.role,
+      agencyId: input.agencyId,
+      note: input.note,
+      status: "open",
+      invitedBy: caller.id,
+      expiresAt,
+      acceptedBy: null,
+      acceptedAt: null,
+      revokedAt: null,
+      createdAt: now,
+    };
+    this.tables.invitations.push(inv);
+    this.persist();
+    return { ...inv, token };
+  }
+
+  /** POST /manage/invitations/:id/revoke (supervisor+) */
+  async revokeInvitation(id: string): Promise<void> {
+    this.require("supervisor");
+    const inv = this.found(this.tables.invitations, id);
+    inv.status = "revoked";
+    inv.revokedAt = this.now();
+    this.persist();
+  }
+
+  /** GET /manage/access-requests (supervisor+) */
+  async accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]> {
+    this.require("supervisor");
+    return this.tables.accessRequests
+      .filter((r) => !status || r.status === status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /** POST /manage/access-requests/:id/decision (supervisor+) */
+  async decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest> {
+    const caller = this.require("supervisor");
+    const input = parse(accessRequestDecisionSchema, body);
+    const req = this.found(this.tables.accessRequests, id);
+    if (req.status !== "pending") throw new BackOfficeError("invalid_transition");
+    if (req.version !== input.version) throw new BackOfficeError("conflict");
+    const now = this.now();
+    if (input.decision === "approve") {
+      req.status = "approved";
+      req.decidedBy = caller.id;
+      req.decidedAt = now;
+      req.version += 1;
+      req.updatedAt = now;
+
+      // Update or activate user
+      const existing = this.tables.users.find((u) => u.id === req.userId);
+      if (existing) {
+        existing.role = input.role;
+        existing.status = "active";
+        existing.agencyId = input.agencyId;
+        existing.agentVerified = input.role === "agent";
+        existing.version += 1;
+        existing.updatedAt = now;
+      }
+      this.tables.userEvents.push({
+        id: this.tables.userEvents.length + 1,
+        userId: req.userId,
+        kind: "request_approved",
+        fromRole: null,
+        toRole: input.role,
+        fromStatus: "pending",
+        toStatus: "active",
+        reason: null,
+        actorId: caller.id,
+        createdAt: now,
+      });
+    } else {
+      req.status = "rejected";
+      req.rejectionReason = input.reason;
+      req.decidedBy = caller.id;
+      req.decidedAt = now;
+      req.version += 1;
+      req.updatedAt = now;
+
+      this.tables.userEvents.push({
+        id: this.tables.userEvents.length + 1,
+        userId: req.userId,
+        kind: "request_rejected",
+        fromRole: null,
+        toRole: null,
+        fromStatus: "pending",
+        toStatus: "pending",
+        reason: input.reason,
+        actorId: caller.id,
+        createdAt: now,
+      });
+    }
+    this.persist();
+    return req;
+  }
+
+  /** GET /manage/agencies (staff_read+) */
+  async agencies(): Promise<Agency[]> {
+    this.require("staff_read");
+    return this.tables.agencies;
   }
 }
 

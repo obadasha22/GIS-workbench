@@ -8,6 +8,11 @@ import ListingsPage from "./admin/ListingsPage";
 import ListingEditorPage from "./admin/ListingEditor";
 import ReviewPage from "./admin/ReviewPage";
 
+import SignInPage from "./admin/SignInPage";
+import UsersPage from "./admin/UsersPage";
+import InvitationsPage from "./admin/InvitationsPage";
+import AccessRequestsPage from "./admin/AccessRequestsPage";
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -17,10 +22,14 @@ export default function App() {
           {/* The back office; the public portal (apps/portal) takes / at the merge stage. */}
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path="sign-in" element={<SignInPage />} />
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:id" element={<ListingEditorPage />} />
             <Route path="parcels" element={<ParcelsPage />} />
             <Route path="review" element={<ReviewPage />} />
+            <Route path="users" element={<UsersPage />} />
+            <Route path="invitations" element={<InvitationsPage />} />
+            <Route path="requests" element={<AccessRequestsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

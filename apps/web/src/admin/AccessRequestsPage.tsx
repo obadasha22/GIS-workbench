@@ -1,0 +1,281 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ACCESS_REQUEST_STATUSES,
+  type AccessRequest,
+  type AccessRequestKind,
+  type AccessRequestStatus,
+} from "@damascus/shared";
+import { RequireAccess } from "./AdminLayout";
+import { errorCode, useLoad, useSession } from "./session";
+import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
+
+export default function AccessRequestsPage() {
+  return (
+    <RequireAccess page="requests">
+      <RequestsList />
+    </RequireAccess>
+  );
+}
+
+function RequestsList() {
+  const { t } = useTranslation();
+  const { data, changed } = useSession();
+
+  const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [decidingRequest, setDecidingRequest] = useState<{
+    request: AccessRequest;
+    decision: "approve" | "reject";
+  } | null>(null);
+
+  const requests =
+    useLoad(
+      (back) =>
+        back.accessRequests((statusFilter || undefined) as AccessRequestStatus | undefined),
+      [statusFilter],
+    ).data ?? [];
+
+  const agencies = useLoad((back) => back.agencies(), []).data ?? [];
+
+  return (
+    <div className="p-4 md:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-ink">{t("admin.nav.requests")}</h1>
+          <p className="text-xs text-ink-muted">{t("admin.requests.subtitle")}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+            aria-label={t("admin.requests.filterStatus")}
+          >
+            <option value="">{t("admin.requests.allStatuses")}</option>
+            {ACCESS_REQUEST_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`admin.requestStatuses.${s}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
+        <div className="overflow-x-auto">
+          <table className="w-full text-start text-xs text-ink">
+            <thead className="border-b border-line bg-surface text-ink-muted">
+              <tr>
+                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.applicant")}</th>
+                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.type")}</th>
+                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.reason")}</th>
+                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.status")}</th>
+                <th className="px-4 py-3 text-end font-medium">{t("admin.requests.actions")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {requests.map((req) => (
+                <tr key={req.id} className="hover:bg-surface/50">
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-ink">{req.displayName}</p>
+                    <p className="text-[11px] text-ink-muted">{req.email}</p>
+                    <p className="text-[11px] text-ink-muted">{req.phone}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">
+                      {t(`admin.roles.${req.kind}`)}
+                    </span>
+                    {req.agencyName && (
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        {req.agencyName}
+                        {req.licenseNo ? ` (${req.licenseNo})` : ""}
+                      </p>
+                    )}
+                  </td>
+                  <td className="max-w-xs px-4 py-3">
+                    <p className="line-clamp-2 text-ink">{req.reason}</p>
+                    {req.rejectionReason && (
+                      <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                        {t("admin.requests.rejectionNote")}: {req.rejectionReason}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={req.status} />
+                  </td>
+                  <td className="px-4 py-3 text-end">
+                    {req.status === "pending" && (
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          tone="primary"
+                          onClick={() => setDecidingRequest({ request: req, decision: "approve" })}
+                        >
+                          {t("admin.requests.approve")}
+                        </Button>
+                        <Button
+                          tone="danger"
+                          onClick={() => setDecidingRequest({ request: req, decision: "reject" })}
+                        >
+                          {t("admin.requests.reject")}
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {requests.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-ink-muted">
+                    {t("admin.requests.noRequests")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {decidingRequest && (
+        <DecisionModal
+          request={decidingRequest.request}
+          decision={decidingRequest.decision}
+          agencies={agencies}
+          onClose={() => setDecidingRequest(null)}
+          onSuccess={() => {
+            setDecidingRequest(null);
+            changed();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function DecisionModal({
+  request,
+  decision,
+  agencies,
+  onClose,
+  onSuccess,
+}: {
+  request: AccessRequest;
+  decision: "approve" | "reject";
+  agencies: { id: string; name: { ar: string; en?: string } }[];
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useSession();
+
+  const [role, setRole] = useState<AccessRequestKind>(request.kind);
+  const [agencyId, setAgencyId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDecision(e: React.FormEvent) {
+    e.preventDefault();
+    if (decision === "reject" && !reason.trim()) {
+      setError(t("admin.requests.reasonRequired"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await data.decideAccessRequest(request.id, {
+        decision,
+        role: decision === "approve" ? role : null,
+        agencyId: decision === "approve" && role === "agent" ? agencyId : null,
+        reason: decision === "reject" ? reason.trim() : null,
+        version: request.version,
+      });
+      onSuccess();
+    } catch (err) {
+      setError(t(`admin.errors.${errorCode(err)}`));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-xl">
+        <h2 className="text-base font-bold text-ink">
+          {decision === "approve"
+            ? t("admin.requests.approveTitle", { name: request.displayName })
+            : t("admin.requests.rejectTitle", { name: request.displayName })}
+        </h2>
+
+        {error && (
+          <div className="mt-3">
+            <FormMessage tone="error">{error}</FormMessage>
+          </div>
+        )}
+
+        <form onSubmit={handleDecision} className="mt-4 space-y-3">
+          {decision === "approve" ? (
+            <>
+              <Field label={t("admin.requests.assignedRole")}>
+                <select
+                  className={inputClass}
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as AccessRequestKind)}
+                >
+                  <option value="member">{t("admin.roles.member")}</option>
+                  <option value="agent">{t("admin.roles.agent")}</option>
+                </select>
+              </Field>
+
+              {role === "agent" && (
+                <Field label={t("admin.users.agency")}>
+                  <select
+                    className={inputClass}
+                    value={agencyId ?? ""}
+                    onChange={(e) => setAgencyId(e.target.value || null)}
+                  >
+                    <option value="">{t("admin.users.noAgency")}</option>
+                    {agencies.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name.ar}
+                        {a.name.en ? ` / ${a.name.en}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </>
+          ) : (
+            <Field label={t("admin.requests.rejectionReason")}>
+              <textarea
+                className={inputClass}
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={t("admin.requests.rejectionPlaceholder")}
+                required
+              />
+            </Field>
+          )}
+
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" onClick={onClose} disabled={busy}>
+              {t("admin.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              tone={decision === "approve" ? "primary" : "danger"}
+              disabled={busy}
+            >
+              {busy
+                ? t("admin.saving")
+                : decision === "approve"
+                  ? t("admin.requests.confirmApprove")
+                  : t("admin.requests.confirmReject")}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

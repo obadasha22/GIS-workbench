@@ -1,7 +1,17 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { ClipboardCheck, LayoutDashboard, LandPlot, Megaphone, RotateCcw } from "lucide-react";
+import {
+  ClipboardCheck,
+  LayoutDashboard,
+  LandPlot,
+  LogOut,
+  Mail,
+  Megaphone,
+  RotateCcw,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
 import { pageLevel, pagesFor, type AdminPage } from "./pages";
 
@@ -9,6 +19,9 @@ const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
   parcels: LandPlot,
   review: ClipboardCheck,
+  requests: UserCheck,
+  invitations: Mail,
+  users: Users,
 };
 
 export default function AdminLayout() {
@@ -21,7 +34,7 @@ export default function AdminLayout() {
 
 function AdminFrame() {
   const { t } = useTranslation();
-  const { user } = useSession();
+  const { user, token, signOut } = useSession();
   const location = useLocation();
 
   useEffect(() => {
@@ -59,10 +72,29 @@ function AdminFrame() {
             </NavLink>
           );
         })}
+        {token && (
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink md:mt-2"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            {t("account.signOut")}
+          </button>
+        )}
         {import.meta.env.DEV && <DevRoleSwitcher />}
       </nav>
       <div className="min-w-0 flex-1 md:overflow-y-auto">
-        {user ? <Outlet /> : <Notice>{t("admin.signInLater")}</Notice>}
+        {user ? (
+          <Outlet />
+        ) : (
+          <Notice>
+            {t("admin.signInLater")}{" "}
+            <NavLink to="/admin/sign-in" className="font-semibold text-primary underline">
+              {t("login.title")}
+            </NavLink>
+          </Notice>
+        )}
       </div>
     </div>
   );
@@ -94,7 +126,7 @@ function DevRoleSwitcher() {
         title={t("admin.resetSample")}
         onClick={() => {
           if (!confirm(t("admin.resetConfirm"))) return;
-          data.reset();
+          data.reset?.();
           changed();
         }}
         className="flex items-center justify-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-muted hover:bg-surface hover:text-ink"

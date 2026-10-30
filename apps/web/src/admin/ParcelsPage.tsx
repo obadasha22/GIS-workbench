@@ -21,6 +21,7 @@ import { errorCode, useCan, useLoad, useSession } from "./session";
 import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 import ParcelRights from "./ParcelRights";
+import GpsCornerTracker from "./GpsCornerTracker";
 
 export default function ParcelsPage() {
   return (
@@ -247,6 +248,12 @@ function ParcelsEditor() {
             {reshaping && (
               <p className="text-xs text-ink-muted">{t("admin.parcels.reshapeHint")}</p>
             )}
+
+            <GpsCornerTracker
+              onApply={(geometry) =>
+                setDraft((d) => (d ? { ...d, geometry, source: "team_trace" } : d))
+              }
+            />
 
             <Field label={t("admin.parcels.legalClass")}>
               <select
