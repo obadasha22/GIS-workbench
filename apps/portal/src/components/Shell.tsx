@@ -1,10 +1,12 @@
-import { Languages, MapPinned } from "lucide-react";
+import { Languages, LogOut, MapPinned, User as UserIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
+import { usePortalSession } from "../data/session";
 import { applyLocale, type Locale } from "../i18n";
 
 export default function Shell() {
   const { t, i18n } = useTranslation();
+  const { user, status, signOut } = usePortalSession();
   const next: Locale = i18n.language === "ar" ? "en" : "ar";
   return (
     <div className="portal-shell flex min-h-screen flex-col">
@@ -14,6 +16,34 @@ export default function Shell() {
           <span className="truncate">{t("app.name")}</span>
         </Link>
         <span className="ms-auto" />
+        {status === "authenticated" && user ? (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-ink sm:flex">
+              <UserIcon className="size-3.5 text-ink-muted" aria-hidden />
+              <span className="font-medium">{user.displayName || user.email}</span>
+              <span className="rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] text-primary">
+                {t(`roles.${user.role}`)}
+              </span>
+            </span>
+
+            <button
+              type="button"
+              onClick={signOut}
+              className="flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-ink-muted hover:bg-surface hover:text-ink"
+              title={t("account.signOut")}
+            >
+              <LogOut className="size-3.5" aria-hidden />
+              <span className="hidden sm:inline">{t("account.signOut")}</span>
+            </button>
+          </div>
+        ) : (
+          <Link
+            to="/sign-in"
+            className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface"
+          >
+            {t("landing.signIn")}
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => applyLocale(next)}
@@ -30,3 +60,4 @@ export default function Shell() {
     </div>
   );
 }
+

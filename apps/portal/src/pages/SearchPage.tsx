@@ -67,6 +67,114 @@ export default function SearchPage() {
     <Filters query={query} facets={facets} update={update} areaName={(code) => areaName(code)} />
   );
 
+  const inter = result?.interpreted;
+  const chips: { id: string; label: string; onRemove: () => void }[] = [];
+  if (inter) {
+    if (inter.category) {
+      for (const c of inter.category) {
+        chips.push({
+          id: `cat-${c}`,
+          label: catalogLabel("listing_category", c, language),
+          onRemove: () => removeInterpreted("category", c),
+        });
+      }
+    }
+    if (inter.dealType) {
+      for (const d of inter.dealType) {
+        chips.push({
+          id: `dt-${d}`,
+          label: catalogLabel("deal_type", d, language),
+          onRemove: () => removeInterpreted("dealType", d),
+        });
+      }
+    }
+    if (inter.adminArea) {
+      for (const a of inter.adminArea) {
+        chips.push({
+          id: `area-${a}`,
+          label: areaName(a) ?? a,
+          onRemove: () => removeInterpreted("adminArea", a),
+
+        });
+      }
+    }
+    if (inter.priceMin !== undefined || inter.priceMax !== undefined) {
+      const curr = inter.currency ?? "SYP";
+      const pLabel =
+        inter.priceMin !== undefined && inter.priceMax !== undefined
+          ? `${formatNumber(inter.priceMin, language)} - ${formatNumber(inter.priceMax, language)} ${curr}`
+          : inter.priceMin !== undefined
+            ? `${t("filters.priceFrom", { value: formatNumber(inter.priceMin, language) })} ${curr}`
+            : `${t("filters.priceUnder", { value: formatNumber(inter.priceMax!, language) })} ${curr}`;
+      chips.push({
+        id: "price",
+        label: pLabel,
+        onRemove: () => removeInterpreted("price"),
+      });
+    }
+    if (inter.roomsMin !== undefined || inter.roomsMax !== undefined) {
+      const rLabel =
+        inter.roomsMin !== undefined && inter.roomsMax !== undefined
+          ? `${inter.roomsMin} - ${inter.roomsMax} ${t("filters.rooms")}`
+          : inter.roomsMin !== undefined
+            ? `${inter.roomsMin}+ ${t("filters.rooms")}`
+            : `${t("filters.max")} ${inter.roomsMax} ${t("filters.rooms")}`;
+      chips.push({
+        id: "rooms",
+        label: rLabel,
+        onRemove: () => removeInterpreted("rooms"),
+      });
+    }
+    if (inter.areaMin !== undefined || inter.areaMax !== undefined) {
+      const aLabel =
+        inter.areaMin !== undefined && inter.areaMax !== undefined
+          ? `${formatNumber(inter.areaMin, language)} - ${formatNumber(inter.areaMax, language)} ${t("filters.areaM2")}`
+          : inter.areaMin !== undefined
+            ? `${formatNumber(inter.areaMin, language)}+ ${t("filters.areaM2")}`
+            : `${t("filters.max")} ${formatNumber(inter.areaMax!, language)} ${t("filters.areaM2")}`;
+      chips.push({
+        id: "area",
+        label: aLabel,
+        onRemove: () => removeInterpreted("area"),
+      });
+    }
+  }
+
+  function removeInterpreted(
+    field: "category" | "dealType" | "adminArea" | "price" | "rooms" | "area",
+    val?: string,
+  ) {
+    if (!inter) return;
+    const nextCategory = (inter.category ?? []).filter((c) => field !== "category" || c !== val);
+    const nextDealType = (inter.dealType ?? []).filter((d) => field !== "dealType" || d !== val);
+    const nextAdminArea = (inter.adminArea ?? []).filter((a) => field !== "adminArea" || a !== val);
+
+    const nextPriceMin = field === "price" ? undefined : (query.priceMin ?? inter.priceMin);
+    const nextPriceMax = field === "price" ? undefined : (query.priceMax ?? inter.priceMax);
+    const nextCurrency = field === "price" ? undefined : (query.currency ?? inter.currency);
+
+    const nextRoomsMin = field === "rooms" ? undefined : (query.roomsMin ?? inter.roomsMin);
+    const nextRoomsMax = field === "rooms" ? undefined : (query.roomsMax ?? inter.roomsMax);
+
+    const nextAreaMin = field === "area" ? undefined : (query.areaMin ?? inter.areaMin);
+    const nextAreaMax = field === "area" ? undefined : (query.areaMax ?? inter.areaMax);
+
+    setText("");
+    update({
+      q: undefined,
+      category: nextCategory.length ? nextCategory : undefined,
+      dealType: nextDealType.length ? nextDealType : undefined,
+      adminArea: nextAdminArea.length ? nextAdminArea : undefined,
+      priceMin: nextPriceMin,
+      priceMax: nextPriceMax,
+      currency: nextCurrency,
+      roomsMin: nextRoomsMin,
+      roomsMax: nextRoomsMax,
+      areaMin: nextAreaMin,
+      areaMax: nextAreaMax,
+    });
+  }
+
   return (
     <div className="flex h-[calc(100svh-3.5rem)] min-h-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface-elevated px-4 py-3">
@@ -104,11 +212,35 @@ export default function SearchPage() {
             )}
           </button>
         </form>
+
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>
+            {chips.map((chip) => (
+              <span
+                key={chip.id}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="rounded-full p-0.5 hover:text-primary"
+                  aria-label={`${t("search.removeChip")} ${chip.label}`}
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
         <div
           className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
           role="tablist"
           aria-label={t("filters.dealType")}
         >
+
           {[undefined, ...DEAL_TYPES].map((deal) => {
             const chosen =
               deal === undefined

@@ -30,8 +30,11 @@
     "previous": "السابق",
     "next": "التالي",
     "showMap": "الخريطة",
-    "showList": "القائمة"
+    "showList": "القائمة",
+    "interpreted": "فهمنا من بحثك",
+    "removeChip": "إزالة الفلتر"
   },
+
   "filters": {
     "title": "الفلاتر",
     "dealType": "نوع العرض",
@@ -125,5 +128,95 @@
     "gestureDesktop": "استعمل Ctrl مع عجلة الماوس للتكبير",
     "gestureMac": "استعمل ⌘ مع عجلة الماوس للتكبير",
     "gesturePhone": "استعمل إصبعين لتحريك الخريطة"
+  },
+  "landing": {
+    "title": "أطلس دمشق العقاري",
+    "subtitle": "دليل جغرافي موثق للعقارات والمقاسم والحقوق في دمشق وريف دمشق.",
+    "enterPortal": "تصفح العقارات",
+    "signIn": "تسجيل الدخول",
+    "requestAccess": "طلب وصول",
+    "pillarClosedTitle": "للأعضاء فقط",
+    "pillarClosedText": "الوصول مقتصر على الأعضاء المعتمدين والوسطاء المرخصين. بدون فهرسة عامة أو إتاحة لغير المسجلين.",
+    "pillarGisTitle": "دقة جغرافية",
+    "pillarGisText": "كل مقسم وعقار محدد على خريطة تفاعلية مع حدود الأحياء والبلديات المعتمدة.",
+    "pillarVerifiedTitle": "حقوق موثقة",
+    "pillarVerifiedText": "تصنيفات الملكية والأسهم الشرعية (من أصل 2400) وحالة التوثيق مدققة من مشرفي البيانات.",
+    "closedPilotNotice": "إطلاق تجريبي مغلق · دمشق وريف دمشق"
+  },
+  "auth": {
+    "signInTitle": "تسجيل الدخول",
+    "signInSubtitle": "أدخل رمز الحساب للوصول إلى المنصة",
+    "signInFailed": "فشل تسجيل الدخول. يرجى التأكد من بيانات الاعتماد.",
+    "tokenLabel": "رمز المصادقة",
+    "verifying": "جار التحقق…",
+    "signInButton": "تسجيل الدخول",
+    "devSwitchTitle": "حسابات التطوير",
+    "devSampleMember": "عضو تجريبي",
+    "devSampleAgent": "وسيط تجريبي",
+    "devSamplePending": "قيد المراجعة تجريبي",
+    "noAccountPrompt": "ليس لديك حساب؟",
+    "requestAccessLink": "طلب وصول"
+  },
+  "accessRequest": {
+    "reasonTooShort": "يرجى كتابة سبب لا يقل عن 10 أحرف.",
+    "agencyRequired": "اسم الوكالة مطلوب لطلبات الوسطاء.",
+    "failed": "فشل إرسال الطلب.",
+    "title": "طلب وصول",
+    "subtitle": "انضم إلى الإطلاق التجريبي كعضو أو وسيط معتمد",
+    "kindLabel": "نوع الحساب",
+    "kindMember": "عضو",
+    "kindAgent": "وسيط معتمد",
+    "nameLabel": "الاسم الكامل",
+    "namePlaceholder": "اسمك الكامل",
+    "phoneLabel": "رقم الهاتف",
+    "agencyLabel": "المكتب أو الوكالة العقارية",
+    "agencyPlaceholder": "اسم المكتب",
+    "licenseLabel": "السجل التجاري أو الترخيص",
+    "licensePlaceholder": "رقم الترخيص (اختياري)",
+    "reasonLabel": "ما هو سبب طلب الوصول؟",
+    "reasonPlaceholder": "صف باختصار اهتمامك أو نشاطك العقاري…",
+    "reasonHint": "10 أحرف على الأقل. تتم مراجعة الطلب من مشرفي البيانات.",
+    "submitting": "جار الإرسال…",
+    "submitButton": "إرسال الطلب",
+    "haveAccount": "لديك حساب بالفعل؟"
+  },
+  "pending": {
+    "checkFailed": "تعذر التحقق من حالة الحساب.",
+    "withdrawConfirm": "هل أنت متأكد من سحب طلب الوصول؟",
+    "withdrawFailed": "فشل سحب الطلب.",
+    "title": "الطلب قيد المراجعة",
+    "description": "تم استلام طلب الوصول الخاص بك وهو قيد التدقيق من قبل مشرف البيانات.",
+    "submittedAt": "أُرسل بتاريخ {{date}}",
+    "checking": "جار التحقق…",
+    "checkStatus": "تحديث الحالة",
+    "withdrawButton": "سحب الطلب"
+  },
+  "invite": {
+    "invalid": "رابط الدعوة غير صالح أو منتهي الصلاحية.",
+    "acceptFailed": "تعذر قبول الدعوة.",
+    "title": "دعوة للانضمام",
+    "acceptedSuccess": "تم قبول الدعوة بنجاح! جار الانتقال للبحث…",
+    "from": "بدعوة من",
+    "role": "الدور المحدد",
+    "expiresAt": "صالحة حتى {{date}}",
+    "alreadyAccepted": "تم قبول هذه الدعوة مسبقاً.",
+    "expired": "هذه الدعوة منتهية الصلاحية.",
+    "revoked": "تم إلغاء هذه الدعوة.",
+    "signInFirst": "يرجى تسجيل الدخول أولاً لقبول الدعوة.",
+    "accepting": "جار القبول…",
+    "acceptButton": "قبول الدعوة"
+  },
+  "account": {
+    "signOut": "تسجيل الخروج"
+  },
+  "roles": {
+    "admin": "مدير النظام",
+    "supervisor": "مشرف البيانات",
+    "editor": "محرر بيانات",
+    "observer": "مُطّلع",
+    "agent": "وكيل معتمد",
+    "member": "عضو"
   }
 }
+
+

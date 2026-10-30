@@ -8,10 +8,19 @@ import {
 import { fixtureData } from "./fixtures";
 import type { PortalData } from "./types";
 
+import { ApiPortalData } from "./api";
+import { PORTAL_TOKEN_KEY } from "./session";
+
 export type { ListingPins, PortalData } from "./types";
 
 /** The one place Phase 3 swaps the sample data for the API. */
-export const portalData: PortalData = fixtureData();
+export const portalData: PortalData = new ApiPortalData("/api/v1", () => {
+  try {
+    return localStorage.getItem(PORTAL_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+});
 
 /** The search in the page URL, in the contract's canonical form; an invalid one is dropped. */
 export function queryFromSearch(search: string): ListingSearchQuery {
