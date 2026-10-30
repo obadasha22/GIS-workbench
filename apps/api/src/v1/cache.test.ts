@@ -77,11 +77,11 @@ describe("edge cache", () => {
     expect(first.headers.get("Cache-Control")).toBe("private, max-age=300");
     expect(await first.json()).toEqual({ id: ID });
     const copy = stored.get(`https://api.example.test/listings/${ID}`)!;
-    expect(copy.headers.get("Cache-Control")).toBe("max-age=300, s-maxage=300");
+    expect(copy.headers.get("Cache-Control")).toBe("public, max-age=300, s-maxage=300");
     const second = await get(`/listings/${ID}`);
     expect(await second.json()).toEqual({ id: ID });
     expect(second.headers.get("Content-Type")).toMatch(/^application\/json/);
-    expect(second.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(second.headers.get("Cache-Control")).toBe("private, max-age=300");
     // User query ran twice (one per request), listing query ran once
     expect(query).toHaveBeenCalledTimes(3);
   });
@@ -115,5 +115,16 @@ describe("edge cache", () => {
     expect((await get("/listings/search?sort=nope")).status).toBe(400);
     expect((await get("/parcels/x")).status).toBe(400);
     expect(stored.size).toBe(0);
+  });
+
+  it("checks access before reading cache so unauthenticated users cannot read cached entries", async () => {
+    const { get } = setup([{ listing: { id: ID } }]);
+    // Warm the cache with an authenticated request
+    const first = await get(`/listings/${ID}`);
+    expect(first.status).toBe(200);
+
+    // Unauthenticated request must be rejected without returning cached data
+    const unauth = await get(`/listings/${ID}`, { Authorization: "" });
+    expect(unauth.status).toBe(403);
   });
 });

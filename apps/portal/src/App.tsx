@@ -9,25 +9,35 @@ import RequestAccessPage from "./pages/RequestAccessPage";
 import SearchPage from "./pages/SearchPage";
 import SignInPage from "./pages/SignInPage";
 
+import { usePortalSession } from "./data/session";
+
+function IndexRoute() {
+  const { status, user } = usePortalSession();
+  if (status === "loading") {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+  if (status === "authenticated" && user?.status === "active") {
+    return <SearchPage />;
+  }
+  return <LandingPage />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <PortalSessionProvider>
         <Routes>
           <Route element={<Shell />}>
-            <Route index element={<LandingPage />} />
+            <Route index element={<IndexRoute />} />
             <Route path="sign-in" element={<SignInPage />} />
             <Route path="request-access" element={<RequestAccessPage />} />
             <Route path="pending" element={<PendingPage />} />
             <Route path="invite/:token" element={<InvitePage />} />
-            <Route
-              path="search"
-              element={
-                <RequireMember>
-                  <SearchPage />
-                </RequireMember>
-              }
-            />
+            <Route path="search" element={<Navigate to="/" replace />} />
             <Route
               path="listings/:id"
               element={

@@ -22,10 +22,11 @@ export default function UsersPage() {
 
 function UsersList() {
   const { t } = useTranslation();
-  const { data, changed } = useSession();
+  const { user: currentUser, data, changed } = useSession();
 
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [eventsUser, setEventsUser] = useState<User | null>(null);
   const [events, setEvents] = useState<UserEvent[]>([]);
@@ -37,8 +38,9 @@ function UsersList() {
         back.users({
           role: (roleFilter || undefined) as UserRole | undefined,
           status: (statusFilter || undefined) as UserStatus | undefined,
+          q: search.trim() || undefined,
         }),
-      [roleFilter, statusFilter],
+      [roleFilter, statusFilter, search],
     ).data ?? [];
 
   const agencies = useLoad((back) => back.agencies(), []).data ?? [];
@@ -65,6 +67,15 @@ function UsersList() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("admin.users.searchPlaceholder")}
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted"
+            aria-label={t("admin.users.searchPlaceholder")}
+          />
+
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
@@ -126,9 +137,15 @@ function UsersList() {
                   </td>
                   <td className="px-4 py-3 text-end">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button onClick={() => setSelectedUser(user)}>
-                        {t("admin.users.editAccess")}
-                      </Button>
+                      {user.id === currentUser?.id ? (
+                        <span className="text-[11px] text-ink-muted italic">
+                          {t("admin.users.cannotEditSelf")}
+                        </span>
+                      ) : (
+                        <Button onClick={() => setSelectedUser(user)}>
+                          {t("admin.users.editAccess")}
+                        </Button>
+                      )}
                       <Button onClick={() => openHistory(user)}>
                         {t("admin.users.history")}
                       </Button>

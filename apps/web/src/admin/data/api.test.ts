@@ -54,10 +54,23 @@ describe("ApiBackOffice", () => {
       expect.anything(),
     );
 
-    await api.users({ role: "agent", status: "active" });
+    await api.users({ role: "agent", status: "active", q: "damascus" });
     expect(fetchSpy).toHaveBeenCalledWith(
-      "/api/v1/manage/users?role=agent&status=active",
+      "/api/v1/manage/users?role=agent&status=active&q=damascus",
       expect.anything(),
+    );
+
+    await api.changeUserAccess("user-1", {
+      version: 1,
+      role: "agent",
+      status: "active",
+      agencyId: null,
+      agentVerified: false,
+      reason: null,
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/v1/manage/users/user-1/access",
+      expect.objectContaining({ method: "PUT" }),
     );
 
     await api.accessRequests("pending");
@@ -65,5 +78,68 @@ describe("ApiBackOffice", () => {
       "/api/v1/manage/access-requests?status=pending",
       expect.anything(),
     );
+  });
+
+  it("unwraps collection endpoints returning wrapped response objects", async () => {
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      let data: unknown = [];
+      if (url.includes("/manage/listings")) {
+        data = { items: [{ id: "l-1", title: "Listing 1" }], total: 1 };
+      } else if (url.includes("/manage/parcels")) {
+        data = { parcels: [{ id: "p-1", cadastralZone: "Zone 1" }], truncated: false };
+      } else if (url.includes("/manage/parties")) {
+        data = { parties: [{ id: "pt-1", name: { ar: "Party 1" } }] };
+      } else if (url.includes("/manage/projects")) {
+        data = { items: [{ id: "pr-1", name: { ar: "Project 1" } }], total: 1 };
+      } else if (url.includes("/events")) {
+        data = { events: [{ id: 1, kind: "access_changed", userId: "u-1" }] };
+      } else if (url.includes("/manage/invitations")) {
+        data = { items: [{ id: "inv-1", email: "test@example.org" }], total: 1 };
+      } else if (url.includes("/manage/access-requests")) {
+        data = { items: [{ id: "req-1", email: "req@example.org" }], total: 1 };
+      } else if (url.includes("/manage/agencies")) {
+        data = { agencies: [{ id: "ag-1", name: { ar: "Agency 1" } }] };
+      }
+      return new Response(JSON.stringify(data), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const api = new ApiBackOffice("/api/v1", () => "token");
+
+    const listings = await api.listings();
+    expect(listings).toHaveLength(1);
+    expect(listings[0]?.id).toBe("l-1");
+
+    const parcels = await api.parcels();
+    expect(parcels).toHaveLength(1);
+    expect(parcels[0]?.id).toBe("p-1");
+
+    const parties = await api.parties("test");
+    expect(parties).toHaveLength(1);
+    expect(parties[0]?.id).toBe("pt-1");
+
+    const projects = await api.projects();
+    expect(projects).toHaveLength(1);
+    expect(projects[0]?.id).toBe("pr-1");
+
+    const events = await api.userEvents("u-1");
+    expect(events).toHaveLength(1);
+    expect(events[0]?.id).toBe(1);
+
+    const invitations = await api.invitations();
+    expect(invitations).toHaveLength(1);
+    expect(invitations[0]?.id).toBe("inv-1");
+
+    const requests = await api.accessRequests();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.id).toBe("req-1");
+
+    const agencies = await api.agencies();
+    expect(agencies).toHaveLength(1);
+    expect(agencies[0]?.id).toBe("ag-1");
   });
 });

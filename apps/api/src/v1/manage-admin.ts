@@ -39,7 +39,7 @@ const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status, email FROM realesta
     FROM u, cur
   ), rev AS (
     UPDATE realestate.invitations SET status = 'revoked', revoked_at = now()
-    WHERE status = 'open' AND email = (SELECT email FROM cur)
+    WHERE status = 'open' AND (invited_by = $1::text OR email = (SELECT email FROM cur))
       AND $3::text IN ('suspended', 'closed')
   ) SELECT (SELECT row_to_json(x) FROM (SELECT ${USER_COLUMNS} FROM u) x) AS record,
     EXISTS (SELECT 1 FROM cur) AS found`;

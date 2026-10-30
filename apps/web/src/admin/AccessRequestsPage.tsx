@@ -20,7 +20,7 @@ export default function AccessRequestsPage() {
 
 function RequestsList() {
   const { t } = useTranslation();
-  const { data, changed } = useSession();
+  const { user, data, changed } = useSession();
 
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [decidingRequest, setDecidingRequest] = useState<{
@@ -107,18 +107,26 @@ function RequestsList() {
                   <td className="px-4 py-3 text-end">
                     {req.status === "pending" && (
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          tone="primary"
-                          onClick={() => setDecidingRequest({ request: req, decision: "approve" })}
-                        >
-                          {t("admin.requests.approve")}
-                        </Button>
-                        <Button
-                          tone="danger"
-                          onClick={() => setDecidingRequest({ request: req, decision: "reject" })}
-                        >
-                          {t("admin.requests.reject")}
-                        </Button>
+                        {req.userId === user?.id ? (
+                          <span className="text-[11px] text-ink-muted italic">
+                            {t("admin.requests.cannotDecideSelf")}
+                          </span>
+                        ) : (
+                          <>
+                            <Button
+                              tone="primary"
+                              onClick={() => setDecidingRequest({ request: req, decision: "approve" })}
+                            >
+                              {t("admin.requests.approve")}
+                            </Button>
+                            <Button
+                              tone="danger"
+                              onClick={() => setDecidingRequest({ request: req, decision: "reject" })}
+                            >
+                              {t("admin.requests.reject")}
+                            </Button>
+                          </>
+                        )}
                       </div>
                     )}
                   </td>

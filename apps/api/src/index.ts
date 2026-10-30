@@ -47,17 +47,24 @@ async function scheduled(controller: { scheduledTime: number }, env: Bindings) {
   }
 }
 
-// Back office (/admin/*) and members portal (/*) with SPA fallback.
+// Back office (/admin, /admin/*) and members portal (/*) with SPA fallback.
 app.get("*", async (c) => {
   const assets = c.env?.ASSETS;
   if (!assets) return c.notFound();
 
-
   const url = new URL(c.req.url);
+  const isAdmin = url.pathname === "/admin" || url.pathname.startsWith("/admin/");
+  const hasExt = url.pathname.slice(url.pathname.lastIndexOf("/")).includes(".");
+
+  if (isAdmin && !hasExt) {
+    const fallbackUrl = new URL("/admin/index.html", url.origin);
+    return assets.fetch(new Request(fallbackUrl.toString(), c.req.raw));
+  }
+
   const assetRes = await assets.fetch(c.req.raw);
   if (assetRes.status !== 404) return assetRes;
 
-  const fallbackPath = url.pathname.startsWith("/admin") ? "/admin/index.html" : "/index.html";
+  const fallbackPath = isAdmin ? "/admin/index.html" : "/index.html";
   const fallbackUrl = new URL(fallbackPath, url.origin);
   return assets.fetch(new Request(fallbackUrl.toString(), c.req.raw));
 });

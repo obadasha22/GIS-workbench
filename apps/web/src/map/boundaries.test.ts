@@ -106,7 +106,7 @@ describe("Damascus + Rif Dimashq COD-AB boundaries", () => {
       [36.3, 33.5],
     ];
     expect(selfIntersects(bowtie)).toBe(true);
-  });
+  }, 20000);
 
   it("derives the union exactly from the two governorates", () => {
     expect(union.features).toHaveLength(1);

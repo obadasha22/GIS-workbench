@@ -13,7 +13,7 @@ export type GpsCorner = GpsPoint & {
 
 /**
  * Averages multiple GPS readings into a single high-accuracy point.
- * Tracing parcels in the field without satellite imagery relies on
+ * Tracing parcels in the field with phone GPS relies on
  * multi-sample GPS averaging at each parcel vertex.
  */
 export function averageReadings(readings: GpsPoint[]): GpsPoint {
@@ -33,6 +33,36 @@ export function averageReadings(readings: GpsPoint[]): GpsPoint {
     lat: Number((sumLat / count).toFixed(7)),
     lng: Number((sumLng / count).toFixed(7)),
     accuracy: Number((sumAcc / count).toFixed(1)),
+  };
+}
+
+export type GpsAverageResult =
+  | { ok: true; corner: GpsPoint; count: number }
+  | { ok: false; reason: "not_enough_readings"; bestAccuracy: number | null; count: number };
+
+/**
+ * Filters readings with accuracy <= maxAccuracyM (default 10m).
+ * Returns the averaged corner when at least minSamples (default 3) kept readings exist,
+ * or "not enough" with the best accuracy recorded so the user can retry.
+ */
+export function evaluateReadings(
+  readings: GpsPoint[],
+  maxAccuracyM: number = 10,
+  minSamples: number = 3,
+): GpsAverageResult {
+  const kept = readings.filter((r) => r.accuracy <= maxAccuracyM);
+  if (kept.length >= minSamples) {
+    return { ok: true, corner: averageReadings(kept), count: kept.length };
+  }
+  const bestAccuracy =
+    readings.length > 0
+      ? Math.min(...readings.map((r) => r.accuracy))
+      : null;
+  return {
+    ok: false,
+    reason: "not_enough_readings",
+    bestAccuracy: bestAccuracy !== null ? Number(bestAccuracy.toFixed(1)) : null,
+    count: kept.length,
   };
 }
 

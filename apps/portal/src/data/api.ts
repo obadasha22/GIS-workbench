@@ -49,11 +49,15 @@ export class ApiPortalData implements PortalData {
 
   async search(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingSearchResult> {
     const params = listingQueryToParams(query).toString();
-    return this.request<ListingSearchResult>(
+    const raw = await this.request<Record<string, unknown>>(
       `/listings/search${params ? `?${params}` : ""}`,
       { signal },
-      listingSearchResultSchema,
     );
+    const parsed = listingSearchResultSchema.parse(raw);
+    return {
+      ...parsed,
+      interpreted: (raw.interpreted as ListingSearchResult["interpreted"]) ?? parsed.interpreted,
+    };
   }
 
   async pins(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingPins> {

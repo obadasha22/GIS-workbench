@@ -2,10 +2,17 @@
 
 Date: 2026-10-30 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `p3/contract-access` (from `main` `4bc00e6`, pull request into `main`, not merged):
-Phase 3 step 1, the six roles, account status, invitations, access requests and user events in
-the shared contract, with the API and back office renamed to match. The API's database tests
-have not run on it yet (Docker would not start); run them before merging.
+Branch: `p3/8-pilot` (sequential Phase 3 chain: `p3/4-api-access` -> `p3/5-backoffice-api` -> `p3/6-members-app` -> `p3/7-one-worker` -> `p3/8-pilot`):
+Phase 3 complete up to Gate G1:
+
+- P3-2: Removed satellite, hybrid, and population layers.
+- P3-3: Applied new platform names, noindex metadata, and icons.
+- P3-4: Implemented access routes, member edge cache, emailVerified checks, and database tests.
+- P3-5: Back office connected to API, users/invitations/requests screens, GPS Corner Tracker.
+- P3-6: Members' portal on API, landing page, auth flows, smart search chips.
+- P3-7: One Worker architecture for / and /admin, unified distribution, SPA fallback, staff map at /admin/map.
+- P3-8: Closed pilot runbook (`docs/PILOT.md`), admin bootstrap script (`apps/api/scripts/bootstrap-admin.sql`).
+  Gate G1 reached and ready for review.
 
 `main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
 owner revised the plan that day: a closed platform (staff, plus agents and members by
@@ -29,8 +36,11 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
+[Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md).
+Previous:
 [Phase 3 step 1: six roles, account status and access contract](docs/handoffs/2026-10-30-38-p3-contract-access.md).
 Plan v3:
+
 [Plan v3: closed platform, names, roles, no satellite or population](docs/handoffs/2026-10-29-37-plan-v3.md).
 Phase 2 records:
 [Listing page key and compact map credits on small maps](docs/handoffs/2026-10-29-36-listing-key-credits.md),
@@ -223,7 +233,7 @@ chat.
 
 ## Verification and limitations
 
-See the latest records. On `release/platform-v1`: types, unit tests (shared 49, portal 16, API 70,
+See the latest records. On `p3/8-pilot` (Gate G1): types (0 errors across 4 packages), workspace unit tests (shared 53, api 87, portal 19, web 123 -> total 282 passed), basemap tests (61 passed), handoff tests (9 passed), and production preview build (`pnpm build:preview`) passed. On `release/platform-v1`: types, unit tests (shared 49, portal 16, API 70,
 web 108), basemap tests (62) and the production build (web 11,489 files, portal 9) passed; the
 API's database tests were not run there (Docker was off). Each track was
 checked on its own branch (records 25–33); the owner then tried the portal, the back office,
@@ -251,15 +261,11 @@ local and unencrypted.
 
 ## Next agent
 
-Read the brief, AGENTS, `docs/PLATFORM_PLAN.md` (version 3) and the latest linked record.
-Phase 3 follows the plan's eight steps, each on its own branch from `main`: first the contract
-change (six roles, invitations and access requests, the `member` access level; done on
-`p3/contract-access`, record 38, waiting for its database tests and merge), the removal of
-the satellite, hybrid and population layers, and the new names; then the API, the back office
-and the members' app on the API, one Worker, and the closed pilot. Run the back office with
-`pnpm dev` (port 5173, `/admin`) and the portal with `pnpm -C apps/portal dev` (port 5174).
-Each track's deferred items are in its record. Contract changes go through a small contract
-pull request. The phone sheet still needs a check on a real iPhone (Safari, `100svh`, touch drag).
-Pushes to `main`, deployments, applying migrations and live SQL need separate owner approval.
-After any change, validate the map, drawing tools, the place search and both languages, and
-record actual results in a new handoff.
+Gate G1 is reached: Phase 3 work packets P3-2 through P3-8 are completed and verified on branch `p3/8-pilot`.
+The closed pilot runbook is documented in `docs/PILOT.md` and the administrator bootstrap script is provided in `apps/api/scripts/bootstrap-admin.sql`.
+Owner approval and review of Gate G1 is required before staging deployment.
+Upon owner sign-off:
+
+1. Follow `docs/PILOT.md` to stage the preview deployment and bootstrap the administrator.
+2. Proceed to Phase 4 (P4-1 favourites, saved searches, push notifications; P4-2 ID verification and owner names).
+   Pushes to `main`, production deployments, and live database migrations require explicit owner approval.

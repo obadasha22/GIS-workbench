@@ -8,9 +8,7 @@ const windows = process.platform === "win32";
 function runBuild(filter) {
   const result = spawnSync(
     windows ? "cmd.exe" : "pnpm",
-    windows
-      ? ["/d", "/s", "/c", `pnpm --filter ${filter} build`]
-      : ["--filter", filter, "build"],
+    windows ? ["/d", "/s", "/c", `pnpm --filter ${filter} build`] : ["--filter", filter, "build"],
     {
       cwd: fileURLToPath(root),
       env: { ...process.env, VITE_NEON_AUTH_URL: "", VITE_API_URL: "" },
@@ -34,16 +32,28 @@ runBuild("@damascus/web");
 const apiDist = new URL("../apps/api/dist/", import.meta.url);
 const portalDist = new URL("../apps/portal/dist/", import.meta.url);
 const webDist = new URL("../apps/web/dist/", import.meta.url);
+const webPublic = new URL("../apps/web/public/", import.meta.url);
 
 rmSync(apiDist, { recursive: true, force: true });
 mkdirSync(apiDist, { recursive: true });
 
-// Copy portal to root (/)
+// Copy shared web public (basemap, data, _headers, robots.txt, icons) once to root (/)
+cpSync(webPublic, apiDist, { recursive: true });
+
+// Copy portal build to root (/)
 cpSync(portalDist, apiDist, { recursive: true });
 
-// Copy web to (/admin)
+// Copy web build to (/admin)
 const adminDist = new URL("admin/", apiDist);
 mkdirSync(adminDist, { recursive: true });
 cpSync(webDist, adminDist, { recursive: true });
 
-console.log("Assembled unified distribution at apps/api/dist (portal at /, back office at /admin).");
+// Remove duplicate basemap/ and data/ from admin/ so only one copy exists at root (/)
+rmSync(new URL("admin/basemap/", apiDist), { recursive: true, force: true });
+rmSync(new URL("admin/data/", apiDist), { recursive: true, force: true });
+rmSync(new URL("admin/_headers", apiDist), { force: true });
+rmSync(new URL("admin/robots.txt", apiDist), { force: true });
+
+console.log(
+  "Assembled unified distribution at apps/api/dist (portal at /, back office at /admin).",
+);

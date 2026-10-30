@@ -76,6 +76,11 @@ function InvitationsList() {
         <div className="mt-4 rounded-xl border border-line bg-surface-elevated p-4">
           <p className="text-sm font-bold text-ink">{t("admin.invitations.createdTitle")}</p>
           <p className="mt-1 text-xs text-ink-muted">{t("admin.invitations.createdHint")}</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {t("admin.invitations.expiresOn", {
+              date: new Date(createdInvite.expiresAt).toLocaleDateString(),
+            })}
+          </p>
           <div className="mt-2 flex items-center gap-2">
             <input
               type="text"

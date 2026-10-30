@@ -124,12 +124,13 @@ describe("access & invitation routes", () => {
 
     const { send: sendNotFound } = setupTest(adminUser, async () => []);
     const notFound = await sendNotFound("GET", "/invitations/invalid-token", undefined, "");
-    expect(notFound.status).toBe(404);
+    expect(notFound.status).toBe(410);
+    expect(notFound.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("accepts an invitation when email matches signed-in user", async () => {
     const { send } = setupTest(pendingUser, async (sql) => {
-      if (sql.includes("SELECT id, email, role, agency_id")) {
+      if (sql.includes("FROM realestate.invitations i") && sql.includes("JOIN realestate.users u")) {
         return [
           {
             id: "00000000-0000-4000-8000-000000000901",
@@ -137,6 +138,8 @@ describe("access & invitation routes", () => {
             role: "agent",
             agencyId: null,
             status: "open",
+            invitedBy: "supervisor-1",
+            inviterActive: true,
             expiresAt: "2026-11-05T08:00:00.000Z",
           },
         ];
@@ -163,7 +166,7 @@ describe("access & invitation routes", () => {
 
   it("refuses invitation accept if email does not match", async () => {
     const { send } = setupTest(pendingUser, async (sql) => {
-      if (sql.includes("SELECT id, email, role, agency_id")) {
+      if (sql.includes("FROM realestate.invitations i") && sql.includes("JOIN realestate.users u")) {
         return [
           {
             id: "00000000-0000-4000-8000-000000000901",
@@ -171,6 +174,8 @@ describe("access & invitation routes", () => {
             role: "agent",
             agencyId: null,
             status: "open",
+            invitedBy: "supervisor-1",
+            inviterActive: true,
             expiresAt: "2026-11-05T08:00:00.000Z",
           },
         ];
@@ -238,7 +243,7 @@ describe("access & invitation routes", () => {
 
   it("allows supervisors to invite agent/member, and rejects higher roles", async () => {
     const { send } = setupTest(supervisorUser, async (sql) => {
-      if (sql.includes("WITH inv AS")) {
+      if (sql.includes("INSERT INTO realestate.invitations")) {
         return [
           {
             record: {
@@ -433,5 +438,57 @@ describe("access & invitation routes", () => {
     expect(res.status).toBe(200);
     const data = (await res.json()) as { agencies: unknown[] };
     expect(data.agencies).toHaveLength(1);
+  });
+
+  it("refuses invitation accept if inviter is not active", async () => {
+    const { send } = setupTest(pendingUser, async (sql) => {
+      if (sql.includes("FROM realestate.invitations i") && sql.includes("JOIN realestate.users u")) {
+        return [
+          {
+            id: "00000000-0000-4000-8000-000000000901",
+            email: "pending@example.test",
+            role: "agent",
+            agencyId: null,
+            status: "open",
+            invitedBy: "supervisor-1",
+            inviterActive: false, // Inactive inviter
+            expiresAt: "2026-11-05T08:00:00.000Z",
+          },
+        ];
+      }
+      return [];
+    });
+
+    const res = await send("POST", "/invitations/test-token/accept");
+    expect(res.status).toBe(410);
+    expect(await res.json()).toEqual({ error: "invitation_invalid" });
+  });
+
+  it("refuses creating invitation with agencyId for non-agent role or duplicate open invitation", async () => {
+    const { send } = setupTest(supervisorUser, async (sql) => {
+      if (sql.includes("SELECT 1 FROM realestate.invitations")) {
+        return [{ 1: 1 }]; // Duplicate exists
+      }
+      return [];
+    });
+
+    // Non-agent with agencyId
+    const badRole = await send("POST", "/manage/invitations", {
+      email: "newmember@example.test",
+      role: "member",
+      agencyId: "00000000-0000-4000-8000-000000000801",
+      note: null,
+    });
+    expect(badRole.status).toBe(400);
+
+    // Duplicate open invitation for email
+    const duplicate = await send("POST", "/manage/invitations", {
+      email: "existing@example.test",
+      role: "member",
+      agencyId: null,
+      note: null,
+    });
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toEqual({ error: "conflict" });
   });
 });

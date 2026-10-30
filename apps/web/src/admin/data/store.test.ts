@@ -44,6 +44,10 @@ describe("sample back office", () => {
     const users = await data.users();
     expect(users.length).toBeGreaterThan(0);
 
+    const filtered = await data.users({ q: "sample-agent-1" });
+    expect(filtered.length).toBe(1);
+    expect(filtered[0]?.id).toBe("sample-agent-1");
+
     const target = users.find((u) => u.id === "sample-agent-1")!;
     const updated = await data.changeUserAccess(target.id, {
       role: "agent",
@@ -121,6 +125,39 @@ describe("sample back office", () => {
 
     const approvedList = await data.accessRequests("approved");
     expect(approvedList.some((r) => r.id === req.id)).toBe(true);
+
+    // Cannot review one's own access request
+    const tables = sampleTables();
+    tables.accessRequests.push({
+      id: "own-req",
+      userId: "sample-supervisor-1",
+      email: "supervisor@example.org",
+      kind: "member",
+      displayName: "Supervisor",
+      phone: "+963912345678",
+      reason: "Self request for testing",
+      agencyName: null,
+      licenseNo: null,
+      status: "pending",
+      decidedBy: null,
+      decidedAt: null,
+      rejectionReason: null,
+      version: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    const ownStorage = memoryStorage();
+    ownStorage.setItem("admin.sampleData.v1", JSON.stringify(tables));
+    const { data: ownData } = testBackOffice("supervisor", ownStorage);
+    await expect(
+      ownData.decideAccessRequest("own-req", {
+        decision: "approve",
+        role: "member",
+        agencyId: null,
+        reason: null,
+        version: 1,
+      }),
+    ).rejects.toMatchObject({ code: "self_review" });
   });
 });
 

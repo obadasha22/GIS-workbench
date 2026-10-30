@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageReadings, cornersToPolygon } from "./gps";
+import { averageReadings, cornersToPolygon, evaluateReadings } from "./gps";
 
 describe("averageReadings", () => {
   it("throws on empty readings", () => {
@@ -16,6 +16,37 @@ describe("averageReadings", () => {
     expect(avg.lat).toBeCloseTo(33.51152, 5);
     expect(avg.lng).toBeCloseTo(36.30652, 5);
     expect(avg.accuracy).toBe(3.5);
+  });
+});
+
+describe("evaluateReadings", () => {
+  it("returns corner when at least 3 readings have accuracy <= 10m", () => {
+    const readings = [
+      { lat: 33.51, lng: 36.3, accuracy: 8.0 },
+      { lat: 33.51, lng: 36.3, accuracy: 25.0 }, // filtered out
+      { lat: 33.51, lng: 36.3, accuracy: 6.0 },
+      { lat: 33.51, lng: 36.3, accuracy: 5.0 },
+    ];
+    const res = evaluateReadings(readings);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.count).toBe(3);
+      expect(res.corner.accuracy).toBeCloseTo(6.3, 1);
+    }
+  });
+
+  it("returns not_enough_readings with best accuracy when fewer than 3 readings are accurate", () => {
+    const readings = [
+      { lat: 33.51, lng: 36.3, accuracy: 12.0 },
+      { lat: 33.51, lng: 36.3, accuracy: 8.0 },
+    ];
+    const res = evaluateReadings(readings);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.reason).toBe("not_enough_readings");
+      expect(res.bestAccuracy).toBe(8.0);
+      expect(res.count).toBe(1);
+    }
   });
 });
 

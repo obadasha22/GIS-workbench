@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MapPin, Trash2, Undo2 } from "lucide-react";
 import type { AreaGeometry } from "@damascus/shared";
-import { averageReadings, cornersToPolygon, type GpsCorner, type GpsPoint } from "./gps";
+import { cornersToPolygon, evaluateReadings, type GpsCorner, type GpsPoint } from "./gps";
 import { Button, FormMessage } from "./ui";
 
-const SAMPLES_TARGET = 5;
+const MAX_DURATION_S = 15;
+const ACCURACY_THRESHOLD_M = 10;
+const MIN_SAMPLES = 3;
 
 export default function GpsCornerTracker({
   onApply,
@@ -16,60 +18,104 @@ export default function GpsCornerTracker({
 
   const [corners, setCorners] = useState<GpsCorner[]>([]);
   const [sampling, setSampling] = useState(false);
-  const [sampleCount, setSampleCount] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [liveAccuracy, setLiveAccuracy] = useState<number | null>(null);
+  const [keptCount, setKeptCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  async function captureCorner() {
-    if (!navigator.geolocation) {
+  const readingsRef = useRef<GpsPoint[]>([]);
+  const watchIdRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  function stopSampling() {
+    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setSampling(false);
+    setLiveAccuracy(null);
+  }
+
+  useEffect(() => {
+    return () => {
+      stopSampling();
+    };
+  }, []);
+
+  function startCapture() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
       setError(t("admin.gps.notSupported"));
       return;
     }
-    setSampling(true);
-    setSampleCount(0);
     setError(null);
+    setSampling(true);
+    setElapsed(0);
+    setKeptCount(0);
+    setLiveAccuracy(null);
+    readingsRef.current = [];
 
-    const readings: GpsPoint[] = [];
+    const startTime = Date.now();
+    timerRef.current = window.setInterval(() => {
+      const seconds = Math.floor((Date.now() - startTime) / 1000);
+      setElapsed(seconds);
+      if (seconds >= MAX_DURATION_S) {
+        finishCapture();
+      }
+    }, 500);
 
-    // Capture multiple GPS readings with high accuracy
-    for (let i = 0; i < SAMPLES_TARGET; i++) {
-      try {
-        const pos = await getPosition();
-        readings.push({
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const point: GpsPoint = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
-        });
-        setSampleCount(readings.length);
-        // Small delay between samples
-        await new Promise((r) => setTimeout(r, 400));
-      } catch (err: unknown) {
-        const geoErr = err as GeolocationPositionError;
-        setError(geoErr.message || t("admin.gps.captureFailed"));
-        setSampling(false);
-        return;
-      }
-    }
+        };
+        readingsRef.current.push(point);
+        setLiveAccuracy(Number(point.accuracy.toFixed(1)));
+        const kept = readingsRef.current.filter((r) => r.accuracy <= ACCURACY_THRESHOLD_M).length;
+        setKeptCount(kept);
+      },
+      (err) => {
+        stopSampling();
+        if (err.code === 1) {
+          setError(t("admin.gps.permissionDenied"));
+        } else if (err.code === 2) {
+          setError(t("admin.gps.positionUnavailable"));
+        } else if (err.code === 3) {
+          setError(t("admin.gps.timeout"));
+        } else {
+          setError(err.message || t("admin.gps.captureFailed"));
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
+  }
 
-    if (readings.length > 0) {
-      const avg = averageReadings(readings);
+  function finishCapture() {
+    const readings = readingsRef.current;
+    stopSampling();
+
+    const result = evaluateReadings(readings, ACCURACY_THRESHOLD_M, MIN_SAMPLES);
+    if (result.ok) {
       const newCorner: GpsCorner = {
-        ...avg,
-        samples: readings.length,
+        ...result.corner,
+        samples: result.count,
         recordedAt: new Date().toISOString(),
       };
       setCorners((prev) => [...prev, newCorner]);
+      setError(null);
+    } else {
+      const best = result.bestAccuracy !== null ? result.bestAccuracy : "—";
+      setError(t("admin.gps.insufficientAccuracy", { best }));
     }
-    setSampling(false);
-  }
-
-  function getPosition(): Promise<GeolocationPosition> {
-    return new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      });
-    });
   }
 
   function removeLast() {
@@ -101,6 +147,12 @@ export default function GpsCornerTracker({
 
       <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">{t("admin.gps.hint")}</p>
 
+      {liveAccuracy !== null && (
+        <p className="mt-1 font-mono text-[11px] text-primary">
+          {t("admin.gps.liveAccuracy", { accuracy: liveAccuracy })}
+        </p>
+      )}
+
       {error && (
         <div className="mt-2">
           <FormMessage tone="error">{error}</FormMessage>
@@ -124,12 +176,17 @@ export default function GpsCornerTracker({
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Button onClick={captureCorner} disabled={sampling} tone="primary">
-          <MapPin className="size-3.5" aria-hidden="true" />
-          {sampling
-            ? t("admin.gps.samplingProgress", { current: sampleCount, total: SAMPLES_TARGET })
-            : t("admin.gps.capture")}
-        </Button>
+        {sampling ? (
+          <Button onClick={finishCapture} tone="primary">
+            <MapPin className="size-3.5 animate-pulse" aria-hidden="true" />
+            {t("admin.gps.samplingProgress", { seconds: elapsed, count: keptCount })}
+          </Button>
+        ) : (
+          <Button onClick={startCapture} tone="primary">
+            <MapPin className="size-3.5" aria-hidden="true" />
+            {t("admin.gps.capture")}
+          </Button>
+        )}
 
         {corners.length > 0 && (
           <Button onClick={removeLast} disabled={sampling} title={t("admin.gps.removeLast")}>

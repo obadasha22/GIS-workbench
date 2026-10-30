@@ -251,7 +251,7 @@ function ParcelsEditor() {
 
             <GpsCornerTracker
               onApply={(geometry) =>
-                setDraft((d) => (d ? { ...d, geometry, source: "team_trace" } : d))
+                setDraft((d) => (d ? { ...d, geometry, source: "gps_survey" } : d))
               }
             />
 

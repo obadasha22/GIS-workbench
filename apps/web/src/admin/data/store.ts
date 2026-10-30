@@ -145,7 +145,7 @@ export interface BackOffice {
   mediaUrl(media: Media): string | undefined;
 
   // Management routes
-  users(filter?: { role?: UserRole; status?: UserStatus }): Promise<User[]>;
+  users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]>;
   changeUserAccess(id: string, body: UserAccessChange): Promise<User>;
   userEvents(id: string): Promise<UserEvent[]>;
   invitations(): Promise<Invitation[]>;
@@ -639,11 +639,13 @@ export class SampleBackOffice implements BackOffice {
   }
 
   /** GET /manage/users (admin only) */
-  async users(filter?: { role?: UserRole; status?: UserStatus }): Promise<User[]> {
+  async users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]> {
     this.require("admin");
+    const q = filter?.q?.trim().toLowerCase();
     return this.tables.users
       .filter((u) => !filter?.role || u.role === filter.role)
       .filter((u) => !filter?.status || u.status === filter.status)
+      .filter((u) => !q || u.displayName.toLowerCase().includes(q) || (u.email && u.email.toLowerCase().includes(q)))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
@@ -714,6 +716,9 @@ export class SampleBackOffice implements BackOffice {
     if (!allowed || !allowed.includes(input.role)) {
       throw new BackOfficeError("access_denied");
     }
+    if (input.agencyId && input.role !== "agent") {
+      throw new BackOfficeError("invalid_input");
+    }
     const open = this.tables.invitations.find((i) => i.email === input.email && i.status === "open");
     if (open) throw new BackOfficeError("conflict");
     const now = this.now();
@@ -761,6 +766,7 @@ export class SampleBackOffice implements BackOffice {
     const caller = this.require("supervisor");
     const input = parse(accessRequestDecisionSchema, body);
     const req = this.found(this.tables.accessRequests, id);
+    if (req.userId === caller.id) throw new BackOfficeError("self_review");
     if (req.status !== "pending") throw new BackOfficeError("invalid_transition");
     if (req.version !== input.version) throw new BackOfficeError("conflict");
     const now = this.now();

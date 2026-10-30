@@ -1001,13 +1001,7 @@ function addBusinesses(style, attribution) {
  */
 export function applyBasemapQuality(
   style,
-  {
-    iconKeys,
-    landcoverAttribution,
-    placesAttribution,
-    drone,
-    businessesAttribution,
-  },
+  { iconKeys, landcoverAttribution, placesAttribution, drone, businessesAttribution },
 ) {
   if (!Array.isArray(iconKeys) || iconKeys.length === 0)
     throw new Error("applyBasemapQuality needs the bundled sprite keys");

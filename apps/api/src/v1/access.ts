@@ -11,13 +11,14 @@ import {
   invitationSchema,
   INVITATION_DAYS,
   INVITER_ROLES,
+  RATE_LIMITS,
   userEventSchema,
   userIdSchema,
   userSchema,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
-import { caller, readBody } from "./input";
+import { caller, RATE_WINDOW, readBody } from "./input";
 import {
   accessRequestRecord,
   agencyRecord,
@@ -60,12 +61,17 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
        WHERE i.token_hash = $1`,
       [tokenHash],
     );
-    if (!row) return fail(c, "invitation_invalid", 404);
+    if (!row) return fail(c, "invitation_invalid", 410);
+    c.header("Cache-Control", "private, no-store");
     return c.json(invitationPreviewSchema.parse(row));
   });
 
   app.post("/invitations/:token/accept", access("account"), async (c) => {
     const user = caller(c);
+    const claims = c.get("claims");
+    if (!claims?.emailVerified || !user.email) return fail(c, "access_denied", 403);
+    if (user.status !== "pending") return fail(c, "conflict", 409);
+
     const token = c.req.param("token");
     const tokenHash = await sha256Hex(token);
     const [inv] = await c.get("db").query<{
@@ -74,17 +80,23 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
       role: string;
       agencyId: string | null;
       status: string;
+      invitedBy: string;
+      inviterActive: boolean;
       expiresAt: string;
     }>(
-      `SELECT id, email, role, agency_id AS "agencyId",
-         CASE WHEN status = 'open' AND expires_at <= now() THEN 'expired' ELSE status END AS status,
-         ${iso("expires_at")} AS "expiresAt"
-       FROM realestate.invitations WHERE token_hash = $1`,
+      `SELECT i.id, i.email, i.role, i.agency_id AS "agencyId",
+         CASE WHEN i.status = 'open' AND i.expires_at <= now() THEN 'expired' ELSE i.status END AS status,
+         i.invited_by AS "invitedBy",
+         (u.status = 'active') AS "inviterActive",
+         ${iso("i.expires_at")} AS "expiresAt"
+       FROM realestate.invitations i
+       JOIN realestate.users u ON u.id = i.invited_by
+       WHERE i.token_hash = $1`,
       [tokenHash],
     );
-    if (!inv) return fail(c, "invitation_invalid", 404);
-    if (inv.status !== "open") return fail(c, "invitation_invalid", 409);
-    if (!user.email || user.email.toLowerCase() !== inv.email.toLowerCase())
+    if (!inv || inv.status !== "open" || !inv.inviterActive)
+      return fail(c, "invitation_invalid", 410);
+    if (user.email.toLowerCase() !== inv.email.toLowerCase())
       return fail(c, "access_denied", 403);
 
     const ACCEPT_SQL = `WITH inv AS (
@@ -104,21 +116,22 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     ), evt AS (
       INSERT INTO realestate.user_events
         (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
-      SELECT $1, 'invitation_accepted', $3, (SELECT role FROM inv), $4, 'active', $1
+      SELECT $1, 'invitation_accepted', $3, (SELECT role FROM inv), $4, 'active', (SELECT invited_by FROM inv)
       FROM inv
     ) SELECT ${USER_COLUMNS} FROM u`;
 
     const [updated] = await c
       .get("db")
       .query(ACCEPT_SQL, [user.id, tokenHash, user.role, user.status]);
-    if (!updated) return fail(c, "invitation_invalid", 409);
+    if (!updated) return fail(c, "invitation_invalid", 410);
     return c.json(userSchema.parse(updated));
   });
 
   app.post("/access-requests", access("account"), async (c) => {
     const user = caller(c);
+    const claims = c.get("claims");
+    if (!claims?.emailVerified || !user.email) return fail(c, "access_denied", 403);
     if (user.status !== "pending") return fail(c, "conflict", 409);
-    if (!user.email) return fail(c, "invalid_input", 400);
     const input = await readBody(c, accessRequestInputSchema);
     if (!input) return fail(c, "invalid_input", 400);
 
@@ -127,6 +140,15 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
       [user.id],
     );
     if (existing) return fail(c, "conflict", 409);
+
+    const [rate] = await c.get("db").query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM realestate.access_requests
+       WHERE user_id = $1 AND created_at > now() - ${RATE_WINDOW}`,
+      [user.id],
+    );
+    if ((rate?.count ?? 0) >= RATE_LIMITS.accessRequests) {
+      return fail(c, "rate_limited", 429);
+    }
 
     const id = crypto.randomUUID();
     const INSERT_REQ = `WITH req AS (
@@ -184,22 +206,33 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     if (!input) return fail(c, "invalid_input", 400);
     if (user.role === "supervisor" && !INVITER_ROLES.supervisor.includes(input.role))
       return fail(c, "access_denied", 403);
+    if (input.agencyId && input.role !== "agent")
+      return fail(c, "invalid_input", 400);
+
+    const [existing] = await c.get("db").query(
+      `SELECT 1 FROM realestate.invitations
+       WHERE lower(email) = lower($1) AND status = 'open' AND expires_at > now()`,
+      [input.email],
+    );
+    if (existing) return fail(c, "conflict", 409);
+
+    const [rate] = await c.get("db").query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM realestate.invitations
+       WHERE invited_by = $1 AND created_at > now() - ${RATE_WINDOW}`,
+      [user.id],
+    );
+    if ((rate?.count ?? 0) >= RATE_LIMITS.invitations) {
+      return fail(c, "rate_limited", 429);
+    }
 
     const token = generateToken();
     const tokenHash = await sha256Hex(token);
     const id = crypto.randomUUID();
 
-    const INSERT_INV = `WITH inv AS (
-      INSERT INTO realestate.invitations
+    const INSERT_INV = `INSERT INTO realestate.invitations
         (id, token_hash, email, role, agency_id, note, status, invited_by, expires_at)
       VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, now() + interval '${INVITATION_DAYS} days')
-      RETURNING *
-    ), evt AS (
-      INSERT INTO realestate.user_events
-        (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
-      SELECT u.id, 'invited', u.role, $4, u.status, u.status, $7
-      FROM realestate.users u WHERE u.email = $3
-    ) SELECT ${invitationRecord("inv")} AS record FROM inv`;
+      RETURNING ${invitationRecord("realestate.invitations")} AS record`;
 
     const [row] = await c.get("db").query<{ record: unknown }>(INSERT_INV, [
       id,
@@ -372,20 +405,21 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     handleDecision(c, "reject"),
   );
 
-  app.get("/manage/users/:id/events", access("supervisor"), async (c) => {
+  app.get("/manage/users/:id/events", access("admin"), async (c) => {
     const id = userIdSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const rows = await c.get("db").query<{ event: unknown }>(
       `SELECT ${userEventRecord("e")} AS event
        FROM realestate.user_events e
        WHERE user_id = $1
-       ORDER BY created_at DESC, id DESC`,
+       ORDER BY created_at DESC, id DESC
+       LIMIT 200`,
       [id.data],
     );
     return c.json({ events: rows.map((r) => userEventSchema.parse(r.event)) });
   });
 
-  app.get("/manage/agencies", access("back_office_read"), async (c) => {
+  app.get("/manage/agencies", access("supervisor"), async (c) => {
     const rows = await c.get("db").query<{ agency: unknown }>(
       `SELECT ${agencyRecord("a")} AS agency
        FROM realestate.agencies a

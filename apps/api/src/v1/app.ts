@@ -35,7 +35,10 @@ export type V1Bindings = {
   /** Workers AI for the smart search; without it `q` is matched as text. */
   AI?: SmartAi;
 };
-export type V1Env = { Bindings: V1Bindings; Variables: { db: Db; user: User | null } };
+export type V1Env = {
+  Bindings: V1Bindings;
+  Variables: { db: Db; user: User | null; claims: TokenClaims | null };
+};
 /** Swappable for the tests: the database and the token check. */
 export type V1Deps = {
   db: (env: V1Bindings) => Db;
@@ -57,6 +60,7 @@ export function createAccess(deps: V1Deps) {
         return fail(c, "setup_required", 503);
       c.set("db", deps.db(c.env));
       c.set("user", null);
+      c.set("claims", null);
       if (level !== "public") {
         const claims = await deps.verify(c.req.header("Authorization"), c.env);
         if (!claims) return fail(c, "access_denied", 403);
@@ -66,6 +70,7 @@ export function createAccess(deps: V1Deps) {
         }
         if (!hasAccess(user, level))
           return fail(c, level === "verified" ? "verification_required" : "access_denied", 403);
+        c.set("claims", claims);
         c.set("user", user);
       }
       await next();

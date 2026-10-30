@@ -72,11 +72,17 @@ export class ApiBackOffice implements BackOffice {
 
   async listings(status?: ListingStatus): Promise<Listing[]> {
     const q = status ? `?status=${encodeURIComponent(status)}` : "";
-    return this.request<Listing[]>(`/manage/listings${q}`);
+    const res = await this.request<{ items: Listing[]; total: number } | Listing[]>(
+      `/manage/listings${q}`,
+    );
+    return Array.isArray(res) ? res : (res?.items ?? []);
   }
 
   async parcels(): Promise<Parcel[]> {
-    return this.request<Parcel[]>("/manage/parcels");
+    const res = await this.request<{ parcels: Parcel[]; truncated?: boolean } | Parcel[]>(
+      "/manage/parcels",
+    );
+    return Array.isArray(res) ? res : (res?.parcels ?? []);
   }
 
   async parcel(id: string): Promise<Parcel> {
@@ -117,7 +123,10 @@ export class ApiBackOffice implements BackOffice {
   }
 
   async parties(q: string): Promise<Party[]> {
-    return this.request<Party[]>(`/manage/parties?q=${encodeURIComponent(q)}`);
+    const res = await this.request<{ parties: Party[] } | Party[]>(
+      `/manage/parties?q=${encodeURIComponent(q)}`,
+    );
+    return Array.isArray(res) ? res : (res?.parties ?? []);
   }
 
   async putParty(id: string, body: PartyInput): Promise<Party> {
@@ -159,7 +168,10 @@ export class ApiBackOffice implements BackOffice {
   }
 
   async projects(): Promise<Project[]> {
-    return this.request<Project[]>("/manage/projects");
+    const res = await this.request<{ items: Project[]; total: number } | Project[]>(
+      "/manage/projects",
+    );
+    return Array.isArray(res) ? res : (res?.items ?? []);
   }
 
   async uploadMedia(
@@ -194,27 +206,37 @@ export class ApiBackOffice implements BackOffice {
     return `${this.baseUrl}/media/${encodeURIComponent(media.id)}`;
   }
 
-  async users(filter?: { role?: UserRole; status?: UserStatus }): Promise<User[]> {
+  async users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]> {
     const params = new URLSearchParams();
     if (filter?.role) params.set("role", filter.role);
     if (filter?.status) params.set("status", filter.status);
+    if (filter?.q) params.set("q", filter.q);
     const qs = params.toString();
-    return this.request<User[]>(`/manage/users${qs ? `?${qs}` : ""}`);
+    const res = await this.request<{ items: User[]; total: number } | User[]>(
+      `/manage/users${qs ? `?${qs}` : ""}`,
+    );
+    return Array.isArray(res) ? res : (res?.items ?? []);
   }
 
   async changeUserAccess(id: string, body: UserAccessChange): Promise<User> {
     return this.request<User>(`/manage/users/${encodeURIComponent(id)}/access`, {
-      method: "POST",
+      method: "PUT",
       body: JSON.stringify(body),
     });
   }
 
   async userEvents(id: string): Promise<UserEvent[]> {
-    return this.request<UserEvent[]>(`/manage/users/${encodeURIComponent(id)}/events`);
+    const res = await this.request<{ events: UserEvent[] } | UserEvent[]>(
+      `/manage/users/${encodeURIComponent(id)}/events`,
+    );
+    return Array.isArray(res) ? res : (res?.events ?? []);
   }
 
   async invitations(): Promise<Invitation[]> {
-    return this.request<Invitation[]>("/manage/invitations");
+    const res = await this.request<{ items: Invitation[]; total: number } | Invitation[]>(
+      "/manage/invitations",
+    );
+    return Array.isArray(res) ? res : (res?.items ?? []);
   }
 
   async createInvitation(body: InvitationInput): Promise<InvitationCreated> {
@@ -232,7 +254,10 @@ export class ApiBackOffice implements BackOffice {
 
   async accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]> {
     const q = status ? `?status=${encodeURIComponent(status)}` : "";
-    return this.request<AccessRequest[]>(`/manage/access-requests${q}`);
+    const res = await this.request<{ items: AccessRequest[]; total: number } | AccessRequest[]>(
+      `/manage/access-requests${q}`,
+    );
+    return Array.isArray(res) ? res : (res?.items ?? []);
   }
 
   async decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest> {
@@ -246,6 +271,7 @@ export class ApiBackOffice implements BackOffice {
   }
 
   async agencies(): Promise<Agency[]> {
-    return this.request<Agency[]>("/manage/agencies");
+    const res = await this.request<{ agencies: Agency[] } | Agency[]>("/manage/agencies");
+    return Array.isArray(res) ? res : (res?.agencies ?? []);
   }
 }

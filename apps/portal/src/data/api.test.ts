@@ -57,4 +57,42 @@ describe("ApiPortalData", () => {
     const listing = await api.listing("non-existent");
     expect(listing).toBeNull();
   });
+
+  it("preserves raw interpreted object without schema default overrides", async () => {
+    const mockResult = {
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      items: [],
+      facets: {
+        category: {},
+        subtype: {},
+        dealType: {},
+        legalClass: {},
+        adminArea: {},
+        amenities: {},
+        rooms: {},
+        price: [],
+      },
+      interpreted: {
+        dealType: ["sale"],
+        category: ["residential"],
+      },
+    };
+
+    const fetchSpy = vi.fn(async () => {
+      return new Response(JSON.stringify(mockResult), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const api = new ApiPortalData("/api/v1", () => "token");
+    const res = await api.search(listingSearchQuerySchema.parse({ q: "sale residential" }));
+    expect(res.interpreted).toEqual({
+      dealType: ["sale"],
+      category: ["residential"],
+    });
+  });
 });

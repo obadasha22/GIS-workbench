@@ -71,6 +71,15 @@ describe("asset serving and SPA fallback", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("<html>admin index</html>");
     expect(requestedPath).toBe("/admin/index.html");
+
+    const resAdmin = await app.request(
+      "/admin",
+      {},
+      { ASSETS: mockAssets } as unknown as never,
+    );
+    expect(resAdmin.status).toBe(200);
+    expect(await resAdmin.text()).toBe("<html>admin index</html>");
+    expect(requestedPath).toBe("/admin/index.html");
   });
 
   it("falls back to /index.html for portal routes", async () => {

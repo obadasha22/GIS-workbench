@@ -1,0 +1,245 @@
+# Damascus Property Atlas: Closed Pilot Runbook
+
+This runbook guides the platform owner through bootstrapping, deploying, testing, and operating the closed pilot for the **Damascus Property Atlas** (أطلس دمشق العقاري) and **Atlas Console** (أطلس — لوحة الإدارة).
+
+Every step below is an **Owner** action (never performed automatically by AI workers). Each step contains an exact check command to verify success before proceeding to the next step.
+
+---
+
+## 1. Environment & Stack Overview
+
+- **Stack:** Free-tier architecture ($0 budget stack):
+  - Cloudflare Workers (100,000 requests/day free allowance) + Workers Static Assets
+  - Neon Serverless PostgreSQL (Free tier, PostGIS enabled)
+  - Cloudflare R2 (10 GB storage free tier)
+  - Workers AI (`@cf/meta/llama-3.1-8b-instruct` free allowance)
+  - OpenAerialMap & OCHA COD-AB administrative boundaries
+- **Security & Privacy:** Strictly closed platform. Every page serves `<meta name="robots" content="noindex, nofollow">` and HTTP header `X-Robots-Tag: noindex, nofollow`. Public search and unauthenticated data access are prohibited.
+
+---
+
+## 2. Pilot Execution Steps
+
+### Step 1: Database Setup & Geography Ingestion
+
+**Owner** action:
+
+1. In the Neon Console, create a dedicated branch for the pilot (e.g. `pilot-v1`).
+2. Apply migrations in sequential foreign-key order:
+
+```bash
+psql "$DATABASE_URL" -f apps/api/migrations/001_shared_map.sql
+psql "$DATABASE_URL" -f apps/api/migrations/002_realestate.sql
+psql "$DATABASE_URL" -f apps/api/migrations/003_access.sql
+```
+
+3. Load the official OCHA administrative boundary polygons (governorates, districts, sub-districts, neighbourhoods):
+
+```bash
+node apps/api/scripts/load-geography.mjs
+```
+
+**Check:**
+- [ ] Run the check query:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT count(*) AS total_areas FROM realestate.admin_areas; SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = 'realestate';"
+```
+
+Expected result: `total_areas` > 0 and 12+ realestate tables created.
+
+---
+
+### Step 2: Storage, Secrets & Auth Configuration
+
+**Owner** action:
+
+1. In the Cloudflare Dashboard, create two R2 buckets:
+   - `damascus-media-preview` (public listing photos and attachments)
+   - `damascus-private-preview` (private ID documents and legal records)
+2. Configure Worker secrets for the preview environment:
+
+```bash
+cd apps/api
+wrangler secret put DATABASE_URL --env preview
+# Enter the Neon connection pooler string (postgres://...neon.tech/neondb?sslmode=require)
+
+wrangler secret put NEON_AUTH_URL --env preview
+# Enter the Neon Auth endpoint URL (e.g. https://...neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth)
+```
+
+3. In Neon Auth settings, configure allowed callback and redirect origins:
+   - Add the Worker preview origin: `https://damascus-gis-preview.<your-subdomain>.workers.dev`
+   - Add local origins if testing: `http://localhost:5173`, `http://localhost:5174`, `http://localhost:8787`
+
+**Check:**
+- [ ] Run secret verification check:
+
+```bash
+cd apps/api && wrangler secret list --env preview
+```
+
+Expected result: `DATABASE_URL` and `NEON_AUTH_URL` are listed as configured.
+
+---
+
+### Step 3: Build & Deploy Unified Worker
+
+**Owner** action:
+
+1. From the repository root, build the unified distribution (portal at root `/`, back office at `/admin`, shared basemap/data at root):
+
+```bash
+pnpm deploy:preview
+```
+
+**Check:**
+- [ ] Verify HTTP response headers and status:
+
+```bash
+curl -I https://damascus-gis-preview.<your-subdomain>.workers.dev/
+curl -I https://damascus-gis-preview.<your-subdomain>.workers.dev/admin
+```
+
+Expected result: HTTP 200 OK, `X-Robots-Tag: noindex, nofollow`, and Content-Security-Policy containing `https://*.neon.tech`.
+
+---
+
+### Step 4: First Sign-In & Administrator Bootstrap
+
+**Owner** action:
+
+1. Open `https://damascus-gis-preview.<your-subdomain>.workers.dev/sign-in` in a browser.
+2. Sign in with the owner's email address (this creates an initial `pending` row in `realestate.users`).
+3. Promote the owner user to active system administrator:
+
+```bash
+psql "$DATABASE_URL" -v email='owner@example.com' -f apps/api/scripts/bootstrap-admin.sql
+```
+
+**Check:**
+- [ ] Verify administrator status and audit log:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT id, email, role, status FROM realestate.users WHERE role = 'admin'; SELECT user_id, kind, reason FROM realestate.user_events WHERE reason = 'bootstrap';"
+```
+
+- [ ] Navigate to `/admin`: verify Atlas Console loads without access errors.
+
+---
+
+### Step 5: Team Invitations & Pilot Area Onboarding
+
+**Owner** action:
+
+1. From `/admin/invitations`, issue invitations to the pilot staff:
+   - 1 Data Supervisor (`supervisor`)
+   - 2 Field Editors (`editor`)
+   - 1 Observer (`observer`)
+2. Issue invitations to initial pilot participants:
+   - 2–3 Approved Real Estate Agents (`agent`), associating their verified agency.
+   - 5–10 Client Members (`member`).
+3. Have field editors trace the designated pilot neighbourhood (e.g. Al-Mezzeh or Old City):
+   - Record parcels with legal class (Mulq, Amiri, Waqf), zoning, and ownership shares (out of 2400).
+   - Enter listings associated with the traced parcels and submit for review.
+4. Data supervisor reviews and approves submitted listings at `/admin/review`.
+
+**Check:**
+- [ ] Verify active parcels and listings count in the pilot area:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT status, count(*) FROM realestate.parcels GROUP BY status; SELECT status, count(*) FROM realestate.listings GROUP BY status;"
+```
+
+---
+
+### Step 6: Mobile Device QA Checklist (iPhone & Android)
+
+**Owner** action:
+
+Conduct end-to-end verification across iOS Safari (iPhone) and Chrome (Android) in both Arabic and English:
+
+- [ ] **Sign-in & Access Request:**
+  - Visitor visits `/`: sees landing page with map visual, name, and subtitle; no listings or counts leaked.
+  - Visitor submits request access form with phone `+963...` and reason (10+ characters).
+  - Status updates to `/pending` with option to withdraw request.
+- [ ] **Invitation Acceptance:**
+  - Open invite link (`/invite/<token>`): displays inviter name, assigned role, and expiry date.
+  - Sign in and accept: promotes user to active role and redirects to search.
+- [ ] **Map & Search Experience:**
+  - Verify Arabic RTL layout and English LTR alignment.
+  - Two-finger pan and pinch zoom on MapLibre canvas without page bounce (`100svh`).
+  - Search natural language query (e.g. `شقة للبيع في المزة`): chips appear for interpreted filters and can be cleared with `(x)`.
+  - Tap property card: opens details page (`/listings/:id`) showing verified rights, legal shares, and approximate location.
+- [ ] **Field GPS Corner Tracker:**
+  - In `/admin/parcels`, click "Add corner from GPS" on a mobile device.
+  - Confirm GPS collection keeps readings with accuracy ≤10 m and averages 3+ samples before adding the corner.
+- [ ] **Supervisor Review & Four-Eyes Enforcement:**
+  - Editor cannot approve their own submitted listing.
+  - Supervisor approves listing; listing becomes visible to members.
+- [ ] **Administrative Controls & Suspension:**
+  - Admin suspends a user with a mandatory reason; open invitations issued by or sent to that user are revoked.
+  - Suspended user is denied access immediately on all authenticated routes.
+
+---
+
+## 3. Rollback & Emergency Procedures
+
+### Emergency User Suspension (Lockdown)
+
+**Owner** action to immediately restrict access to administrators only:
+
+```bash
+psql "$DATABASE_URL" -c "
+BEGIN;
+  UPDATE realestate.users
+  SET status = 'suspended', updated_at = now(), version = version + 1
+  WHERE role <> 'admin';
+
+  UPDATE realestate.invitations
+  SET status = 'revoked', revoked_at = now()
+  WHERE status = 'open';
+COMMIT;
+"
+```
+
+**Check:**
+- [ ] Verify all non-admin users are suspended:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT role, status, count(*) FROM realestate.users GROUP BY role, status;"
+```
+
+### Deploy Rollback
+
+**Owner** action to roll back a problematic Worker deployment:
+
+```bash
+cd apps/api
+wrangler rollback --env preview
+```
+
+Or redeploy a known stable git commit:
+
+```bash
+git checkout <stable-commit-hash>
+pnpm deploy:preview
+```
+
+---
+
+## 4. Quotas & Metrics to Watch ($0 Stack Budget)
+
+Monitor resource usage regularly during the pilot to stay well within free tier limits:
+
+1. **Cloudflare Workers Requests:**
+   - **Limit:** 100,000 requests / day across all Workers.
+   - **Watch:** Cloudflare Dashboard -> Workers & Pages -> `damascus-gis-preview` -> Metrics.
+   - **Protection:** Static assets (`/basemap/*`, `/data/*`, JS/CSS bundles) are served directly by Workers Assets without invoking Worker CPU time. Member routes utilize edge caching with `max-age=60`.
+2. **Neon PostgreSQL Compute & Storage:**
+   - **Limit:** 0.5 GiB storage, 100 compute hours / month on Free Tier.
+   - **Watch:** Neon Console -> Project -> Usage.
+   - **Protection:** Connection pooling enabled; pooling queries via `@neondatabase/serverless` HTTP driver. Auto-suspend set to 5 minutes of inactivity.
+3. **Cloudflare R2 Storage & Operations:**
+   - **Limit:** 10 GB storage / month, 1,000,000 Class A operations, 10,000,000 Class B operations.
+   - **Watch:** Cloudflare Dashboard -> R2 -> Overview -> Metrics.
