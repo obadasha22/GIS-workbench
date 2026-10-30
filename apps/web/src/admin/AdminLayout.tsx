@@ -7,13 +7,16 @@ import {
   LandPlot,
   LogOut,
   Mail,
+  Map,
   Megaphone,
   RotateCcw,
   UserCheck,
   Users,
 } from "lucide-react";
+import { hasAccess } from "@damascus/shared";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
 import { pageLevel, pagesFor, type AdminPage } from "./pages";
+
 
 const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
@@ -63,6 +66,12 @@ function AdminFrame() {
           <LayoutDashboard className="size-4" aria-hidden="true" />
           {t("admin.nav.home")}
         </NavLink>
+        {user && hasAccess(user, "staff_read") && (
+          <NavLink to="/admin/map" className={link}>
+            <Map className="size-4" aria-hidden="true" />
+            {t("admin.nav.map")}
+          </NavLink>
+        )}
         {pagesFor(user).map((page) => {
           const Icon = icons[page];
           return (
@@ -72,6 +81,7 @@ function AdminFrame() {
             </NavLink>
           );
         })}
+
         {token && (
           <button
             type="button"

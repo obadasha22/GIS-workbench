@@ -408,6 +408,7 @@
     "title": "Atlas Console",
     "nav": {
       "home": "Home",
+      "map": "Map",
       "listings": "Listings",
       "parcels": "Parcels",
       "review": "Review",
@@ -415,6 +416,7 @@
       "invitations": "Invitations",
       "users": "Users"
     },
+
     "roles": {
       "admin": "System administrator",
       "supervisor": "Data supervisor",

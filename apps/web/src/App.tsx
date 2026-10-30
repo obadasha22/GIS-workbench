@@ -22,7 +22,9 @@ export default function App() {
           {/* The back office; the public portal (apps/portal) takes / at the merge stage. */}
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path="map" element={<HomePage />} />
             <Route path="sign-in" element={<SignInPage />} />
+
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:id" element={<ListingEditorPage />} />
             <Route path="parcels" element={<ParcelsPage />} />

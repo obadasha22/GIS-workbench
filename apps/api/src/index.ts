@@ -7,7 +7,7 @@ import { v1Routes } from "./v1/app";
 import { neonDb } from "./db";
 import { dailyJob } from "./v1/daily";
 
-type Bindings = MapBindings;
+type Bindings = MapBindings & { ASSETS?: Fetcher };
 
 export const app = new Hono<{ Bindings: Bindings }>();
 // Before the map routes: their middleware covers every path under /api.
@@ -46,5 +46,21 @@ async function scheduled(controller: { scheduledTime: number }, env: Bindings) {
     console.error(JSON.stringify({ event: "daily_job_failed" }));
   }
 }
+
+// Back office (/admin/*) and members portal (/*) with SPA fallback.
+app.get("*", async (c) => {
+  const assets = c.env?.ASSETS;
+  if (!assets) return c.notFound();
+
+
+  const url = new URL(c.req.url);
+  const assetRes = await assets.fetch(c.req.raw);
+  if (assetRes.status !== 404) return assetRes;
+
+  const fallbackPath = url.pathname.startsWith("/admin") ? "/admin/index.html" : "/index.html";
+  const fallbackUrl = new URL(fallbackPath, url.origin);
+  return assets.fetch(new Request(fallbackUrl.toString(), c.req.raw));
+});
+
 
 export default { fetch: app.fetch, scheduled };
