@@ -16,10 +16,7 @@ const BUILDING_3D_ID = "building-3d";
 const HOUSENUMBER_ID = "housenumber";
 const GAZETTEER_ID = "gazetteer";
 const GAZETTEER_DATA = "/data/geonames-places.geojson";
-const IMAGERY_ID = "imagery";
-const IMAGERY_DETAIL_ID = "imagery-detail";
 const DRONE_ID = "drone";
-const POPULATION_ID = "population";
 const BUSINESSES_ID = "businesses";
 const BUSINESSES_DATA = "/data/businesses.geojson";
 const REGION_GEOJSON = new URL(
@@ -288,59 +285,6 @@ for (const [role, fills, casings, hatchings] of ROAD_GROUPS) {
   for (const id of casings) DARK[id] = { "line-color": DARK_CASING };
   for (const id of hatchings ?? []) DARK[id] = { "line-color": DARK_ROADS[role] };
 }
-
-// Hybrid look over the satellite photo: thin light roads without casings and white names on
-// a dark halo. The app (map-theme.ts) applies style.metadata["gis:hybrid"] while the
-// satellite switch is on, in either theme, ahead of the dark values.
-const HYBRID_ROADS = {
-  motorway: "rgba(255,224,168,0.85)",
-  trunkPrimary: "rgba(255,240,204,0.8)",
-  secondaryTertiary: "rgba(255,255,255,0.7)",
-  minor: "rgba(255,255,255,0.5)",
-  path: "rgba(255,255,255,0.35)",
-  rail: "rgba(255,255,255,0.45)",
-};
-const HYBRID_HALO = "rgba(0,0,0,0.75)";
-
-export const HYBRID = {};
-for (const [role, fills, casings, hatchings] of ROAD_GROUPS) {
-  for (const id of [...fills, ...(hatchings ?? [])])
-    HYBRID[id] = { "line-color": HYBRID_ROADS[role] };
-  for (const id of casings) HYBRID[id] = { "line-opacity": 0 };
-}
-const hybridLabels = (ids, color) => {
-  for (const id of ids) HYBRID[id] = { "text-color": color, "text-halo-color": HYBRID_HALO };
-};
-hybridLabels(
-  [
-    "label_other",
-    "label_village",
-    "label_town",
-    "label_city",
-    "label_city_capital",
-    "label_state",
-    "label_country_1",
-    "label_country_2",
-    "label_country_3",
-    "airport",
-    "poi_r20",
-    "poi_r7",
-    "poi_r1",
-    "poi_transit",
-    "business-major",
-    "business",
-    "gazetteer-locality",
-    "gazetteer-neighbourhood",
-    "gazetteer-terrain",
-    "gazetteer-water",
-    "gazetteer-heritage",
-    "gazetteer-area",
-  ],
-  "#ffffff",
-);
-hybridLabels(["highway-name-path", "highway-name-minor", "highway-name-major"], "#f2f2f2");
-hybridLabels(["waterway_line_label", "water_name_point_label", "water_name_line_label"], "#cbe6ff");
-hybridLabels(["housenumber"], "#e6e6e6");
 
 // GeoNames names that OSM lacks (scripts/basemap/build-places.mjs). Settlements in upright
 // type, nature and land in italics, coloured like the features they name.
@@ -990,55 +934,11 @@ function addGazetteer(style, attribution) {
   );
 }
 
-// ---- satellite imagery and businesses ------------------------------------------------
-
-/**
- * EOxCloudless tiles (scripts/basemap/build-imagery.mjs), hidden until switched on in the map
- * layers menu. They sit above land cover and relief and below water, roads, buildings and
- * names, like a hybrid satellite map. The sharper z14 tiles exist only over the opening view,
- * so they are a second source bounded to it; elsewhere z13 is enlarged.
- */
-function addImagery(style, imagery) {
-  const tiles = ["basemap://imagery/{z}/{x}/{y}"];
-  const { attribution, detail } = imagery;
-  style.sources[IMAGERY_ID] = {
-    type: "raster",
-    tiles,
-    tileSize: 256,
-    minzoom: imagery.zooms[0],
-    maxzoom: imagery.zooms[1],
-    bounds: regionBounds(),
-    attribution,
-  };
-  style.sources[IMAGERY_DETAIL_ID] = {
-    type: "raster",
-    tiles,
-    tileSize: 256,
-    minzoom: detail.zoom,
-    maxzoom: detail.zoom,
-    bounds: detail.bbox,
-    attribution,
-  };
-  removeLayers(style, [IMAGERY_ID, IMAGERY_DETAIL_ID]);
-  const paint = { "raster-fade-duration": 0 };
-  insertAfter(
-    style,
-    HILLSHADE_ID,
-    { id: IMAGERY_ID, type: "raster", source: IMAGERY_ID, layout: { visibility: "none" }, paint },
-    {
-      id: IMAGERY_DETAIL_ID,
-      type: "raster",
-      source: IMAGERY_DETAIL_ID,
-      minzoom: detail.zoom,
-      layout: { visibility: "none" },
-      paint,
-    },
-  );
-}
+// ---- drone imagery and businesses ------------------------------------------------
 
 /**
  * OpenAerialMap drone sets (scripts/basemap/build-drone.mjs), centimetre-level photos cut to
- * their footprints. They draw over the satellite photo and switch with it.
+ * their footprints. They draw above hillshade and switch with the drone layer.
  */
 function addDrone(style, drone) {
   const [minzoom, maxzoom] = drone.zooms;
@@ -1052,42 +952,13 @@ function addDrone(style, drone) {
     bounds: droneBounds(drone.sets),
     attribution: droneAttribution(drone.sets),
   };
-  insertAfter(style, IMAGERY_DETAIL_ID, {
+  insertAfter(style, HILLSHADE_ID, {
     id: DRONE_ID,
     type: "raster",
     source: DRONE_ID,
     minzoom,
     layout: { visibility: "none" },
     paint: { "raster-fade-duration": 0 },
-  });
-}
-
-/**
- * WorldPop people per km2 (scripts/basemap/build-population.mjs), off until switched on in the
- * map layers menu. Translucent and above the photos, so it reads on the map and the satellite
- * view alike, but below water, roads and names.
- */
-function addPopulation(style, attribution) {
-  removeLayers(style, [POPULATION_ID]);
-  style.sources[POPULATION_ID] = {
-    type: "raster",
-    tiles: ["basemap://population/{z}/{x}/{y}"],
-    tileSize: 256,
-    minzoom: sources.worldpop.zooms[0],
-    maxzoom: sources.worldpop.zooms[1],
-    bounds: regionBounds(),
-    attribution,
-  };
-  const below = [DRONE_ID, IMAGERY_DETAIL_ID, IMAGERY_ID, HILLSHADE_ID].find((id) =>
-    layer(style, id),
-  );
-  insertAfter(style, below, {
-    id: POPULATION_ID,
-    type: "raster",
-    source: POPULATION_ID,
-    minzoom: sources.worldpop.zooms[0],
-    layout: { visibility: "none" },
-    paint: { "raster-opacity": 0.6, "raster-fade-duration": 0 },
   });
 }
 
@@ -1134,9 +1005,7 @@ export function applyBasemapQuality(
     iconKeys,
     landcoverAttribution,
     placesAttribution,
-    imagery,
     drone,
-    populationAttribution,
     businessesAttribution,
   },
 ) {
@@ -1171,21 +1040,14 @@ export function applyBasemapQuality(
     poi.layout["icon-image"] = iconImage;
   }
   for (const id of SHIELD_LAYERS) fixShield(style, id);
-  if (imagery) addImagery(style, imagery);
-  else {
-    removeLayers(style, [IMAGERY_ID, IMAGERY_DETAIL_ID]);
-    delete style.sources[IMAGERY_ID];
-    delete style.sources[IMAGERY_DETAIL_ID];
-  }
-  if (imagery && drone?.sets.length) addDrone(style, drone);
+  removeLayers(style, ["imagery", "imagery-detail", "population"]);
+  delete style.sources.imagery;
+  delete style.sources["imagery-detail"];
+  delete style.sources.population;
+  if (drone?.sets?.length) addDrone(style, drone);
   else {
     removeLayers(style, [DRONE_ID]);
     delete style.sources[DRONE_ID];
-  }
-  if (populationAttribution) addPopulation(style, populationAttribution);
-  else {
-    removeLayers(style, [POPULATION_ID]);
-    delete style.sources[POPULATION_ID];
   }
   if (businessesAttribution) addBusinesses(style, businessesAttribution);
   else {
@@ -1195,6 +1057,7 @@ export function applyBasemapQuality(
     );
     delete style.sources[BUSINESSES_ID];
   }
-  style.metadata = { ...style.metadata, "gis:dark": DARK, "gis:hybrid": HYBRID };
+  style.metadata = { ...style.metadata, "gis:dark": DARK };
+  delete style.metadata["gis:hybrid"];
   return style;
 }

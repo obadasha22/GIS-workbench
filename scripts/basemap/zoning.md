@@ -9,7 +9,7 @@ work can start without new decisions.
 2. **Georeference the scan.** In QGIS (free), open _Layer → Georeferencer_, load the scan and
    place at least six ground control points spread over the sheet on features that have not
    moved: road junctions, mosque minarets, building corners. Take their positions from the
-   map's own satellite or drone view. Use a polynomial 1 transformation (thin plate spline only
+   map's own basemap or drone view. Use a polynomial 1 transformation (thin plate spline only
    for a warped paper scan), save as GeoTIFF in EPSG:3857 and keep the residuals under 5 m.
    Record the control points file next to the build input.
 3. **Cut and tile it like a drone set.** A zoning plan is a raster over a small area, so it

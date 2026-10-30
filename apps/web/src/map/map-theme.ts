@@ -5,12 +5,9 @@ type DarkMetadata = Record<string, PaintValues>;
 
 type ThemeState = {
   darkValues: DarkMetadata;
-  hybridValues: DarkMetadata;
   lightValues: Map<string, PaintValues>;
   // Whether dark values are on the map; the style itself starts light.
   dark: boolean;
-  // Whether the hybrid values (satellite switch on) are on the map; they win over dark.
-  hybrid: boolean;
 };
 
 const themeStates = new WeakMap<MapLibreMap, ThemeState>();
@@ -30,13 +27,6 @@ const OVERLAY_DARK: DarkMetadata = {
   "governorate-labels": { "text-color": "#a9e0d4", "text-halo-color": "#15181b" },
 };
 
-// Boundary labels over the satellite photo, matching the hybrid basemap names.
-const OVERLAY_HYBRID: DarkMetadata = Object.fromEntries(
-  ["neighbourhood-labels", "subdistrict-labels", "district-labels", "governorate-labels"].map(
-    (id) => [id, { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.75)" }],
-  ),
-);
-
 function styleMetadata(map: MapLibreMap, key: string, overlay: DarkMetadata): DarkMetadata {
   const metadata = map.getStyle().metadata as Record<string, unknown> | undefined;
   const values = metadata?.[key];
@@ -45,10 +35,7 @@ function styleMetadata(map: MapLibreMap, key: string, overlay: DarkMetadata): Da
 }
 
 function rememberLightValues(map: MapLibreMap, state: ThemeState): void {
-  for (const [layerId, properties] of [
-    ...Object.entries(state.darkValues),
-    ...Object.entries(state.hybridValues),
-  ]) {
+  for (const [layerId, properties] of Object.entries(state.darkValues)) {
     if (!map.getLayer(layerId)) continue;
     const values = state.lightValues.get(layerId) ?? {};
     for (const property of Object.keys(properties)) {
@@ -100,22 +87,15 @@ function applyContourTheme(map: MapLibreMap, state: ThemeState, dark: boolean): 
   }
 }
 
-function applyTheme(map: MapLibreMap, state: ThemeState, hybrid = state.hybrid): void {
+function applyTheme(map: MapLibreMap, state: ThemeState): void {
   const dark = document.documentElement.classList.contains("dark");
-  if (!dark && !state.dark && !hybrid && !state.hybrid) return;
+  if (!dark && !state.dark) return;
   state.dark = dark;
-  state.hybrid = hybrid;
 
-  const layerIds = new Set([...Object.keys(state.darkValues), ...Object.keys(state.hybridValues)]);
-  for (const layerId of layerIds) {
+  for (const [layerId, darkValues] of Object.entries(state.darkValues)) {
     if (!map.getLayer(layerId)) continue;
-    const darkValues = state.darkValues[layerId] ?? {};
-    const hybridValues = state.hybridValues[layerId] ?? {};
-    const properties = new Set([...Object.keys(darkValues), ...Object.keys(hybridValues)]);
-    for (const property of properties) {
-      if (hybrid && property in hybridValues) {
-        setPaintProperty(map, layerId, property, hybridValues[property]);
-      } else if (dark && property in darkValues) {
+    for (const property of Object.keys(darkValues)) {
+      if (dark) {
         setPaintProperty(map, layerId, property, darkValues[property]);
       } else {
         // An undefined light value means the style relied on the default; setting undefined
@@ -135,15 +115,12 @@ function themeState(map: MapLibreMap): ThemeState {
   if (!state) {
     state = {
       darkValues: {},
-      hybridValues: {},
       lightValues: new Map(),
       dark: false,
-      hybrid: false,
     };
     themeStates.set(map, state);
   }
   state.darkValues = styleMetadata(map, "gis:dark", OVERLAY_DARK);
-  state.hybridValues = styleMetadata(map, "gis:hybrid", OVERLAY_HYBRID);
   rememberLightValues(map, state);
   return state;
 }
@@ -151,11 +128,6 @@ function themeState(map: MapLibreMap): ThemeState {
 /** Applies theme overrides to contour layers that were added after installation. */
 export function refreshMapTheme(map: MapLibreMap): void {
   applyTheme(map, themeState(map));
-}
-
-/** Switches the hybrid road and label colours used over the satellite photo. */
-export function setMapHybrid(map: MapLibreMap, hybrid: boolean): void {
-  applyTheme(map, themeState(map), hybrid);
 }
 
 /** Keeps MapLibre paint properties in sync with the document's dark class. */

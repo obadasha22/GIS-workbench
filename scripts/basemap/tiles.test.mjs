@@ -209,14 +209,11 @@ test("raster archives store raw WebP and unpack without gzip", async (t) => {
   assert.equal(index.archiveSha256.length, 64);
 });
 
-test("imagery unpacks the raw JPEGs next to the other rasters", () => {
-  const { imagery, basemap } = tileArchives;
-  assert.deepEqual([imagery.extension, imagery.gzip, imagery.required], ["jpg", false, false]);
-  assert.equal(imagery.dir, path.join(path.dirname(basemap.dir), "imagery"));
-  assert.match(
-    tilePath("imagery", 14, 9843, 6570),
-    /basemap[\\/]imagery[\\/]14[\\/]9843[\\/]6570\.jpg$/,
-  );
+test("tileArchives no longer defines imagery or population", () => {
+  assert.equal(tileArchives.imagery, undefined);
+  assert.equal(tileArchives.population, undefined);
+  assert.throws(() => tilePath("imagery", 14, 9843, 6570), /Unknown tile archive/);
+  assert.throws(() => tilePath("population", 6, 38, 25), /Unknown tile archive/);
 });
 
 test("tilesTouching keeps the tiles a region reaches and drops the rest of its box", () => {

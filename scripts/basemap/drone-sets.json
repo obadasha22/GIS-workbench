@@ -1,6 +1,6 @@
 {
   "zooms": [16, 21],
-  "note": "Drone (UAV) orthophotos from OpenAerialMap, drawn over the satellite photo. Each set is downloaded once by pnpm build:drone and committed in apps/web/basemap/drone.pmtiles; the app never calls OpenAerialMap. Later sets are drawn over earlier ones. See scripts/basemap/drone.md to add a council set.",
+  "note": "Drone (UAV) orthophotos from OpenAerialMap, drawn over the basemap. Each set is downloaded once by pnpm build:drone and committed in apps/web/basemap/drone.pmtiles; the app never calls OpenAerialMap. Later sets are drawn over earlier ones. See scripts/basemap/drone.md to add a council set.",
   "sets": [
     {
       "id": "douma-2025-12",

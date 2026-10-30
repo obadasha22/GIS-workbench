@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-const { ensureContours, setMapHybrid } = vi.hoisted(() => ({
+const { ensureContours } = vi.hoisted(() => ({
   ensureContours: vi.fn(),
-  setMapHybrid: vi.fn(),
 }));
 
 // Vitest runs in Node here; the store reads localStorage when it is imported.
@@ -15,7 +14,6 @@ vi.stubGlobal("localStorage", {
   clear: () => storage.clear(),
 });
 vi.mock("./contours", () => ({ ensureContours }));
-vi.mock("./map-theme", () => ({ setMapHybrid }));
 
 const {
   DEFAULT_MAP_LAYERS,
@@ -28,7 +26,7 @@ const {
 } = await import("./map-layers");
 
 function fakeMap() {
-  const layers = new Set(["hillshade", "landcover-baseline", "building-3d"]);
+  const layers = new Set(["hillshade", "landcover-baseline", "building-3d", "drone"]);
   const map = {
     getLayer: (id: string) => (layers.has(id) ? { id } : undefined),
     setLayoutProperty: vi.fn(),
@@ -42,7 +40,6 @@ function fakeMap() {
 beforeEach(() => {
   localStorage.clear();
   ensureContours.mockReset();
-  setMapHybrid.mockReset();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -50,29 +47,26 @@ afterEach(() => vi.restoreAllMocks());
 describe("map layers", () => {
   it("exposes the defaults and merges partial saved state", () => {
     expect(MAP_LAYER_IDS).toEqual([
-      "imagery",
+      "drone",
       "terrain",
       "landcover",
       "contours",
       "buildings3d",
-      "population",
     ]);
     expect(DEFAULT_MAP_LAYERS).toEqual({
-      imagery: false,
+      drone: false,
       terrain: true,
       landcover: true,
       contours: false,
       buildings3d: false,
-      population: false,
     });
     localStorage.setItem("gis.mapLayers", JSON.stringify({ terrain: false, contours: true }));
     expect(loadMapLayerState()).toEqual({
-      imagery: false,
+      drone: false,
       terrain: false,
       landcover: true,
       contours: true,
       buildings3d: false,
-      population: false,
     });
     localStorage.setItem("gis.mapLayers", "not json");
     expect(loadMapLayerState()).toEqual(DEFAULT_MAP_LAYERS);
@@ -91,30 +85,14 @@ describe("map layers", () => {
     unsubscribe();
   });
 
-  it("shows the satellite photo and hides the basemap fills that would cover it", () => {
+  it("switches the drone imagery overlay", () => {
     const fake = fakeMap();
-    fake.map.getLayer = ((id: string) => ({ id })) as never;
     installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
     fake.setLayoutProperty.mockClear();
-    setMapLayer("imagery", true);
-    for (const id of ["imagery", "imagery-detail", "drone"])
-      expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "visible");
-    for (const id of ["water", "building"])
-      expect(fake.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
-    expect(setMapHybrid).toHaveBeenLastCalledWith(fake.map, true);
-    setMapLayer("imagery", false);
-    expect(fake.setLayoutProperty).toHaveBeenLastCalledWith("building", "visibility", "visible");
-    expect(setMapHybrid).toHaveBeenLastCalledWith(fake.map, false);
-  });
-
-  it("switches the population density layer on its own", () => {
-    const fake = fakeMap();
-    fake.map.getLayer = ((id: string) => ({ id })) as never;
-    installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
-    fake.setLayoutProperty.mockClear();
-    setMapLayer("population", true);
-    expect(fake.setLayoutProperty).toHaveBeenCalledTimes(1);
-    expect(fake.setLayoutProperty).toHaveBeenCalledWith("population", "visibility", "visible");
+    setMapLayer("drone", true);
+    expect(fake.setLayoutProperty).toHaveBeenCalledWith("drone", "visibility", "visible");
+    setMapLayer("drone", false);
+    expect(fake.setLayoutProperty).toHaveBeenCalledWith("drone", "visibility", "none");
   });
 
   it("skips visibility changes for missing layers", () => {

@@ -84,11 +84,8 @@ describe("self-hosted basemap", () => {
       "gazetteer",
       "terrain-dem",
       "landcover-raster",
-      "imagery",
-      "imagery-detail",
       "businesses",
       "drone",
-      "population",
     ]);
     expect(committedStyle.sources.gazetteer).toMatchObject({
       type: "geojson",
@@ -109,18 +106,9 @@ describe("self-hosted basemap", () => {
       type: "raster-dem",
       tiles: ["basemap://terrain/{z}/{x}/{y}"],
     });
-    for (const id of ["imagery", "imagery-detail"])
-      expect(committedStyle.sources[id]).toMatchObject({
-        type: "raster",
-        tiles: ["basemap://imagery/{z}/{x}/{y}"],
-      });
     expect(committedStyle.sources.drone).toMatchObject({
       type: "raster",
       tiles: ["basemap://drone/{z}/{x}/{y}"],
-    });
-    expect(committedStyle.sources.population).toMatchObject({
-      type: "raster",
-      tiles: ["basemap://population/{z}/{x}/{y}"],
     });
     expect(committedStyle.sources.businesses).toMatchObject({
       type: "geojson",
@@ -171,23 +159,30 @@ describe("self-hosted basemap", () => {
     expect(requests).toEqual(["/basemap/terrain/11/1230/817.webp"]);
   });
 
-  it("serves satellite JPEGs only where the imagery index has them", async () => {
+  it("serves drone rasters through basemap:// only where the drone index has them", async () => {
     registerBasemapProtocol();
     const load = protocols.get("basemap") as AddProtocolAction;
-    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x12, 0x34]);
+    const droneIndex = {
+      minzoom: 16,
+      maxzoom: 21,
+      tiles: { "17": { "78720": [[52560, 52560]] as [number, number][] } },
+    };
+    const dronePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const requests = serve({
-      "/basemap/imagery/index.json": JSON.stringify(index),
-      "/basemap/imagery/14/9843/6570.jpg": new Blob([jpeg]),
+      "/basemap/drone/index.json": JSON.stringify(droneIndex),
+      "/basemap/drone/17/78720/52560.webp": new Blob([dronePng]),
     });
     const params = (url: string) => ({ url, type: "arrayBuffer" as const });
-    const found = await load(params("basemap://imagery/14/9843/6570"), new AbortController());
-    expect([...new Uint8Array(found.data as ArrayBuffer)]).toEqual([...jpeg]);
-    // Outside the region: a transparent PNG, so the map draws nothing instead of failing.
-    const missing = await load(params("basemap://imagery/14/9900/6570"), new AbortController());
+    const found = await load(params("basemap://drone/17/78720/52560"), new AbortController());
+    expect([...new Uint8Array(found.data as ArrayBuffer)]).toEqual([...dronePng]);
+    const missing = await load(params("basemap://drone/17/78720/59999"), new AbortController());
     expect([...new Uint8Array(missing.data as ArrayBuffer, 0, 4)]).toEqual([
       0x89, 0x50, 0x4e, 0x47,
     ]);
-    expect(requests).toEqual(["/basemap/imagery/index.json", "/basemap/imagery/14/9843/6570.jpg"]);
+    expect(requests).toEqual([
+      "/basemap/drone/index.json",
+      "/basemap/drone/17/78720/52560.webp",
+    ]);
   });
 
   it("loads the style with absolute asset URLs and names in the UI language", async () => {

@@ -53,12 +53,11 @@
     "layers": "Layers",
     "basemapLayers": {
       "title": "Map layers",
-      "imagery": "Satellite imagery",
+      "drone": "Drone imagery",
       "terrain": "Terrain shading",
       "landcover": "Land cover",
       "contours": "Contour lines",
       "buildings3d": "3D buildings",
-      "population": "Population density (2020 estimate)",
       "metres": "m"
     },
     "features": "Features",

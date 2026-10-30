@@ -53,12 +53,11 @@
     "layers": "الطبقات",
     "basemapLayers": {
       "title": "طبقات الخريطة",
-      "imagery": "صور فضائية",
+      "drone": "صور مسيّرة",
       "terrain": "تظليل التضاريس",
       "landcover": "الغطاء الأرضي",
       "contours": "خطوط الكنتور",
       "buildings3d": "مبانٍ ثلاثية الأبعاد",
-      "population": "الكثافة السكانية (تقدير 2020)",
       "metres": "م"
     },
     "features": "العناصر",

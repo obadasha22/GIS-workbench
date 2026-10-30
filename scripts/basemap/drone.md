@@ -1,8 +1,7 @@
 # Drone imagery (OpenAerialMap)
 
 Councils and volunteers fly small drones over a neighbourhood and publish the orthophoto on
-[OpenAerialMap](https://map.openaerialmap.org) (OAM). The map shows these sets over the
-satellite photo, from z16 to z21 (about 6 cm per pixel), whenever the satellite switch is on.
+[OpenAerialMap](https://map.openaerialmap.org) (OAM). The map shows these sets from z16 to z21 (about 6 cm per pixel), whenever the drone switch is on.
 The app never calls OAM: `pnpm build:drone` downloads each set once and packs every set into
 `apps/web/basemap/drone.pmtiles`, which is committed and unpacked before `dev` and `build`.
 
@@ -33,7 +32,7 @@ Today there is one set: the Douma Local Council pilot (24 December 2025, 2.9 cm,
    The build needs Python with numpy and rasterio (see the message it prints when they are
    missing). It stops when the archive passes 40 MiB; lower the top zoom in `zooms` if so.
 
-5. Check the new area in the app with the satellite switch on, then commit
+5. Check the new area in the app with the drone switch on, then commit
    `drone-sets.json`, `apps/web/basemap/drone.pmtiles`, `drone.meta.json` and `style.json`.
 
 ## Budget

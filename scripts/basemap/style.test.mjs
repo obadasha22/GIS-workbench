@@ -245,7 +245,7 @@ test("quality layers keep their required drawing order", () => {
   assert.equal(layers[building3d].layout.visibility, "none");
 });
 
-test("dark and hybrid overrides target existing layers and valid paint properties", () => {
+test("dark overrides target existing layers and valid paint properties", () => {
   const committed = style();
   const layers = new Map(committed.layers.map((layer) => [layer.id, layer]));
   const paintPrefixes = {
@@ -258,33 +258,24 @@ test("dark and hybrid overrides target existing layers and valid paint propertie
     "fill-extrusion": ["fill-extrusion-"],
   };
 
-  for (const key of ["gis:dark", "gis:hybrid"]) {
-    for (const [id, overrides] of Object.entries(committed.metadata[key])) {
-      const layer = layers.get(id);
-      assert.ok(layer, `${key} override names missing layer ${id}`);
-      const prefixes = paintPrefixes[layer.type];
-      assert.ok(prefixes, `${key} override names unsupported layer type ${layer.type}`);
-      for (const property of Object.keys(overrides)) {
-        assert.ok(
-          prefixes.some((prefix) => property.startsWith(prefix)),
-          `${id}.${property} is not a ${layer.type} paint property`,
-        );
-      }
+  assert.equal(committed.metadata["gis:hybrid"], undefined);
+  for (const [id, overrides] of Object.entries(committed.metadata["gis:dark"])) {
+    const layer = layers.get(id);
+    assert.ok(layer, `gis:dark override names missing layer ${id}`);
+    const prefixes = paintPrefixes[layer.type];
+    assert.ok(prefixes, `gis:dark override names unsupported layer type ${layer.type}`);
+    for (const property of Object.keys(overrides)) {
+      assert.ok(
+        prefixes.some((prefix) => property.startsWith(prefix)),
+        `${id}.${property} is not a ${layer.type} paint property`,
+      );
     }
   }
 });
 
-test("hybrid keeps every road and name light over the satellite photo", () => {
+test("hybrid style is gone from metadata", () => {
   const committed = style();
-  const hybrid = committed.metadata["gis:hybrid"];
-  for (const layer of committed.layers) {
-    if (layer.type === "line" && layer["source-layer"] === "transportation") {
-      assert.ok(hybrid[layer.id], `road ${layer.id} has no hybrid paint`);
-    }
-    if (layer.type === "symbol" && layer.layout?.["text-field"] && !/shield/.test(layer.id)) {
-      assert.equal(hybrid[layer.id]?.["text-color"]?.startsWith("#"), true, layer.id);
-    }
-  }
+  assert.equal(committed.metadata["gis:hybrid"], undefined);
 });
 
 test("quality overrides reproduce the committed style idempotently", () => {
@@ -293,9 +284,7 @@ test("quality overrides reproduce the committed style idempotently", () => {
     iconKeys: Object.keys(sprites),
     landcoverAttribution: sources.worldcover.attribution,
     placesAttribution: sources.geonames.attribution,
-    imagery: sources.imagery,
     drone: droneSets,
-    populationAttribution: sources.worldpop.attribution,
     businessesAttribution: sources.overturePlaces.attribution,
   };
   const first = applyBasemapQuality(structuredClone(committed), options);
@@ -337,26 +326,18 @@ test("zoom expression stops are strictly ascending", () => {
   assert.deepEqual(failures, [], `non-ascending zoom stops:\n${failures.join("\n")}`);
 });
 
-test("satellite imagery is two hidden same-origin rasters above the hillshade", () => {
+test("imagery and population sources and layers are gone from the style", () => {
   const committed = style();
-  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
-  const { zooms, detail } = sources.imagery;
-  const region = committed.sources.imagery;
-  const close = committed.sources["imagery-detail"];
-  assert.deepEqual(region.tiles, ["basemap://imagery/{z}/{x}/{y}"]);
-  assert.deepEqual(close.tiles, region.tiles);
-  assert.deepEqual([region.minzoom, region.maxzoom], zooms);
-  assert.deepEqual([close.minzoom, close.maxzoom], [detail.zoom, detail.zoom]);
-  assert.deepEqual(close.bounds, detail.bbox);
-  assert.match(region.attribution, /EOxCloudless/);
-  assert.equal(index("imagery"), index("hillshade") + 1);
-  assert.equal(index("imagery-detail"), index("imagery") + 1);
-  assert.equal(committed.layers[index("imagery-detail")].minzoom, detail.zoom);
-  for (const id of ["imagery", "imagery-detail"])
-    assert.equal(committed.layers[index(id)].layout.visibility, "none", `${id} starts hidden`);
+  assert.equal(committed.sources.imagery, undefined);
+  assert.equal(committed.sources["imagery-detail"], undefined);
+  assert.equal(committed.sources.population, undefined);
+  const layerIds = committed.layers.map((layer) => layer.id);
+  assert.ok(!layerIds.includes("imagery"));
+  assert.ok(!layerIds.includes("imagery-detail"));
+  assert.ok(!layerIds.includes("population"));
 });
 
-test("drone sets are one hidden same-origin raster right above the satellite photo", () => {
+test("drone sets are one hidden same-origin raster right above the hillshade", () => {
   const committed = style();
   const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
   const source = committed.sources.drone;
@@ -364,22 +345,8 @@ test("drone sets are one hidden same-origin raster right above the satellite pho
   assert.deepEqual([source.minzoom, source.maxzoom], droneSets.zooms);
   assert.deepEqual(source.bounds, droneBounds(droneSets.sets));
   assert.match(source.attribution, /OpenAerialMap/);
-  assert.equal(index("drone"), index("imagery-detail") + 1);
+  assert.equal(index("drone"), index("hillshade") + 1);
   assert.equal(committed.layers[index("drone")].layout.visibility, "none");
-});
-
-test("population density is a hidden translucent raster above the photos, below the roads", () => {
-  const committed = style();
-  const index = (id) => committed.layers.findIndex((layer) => layer.id === id);
-  const source = committed.sources.population;
-  assert.deepEqual(source.tiles, ["basemap://population/{z}/{x}/{y}"]);
-  assert.deepEqual([source.minzoom, source.maxzoom], sources.worldpop.zooms);
-  assert.match(source.attribution, /WorldPop.*CC BY 4\.0/);
-  assert.equal(index("population"), index("drone") + 1);
-  assert.ok(index("population") < index("water"));
-  const population = committed.layers[index("population")];
-  assert.equal(population.layout.visibility, "none");
-  assert.ok(population.paint["raster-opacity"] < 1);
 });
 
 test("Overture businesses draw once each, below the OSM POIs, with bundled icons", () => {

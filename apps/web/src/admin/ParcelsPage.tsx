@@ -62,9 +62,9 @@ function ParcelsEditor() {
   const [reshaping, setReshaping] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  // Parcels are traced over the satellite photo.
+  // Show the drone overlay when tracing parcels where available.
   useState(() => {
-    if (!getMapLayerState().imagery) setMapLayer("imagery", true);
+    if (!getMapLayerState().drone) setMapLayer("drone", true);
   });
   const parcels = useLoad((back) => back.parcels(), []).data ?? [];
   // A link from the review queue (?id=) opens its parcel once the list is in.

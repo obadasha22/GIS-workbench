@@ -15,9 +15,7 @@ applyBasemapQuality(style, {
   iconKeys,
   landcoverAttribution: sources.worldcover.attribution,
   placesAttribution: sources.geonames.attribution,
-  imagery: sources.imagery,
   drone: droneSets,
-  populationAttribution: sources.worldpop.attribution,
   businessesAttribution: sources.overturePlaces.attribution,
 });
 writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);

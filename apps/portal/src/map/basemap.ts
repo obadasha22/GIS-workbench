@@ -9,7 +9,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 // The self-hosted basemap the back office draws (apps/web/public/basemap), read the same way:
 // "basemap://" tiles from the unpacked static files, with a run-length index of the tiles that
-// exist. A trimmed copy of apps/web/src/map/basemap.ts (no satellite switch in this version);
+// exist. A trimmed copy of apps/web/src/map/basemap.ts;
 // both apps can share one module once they are merged in Phase 3.
 
 type TileIndex = { tiles: Record<string, Record<string, [number, number][]>> };
@@ -84,7 +84,7 @@ const labelField = (language: string): ExpressionSpecification => [
 
 // Place names that only draw when zoomed in start empty and load one level before they show.
 const DEFERRED = ["gazetteer", "businesses"];
-// Satellite layers stay off in this version; OSM's own admin lines double COD-AB's.
+// OSM's own admin lines double COD-AB's.
 const DROPPED = new Set(["boundary_2", "boundary_3", "label_state"]);
 
 export async function loadBasemapStyle(language: string, signal: AbortSignal) {
@@ -94,11 +94,7 @@ export async function loadBasemapStyle(language: string, signal: AbortSignal) {
   const absolute = (path: string) => (path.startsWith("/") ? `${location.origin}${path}` : path);
   if (style.glyphs) style.glyphs = absolute(style.glyphs);
   if (typeof style.sprite === "string") style.sprite = absolute(style.sprite);
-  style.layers = style.layers.filter(
-    (layer) =>
-      !DROPPED.has(layer.id) &&
-      !("source" in layer && (layer.source === "imagery" || layer.source === "imagery-detail")),
-  );
+  style.layers = style.layers.filter((layer) => !DROPPED.has(layer.id));
   for (const layer of style.layers)
     if (
       layer.type === "symbol" &&

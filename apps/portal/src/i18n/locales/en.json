@@ -105,7 +105,7 @@
       "parcelArea": "Parcel area"
     },
     "sources": {
-      "team_trace": "Traced by the team over satellite imagery",
+      "team_trace": "Traced by the team on the map",
       "gps_survey": "GPS survey on site",
       "owner_plan": "From the owner's plan",
       "registry": "From the land registry",
