@@ -23,6 +23,21 @@ const SEARCH_ROW = {
   priceCounts: {},
 };
 
+const alice = {
+  id: "alice",
+  role: "member",
+  status: "active",
+  email: "alice@example.test",
+  displayName: "Alice",
+  phone: null,
+  agencyId: null,
+  agentVerified: false,
+  idVerified: false,
+  version: 1,
+  createdAt: "2026-10-28T08:00:00.000Z",
+  updatedAt: "2026-10-28T08:00:00.000Z",
+};
+
 function setup(rows: unknown[]) {
   const stored = new Map<string, Response>();
   vi.stubGlobal("caches", {
@@ -33,11 +48,22 @@ function setup(rows: unknown[]) {
       },
     },
   });
-  const query = vi.fn(async () => rows);
+  const query = vi.fn(async (sql: string) => {
+    if (typeof sql === "string" && sql.includes("WITH created AS")) return [alice];
+    return rows;
+  });
   const db = { query, transaction: vi.fn() } as unknown as Db;
-  const routes = v1Routes({ db: () => db, verify: async () => null });
+  const verify = async (header: string | undefined) =>
+    header === "Bearer alice"
+      ? { sub: "alice", name: "Alice", email: "alice@example.test", emailVerified: true }
+      : null;
+  const routes = v1Routes({ db: () => db, verify });
   const get = (path: string, headers: Record<string, string> = {}) =>
-    routes.request(`https://api.example.test${path}`, { headers }, env);
+    routes.request(
+      `https://api.example.test${path}`,
+      { headers: { Authorization: "Bearer alice", ...headers } },
+      env,
+    );
   return { stored, query, get };
 }
 afterEach(() => {
@@ -48,14 +74,16 @@ describe("edge cache", () => {
   it("answers a repeated listing page from the cache", async () => {
     const { stored, query, get } = setup([{ listing: { id: ID } }]);
     const first = await get(`/listings/${ID}`);
-    expect(first.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(first.headers.get("Cache-Control")).toBe("private, max-age=300");
     expect(await first.json()).toEqual({ id: ID });
     const copy = stored.get(`https://api.example.test/listings/${ID}`)!;
-    expect(copy.headers.get("Cache-Control")).toBe("public, max-age=300, s-maxage=300");
+    expect(copy.headers.get("Cache-Control")).toBe("max-age=300, s-maxage=300");
     const second = await get(`/listings/${ID}`);
     expect(await second.json()).toEqual({ id: ID });
     expect(second.headers.get("Content-Type")).toMatch(/^application\/json/);
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(second.headers.get("Cache-Control")).toBe("private, max-age=60");
+    // User query ran twice (one per request), listing query ran once
+    expect(query).toHaveBeenCalledTimes(3);
   });
 
   it("keeps CORS headers out of the copy and adds the caller's on a hit", async () => {
@@ -76,7 +104,8 @@ describe("edge cache", () => {
     const b = await get("/listings/search?category=residential&dealType=sale&page=1");
     expect(a.status).toBe(200);
     expect(await b.json()).toEqual(await a.json());
-    expect(query).toHaveBeenCalledTimes(1);
+    // User query ran twice, search query ran once
+    expect(query).toHaveBeenCalledTimes(3);
     expect(stored.size).toBe(1);
   });
 

@@ -29,6 +29,7 @@ export function edgeCache(key: (url: URL) => string | null = (url) => url.href) 
     const hit = await cache.match(request);
     if (hit) {
       hit.headers.forEach((value, name) => c.header(name, value));
+      c.header("Cache-Control", "private, max-age=60");
       return c.body(await hit.arrayBuffer(), 200);
     }
     await next();
@@ -37,10 +38,14 @@ export function edgeCache(key: (url: URL) => string | null = (url) => url.href) 
     // CORS headers depend on the caller's origin; the outer middleware adds them on a hit.
     for (const name of [...copy.headers.keys()])
       if (name.startsWith("access-control-") || name === "vary") copy.headers.delete(name);
-    copy.headers.set(
-      "Cache-Control",
-      `${c.res.headers.get("Cache-Control")}, s-maxage=${EDGE_SECONDS}`,
-    );
+    const clientCc = c.res.headers.get("Cache-Control") ?? "";
+    const edgeCc = clientCc
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s && s !== "private" && !s.startsWith("s-maxage="))
+      .concat(`s-maxage=${EDGE_SECONDS}`)
+      .join(", ");
+    copy.headers.set("Cache-Control", edgeCc);
     await keep(
       c,
       cache.put(request, copy).catch(() => undefined),

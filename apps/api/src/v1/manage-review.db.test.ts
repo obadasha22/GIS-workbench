@@ -19,7 +19,9 @@ const url =
 const pool = new pg.Pool({ connectionString: url });
 const env = { DATABASE_URL: url, NEON_AUTH_URL: "https://auth.example.test/auth", WEB_ORIGINS: "" };
 const verify = async (header: string | undefined) =>
-  header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
+  header?.startsWith("Bearer ")
+    ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
+    : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 
 const CLIENT = "sample-member-1";

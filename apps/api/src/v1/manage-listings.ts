@@ -139,6 +139,7 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
       rent_period: `${p.add(input.rentPeriod)}::text`,
       negotiable: `${p.add(input.negotiable)}::boolean`,
       area_m2: `${p.add(input.areaM2)}::float8`,
+      shares_offered: `${p.add(input.sharesOffered)}::smallint`,
       rooms: `${p.add(input.rooms)}::smallint`,
       bathrooms: `${p.add(input.bathrooms)}::smallint`,
       floor: `${p.add(input.floor)}::smallint`,

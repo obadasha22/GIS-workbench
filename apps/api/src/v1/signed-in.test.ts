@@ -29,7 +29,7 @@ function setup() {
   const query = vi.fn(async () => [alice]);
   const db = { query, transaction: vi.fn() } as unknown as Db;
   const verify = async (header: string | undefined) =>
-    header === "Bearer alice" ? { sub: "alice", name: "Alice", email: null } : null;
+    header === "Bearer alice" ? { sub: "alice", name: "Alice", email: null, emailVerified: true } : null;
   const routes = v1Routes({ db: () => db, verify });
   const send = (method: string, path: string, body?: unknown, signedIn = true) =>
     routes.request(

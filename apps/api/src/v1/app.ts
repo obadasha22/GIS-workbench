@@ -6,6 +6,7 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
 import { fail, stateError, triggerError } from "./errors";
+import { accessRoutes } from "./access";
 import { contactRoutes } from "./contact";
 import { listingRoutes } from "./listings";
 import { manageAdminRoutes } from "./manage-admin";
@@ -112,6 +113,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   listingRoutes(app, access);
   parcelRoutes(app, access);
   meRoutes(app, access);
+  accessRoutes(app, access);
   contactRoutes(app, access);
   manageListingRoutes(app, access);
   manageProjectRoutes(app, access);

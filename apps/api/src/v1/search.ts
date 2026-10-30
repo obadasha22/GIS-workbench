@@ -100,7 +100,8 @@ function candidates(query: ListingSearchQuery, p: Params) {
       SELECT syp_per_usd::float8 AS rate FROM realestate.fx_rates ORDER BY day DESC LIMIT 1
     ), base AS (
       SELECT l.id, l.status, l.author_id, l.category, l.subtype, l.deal_type,
-        l.title_ar, l.title_en, l.price_amount, l.price_currency, l.price_usd, l.rent_period,
+        l.title_ar, l.title_en, l.price_amount, l.price_currency, l.price_usd, l.shares_offered,
+        l.rent_period,
         l.area_m2, l.rooms, l.amenities, l.location_precision, l.admin_area, l.published_at,
         ${shownLocation("l")} AS shown, ${distance} AS distance_m, pa.legal_class,
         -- The listing's area and every area holding it.
@@ -140,7 +141,8 @@ export function newMatchesSql(query: ListingSearchQuery, p: Params, since: strin
 /** A result card (`listingCardSchema`) from a row of `c`. */
 const CARD = `json_build_object('id', id, 'category', category, 'subtype', subtype,
   'dealType', deal_type, 'status', status, 'title', ${localized("title")},
-  'price', ${money("price_amount", "price_currency")}, 'rentPeriod', rent_period,
+  'price', ${money("price_amount", "price_currency")}, 'sharesOffered', shares_offered,
+  'rentPeriod', rent_period,
   'areaM2', area_m2, 'rooms', rooms, 'location', ${point("shown")},
   'locationPrecision', location_precision, 'legalClass', legal_class, 'adminArea', admin_area,
   'coverKey', (SELECT m.key FROM realestate.media m WHERE m.owner_type = 'listing'

@@ -27,7 +27,7 @@ const USER_TEXT = `u.display_name || ' ' || u.id || ' ' || COALESCE(u.phone, '')
   COALESCE(u.email, '')`;
 
 // $1 id, $2 role, $3 status, $4 agency, $5 agent verified, $6 version read, $7 reason, $8 actor.
-const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status FROM realestate.users WHERE id = $1::text),
+const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status, email FROM realestate.users WHERE id = $1::text),
   u AS (
     UPDATE realestate.users SET role = $2::text, status = $3::text, agency_id = $4::uuid,
       agent_verified = $5::boolean, version = version + 1, updated_at = now()
@@ -37,6 +37,10 @@ const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status FROM realestate.user
       (user_id, kind, from_role, to_role, from_status, to_status, reason, actor_id)
     SELECT u.id, 'access_changed', cur.role, u.role, cur.status, u.status, $7::text, $8::text
     FROM u, cur
+  ), rev AS (
+    UPDATE realestate.invitations SET status = 'revoked', revoked_at = now()
+    WHERE status = 'open' AND email = (SELECT email FROM cur)
+      AND $3::text IN ('suspended', 'closed')
   ) SELECT (SELECT row_to_json(x) FROM (SELECT ${USER_COLUMNS} FROM u) x) AS record,
     EXISTS (SELECT 1 FROM cur) AS found`;
 

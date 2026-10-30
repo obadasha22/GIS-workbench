@@ -17,10 +17,11 @@ import { day, localized, money, point, publicMedia, publicParcel, shownLocation 
 
 const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
 
-/** Public answers: no cookies or Authorization are read, so equal URLs may share a cache. */
-export function publicCache(c: Context, seconds: number) {
-  c.header("Cache-Control", `public, max-age=${seconds}`);
+/** Member answers: private cache with max-age. */
+export function memberCache(c: Context, seconds: number) {
+  c.header("Cache-Control", `private, max-age=${seconds}`);
 }
+export const publicCache = memberCache;
 
 /** The edge-cache key of a search: its canonical URL form, or null when the query is invalid. */
 const canonicalSearch = edgeCache((url) => {
@@ -39,7 +40,8 @@ function searchQuery(c: Context) {
 const LISTING_PAGE = `SELECT json_build_object('id', l.id, 'status', l.status,
     'category', l.category, 'subtype', l.subtype, 'dealType', l.deal_type,
     'title', ${localized("l.title")}, 'description', ${localized("l.description")},
-    'price', ${money("l.price_amount", "l.price_currency")}, 'rentPeriod', l.rent_period,
+    'price', ${money("l.price_amount", "l.price_currency")}, 'sharesOffered', l.shares_offered,
+    'rentPeriod', l.rent_period,
     'negotiable', l.negotiable, 'areaM2', l.area_m2, 'rooms', l.rooms,
     'bathrooms', l.bathrooms, 'floor', l.floor, 'buildYear', l.build_year,
     'titleDocument', l.title_document, 'amenities', to_json(l.amenities),
@@ -91,7 +93,7 @@ const PROJECT_PAGE = `SELECT json_build_object('id', pr.id, 'name', ${localized(
     AND l.deal_type = 'project' AND l.status IN (${PUBLIC_STATUSES}))`;
 
 export function listingRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/listings/search", access("public"), canonicalSearch, async (c) => {
+  app.get("/listings/search", access("member"), canonicalSearch, async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success) return fail(c, "invalid_input", 400);
     const { query, interpreted } = await smartQuery(c.env.AI, c.get("db"), parsed.data);
@@ -99,7 +101,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const [row] = await c.get("db").query<SearchRow>(text, params);
     if (!row) throw new Error("search_failed");
     const { total, items, priceEdges, priceCounts, ...facets } = row;
-    publicCache(c, 60);
+    memberCache(c, 60);
     return c.json({
       total,
       page: query.page,
@@ -110,7 +112,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  app.get("/listings/pins", access("public"), canonicalSearch, async (c) => {
+  app.get("/listings/pins", access("member"), canonicalSearch, async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success) return fail(c, "invalid_input", 400);
     // The same reading of `q` as the list, so the map shows the same listings.
@@ -118,25 +120,25 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const { text, params } = pinsSql(query);
     const [row] = await c.get("db").query<{ pins: unknown[] }>(text, params);
     const pins = row?.pins ?? [];
-    publicCache(c, 60);
+    memberCache(c, 60);
     return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
   });
 
-  app.get("/listings/:id", access("public"), edgeCache(), async (c) => {
+  app.get("/listings/:id", access("member"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ listing: unknown }>(LISTING_PAGE, [id.data]);
     if (!row) return fail(c, "not_found", 404);
-    publicCache(c, 300);
+    memberCache(c, 300);
     return c.json(row.listing);
   });
 
-  app.get("/projects/:id", access("public"), edgeCache(), async (c) => {
+  app.get("/projects/:id", access("member"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ project: unknown }>(PROJECT_PAGE, [id.data]);
     if (!row) return fail(c, "not_found", 404);
-    publicCache(c, 300);
+    memberCache(c, 300);
     return c.json(row.project);
   });
 }

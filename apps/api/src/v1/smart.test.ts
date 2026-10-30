@@ -130,23 +130,55 @@ describe("GET /listings/search with q", () => {
     priceCounts: {},
   };
 
+  const alice = {
+    id: "alice",
+    role: "member",
+    status: "active",
+    email: "alice@example.test",
+    displayName: "Alice",
+    phone: null,
+    agencyId: null,
+    agentVerified: false,
+    idVerified: false,
+    version: 1,
+    createdAt: "2026-10-28T08:00:00.000Z",
+    updatedAt: "2026-10-28T08:00:00.000Z",
+  };
+
   it("returns the filters it read and searches with them", async () => {
-    const query = vi.fn(async () => [ROW]);
+    const query = vi.fn(async (sql: string) => {
+      if (typeof sql === "string" && sql.includes("WITH created AS")) return [alice];
+      return [ROW];
+    });
     const routes = v1Routes({
       db: () => ({ query, transaction: vi.fn() }) as unknown as Db,
-      verify: async () => null,
+      verify: async (header) =>
+        header === "Bearer alice"
+          ? { sub: "alice", name: "Alice", email: "alice@example.test", emailVerified: true }
+          : null,
     });
     const AI = answering({ subtype: ["apartment"], roomsMin: 3 });
-    const res = await routes.request("/listings/search?q=شقة%203%20غرف", {}, { ...env, AI });
+    const res = await routes.request(
+      "/listings/search?q=شقة%203%20غرف",
+      { headers: { Authorization: "Bearer alice" } },
+      { ...env, AI },
+    );
     const body = (await res.json()) as { interpreted: unknown };
     listingSearchResultSchema.parse(body);
     // As sent; parsing with the shared schema would add the query defaults (sort, page…).
     expect(body.interpreted).toEqual({ subtype: ["apartment"], roomsMin: 3 });
-    const params = (query.mock.calls[0] as unknown as [string, unknown[]])[1];
+    const searchCall = query.mock.calls.find(
+      (c) => typeof c[0] === "string" && !c[0].includes("WITH created AS"),
+    );
+    const params = (searchCall as unknown as [string, unknown[]])[1];
     expect(params).toContainEqual(["apartment"]);
     expect(params.some((p) => typeof p === "string" && p.includes("%"))).toBe(false);
     // The pins read the same filters from the memo.
-    await routes.request("/listings/pins?q=شقة%203%20غرف", {}, { ...env, AI });
+    await routes.request(
+      "/listings/pins?q=شقة%203%20غرف",
+      { headers: { Authorization: "Bearer alice" } },
+      { ...env, AI },
+    );
     expect(AI.run).toHaveBeenCalledTimes(1);
   });
 });

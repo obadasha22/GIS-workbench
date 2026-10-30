@@ -59,7 +59,8 @@ export function listingRecord(l: string): string {
     'adminArea', ${l}.admin_area, 'category', ${l}.category, 'subtype', ${l}.subtype,
     'dealType', ${l}.deal_type, 'title', ${localized(`${l}.title`)},
     'description', ${localized(`${l}.description`)},
-    'price', ${money(`${l}.price_amount`, `${l}.price_currency`)}, 'rentPeriod', ${l}.rent_period,
+    'price', ${money(`${l}.price_amount`, `${l}.price_currency`)},
+    'sharesOffered', ${l}.shares_offered, 'rentPeriod', ${l}.rent_period,
     'negotiable', ${l}.negotiable, 'areaM2', ${l}.area_m2, 'rooms', ${l}.rooms,
     'bathrooms', ${l}.bathrooms, 'floor', ${l}.floor, 'buildYear', ${l}.build_year,
     'titleDocument', ${l}.title_document, 'amenities', to_json(${l}.amenities),
@@ -118,6 +119,34 @@ export function projectUnitRecord(u: string): string {
 export function agencyRecord(a: string): string {
   return `json_build_object(${meta(a)}, 'name', ${localized(`${a}.name`)},
     'licenseNo', ${a}.license_no, 'phone', ${a}.phone, 'verified', ${a}.verified)`;
+}
+
+/** `invitationSchema`. */
+export function invitationRecord(i: string): string {
+  return `json_build_object('id', ${i}.id, 'email', ${i}.email, 'role', ${i}.role,
+    'agencyId', ${i}.agency_id, 'note', ${i}.note,
+    'status', CASE WHEN ${i}.status = 'open' AND ${i}.expires_at <= now() THEN 'expired' ELSE ${i}.status END,
+    'invitedBy', ${i}.invited_by, 'expiresAt', ${iso(`${i}.expires_at`)},
+    'acceptedBy', ${i}.accepted_by, 'acceptedAt', ${iso(`${i}.accepted_at`)},
+    'revokedAt', ${iso(`${i}.revoked_at`)}, 'createdAt', ${iso(`${i}.created_at`)})`;
+}
+
+/** `accessRequestSchema`. */
+export function accessRequestRecord(r: string): string {
+  return `json_build_object('id', ${r}.id, 'userId', ${r}.user_id, 'email', ${r}.email,
+    'kind', ${r}.kind, 'displayName', ${r}.display_name, 'phone', ${r}.phone,
+    'reason', ${r}.reason, 'agencyName', ${r}.agency_name, 'licenseNo', ${r}.license_no,
+    'status', ${r}.status, 'decidedBy', ${r}.decided_by, 'decidedAt', ${iso(`${r}.decided_at`)},
+    'rejectionReason', ${r}.rejection_reason, 'version', ${r}.version,
+    'createdAt', ${iso(`${r}.created_at`)}, 'updatedAt', ${iso(`${r}.updated_at`)})`;
+}
+
+/** `userEventSchema`. */
+export function userEventRecord(e: string): string {
+  return `json_build_object('id', ${e}.id, 'userId', ${e}.user_id, 'kind', ${e}.kind,
+    'fromRole', ${e}.from_role, 'toRole', ${e}.to_role, 'fromStatus', ${e}.from_status,
+    'toStatus', ${e}.to_status, 'reason', ${e}.reason, 'actorId', ${e}.actor_id,
+    'createdAt', ${iso(`${e}.created_at`)})`;
 }
 
 /** A soft-deleted record's snapshot: the record plus when it was deleted. */

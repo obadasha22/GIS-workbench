@@ -6,8 +6,6 @@ interface __BaseEnv_Env {
 	AI: Ai;
 	ASSETS: Fetcher;
 	NEON_AUTH_URL: "https://ep-old-union-ba5aa0dz.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth";
-	GIS_EDITOR_IDS: "";
-	GIS_VIEWER_IDS: "";
 	WEB_ORIGINS: "";
 }
 declare namespace Cloudflare {
@@ -21,7 +19,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "NEON_AUTH_URL" | "GIS_EDITOR_IDS" | "GIS_VIEWER_IDS" | "WEB_ORIGINS">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "NEON_AUTH_URL" | "WEB_ORIGINS">> {}
 }
 declare module "*.txt" {
 	const value: string;

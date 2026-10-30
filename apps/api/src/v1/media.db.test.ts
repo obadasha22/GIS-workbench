@@ -14,7 +14,9 @@ const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
 const pool = new pg.Pool({ connectionString: url });
 const verify = async (header: string | undefined) =>
-  header?.startsWith("Bearer ") ? { sub: header.slice(7), name: null, email: null } : null;
+  header?.startsWith("Bearer ")
+    ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
+    : null;
 const routes = v1Routes({ db: () => pgDb(pool), verify });
 let pub = memoryBucket();
 let priv = memoryBucket();

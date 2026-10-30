@@ -9,8 +9,6 @@ import { mapRoutes } from "./map";
 const env = {
   DATABASE_URL: "not-a-real-database",
   NEON_AUTH_URL: "https://auth.example.test/auth",
-  GIS_EDITOR_IDS: "editor",
-  GIS_VIEWER_IDS: "viewer",
   WEB_ORIGINS: "https://app.example.test",
 };
 const id = "fdb33491-e418-437a-af74-7ad5b6f0399b";

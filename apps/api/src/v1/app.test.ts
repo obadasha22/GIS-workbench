@@ -37,7 +37,9 @@ function fakeDb(rows: unknown[] | Error) {
   return { query, transaction: vi.fn() } as unknown as Db & { query: typeof query };
 }
 const verify = async (header: string | undefined) =>
-  header === "Bearer alice" ? { sub: "alice", name: "Alice", email: null } : null;
+  header === "Bearer alice"
+    ? { sub: "alice", name: "Alice", email: null, emailVerified: true }
+    : null;
 const signedIn = { headers: { Authorization: "Bearer alice" } };
 
 afterEach(() => vi.restoreAllMocks());
@@ -170,11 +172,11 @@ describe("access levels", () => {
 
 describe("displayNameFrom", () => {
   it("uses the name, else the e-mail's local part, within 100 characters", () => {
-    expect(displayNameFrom({ sub: "x", name: "سامر", email: "s@example.test" })).toBe("سامر");
-    expect(displayNameFrom({ sub: "x", name: null, email: "samer.k@example.test" })).toBe(
+    expect(displayNameFrom({ sub: "x", name: "سامر", email: "s@example.test", emailVerified: true })).toBe("سامر");
+    expect(displayNameFrom({ sub: "x", name: null, email: "samer.k@example.test", emailVerified: true })).toBe(
       "samer.k",
     );
-    expect(displayNameFrom({ sub: "x", name: null, email: null })).toBe("user");
-    expect(displayNameFrom({ sub: "x", name: "a".repeat(150), email: null })).toHaveLength(100);
+    expect(displayNameFrom({ sub: "x", name: null, email: null, emailVerified: false })).toBe("user");
+    expect(displayNameFrom({ sub: "x", name: "a".repeat(150), email: null, emailVerified: false })).toHaveLength(100);
   });
 });

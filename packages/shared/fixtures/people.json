@@ -132,6 +132,20 @@
       "acceptedAt": null,
       "revokedAt": null,
       "createdAt": "2026-10-25T08:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000902",
+      "email": "sample-revoked-1@example.org",
+      "role": "member",
+      "agencyId": null,
+      "note": "Revoked invitation",
+      "status": "revoked",
+      "invitedBy": "sample-admin-1",
+      "expiresAt": "2026-11-01T08:00:00Z",
+      "acceptedBy": null,
+      "acceptedAt": null,
+      "revokedAt": "2026-10-26T10:00:00Z",
+      "createdAt": "2026-10-25T08:00:00Z"
     }
   ],
   "accessRequests": [
@@ -152,6 +166,24 @@
       "version": 1,
       "createdAt": "2026-10-20T08:30:00Z",
       "updatedAt": "2026-10-20T08:30:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000952",
+      "userId": "sample-pending-1",
+      "email": "sample-pending-1@example.org",
+      "kind": "agent",
+      "displayName": "Sample pending 1",
+      "phone": "+963110000099",
+      "reason": "Requesting agent access without license documentation.",
+      "agencyName": "Sample agency 1",
+      "licenseNo": null,
+      "status": "rejected",
+      "decidedBy": "sample-supervisor-1",
+      "decidedAt": "2026-10-21T10:00:00Z",
+      "rejectionReason": "Missing license documentation.",
+      "version": 2,
+      "createdAt": "2026-10-20T08:30:00Z",
+      "updatedAt": "2026-10-21T10:00:00Z"
     }
   ]
 }

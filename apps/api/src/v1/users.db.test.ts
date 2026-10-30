@@ -12,7 +12,12 @@ const db = pgDb(pool);
 const env = { DATABASE_URL: url, NEON_AUTH_URL: "https://auth.example.test/auth", WEB_ORIGINS: "" };
 const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
-    ? { sub: header.slice(7), name: header.slice(7) === "alice" ? "Alice" : null, email: null }
+    ? {
+        sub: header.slice(7),
+        name: header.slice(7) === "alice" ? "Alice" : null,
+        email: null,
+        emailVerified: true,
+      }
     : null;
 const routes = v1Routes({ db: () => db, verify });
 const me = async (sub: string) =>

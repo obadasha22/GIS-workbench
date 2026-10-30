@@ -10,7 +10,7 @@ import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
 import { caller, RATE_WINDOW, readBody } from "./input";
 import { edgeCache } from "./cache";
-import { publicCache } from "./listings";
+import { memberCache } from "./listings";
 import { localized, publicParcel } from "./sql";
 
 export const PARCELS_LIMIT = 500;
@@ -59,7 +59,7 @@ const OWNER_NAMES = `WITH p AS (
   FROM p, ok`;
 
 export function parcelRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/parcels", access("public"), edgeCache(), async (c) => {
+  app.get("/parcels", access("member"), edgeCache(), async (c) => {
     const box = parcelBbox(c.req.query("bbox"));
     if (!box) return fail(c, "invalid_input", 400);
     // One more than the limit tells the portal the answer was cut.
@@ -73,14 +73,14 @@ export function parcelRoutes(app: Hono<V1Env>, access: Access) {
       box,
     );
     const parcels = row?.parcels ?? [];
-    publicCache(c, 60);
+    memberCache(c, 60);
     return c.json({
       parcels: parcels.slice(0, PARCELS_LIMIT),
       truncated: parcels.length > PARCELS_LIMIT,
     });
   });
 
-  app.get("/parcels/:id", access("public"), edgeCache(), async (c) => {
+  app.get("/parcels/:id", access("member"), edgeCache(), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const [row] = await c.get("db").query<{ parcel: unknown }>(
@@ -89,7 +89,7 @@ export function parcelRoutes(app: Hono<V1Env>, access: Access) {
       [id.data],
     );
     if (!row) return fail(c, "not_found", 404);
-    publicCache(c, 60);
+    memberCache(c, 60);
     return c.json(row.parcel);
   });
 

@@ -27,11 +27,51 @@ import { Params } from "./sql";
 // Back-office building units and projects (agent and up). Agents edit only what they created;
 // they read every unit of a building, so a flat is not entered twice.
 
+const PAGE_SIZE = 20;
+const PARCEL_IDS_EXPR = "COALESCE((SELECT array_agg(pp.parcel_id ORDER BY pp.parcel_id) FROM realestate.project_parcels pp WHERE pp.project_id = pr.id), '{}'::uuid[])";
+const LIST_PROJECTS = `WITH f AS (
+    SELECT * FROM realestate.projects pr
+    WHERE ($1::text IS NULL OR pr.created_by = $1::text)
+  ) SELECT (SELECT count(*)::int FROM f) AS total,
+    COALESCE((SELECT json_agg(x.record ORDER BY x.updated_at DESC, x.id) FROM (
+      SELECT pr.id, pr.updated_at, ${projectRecord("pr", "COALESCE((SELECT array_agg(pp.parcel_id ORDER BY pp.parcel_id) FROM realestate.project_parcels pp WHERE pp.project_id = pr.id), '{}'::uuid[])")} AS record FROM f pr
+      ORDER BY pr.updated_at DESC, pr.id LIMIT ${PAGE_SIZE} OFFSET $2::int
+    ) x), '[]'::json) AS items`;
+
+const GET_PROJECT = `SELECT ${projectRecord("pr", PARCEL_IDS_EXPR)}::jsonb
+    || jsonb_build_object('units', COALESCE((SELECT json_agg(${projectUnitRecord("pu")} ORDER BY pu.label)
+        FROM realestate.project_units pu WHERE pu.project_id = pr.id AND pu.deleted_at IS NULL), '[]'::json)) AS project
+  FROM realestate.projects pr
+  WHERE pr.id = $1 AND ($2::text IS NULL OR pr.created_by = $2::text)`;
+
 const BUILDING_UNITS = `SELECT COALESCE(json_agg(${unitRecord("u")}
     ORDER BY u.floor NULLS FIRST, u.unit_number NULLS FIRST, u.id), '[]'::json) AS units
   FROM realestate.building_units u WHERE u.building_source_id = $1 AND u.deleted_at IS NULL`;
 
 export function manageProjectRoutes(app: Hono<V1Env>, access: Access) {
+  app.get("/manage/projects", access("back_office_read"), async (c) => {
+    const user = caller(c);
+    const page = Math.max(1, Number(c.req.query("page")) || 1);
+    const [row] = await c
+      .get("db")
+      .query<{ total: number; items: unknown[] }>(LIST_PROJECTS, [
+        ownOnly(user),
+        (page - 1) * PAGE_SIZE,
+      ]);
+    return c.json({ items: row?.items ?? [], total: row?.total ?? 0, page, pageSize: PAGE_SIZE });
+  });
+
+  app.get("/manage/projects/:id", access("back_office_read"), async (c) => {
+    const user = caller(c);
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) return fail(c, "invalid_input", 400);
+    const [row] = await c
+      .get("db")
+      .query<{ project: unknown }>(GET_PROJECT, [id.data, ownOnly(user)]);
+    if (!row) return fail(c, "not_found", 404);
+    return c.json(row.project);
+  });
+
   app.get("/manage/units", access("back_office_read"), async (c) => {
     const query = readQuery(c, ["buildingSourceId"]);
     const source = buildingSourceIdSchema.safeParse(query?.buildingSourceId);

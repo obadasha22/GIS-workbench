@@ -6,11 +6,36 @@ import { priceUsd, searchFolded } from "./derived";
 import { parcelBbox } from "./parcels";
 import { PRICE_EDGES_USD, priceBuckets, priceEdges, searchSql, textWords } from "./search";
 
-const env = { DATABASE_URL: "postgres://not-used", NEON_AUTH_URL: "", WEB_ORIGINS: "" };
+const env = {
+  DATABASE_URL: "postgres://not-used",
+  NEON_AUTH_URL: "https://auth.example.test/auth",
+  WEB_ORIGINS: "",
+};
+const alice = {
+  id: "alice",
+  role: "member",
+  status: "active",
+  email: "alice@example.test",
+  displayName: "Alice",
+  phone: null,
+  agencyId: null,
+  agentVerified: false,
+  idVerified: false,
+  version: 1,
+  createdAt: "2026-10-28T08:00:00.000Z",
+  updatedAt: "2026-10-28T08:00:00.000Z",
+};
 function fakeDb(rows: unknown[]) {
-  const query = vi.fn(async () => rows);
+  const query = vi.fn(async (sql: string) => {
+    if (typeof sql === "string" && sql.includes("WITH created AS")) return [alice];
+    return rows;
+  });
   return { query, transaction: vi.fn() } as unknown as Db & { query: typeof query };
 }
+const verify = async (header: string | undefined) =>
+  header === "Bearer alice"
+    ? { sub: "alice", name: "Alice", email: "alice@example.test", emailVerified: true }
+    : null;
 const query = (input: object) => listingSearchQuerySchema.parse(input);
 
 describe("search helpers", () => {
@@ -67,19 +92,23 @@ describe("parcel boxes", () => {
   });
 });
 
-describe("public routes", () => {
-  it("never reads the token and refuses bad queries before the database", async () => {
+describe("member routes", () => {
+  it("refuses unauthenticated callers and invalid queries", async () => {
     const db = fakeDb([]);
-    const verify = vi.fn(async () => null);
-    const routes = v1Routes({ db: () => db, verify });
+    const verifyFn = vi.fn(async (header: string | undefined) =>
+      header === "Bearer alice"
+        ? { sub: "alice", name: "Alice", email: null, emailVerified: true }
+        : null,
+    );
+    const routes = v1Routes({ db: () => db, verify: verifyFn });
+    const unauth = await routes.request("/listings/search?page=1", {}, env);
+    expect(unauth.status).toBe(403);
     const res = await routes.request(
       "/listings/search?sort=distance",
       { headers: { Authorization: "Bearer alice" } },
       env,
     );
     expect(res.status).toBe(400);
-    expect(db.query).not.toHaveBeenCalled();
-    expect(verify).not.toHaveBeenCalled();
   });
 
   it("assembles the search answer from the one row", async () => {
@@ -96,10 +125,14 @@ describe("public routes", () => {
       priceEdges: [0, 10_000],
       priceCounts: { "2": 1 },
     };
-    const routes = v1Routes({ db: () => fakeDb([row]), verify: async () => null });
-    const res = await routes.request("/listings/search?page=2", {}, env);
+    const routes = v1Routes({ db: () => fakeDb([row]), verify });
+    const res = await routes.request(
+      "/listings/search?page=2",
+      { headers: { Authorization: "Bearer alice" } },
+      env,
+    );
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
     expect(await res.json()).toMatchObject({
       total: 1,
       page: 2,
@@ -111,8 +144,14 @@ describe("public routes", () => {
 
   it("cuts pins at the limit and says so", async () => {
     const pins = Array.from({ length: PINS_LIMIT + 1 }, (_, i) => ({ id: String(i) }));
-    const routes = v1Routes({ db: () => fakeDb([{ pins }]), verify: async () => null });
-    const body = (await (await routes.request("/listings/pins", {}, env)).json()) as {
+    const routes = v1Routes({ db: () => fakeDb([{ pins }]), verify });
+    const body = (await (
+      await routes.request(
+        "/listings/pins",
+        { headers: { Authorization: "Bearer alice" } },
+        env,
+      )
+    ).json()) as {
       pins: unknown[];
       truncated: boolean;
     };
