@@ -5,6 +5,8 @@ import {
   fxRateSchema,
   ownerNameViewSchema,
   pageOf,
+  settingSchema,
+  teamContactSchema,
   userSchema,
 } from "@damascus/shared";
 import { pgDb } from "../testing/pg-db";
@@ -22,7 +24,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
     : null;
-const routes = v1Routes({ db: () => pgDb(pool), verify });
+const routes = v1Routes({ db: () => pgDb(pool), verify, legacyRoutes: true });
 
 const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
@@ -324,5 +326,87 @@ describe("PUT /manage/fx-rates/:day", () => {
     expect(await call(ADMIN, "PUT", "/manage/fx-rates/2026-10-27", { sypPerUsd: 0.00001 })).toEqual(
       { status: 400, body: { error: "invalid_input" } },
     );
+  });
+});
+
+describe("team contact settings", () => {
+  const contact = async () => {
+    const res = await routes.request(
+      "/settings/contact",
+      { headers: { Authorization: `Bearer ${CLIENT}` } },
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=300");
+    return teamContactSchema.parse(await res.json());
+  };
+
+  it("starts empty, then stores, edits and clears a number with history", async () => {
+    expect(await contact()).toEqual({ phone: null, whatsapp: null });
+    expect((await call(ADMIN, "GET", "/manage/settings")).body).toEqual({ settings: [] });
+
+    const first = await call(ADMIN, "PUT", "/manage/settings/team_phone", {
+      value: "+963110000100",
+      version: 0,
+    });
+    expect(first.status).toBe(200);
+    expect(settingSchema.parse(first.body)).toMatchObject({
+      key: "team_phone",
+      value: "+963110000100",
+      version: 1,
+      updatedBy: ADMIN,
+    });
+    const edited = await call(OTHER_ADMIN, "PUT", "/manage/settings/team_phone", {
+      value: "+963110000200",
+      version: 1,
+    });
+    expect(edited.body).toMatchObject({ value: "+963110000200", version: 2 });
+    await call(ADMIN, "PUT", "/manage/settings/team_whatsapp", {
+      value: "+963930000300",
+      version: 0,
+    });
+    expect(await contact()).toEqual({ phone: "+963110000200", whatsapp: "+963930000300" });
+
+    const cleared = await call(ADMIN, "PUT", "/manage/settings/team_phone", {
+      value: null,
+      version: 2,
+    });
+    expect(cleared.body).toMatchObject({ value: null, version: 3 });
+    const { rows } = await pool.query(
+      `SELECT version, actor_id FROM realestate.history WHERE entity_type = 'setting'
+       ORDER BY created_at, version`,
+    );
+    expect(rows.map((r) => r.version)).toEqual([1, 2, 1, 3]);
+    const listed = await call(ADMIN, "GET", "/manage/settings");
+    expect((listed.body as { settings: { key: string }[] }).settings.map((x) => x.key)).toEqual([
+      "team_phone",
+      "team_whatsapp",
+    ]);
+  });
+
+  it("refuses stale versions, unknown keys, bad numbers and non-admins", async () => {
+    await call(ADMIN, "PUT", "/manage/settings/team_phone", { value: "+963110000100", version: 0 });
+    for (const version of [0, 2]) {
+      const stale = await call(ADMIN, "PUT", "/manage/settings/team_phone", {
+        value: "+963110000999",
+        version,
+      });
+      expect([stale.status, stale.body]).toEqual([409, { error: "conflict" }]);
+    }
+    for (const [key, value] of [
+      ["team_email", "+963110000100"],
+      ["team_phone", "0933"],
+    ]) {
+      const bad = await call(ADMIN, "PUT", `/manage/settings/${key}`, { value, version: 0 });
+      expect([bad.status, bad.body], key).toEqual([400, { error: "invalid_input" }]);
+    }
+    for (const user of [CLIENT, AGENT]) {
+      const denied = await call(user, "PUT", "/manage/settings/team_whatsapp", {
+        value: "+963930000300",
+        version: 0,
+      });
+      expect(denied.status).toBe(403);
+      expect((await call(user, "GET", "/manage/settings")).status).toBe(403);
+    }
   });
 });

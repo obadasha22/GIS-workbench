@@ -1,5 +1,7 @@
 import {
   catalogSeed,
+  DEAL_TYPES,
+  INVESTMENT_DEALS,
   listingInputSchema,
   subtypesOf,
   type Currency,
@@ -35,9 +37,12 @@ export type ListingForm = {
   whatsapp: boolean;
 };
 
-/** Deal types a category allows: projects and investment have their own. */
-export function dealTypesOf(category: ListingCategory): DealType[] {
-  return category === "projects_investment" ? ["project", "investment"] : ["sale", "rent"];
+/**
+ * Deal types offered for a category. Plan v4: the category no longer decides the deal (state
+ * land can be sold, leased long-term or offered in partnership), so every category gets all.
+ */
+export function dealTypesOf(_category: ListingCategory): DealType[] {
+  return [...DEAL_TYPES];
 }
 
 export function newListingForm(contactName: string): ListingForm {
@@ -113,7 +118,23 @@ export function buildListingInput(
 ): { input: ListingInput; invalid: string[] } {
   const base: Partial<ListingInput> = stored
     ? listingInput(stored)
-    : { validFrom: today, validUntil: addDays(today, LISTING_DAYS), version: 0 };
+    : {
+        validFrom: today,
+        validUntil: addDays(today, LISTING_DAYS),
+        // Plan v4 fields until the editor shows them (V4-6): a direct offer by a private owner,
+        // the safe default since a private owner is never named.
+        offerMethod: "direct",
+        offerDeadline: null,
+        announcementRef: null,
+        terms: null,
+        investmentForm: null,
+        investmentYears: null,
+        availability: "available",
+        ownerKind: "private",
+        ownerPartyId: null,
+        version: 0,
+      };
+  const investment = (INVESTMENT_DEALS as readonly DealType[]).includes(form.dealType);
   const input = {
     ...base,
     category: form.category,
@@ -121,6 +142,8 @@ export function buildListingInput(
     dealType: form.dealType,
     projectId: form.dealType === "project" ? form.projectId : null,
     rentPeriod: form.dealType === "rent" ? form.rentPeriod : null,
+    investmentForm: investment ? (base.investmentForm ?? null) : null,
+    investmentYears: investment ? (base.investmentYears ?? null) : null,
     title: { ...stored?.title, ar: form.title.trim() },
     description: { ...stored?.description, ar: form.description.trim() },
     price: form.onRequest ? null : { amount: toNumber(form.amount), currency: form.currency },

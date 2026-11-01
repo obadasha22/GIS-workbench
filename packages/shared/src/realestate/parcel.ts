@@ -39,6 +39,8 @@ export const PARCEL_SOURCES = [
   "owner_plan",
   "registry",
   "import",
+  // Drawn by a licensed agent on the map; always approximate, reviewed with the listing.
+  "agent_trace",
 ] as const;
 export const parcelSourceSchema = z.enum(PARCEL_SOURCES);
 export const CONFIDENCE_LEVELS = ["low", "medium", "high"] as const;

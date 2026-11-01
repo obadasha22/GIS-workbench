@@ -27,6 +27,15 @@ export function listingInput(listing: Listing): ListingInput {
     agencyId: listing.agencyId,
     validFrom: listing.validFrom,
     validUntil: listing.validUntil,
+    offerMethod: listing.offerMethod,
+    offerDeadline: listing.offerDeadline,
+    announcementRef: listing.announcementRef,
+    terms: listing.terms,
+    investmentForm: listing.investmentForm,
+    investmentYears: listing.investmentYears,
+    availability: listing.availability,
+    ownerKind: listing.ownerKind,
+    ownerPartyId: listing.ownerPartyId,
     version: listing.version,
   };
 }

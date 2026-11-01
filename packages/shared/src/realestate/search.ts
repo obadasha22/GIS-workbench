@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { catalogCodeSchema } from "../catalog/schema";
 import {
+  areaGeometrySchema,
   areaM2Schema,
   currencySchema,
+  dateSchema,
   dateTimeSchema,
   idSchema,
   latSchema,
@@ -15,9 +17,13 @@ import {
   positionSchema,
 } from "./common";
 import {
+  availabilitySchema,
+  DEAL_TYPES,
   dealTypeSchema,
   LOCATION_PRECISIONS,
   listingCategorySchema,
+  offerMethodSchema,
+  ownerKindSchema,
   RENT_PERIODS,
 } from "./listing";
 import { legalClassSchema } from "./parcel";
@@ -40,6 +46,9 @@ export const FACETS = [
   "category",
   "subtype",
   "dealType",
+  "offerMethod",
+  "ownerKind",
+  "availability",
   "legalClass",
   "adminArea",
   "amenities",
@@ -71,7 +80,12 @@ const listingSearchFields = z
     q: z.string().trim().min(1).max(200).optional(),
     category: set(listingCategorySchema, 4).optional(),
     subtype: set(catalogCodeSchema, 30).optional(),
-    dealType: set(dealTypeSchema, 4).optional(),
+    dealType: set(dealTypeSchema, DEAL_TYPES.length).optional(),
+    offerMethod: set(offerMethodSchema, 3).optional(),
+    ownerKind: set(ownerKindSchema, 5).optional(),
+    availability: set(availabilitySchema, 3).optional(),
+    // Auctions and tenders whose offers close on or before this day (and not yet closed).
+    deadlineBefore: dateSchema.optional(),
     legalClass: set(legalClassSchema, 6).optional(),
     // A listing must have all of them.
     amenities: set(catalogCodeSchema, 20).optional(),
@@ -120,6 +134,10 @@ export const listingCardSchema = z
     subtype: catalogCodeSchema,
     dealType: dealTypeSchema,
     status: z.enum(["active", "under_offer"]),
+    offerMethod: offerMethodSchema,
+    offerDeadline: orNull(dateTimeSchema),
+    availability: availabilitySchema,
+    ownerKind: ownerKindSchema,
     title: localizedText(160),
     price: moneySchema.nullable(),
     rentPeriod: orNull(z.enum(RENT_PERIODS)),
@@ -149,6 +167,9 @@ export const facetCountsSchema = z
     category: counts,
     subtype: counts,
     dealType: counts,
+    offerMethod: counts,
+    ownerKind: counts,
+    availability: counts,
     legalClass: counts,
     adminArea: counts,
     amenities: counts,
@@ -184,13 +205,38 @@ export const listingPinSchema = z
     position: positionSchema,
     category: listingCategorySchema,
     dealType: dealTypeSchema,
+    offerMethod: offerMethodSchema,
+    // Colours the pin and its outline on the map.
+    ownerKind: ownerKindSchema,
     price: moneySchema.nullable(),
+    // The published parcel whose outline `/listings/shapes` returns; null when there is none
+    // or the location is approximate.
+    parcelId: orNull(idSchema),
   })
   .strict();
 export const listingPinsSchema = z
   .object({ pins: z.array(listingPinSchema).max(PINS_LIMIT), truncated: z.boolean() })
   .strict();
 export type ListingPin = z.infer<typeof listingPinSchema>;
+
+/** Most outlines in one `/listings/shapes` answer. */
+export const SHAPES_LIMIT = 500;
+/** Outlines are simplified to about this many degrees (about 5 m) before they are sent. */
+export const SHAPES_TOLERANCE_DEG = 0.00005;
+/** The outline of an active listing's published parcel, for the map. No owner names. */
+export const listingShapeSchema = z
+  .object({
+    listingId: idSchema,
+    parcelId: idSchema,
+    ownerKind: ownerKindSchema,
+    dealType: dealTypeSchema,
+    geometry: areaGeometrySchema,
+  })
+  .strict();
+export const listingShapesSchema = z
+  .object({ shapes: z.array(listingShapeSchema).max(SHAPES_LIMIT), truncated: z.boolean() })
+  .strict();
+export type ListingShape = z.infer<typeof listingShapeSchema>;
 
 // URL form, used for share links, saved searches and edge-cache keys. Lists are
 // comma-separated, positions "lon,lat", the drawn ring "lon,lat;lon,lat;…". Keys and list
@@ -199,6 +245,9 @@ const LIST_KEYS = [
   "category",
   "subtype",
   "dealType",
+  "offerMethod",
+  "ownerKind",
+  "availability",
   "legalClass",
   "amenities",
   "adminArea",
@@ -225,6 +274,7 @@ export function listingQueryToParams(query: ListingSearchQueryInput): URLSearchP
   add("q", query.q?.trim());
   for (const key of LIST_KEYS) add(key, query[key] && [...query[key]].sort().join(","));
   for (const key of NUMBER_KEYS) add(key, query[key]);
+  add("deadlineBefore", query.deadlineBefore);
   add("currency", query.currency);
   add("sort", query.sort);
   add("bbox", query.bbox?.join(","));

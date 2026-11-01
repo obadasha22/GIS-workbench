@@ -25,7 +25,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
     : null;
-const routes = v1Routes({ db: () => pgDb(pool), verify });
+const routes = v1Routes({ db: () => pgDb(pool), verify, legacyRoutes: true });
 
 const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
@@ -187,6 +187,109 @@ describe("PUT /manage/listings/:id", () => {
   });
 });
 
+describe("listing owners", () => {
+  const STATE_BODY = id(209);
+  const WAQF = id(205);
+  const PERSON = id(201);
+
+  it("checks the owner party's kind", async () => {
+    for (const [ownerKind, ownerPartyId] of [
+      ["state", WAQF],
+      ["waqf", STATE_BODY],
+      ["municipality", PERSON],
+      ["state", uuid(1)],
+    ]) {
+      const res = await call(
+        EDITOR,
+        "PUT",
+        `/manage/listings/${id(509)}`,
+        inputOf(509, 1, { ownerKind, ownerPartyId }),
+      );
+      expect([res.status, res.body], `${ownerKind} ${ownerPartyId}`).toEqual([
+        422,
+        { error: "owner_mismatch" },
+      ]);
+    }
+    const privateWithParty = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerKind: "private", ownerPartyId: PERSON }),
+    );
+    expect(privateWithParty.status).toBe(400);
+    const ok = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerKind: "waqf", ownerPartyId: WAQF }),
+    );
+    expect(ok.status).toBe(200);
+    expect(listingSchema.parse(ok.body)).toMatchObject({ ownerKind: "waqf", ownerPartyId: WAQF });
+  });
+
+  it("lets a draft leave a public owner unlinked, but not a published listing", async () => {
+    const draft = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerPartyId: null }),
+    );
+    expect(draft.status).toBe(200);
+    const change = (user: string, to: string, version: number) =>
+      call(user, "POST", `/manage/listings/${id(509)}/status`, { to, version });
+    expect((await change(EDITOR, "in_review", 2)).status).toBe(200);
+    expect(await change(SUPERVISOR, "active", 3)).toEqual({
+      status: 422,
+      body: { error: "owner_required" },
+    });
+    const linked = await call(
+      SUPERVISOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 3, { ownerPartyId: STATE_BODY }),
+    );
+    expect(linked.status).toBe(200);
+    expect((await change(SUPERVISOR, "active", 4)).status).toBe(200);
+
+    // A supervisor's edit keeps 503 published, so it cannot unlink its owner.
+    const unlinked = await call(
+      SUPERVISOR,
+      "PUT",
+      `/manage/listings/${id(503)}`,
+      inputOf(503, 1, { ownerPartyId: null }),
+    );
+    expect([unlinked.status, unlinked.body]).toEqual([422, { error: "owner_required" }]);
+  });
+
+  it("checks the offer: deadline, announcement and investment terms", async () => {
+    const put = (changes: Record<string, unknown>) =>
+      call(EDITOR, "PUT", `/manage/listings/${id(509)}`, inputOf(509, 1, changes));
+    for (const changes of [
+      { offerMethod: "auction" },
+      { offerDeadline: "2026-12-01T09:00:00Z" },
+      { announcementRef: "X-1" },
+      { offerMethod: "tender", offerDeadline: "2027-03-01T09:00:00Z" },
+      { dealType: "sale", price: { amount: 1000, currency: "USD" } },
+      { investmentYears: 100 },
+    ])
+      expect((await put(changes)).status, JSON.stringify(changes)).toBe(400);
+    const unknownForm = await put({ investmentForm: "not_a_form" });
+    expect([unknownForm.status, unknownForm.body]).toEqual([422, { error: "unknown_code" }]);
+    const tender = await put({
+      offerMethod: "tender",
+      offerDeadline: "2026-12-20T09:00:00Z",
+      announcementRef: "T-9",
+    });
+    expect(tender.status).toBe(200);
+    expect(listingSchema.parse(tender.body)).toMatchObject({
+      offerMethod: "tender",
+      offerDeadline: "2026-12-20T09:00:00.000Z",
+      announcementRef: "T-9",
+      investmentForm: "ppp_contract",
+    });
+  });
+});
+
 describe("GET /manage/listings", () => {
   const page = pageOf(listingSchema);
 
@@ -195,7 +298,7 @@ describe("GET /manage/listings", () => {
     expect(own.total).toBe(7);
     expect(own.items.every((l) => l.authorId === AGENT)).toBe(true);
     const all = page.parse((await call(EDITOR, "GET", "/manage/listings")).body);
-    expect(all).toMatchObject({ total: 8, page: 1, pageSize: 50 });
+    expect(all).toMatchObject({ total: 9, page: 1, pageSize: 50 });
     const times = all.items.map((l) => l.updatedAt);
     expect(times).toEqual([...times].sort().reverse());
     const active = page.parse((await call(AGENT, "GET", "/manage/listings?status=active")).body);

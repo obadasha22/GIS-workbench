@@ -33,7 +33,7 @@ function setup(role = "agent", withBuckets = true) {
   const db = { query, transaction: vi.fn() } as unknown as Db;
   const verify = async (header: string | undefined) =>
     header === "Bearer bob" ? { sub: "bob", name: "Bob", email: null, emailVerified: true } : null;
-  const routes = v1Routes({ db: () => db, verify });
+  const routes = v1Routes({ db: () => db, verify, legacyRoutes: true });
   const pub = memoryBucket();
   const priv = memoryBucket();
   const env = withBuckets ? { ...base, MEDIA: pub.bucket, PRIVATE_MEDIA: priv.bucket } : base;

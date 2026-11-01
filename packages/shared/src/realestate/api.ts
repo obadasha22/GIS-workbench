@@ -18,6 +18,8 @@ export const API_ERRORS = [
   "parcel_overlap", // 422: overlaps another parcel that is not retired
   "shares_exceeded", // 422: ownership shares above 2400
   "unknown_code", // 422: code missing from the catalog, or subtype outside its category
+  "owner_mismatch", // 422: the owner party's kind does not match the listing's owner kind
+  "owner_required", // 422: a public owner's party must be linked before the listing is published
   "payload_too_large", // 413
   "rate_limited", // 429
   "setup_required", // 503: database or auth not configured

@@ -120,6 +120,53 @@ describe("GET /me", () => {
   });
 });
 
+describe("routes removed by plan v4", () => {
+  const ID = "10000000-0000-4000-8000-000000000001";
+  const removed: [string, string][] = [
+    ["POST", "/inquiries"],
+    ["GET", "/me/inquiries"],
+    ["GET", "/manage/owner-views"],
+    ["GET", `/manage/listings/${ID}/inquiries`],
+    ["PUT", `/manage/inquiries/${ID}`],
+    ["GET", "/manage/id-verifications"],
+    ["GET", `/manage/id-verifications/${ID}/documents/1`],
+    ["GET", "/me/favourites"],
+    ["PUT", `/me/favourites/${ID}`],
+    ["GET", "/me/saved-searches"],
+    ["DELETE", `/me/saved-searches/${ID}`],
+    ["GET", "/me/notifications"],
+    ["PUT", "/me/notifications/read"],
+    ["GET", "/me/id-verification"],
+    ["GET", `/parcels/${ID}/owners`],
+    ["POST", `/parcels/${ID}/owners`],
+    ["POST", "/uploads/id"],
+  ];
+
+  it("answer 404 before any query, signed in or not", async () => {
+    const db = fakeDb([userRow("admin")]);
+    const routes = v1Routes({ db: () => db, verify });
+    for (const [method, path] of removed) {
+      for (const init of [{ method }, { method, ...signedIn }]) {
+        const res = await routes.request(path, init, env);
+        expect([res.status, await res.json()], `${method} ${path}`).toEqual([
+          404,
+          { error: "not_found" },
+        ]);
+      }
+    }
+    expect(db.query).not.toHaveBeenCalled();
+    const mounted = await app.request("/api/v1/me/favourites", {}, env);
+    expect(mounted.status).toBe(404);
+  });
+
+  it("keep the routes that stay", async () => {
+    const db = fakeDb([userRow("member")]);
+    const routes = v1Routes({ db: () => db, verify });
+    const me = await routes.request("/me", signedIn, env);
+    expect(me.status).toBe(200);
+  });
+});
+
 describe("access levels", () => {
   function guarded(role: string | null, idVerified = false, status = "active") {
     const access = createAccess({ db: () => fakeDb([userRow(role, idVerified, status)]), verify });
@@ -172,11 +219,17 @@ describe("access levels", () => {
 
 describe("displayNameFrom", () => {
   it("uses the name, else the e-mail's local part, within 100 characters", () => {
-    expect(displayNameFrom({ sub: "x", name: "سامر", email: "s@example.test", emailVerified: true })).toBe("سامر");
-    expect(displayNameFrom({ sub: "x", name: null, email: "samer.k@example.test", emailVerified: true })).toBe(
-      "samer.k",
+    expect(
+      displayNameFrom({ sub: "x", name: "سامر", email: "s@example.test", emailVerified: true }),
+    ).toBe("سامر");
+    expect(
+      displayNameFrom({ sub: "x", name: null, email: "samer.k@example.test", emailVerified: true }),
+    ).toBe("samer.k");
+    expect(displayNameFrom({ sub: "x", name: null, email: null, emailVerified: false })).toBe(
+      "user",
     );
-    expect(displayNameFrom({ sub: "x", name: null, email: null, emailVerified: false })).toBe("user");
-    expect(displayNameFrom({ sub: "x", name: "a".repeat(150), email: null, emailVerified: false })).toHaveLength(100);
+    expect(
+      displayNameFrom({ sub: "x", name: "a".repeat(150), email: null, emailVerified: false }),
+    ).toHaveLength(100);
   });
 });

@@ -19,6 +19,7 @@ export const HISTORY_ENTITIES = [
   "project_unit",
   "media",
   "agency",
+  "setting",
 ] as const;
 export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 
@@ -69,7 +70,22 @@ export function listingRecord(l: string): string {
     'contact', json_build_object('name', ${l}.contact_name, 'phone', ${l}.contact_phone,
       'whatsapp', ${l}.contact_whatsapp),
     'agencyId', ${l}.agency_id, 'validFrom', ${day(`${l}.valid_from`)},
-    'validUntil', ${day(`${l}.valid_until`)})`;
+    'validUntil', ${day(`${l}.valid_until`)}, ${offerFields(l)},
+    'ownerPartyId', ${l}.owner_party_id)`;
+}
+
+/** The v4 offer fields of a listing, shared by the staff record and the listing page. */
+export function offerFields(l: string): string {
+  return `'offerMethod', ${l}.offer_method, 'offerDeadline', ${iso(`${l}.offer_deadline`)},
+    'announcementRef', ${l}.announcement_ref, 'terms', ${localized(`${l}.terms`)},
+    'investmentForm', ${l}.investment_form, 'investmentYears', ${l}.investment_years,
+    'availability', ${l}.availability, 'ownerKind', ${l}.owner_kind`;
+}
+
+/** `settingSchema`. */
+export function settingRecord(s: string): string {
+  return `json_build_object('key', ${s}.key, 'value', ${s}.value, 'version', ${s}.version,
+    'updatedAt', ${iso(`${s}.updated_at`)}, 'updatedBy', ${s}.updated_by)`;
 }
 
 /** `mediaSchema`. */
@@ -235,9 +251,12 @@ export function listingCodesKnown(listing: {
   subtype: string;
   titleDocument: string | null;
   amenities: string[];
+  investmentForm: string | null;
 }): boolean {
   return (
     subtypesOf(catalogSeed, listing.category).includes(listing.subtype) &&
+    (listing.investmentForm === null ||
+      isCatalogCode(catalogSeed, "investment_form", listing.investmentForm)) &&
     (listing.titleDocument === null ||
       isCatalogCode(catalogSeed, "title_document", listing.titleDocument)) &&
     listing.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code))

@@ -31,7 +31,7 @@ function setup(role = "agent") {
   const db = { query, transaction: vi.fn() } as unknown as Db;
   const verify = async (header: string | undefined) =>
     header === "Bearer bob" ? { sub: "bob", name: "Bob", email: null, emailVerified: true } : null;
-  const routes = v1Routes({ db: () => db, verify });
+  const routes = v1Routes({ db: () => db, verify, legacyRoutes: true });
   const send = (method: string, path: string, body?: unknown, signedIn = true) =>
     routes.request(
       path,
@@ -54,6 +54,7 @@ const LISTING = {
   category: "residential",
   subtype: "apartment",
   dealType: "sale",
+  ownerKind: "private",
   title: { ar: "شقة" },
   description: { ar: "وصف" },
   price: { amount: 90000, currency: "USD" },

@@ -34,7 +34,8 @@ test("a sample client searches, opens a listing and switches to English", async 
   await expect(rent).toHaveAttribute("aria-selected", "true");
   const results = page.locator('a[href^="/listings/"]');
   await expect(results.first()).toBeVisible();
-  for (const text of await results.allInnerTexts()) expect(text).toContain("إيجار");
+  // The list refreshes after the tab is selected: wait until no other deal type is left.
+  await expect(results.filter({ hasNotText: "إيجار" })).toHaveCount(0);
 
   await results.first().click();
   await expect(page).toHaveURL(/\/listings\/[0-9a-f-]{36}$/);

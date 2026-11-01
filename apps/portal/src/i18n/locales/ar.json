@@ -111,7 +111,8 @@
       "gps_survey": "قياس GPS بالموقع",
       "owner_plan": "من مخطط المالك",
       "registry": "من السجل العقاري",
-      "import": "مستوردة"
+      "import": "مستوردة",
+      "agent_trace": "رسم وسيط مرخّص على الخريطة"
     },
     "confidence": {
       "low": "منخفضة",

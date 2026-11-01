@@ -4,10 +4,11 @@ import type { Catalog } from "./schema";
 // with a specialist and fills the standards mappings (formats and sources in ./standards.ts
 // and docs/research/standards-mapping.md). A mapping is left out where no standard value
 // fits well; a wrong mapping is worse than none.
-// Lists whose codes are fixed by the contract (listing_category, deal_type, legal_class,
-// party_kind, right_type) must keep exactly those codes; a test checks it.
+// Lists whose codes are fixed by the contract (listing_category, deal_type, offer_method,
+// availability, owner_kind, legal_class, party_kind, right_type) must keep exactly those codes;
+// a test checks it.
 export const catalogSeed = {
-  version: 2,
+  version: 3,
   lists: {
     listing_category: [
       {
@@ -202,8 +203,61 @@ export const catalogSeed = {
         label: { ar: "إيجار", en: "Rent" },
         standards: { ladm: "LA_RightType.lease" },
       },
-      { code: "investment", label: { ar: "استثمار", en: "Investment" } },
+      {
+        code: "investment",
+        label: { ar: "استثمار طويل الأجل", en: "Long-term investment" },
+        standards: { ladm: "LA_RightType.usufruct" },
+      },
+      { code: "partnership", label: { ar: "تشاركية", en: "Public-private partnership" } },
       { code: "project", label: { ar: "مشروع", en: "Project" } },
+    ],
+    offer_method: [
+      { code: "direct", label: { ar: "عرض مباشر", en: "Direct offer" } },
+      { code: "auction", label: { ar: "مزايدة علنية", en: "Public auction" } },
+      { code: "tender", label: { ar: "مناقصة", en: "Tender" } },
+    ],
+    availability: [
+      { code: "available", label: { ar: "متاحة", en: "Available" } },
+      { code: "under_contract", label: { ar: "عقد سارٍ", en: "Under contract" } },
+      { code: "legal_review", label: { ar: "قيد المراجعة القانونية", en: "Under legal review" } },
+    ],
+    owner_kind: [
+      {
+        code: "state",
+        label: { ar: "جهة حكومية", en: "State body" },
+        standards: { ladm: "LA_PartyType.nonNaturalPerson" },
+      },
+      {
+        code: "municipality",
+        label: { ar: "بلدية", en: "Municipality" },
+        standards: { ladm: "LA_PartyType.nonNaturalPerson" },
+      },
+      {
+        code: "waqf",
+        label: { ar: "وقف", en: "Waqf" },
+        standards: { ladm: "LA_PartyType.nonNaturalPerson" },
+      },
+      {
+        code: "cooperative",
+        label: { ar: "جمعية تعاونية", en: "Cooperative" },
+        standards: { ladm: "LA_PartyType.nonNaturalPerson" },
+      },
+      { code: "private", label: { ar: "ملكية خاصة", en: "Private owner" } },
+    ],
+    // The legal forms of a long-term investment or partnership. A first list to be confirmed
+    // by a lawyer or the state property body (docs/plans/v4-plan.md, section 5); the team can
+    // extend it, so their answer changes data, not code.
+    investment_form: [
+      {
+        code: "usufruct_lease",
+        label: { ar: "استثمار بحق الانتفاع", en: "Usufruct lease" },
+        standards: { ladm: "LA_RightType.usufruct" },
+      },
+      { code: "bot", label: { ar: "بناء وتشغيل ونقل", en: "Build-operate-transfer (BOT)" } },
+      {
+        code: "ppp_contract",
+        label: { ar: "عقد تشاركية (القانون ٥ لعام ٢٠١٦)", en: "PPP contract (Law 5/2016)" },
+      },
     ],
     // The five classes of the 1930 real-estate code (decision 3339) plus waqf. LADM has no
     // code for a legal class: it is expressed by the right and the party holding it, so only

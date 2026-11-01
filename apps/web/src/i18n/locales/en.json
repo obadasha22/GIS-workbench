@@ -454,6 +454,8 @@
       "parcel_overlap": "The parcel overlaps another parcel.",
       "shares_exceeded": "Ownership shares add up to more than 2400.",
       "unknown_code": "A value is not in the code lists.",
+      "owner_mismatch": "The chosen owner party does not match the owner kind.",
+      "owner_required": "Link the owner party before publishing: clients see a public owner's name.",
       "payload_too_large": "The file is too large.",
       "rate_limited": "Too many requests. Try again shortly.",
       "setup_required": "The service is not set up yet.",
@@ -621,7 +623,8 @@
         "gps_survey": "GPS survey",
         "owner_plan": "Owner's plan",
         "registry": "Land registry",
-        "import": "Import"
+        "import": "Import",
+        "agent_trace": "Traced by a licensed agent"
       },
       "confidenceLevels": {
         "low": "Low",

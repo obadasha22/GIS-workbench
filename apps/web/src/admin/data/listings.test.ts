@@ -17,6 +17,7 @@ const input = (version = 0): ListingInput => ({
   contact: { name: "Sample agent 1", phone: "+963110000001", whatsapp: true },
   validFrom: "2026-10-29",
   validUntil: "2027-01-27",
+  ownerKind: "private",
   version,
 });
 

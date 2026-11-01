@@ -242,6 +242,28 @@ Tests: schema tests for every rule above (deadline required, owner party require
 name never present); database tests for the migration, the owner check, shapes in a box, the
 new facets and the removed routes answering 404.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- `owner_party_id` may stay null for a public owner while a listing is a draft or in review,
+  because agents cannot read parties. Publishing it (`active`), or a supervisor's edit of a
+  published listing, then needs the party: `422 owner_required`. A mismatched party is
+  `422 owner_mismatch` (a business rule after a valid body, like `unknown_code`), not 400.
+- `listingPublicSchema` carries the offer fields flat, as in `listingSchema` (`offerMethod`,
+  `offerDeadline`, `announcementRef`, `terms`, `investmentForm`, `investmentYears`,
+  `availability`, `ownerKind`), plus `owner: { kind, name }` with `name` null for a private
+  owner.
+- `realestate.settings` has a uuid `id` (history entries need one) with `key` unique, and
+  `value` is E.164 text or null, not jsonb. `PUT` takes version 0 for a key's first value.
+- The lists `offer_method`, `availability`, `owner_kind` and `investment_form` (entries marked
+  "to confirm") were added to `catalogSeed` now, so the API can check `investmentForm`; V4-2
+  moves them into the database with the rest.
+- Removed routes answer 404 through one guard (`REMOVED_ROUTES` in `apps/api/src/v1/app.ts`),
+  including `POST /uploads/id`. Their tests pass `legacyRoutes: true` until V4-9. The daily
+  job still writes expiry notices and saved-search alerts to tables nobody reads now; V4-9
+  removes them with the rest. Neither app had screens for the removed features.
+- The back office form sends the v4 fields unchanged and defaults a new listing to a direct
+  offer by a private owner; its fields and the party picker come in V4-6.
+
 ### V4-2. Catalog in the database
 
 **Goal.** The team edits categories without a code change; the API and both apps read them.

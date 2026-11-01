@@ -2,6 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   listingPinsSchema,
+  listingShapesSchema,
   listingPublicSchema,
   listingQueryToParams,
   listingSearchResultSchema,
@@ -191,6 +192,71 @@ describe("GET /listings/search", () => {
   });
 });
 
+describe("plan v4 search fields", () => {
+  it("filters and counts the offer method, owner kind and availability", async () => {
+    const all = await search();
+    expect(all.facets.offerMethod).toEqual({ direct: 4, auction: 1, tender: 1 });
+    expect(all.facets.ownerKind).toEqual({ private: 4, state: 1, waqf: 1 });
+    expect(all.facets.availability).toEqual({ available: 6 });
+    const auctions = await search({ offerMethod: ["auction", "tender"] });
+    expect(short(auctions.items).sort()).toEqual([503, 506]);
+    expect(auctions.items.find((i) => i.id === id(503))).toMatchObject({
+      offerMethod: "auction",
+      offerDeadline: "2026-11-30T09:00:00.000Z",
+      ownerKind: "state",
+      availability: "available",
+    });
+    const publicLand = await search({ ownerKind: ["state", "waqf"] });
+    expect(short(publicLand.items).sort()).toEqual([503, 506]);
+    expect(publicLand.facets.ownerKind).toEqual(all.facets.ownerKind);
+  });
+
+  it("finds offers whose deadline is still open by a day", async () => {
+    // Deadlines relative to today, so the test does not age.
+    await pool.query(
+      `UPDATE realestate.listings SET offer_deadline = date_trunc('day', now()) + $2::interval
+         WHERE id = $1`,
+      [id(503), "5 days 9 hours"],
+    );
+    await pool.query(
+      `UPDATE realestate.listings SET offer_deadline = date_trunc('day', now()) + $2::interval
+         WHERE id = $1`,
+      [id(506), "40 days 9 hours"],
+    );
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    expect(short((await search({ deadlineBefore: day(10) })).items)).toEqual([503]);
+    expect(short((await search({ deadlineBefore: day(60) })).items).sort()).toEqual([503, 506]);
+    expect((await search({ deadlineBefore: day(1) })).total).toBe(0);
+  });
+});
+
+describe("GET /listings/shapes", () => {
+  it("draws the published parcels of exact listings in the box", async () => {
+    const res = await get("/listings/shapes?bbox=35.9,33.2,36.7,33.8");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    const { shapes, truncated } = listingShapesSchema.parse(await res.json());
+    expect(truncated).toBe(false);
+    // 503 is approximate, so its parcel is never drawn.
+    expect(shapes.map((s) => Number(s.listingId.slice(-3))).sort()).toEqual([504, 506]);
+    expect(shapes.find((s) => s.listingId === id(506))).toMatchObject({
+      parcelId: id(105),
+      ownerKind: "waqf",
+      dealType: "investment",
+      geometry: { type: expect.stringMatching(/Polygon/) },
+    });
+    const filtered = listingShapesSchema.parse(
+      await (await get("/listings/shapes?bbox=35.9,33.2,36.7,33.8&ownerKind=waqf")).json(),
+    );
+    expect(filtered.shapes.map((s) => s.listingId)).toEqual([id(506)]);
+  });
+
+  it("needs a box", async () => {
+    const res = await get("/listings/shapes");
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("GET /listings/pins", () => {
   it("returns light pins with the same filters", async () => {
     const res = await get("/listings/pins?category=residential&sort=price_desc&page=3");
@@ -222,6 +288,20 @@ describe("GET /listings/:id", () => {
       validFrom: "2026-10-21",
     });
     expect(page.media.map((m) => m.key)).toEqual(["listings/501/cover.webp"]);
+    expect(page.owner).toEqual({ kind: "private", name: null });
+    expect(text).not.toContain("ownerPartyId");
+  });
+
+  it("names a public owner, with the offer and its terms", async () => {
+    const page = listingPublicSchema.parse(await (await get(`/listings/${id(506)}`)).json());
+    expect(page).toMatchObject({
+      owner: { kind: "waqf", name: { ar: expect.any(String) } },
+      offerMethod: "tender",
+      announcementRef: "SAMPLE-2",
+      investmentForm: "usufruct_lease",
+      investmentYears: 25,
+      terms: { ar: expect.any(String) },
+    });
   });
 
   it("includes the published parcel, but not for approximate listings", async () => {

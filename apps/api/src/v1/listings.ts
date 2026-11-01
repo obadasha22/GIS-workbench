@@ -6,12 +6,14 @@ import {
   listingSearchQuerySchema,
   PINS_LIMIT,
   PUBLIC_LISTING_STATUSES,
+  SHAPES_LIMIT,
 } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
 import { edgeCache } from "./cache";
 import { fail } from "./errors";
-import { pinsSql, priceBuckets, searchSql, type SearchRow } from "./search";
+import { offerFields } from "./records";
+import { pinsSql, priceBuckets, searchSql, shapesSql, type SearchRow } from "./search";
 import { smartQuery } from "./smart";
 import { day, localized, money, point, publicMedia, publicParcel, shownLocation } from "./sql";
 
@@ -57,7 +59,11 @@ const LISTING_PAGE = `SELECT json_build_object('id', l.id, 'status', l.status,
       'name', ${localized("ag.name")}, 'verified', ag.verified) END,
     'agentVerified', COALESCE(author.agent_verified, false),
     'media', ${publicMedia("listing", "l.id")},
-    'parcel', CASE WHEN a.approx OR pa.id IS NULL THEN NULL ELSE ${publicParcel("pa")} END
+    'parcel', CASE WHEN a.approx OR pa.id IS NULL THEN NULL ELSE ${publicParcel("pa")} END,
+    ${offerFields("l")},
+    -- A public owner is named; a private owner never is, whatever party is linked.
+    'owner', json_build_object('kind', l.owner_kind,
+      'name', CASE WHEN l.owner_kind = 'private' THEN NULL ELSE ${localized("op.name")} END)
   ) AS listing
   FROM realestate.listings l
   CROSS JOIN LATERAL (SELECT l.location_precision = 'approximate' AS approx) a
@@ -66,6 +72,7 @@ const LISTING_PAGE = `SELECT json_build_object('id', l.id, 'status', l.status,
   LEFT JOIN realestate.building_units u ON u.id = l.unit_id AND u.deleted_at IS NULL
   LEFT JOIN realestate.parcels pa
     ON pa.id = COALESCE(l.parcel_id, u.parcel_id) AND pa.status = 'published'
+  LEFT JOIN realestate.parties op ON op.id = l.owner_party_id AND op.deleted_at IS NULL
   WHERE l.id = $1 AND l.status IN (${PUBLIC_STATUSES})`;
 
 // A project is public while a project listing for it is.
@@ -122,6 +129,21 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const pins = row?.pins ?? [];
     memberCache(c, 60);
     return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
+  });
+
+  // Outlines for the map: the same filters as the list, inside a required box.
+  app.get("/listings/shapes", access("member"), canonicalSearch, async (c) => {
+    const parsed = searchQuery(c);
+    if (!parsed.success || !parsed.data.bbox) return fail(c, "invalid_input", 400);
+    const { query } = await smartQuery(c.env.AI, c.get("db"), parsed.data);
+    const { text, params } = shapesSql(query);
+    const [row] = await c.get("db").query<{ shapes: unknown[] }>(text, params);
+    const shapes = row?.shapes ?? [];
+    memberCache(c, 60);
+    return c.json({
+      shapes: shapes.slice(0, SHAPES_LIMIT),
+      truncated: shapes.length > SHAPES_LIMIT,
+    });
   });
 
   app.get("/listings/:id", access("member"), edgeCache(), async (c) => {

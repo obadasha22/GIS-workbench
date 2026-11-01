@@ -1,6 +1,8 @@
 import {
   foldName,
   PINS_LIMIT,
+  SHAPES_LIMIT,
+  SHAPES_TOLERANCE_DEG,
   type Facet,
   type FacetCounts,
   type ListingSearchQuery,
@@ -70,6 +72,9 @@ function candidates(query: ListingSearchQuery, p: Params) {
     distance = `ST_Distance((${shownLocation("l")})::geography, ${near})`;
   }
   for (const word of textWords(query.q)) where.push(`l.search_folded LIKE ${p.add(`%${word}%`)}`);
+  if (query.deadlineBefore !== undefined)
+    where.push(`l.offer_deadline >= now()
+      AND (l.offer_deadline AT TIME ZONE 'UTC')::date <= ${p.add(query.deadlineBefore)}::date`);
 
   const currency = p.add(query.currency);
   const list = (values: readonly string[] | undefined, test: (param: string) => string) =>
@@ -84,6 +89,9 @@ function candidates(query: ListingSearchQuery, p: Params) {
     category: list(query.category, (v) => `category = ANY(${v})`),
     subtype: list(query.subtype, (v) => `subtype = ANY(${v})`),
     dealType: list(query.dealType, (v) => `deal_type = ANY(${v})`),
+    offerMethod: list(query.offerMethod, (v) => `offer_method = ANY(${v})`),
+    ownerKind: list(query.ownerKind, (v) => `owner_kind = ANY(${v})`),
+    availability: list(query.availability, (v) => `availability = ANY(${v})`),
     legalClass: list(query.legalClass, (v) => `legal_class = ANY(${v})`),
     adminArea: list(query.adminArea, (v) => `areas && ${v}`),
     amenities: list(query.amenities, (v) => `amenities @> ${v}`),
@@ -104,6 +112,9 @@ function candidates(query: ListingSearchQuery, p: Params) {
         l.rent_period,
         l.area_m2, l.rooms, l.amenities, l.location_precision, l.admin_area, l.published_at,
         ${shownLocation("l")} AS shown, ${distance} AS distance_m, pa.legal_class,
+        l.offer_method, l.offer_deadline, l.availability, l.owner_kind,
+        -- The outline the map may draw: never for an approximate location.
+        CASE WHEN l.location_precision = 'approximate' THEN NULL ELSE pa.id END AS shape_id,
         -- The listing's area and every area holding it.
         ARRAY(SELECT up.ancestor FROM up WHERE up.pcode = l.admin_area) AS areas,
         CASE WHEN ${currency}::text = 'SYP' THEN round(l.price_usd * (SELECT rate FROM fx))
@@ -140,7 +151,9 @@ export function newMatchesSql(query: ListingSearchQuery, p: Params, since: strin
 
 /** A result card (`listingCardSchema`) from a row of `c`. */
 const CARD = `json_build_object('id', id, 'category', category, 'subtype', subtype,
-  'dealType', deal_type, 'status', status, 'title', ${localized("title")},
+  'dealType', deal_type, 'status', status, 'offerMethod', offer_method,
+  'offerDeadline', ${iso("offer_deadline")}, 'availability', availability,
+  'ownerKind', owner_kind, 'title', ${localized("title")},
   'price', ${money("price_amount", "price_currency")}, 'sharesOffered', shares_offered,
   'rentPeriod', rent_period,
   'areaM2', area_m2, 'rooms', rooms, 'location', ${point("shown")},
@@ -157,6 +170,9 @@ const FACET_KEYS: Record<Exclude<Facet, "price">, { from: string; key: string; w
   category: { from: "c", key: "category" },
   subtype: { from: "c", key: "subtype" },
   dealType: { from: "c", key: "deal_type" },
+  offerMethod: { from: "c", key: "offer_method" },
+  ownerKind: { from: "c", key: "owner_kind" },
+  availability: { from: "c", key: "availability" },
   legalClass: { from: "c", key: "legal_class", where: "legal_class IS NOT NULL" },
   adminArea: { from: "c, unnest(c.areas) AS t(area)", key: "t.area" },
   amenities: { from: "c, unnest(c.amenities) AS t(code)", key: "t.code" },
@@ -228,9 +244,26 @@ export function pinsSql(query: ListingSearchQuery) {
   // One more than the limit tells the portal the answer was cut.
   const text = `${sql}
     SELECT COALESCE(json_agg(json_build_object('id', id, 'position', ${position("shown")},
-      'category', category, 'dealType', deal_type,
-      'price', ${money("price_amount", "price_currency")}) ORDER BY published_at DESC, id), '[]'::json) AS pins
+      'category', category, 'dealType', deal_type, 'offerMethod', offer_method,
+      'ownerKind', owner_kind, 'price', ${money("price_amount", "price_currency")},
+      'parcelId', shape_id) ORDER BY published_at DESC, id), '[]'::json) AS pins
     FROM (SELECT * FROM c WHERE ${matching()} ORDER BY published_at DESC, id
       LIMIT ${p.add(PINS_LIMIT + 1)}) x`;
+  return { text, params: p.values };
+}
+
+/** Outlines of the matching listings' published parcels (`listingShapesSchema`). */
+export function shapesSql(query: ListingSearchQuery) {
+  const p = new Params();
+  const { sql, matching } = candidates(query, p);
+  const tolerance = p.add(SHAPES_TOLERANCE_DEG);
+  const text = `${sql}
+    SELECT COALESCE(json_agg(json_build_object('listingId', x.id, 'parcelId', x.shape_id,
+      'ownerKind', x.owner_kind, 'dealType', x.deal_type,
+      'geometry', ST_AsGeoJSON(ST_SimplifyPreserveTopology(pa.geometry, ${tolerance}::float8), 6)::json)
+      ORDER BY x.published_at DESC, x.id), '[]'::json) AS shapes
+    FROM (SELECT * FROM c WHERE ${matching()} AND shape_id IS NOT NULL
+      ORDER BY published_at DESC, id LIMIT ${p.add(SHAPES_LIMIT + 1)}) x
+    JOIN realestate.parcels pa ON pa.id = x.shape_id`;
   return { text, params: p.values };
 }

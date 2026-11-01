@@ -6,4 +6,5 @@ export * from "./listing";
 export * from "./parcel";
 export * from "./people";
 export * from "./search";
+export * from "./settings";
 export * from "./workflow";

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVAILABILITY,
   DEAL_TYPES,
   LEGAL_CLASSES,
   LISTING_CATEGORIES,
+  OFFER_METHODS,
+  OWNER_KINDS,
   PARTY_KINDS,
   RIGHT_TYPES,
 } from "../realestate";
@@ -27,6 +30,9 @@ describe("catalog", () => {
     const fixed = {
       listing_category: LISTING_CATEGORIES,
       deal_type: DEAL_TYPES,
+      offer_method: OFFER_METHODS,
+      availability: AVAILABILITY,
+      owner_kind: OWNER_KINDS,
       legal_class: LEGAL_CLASSES,
       party_kind: PARTY_KINDS,
       right_type: RIGHT_TYPES,

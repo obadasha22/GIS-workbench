@@ -28,9 +28,40 @@ export const LISTING_CATEGORIES = [
 export const listingCategorySchema = z.enum(LISTING_CATEGORIES);
 export type ListingCategory = z.infer<typeof listingCategorySchema>;
 
-export const DEAL_TYPES = ["sale", "rent", "investment", "project"] as const;
+// How a property is offered. "investment" is a long-term investment (usufruct, BOT…) and
+// "partnership" a public-private partnership (Law 5/2016); their legal form is
+// `investmentForm`, a catalog code the team can extend.
+export const DEAL_TYPES = ["sale", "rent", "investment", "partnership", "project"] as const;
 export const dealTypeSchema = z.enum(DEAL_TYPES);
 export type DealType = z.infer<typeof dealTypeSchema>;
+
+/** Deal types that carry an investment form and term. */
+export const INVESTMENT_DEALS = ["investment", "partnership"] as const;
+
+/** A direct offer, or a public auction (مزايدة) or tender (مناقصة) with a deadline. */
+export const OFFER_METHODS = ["direct", "auction", "tender"] as const;
+export const offerMethodSchema = z.enum(OFFER_METHODS);
+export type OfferMethod = z.infer<typeof offerMethodSchema>;
+
+/** The legal state of the offer, shown to clients beside the listing status. */
+export const AVAILABILITY = ["available", "under_contract", "legal_review"] as const;
+export const availabilitySchema = z.enum(AVAILABILITY);
+export type Availability = z.infer<typeof availabilitySchema>;
+
+/**
+ * Who owns the property, as clients see it. A public owner (state body, municipality, waqf,
+ * cooperative) is named; a private owner (person or company) never is.
+ */
+export const OWNER_KINDS = ["state", "municipality", "waqf", "cooperative", "private"] as const;
+export const ownerKindSchema = z.enum(OWNER_KINDS);
+export type OwnerKind = z.infer<typeof ownerKindSchema>;
+/** The party kinds each public owner kind may name. */
+export const OWNER_PARTY_KINDS = {
+  state: "state_body",
+  municipality: "municipality",
+  waqf: "waqf",
+  cooperative: "cooperative",
+} as const satisfies Record<Exclude<OwnerKind, "private">, string>;
 
 export const LISTING_STATUSES = [
   "draft",
@@ -92,6 +123,21 @@ const listingFields = z.object({
   agencyId: orNull(idSchema),
   validFrom: dateSchema,
   validUntil: dateSchema,
+  offerMethod: offerMethodSchema.default("direct"),
+  // Required for an auction or tender: when offers close.
+  offerDeadline: orNull(dateTimeSchema),
+  // The owner body's announcement number, for an auction or tender.
+  announcementRef: orNull(z.string().trim().min(1).max(60)),
+  // The offer terms as the owner published them.
+  terms: orNull(localizedText(5000)),
+  // catalog investment_form, with the term in years; only for investment and partnership.
+  investmentForm: orNull(catalogCodeSchema),
+  investmentYears: orNull(z.number().int().min(1).max(99)),
+  availability: availabilitySchema.default("available"),
+  ownerKind: ownerKindSchema,
+  // The public owner's party. May stay empty while an agent's listing is a draft; a public
+  // owner needs it before the listing is published (`owner_required`). Never set for private.
+  ownerPartyId: orNull(idSchema),
 });
 type ListingFields = z.infer<typeof listingFields>;
 function listingRules(listing: ListingFields, ctx: z.RefinementCtx) {
@@ -99,11 +145,21 @@ function listingRules(listing: ListingFields, ctx: z.RefinementCtx) {
     ctx.addIssue({ code: "custom", path: ["rentPeriod"], message: "rent_only" });
   if (listing.dealType === "project" && !listing.projectId)
     ctx.addIssue({ code: "custom", path: ["projectId"], message: "project_required" });
-  if (
-    (listing.dealType === "project" || listing.dealType === "investment") !==
-    (listing.category === "projects_investment")
-  )
-    ctx.addIssue({ code: "custom", path: ["dealType"], message: "category_mismatch" });
+  const timed = listing.offerMethod !== "direct";
+  if (timed !== (listing.offerDeadline !== null))
+    ctx.addIssue({ code: "custom", path: ["offerDeadline"], message: "deadline_with_auction" });
+  if (!timed && listing.announcementRef !== null)
+    ctx.addIssue({ code: "custom", path: ["announcementRef"], message: "auction_only" });
+  if (listing.offerDeadline !== null) {
+    const deadline = listing.offerDeadline.slice(0, 10);
+    if (deadline < listing.validFrom || deadline > listing.validUntil)
+      ctx.addIssue({ code: "custom", path: ["offerDeadline"], message: "deadline_in_validity" });
+  }
+  const investment = (INVESTMENT_DEALS as readonly string[]).includes(listing.dealType);
+  if (!investment && (listing.investmentForm !== null || listing.investmentYears !== null))
+    ctx.addIssue({ code: "custom", path: ["investmentForm"], message: "investment_only" });
+  if (listing.ownerKind === "private" && listing.ownerPartyId !== null)
+    ctx.addIssue({ code: "custom", path: ["ownerPartyId"], message: "private_owner_unnamed" });
   if (listing.sharesOffered !== null && !["sale", "investment"].includes(listing.dealType))
     ctx.addIssue({ code: "custom", path: ["sharesOffered"], message: "shares_sale_only" });
   if (new Set(listing.amenities).size !== listing.amenities.length)
@@ -261,7 +317,7 @@ export type ProjectPublic = z.infer<typeof projectPublicSchema>;
 
 /** The listing page. Contact phone, author and internal fields stay out. */
 export const listingPublicSchema = listingFields
-  .omit({ contact: true, agencyId: true })
+  .omit({ contact: true, agencyId: true, ownerPartyId: true })
   .extend({
     id: idSchema,
     status: z.enum(PUBLIC_LISTING_STATUSES),
@@ -276,6 +332,13 @@ export const listingPublicSchema = listingFields
     agentVerified: z.boolean(),
     media: z.array(mediaPublicSchema).max(100),
     parcel: orNull(parcelPublicSchema),
+    // The owner as clients see it: a public owner's name, never a private one's.
+    owner: z
+      .object({ kind: ownerKindSchema, name: orNull(localizedText(200)) })
+      .strict()
+      .refine((owner) => owner.kind !== "private" || owner.name === null, {
+        message: "private_owner_unnamed",
+      }),
   })
   .strict();
 export type ListingPublic = z.infer<typeof listingPublicSchema>;

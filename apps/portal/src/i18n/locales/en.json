@@ -111,7 +111,8 @@
       "gps_survey": "GPS survey on site",
       "owner_plan": "From the owner's plan",
       "registry": "From the land registry",
-      "import": "Imported"
+      "import": "Imported",
+      "agent_trace": "Traced by a licensed agent on the map"
     },
     "confidence": {
       "low": "Low",
