@@ -39,7 +39,7 @@ export default function Shell() {
               {t("appName")}
             </span>
             <span className="hidden lg:inline-block text-[10px] text-ink-muted">
-              {t("tools.localBadge")}
+              {t("tools.workspaceBadge")}
             </span>
           </div>
         </div>

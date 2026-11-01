@@ -1,0 +1,53 @@
+import { test, expect } from "./fixtures";
+
+// The clients' app (apps/portal) in sample mode: no API, sample users chosen on the sign-in
+// page. Its dev server runs beside the workspace's (playwright.config.ts).
+const portal = process.env.E2E_PORTAL_URL ?? "http://127.0.0.1:5174";
+test.use({ baseURL: portal });
+test.skip(
+  Boolean(process.env.E2E_BASE_URL) && !process.env.E2E_PORTAL_URL,
+  "a hosted run uses the API, not sample mode; set E2E_PORTAL_URL to a sample build",
+);
+
+test("a signed-out visitor sees only the landing page", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("link", { name: "طلب وصول" })).toHaveAttribute(
+    "href",
+    "/request-access",
+  );
+  await expect(page.getByRole("link", { name: "تسجيل الدخول" }).first()).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+
+  // A listing link needs an account: it goes to sign-in.
+  await page.goto("/listings/00000000-0000-4000-8000-000000000501");
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("a sample client searches, opens a listing and switches to English", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Sample member 1" }).click();
+  await expect(page).toHaveURL(`${portal}/`);
+
+  const rent = page.getByRole("tab", { name: /^إيجار/ });
+  await rent.click();
+  await expect(rent).toHaveAttribute("aria-selected", "true");
+  const results = page.locator('a[href^="/listings/"]');
+  await expect(results.first()).toBeVisible();
+  for (const text of await results.allInnerTexts()) expect(text).toContain("إيجار");
+
+  await results.first().click();
+  await expect(page).toHaveURL(/\/listings\/[0-9a-f-]{36}$/);
+  await expect(page.locator("h1")).toContainText("للإيجار");
+  await page.getByRole("button", { name: "اعرض رقم الهاتف" }).click();
+  await expect(page.locator('a[href^="tel:+"]').first()).toBeVisible();
+
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("h1")).toContainText("for rent");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Request access" })).toBeVisible();
+});

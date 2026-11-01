@@ -62,6 +62,17 @@ function AdminFrame() {
         <span className="hidden px-3 pb-2 pt-1 text-xs font-bold text-ink-faint md:block">
           {t("admin.title")}
         </span>
+        {user && (
+          <span
+            data-testid="signed-in-as"
+            className="hidden truncate px-3 pb-2 text-xs text-ink-muted md:block"
+          >
+            {t("admin.signedInAs", {
+              name: user.displayName,
+              role: user.role ? t(`admin.roles.${user.role}`) : "",
+            })}
+          </span>
+        )}
         <NavLink to="/admin" end className={link}>
           <LayoutDashboard className="size-4" aria-hidden="true" />
           {t("admin.nav.home")}

@@ -140,7 +140,7 @@
   },
   "tools": {
     "workspace": "أدوات GIS",
-    "localBadge": "بلا تسجيل دخول · حفظ بالمتصفح",
+    "workspaceBadge": "مساحة عمل الفريق",
     "defaultLayer": "طبقة العمل",
     "undo": "تراجع",
     "redo": "إعادة",
@@ -424,6 +424,7 @@
       "agent": "وكيل معتمد",
       "member": "عضو"
     },
+    "signedInAs": "{{name}} · {{role}}",
     "devRole": "الدور التجريبي",
     "devRoleHint": "للتطوير فقط، إلى أن يُربط تسجيل الدخول في المرحلة 3.",
     "resetSample": "إعادة البيانات التجريبية",

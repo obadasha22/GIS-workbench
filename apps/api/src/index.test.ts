@@ -67,6 +67,30 @@ describe("/api/auth proxy", () => {
       "__Secure-neon-auth.x=1; Path=/",
     ]);
   });
+
+  it("passes a redirect back to the browser instead of following it", async () => {
+    const fetcher = upstream(
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://accounts.example/o/oauth2", "cache-control": "max-age=60" },
+      }),
+    );
+    const res = await app.request("https://atlas.example/api/auth/sign-in/social", {}, env);
+    expect(fetcher.mock.calls[0]![1].redirect).toBe("manual");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://accounts.example/o/oauth2");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("forwards no cookie at all when the browser has no Neon Auth cookie", async () => {
+    const fetcher = upstream(new Response("{}"));
+    await app.request(
+      "https://atlas.example/api/auth/token",
+      { headers: { cookie: "theme=dark; x__Secure-neon-auth=evil" } },
+      env,
+    );
+    expect((fetcher.mock.calls[0]![1].headers as Headers).get("cookie")).toBeNull();
+  });
 });
 
 describe("GET /healthz", () => {

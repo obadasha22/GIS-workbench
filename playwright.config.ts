@@ -15,12 +15,21 @@ export default defineConfig({
   ],
   webServer: hostedUrl
     ? undefined
-    : {
-        command: "pnpm --filter @damascus/web dev",
-        url: "http://127.0.0.1:5173",
-        reuseExistingServer: true,
-        timeout: 120_000,
-        env: { VITE_BASE: "/" },
-      },
+    : [
+        {
+          command: "pnpm --filter @damascus/web dev",
+          url: "http://127.0.0.1:5173",
+          reuseExistingServer: true,
+          timeout: 120_000,
+          env: { VITE_BASE: "/" },
+        },
+        {
+          // The clients' app in sample mode (no VITE_API_URL), for e2e/portal.spec.ts.
+          command: "pnpm --filter @damascus/portal dev",
+          url: "http://127.0.0.1:5174",
+          reuseExistingServer: true,
+          timeout: 120_000,
+          env: { VITE_API_URL: "" },
+        },
+      ],
 });
-

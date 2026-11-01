@@ -140,7 +140,7 @@
   },
   "tools": {
     "workspace": "GIS tools",
-    "localBadge": "No sign-in · browser storage",
+    "workspaceBadge": "Team workspace",
     "defaultLayer": "Working layer",
     "undo": "Undo",
     "redo": "Redo",
@@ -424,6 +424,7 @@
       "agent": "Approved agent",
       "member": "Member"
     },
+    "signedInAs": "{{name}} · {{role}}",
     "devRole": "Sample role",
     "devRoleHint": "Development only, until sign-in is wired in Phase 3.",
     "resetSample": "Reset sample data",
