@@ -22,6 +22,12 @@ Phase 3 is at Gate G1:
 - G1 fixes: Neon Auth SDK sign-in through the same-origin `/api/auth` proxy, the
   `allowBuilds` pin for `core-js@3.51.0`. Checked on 2026-11-01: types, 292 unit tests, build,
   `build:preview`, basemap, handoff, 149 database tests on local PostGIS, 28 E2E tests.
+- V4-1 (record 43, on `p3/g1-fixes-qg85x2`, not in `main`): the v4 data model. Listings carry
+  the offer (direct, auction or tender with a deadline), terms, investment form and years,
+  availability and the owner kind and party; `partnership` deals; parcels drawn by agents;
+  the team's contact numbers in `realestate.settings`; `GET /listings/shapes`. Migration
+  `004_v4_model.sql` is tested on local PostGIS only, not applied to Neon. Favourites, saved
+  searches, notifications, inquiries, ID checks and owner names answer 404. Next: V4-2.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -31,7 +37,9 @@ implementing AI is [docs/plans/v4-plan.md](docs/plans/v4-plan.md) (G1 close-out,
 V4-1 … V4-9). It supersedes [docs/plans/completion-plan.md](docs/plans/completion-plan.md),
 which replaced [docs/plans/phase-3-plan.md](docs/plans/phase-3-plan.md).
 
-`main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
+`main` is at `f56010f` since 2026-11-01: plan v4 and the G1 close-out (records 41 and 42,
+pull request #12), fast-forwarded at the owner's yes. Before that it was at `4bc00e6`: plan v3
+(record 37), pushed on 2026-10-29 at the owner's request. The
 owner revised the plan that day: a closed platform (staff, plus agents and members by
 invitation or approval), new names (أطلس دمشق العقاري / Damascus Property Atlas, back office
 Atlas Console), six roles, no satellite or hybrid view, no population layer, and Phase 3 as
@@ -53,8 +61,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md).
+[V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md).
 Previous:
+[G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
 [Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md),
 [Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md),
 [Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md),
