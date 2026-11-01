@@ -2,11 +2,12 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
+import { hasAccess, type AccessLevel, type Catalog, type User } from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
 import { fail, stateError, triggerError } from "./errors";
 import { accessRoutes } from "./access";
+import { catalogCache, catalogRoutes, loadCatalog } from "./catalog";
 import { contactRoutes } from "./contact";
 import { listingRoutes } from "./listings";
 import { manageAdminRoutes } from "./manage-admin";
@@ -38,18 +39,27 @@ export type V1Bindings = {
 };
 export type V1Env = {
   Bindings: V1Bindings;
-  Variables: { db: Db; user: User | null; claims: TokenClaims | null };
+  Variables: {
+    db: Db;
+    user: User | null;
+    claims: TokenClaims | null;
+    /** The catalog from realestate.catalog_items, cached per app (catalog.ts). */
+    catalog: () => Promise<Catalog>;
+  };
 };
 /** Swappable for the tests: the database and the token check. */
 export type V1Deps = {
   db: (env: V1Bindings) => Db;
   verify: (header: string | undefined, env: V1Bindings) => Promise<TokenClaims | null>;
+  /** Reads the catalog; the tests without a database pass the compiled seed. */
+  catalog: (db: Db) => Promise<Catalog>;
   /** Serve the routes plan v4 removes (kept for their tests until V4-9 deletes them). */
   legacyRoutes: boolean;
 };
 const defaults: V1Deps = {
   db: (env) => neonDb(env.DATABASE_URL),
   verify: (header, env) => verifyToken(header, env.NEON_AUTH_URL),
+  catalog: loadCatalog,
   legacyRoutes: false,
 };
 
@@ -102,7 +112,12 @@ export type Access = ReturnType<typeof createAccess>;
 export function v1Routes(overrides: Partial<V1Deps> = {}) {
   const deps = { ...defaults, ...overrides };
   const access = createAccess(deps);
+  const catalog = catalogCache(deps.catalog);
   const app = new Hono<V1Env>();
+  app.use("*", async (c, next) => {
+    c.set("catalog", () => catalog.get(c.get("db")));
+    await next();
+  });
   app.use("*", async (c, next) => {
     // Public routes replace this with their own max-age.
     c.header("Cache-Control", "private, no-store");
@@ -157,6 +172,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   manageAdminRoutes(app, access);
   mediaRoutes(app, access);
   settingRoutes(app, access);
+  catalogRoutes(app, access, catalog);
 
   app.all("*", (c) => fail(c, "not_found", 404));
   return app;

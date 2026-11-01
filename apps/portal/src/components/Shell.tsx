@@ -1,3 +1,4 @@
+import { useCatalog } from "../lib/catalog";
 import { Languages, LogOut, MapPinned, User as UserIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
@@ -7,6 +8,8 @@ import { applyLocale, type Locale } from "../i18n";
 export default function Shell() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = usePortalSession();
+  // The pages read labels from the catalog store; a new catalog renders them again.
+  const catalog = useCatalog();
   const next: Locale = i18n.language === "ar" ? "en" : "ar";
   return (
     <div className="portal-shell flex min-h-screen flex-col">
@@ -56,7 +59,7 @@ export default function Shell() {
         </button>
       </header>
       <main className="portal-main flex min-h-0 flex-1 flex-col">
-        <Outlet />
+        <Outlet key={catalog.version} />
       </main>
     </div>
   );

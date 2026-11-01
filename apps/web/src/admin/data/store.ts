@@ -10,6 +10,7 @@ import {
   agencySchema,
   canTransition,
   catalogSeed,
+  catalogStore,
   hasAccess,
   invitationInputSchema,
   invitationSchema,
@@ -68,6 +69,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "@damascus/shared";
+import type { Catalog } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
 // The back office's data layer. Until the API is deployed (Phase 3) it runs the `/manage`
@@ -123,6 +125,8 @@ export function sampleTables(): Tables {
 
 export interface BackOffice {
   me(): Promise<User>;
+  /** `GET /catalog`: the code lists (sample mode: the compiled seed). */
+  catalog(): Promise<Catalog>;
   listings(status?: ListingStatus): Promise<Listing[]>;
   parcels(): Promise<Parcel[]>;
   parcel(id: string): Promise<Parcel>;
@@ -137,9 +141,16 @@ export interface BackOffice {
   putListing(id: string, body: ListingInput): Promise<Listing>;
   listingStatus(id: string, body: ListingStatusChange): Promise<Listing>;
   review(): Promise<{ listings: Listing[]; parcels: Parcel[] }>;
-  history(entityType: EntityType, id: string): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
+  history(
+    entityType: EntityType,
+    id: string,
+  ): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
   projects(): Promise<Project[]>;
-  uploadMedia(file: Blob, body: MediaInput, size?: { width: number; height: number } | null): Promise<Media>;
+  uploadMedia(
+    file: Blob,
+    body: MediaInput,
+    size?: { width: number; height: number } | null,
+  ): Promise<Media>;
   updateMedia(id: string, body: MediaUpdate): Promise<Media>;
   deleteMedia(id: string): Promise<void>;
   mediaUrl(media: Media): string | undefined;
@@ -330,6 +341,10 @@ export class SampleBackOffice implements BackOffice {
   }
 
   /** GET /me */
+  async catalog(): Promise<Catalog> {
+    return catalogStore.get();
+  }
+
   async me(): Promise<User> {
     return this.require("account");
   }
@@ -489,9 +504,10 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const { version, ...input } = parse(listingInputSchema, body);
     const codesKnown =
-      subtypesOf(catalogSeed, input.category).includes(input.subtype) &&
-      (!input.titleDocument || isCatalogCode(catalogSeed, "title_document", input.titleDocument)) &&
-      input.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code));
+      subtypesOf(catalogStore.get(), input.category).includes(input.subtype) &&
+      (!input.titleDocument ||
+        isCatalogCode(catalogStore.get(), "title_document", input.titleDocument)) &&
+      input.amenities.every((code) => isCatalogCode(catalogStore.get(), "amenity", code));
     if (!codesKnown) throw new BackOfficeError("unknown_code");
     if (input.projectId) this.found(this.tables.projects, input.projectId);
     const existing = this.tables.listings.find((l) => l.id === id);
@@ -645,7 +661,12 @@ export class SampleBackOffice implements BackOffice {
     return this.tables.users
       .filter((u) => !filter?.role || u.role === filter.role)
       .filter((u) => !filter?.status || u.status === filter.status)
-      .filter((u) => !q || u.displayName.toLowerCase().includes(q) || (u.email && u.email.toLowerCase().includes(q)))
+      .filter(
+        (u) =>
+          !q ||
+          u.displayName.toLowerCase().includes(q) ||
+          (u.email && u.email.toLowerCase().includes(q)),
+      )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
@@ -697,9 +718,7 @@ export class SampleBackOffice implements BackOffice {
   /** GET /manage/users/:id/events (admin only) */
   async userEvents(id: string): Promise<UserEvent[]> {
     this.require("admin");
-    return this.tables.userEvents
-      .filter((e) => e.userId === id)
-      .sort((a, b) => b.id - a.id);
+    return this.tables.userEvents.filter((e) => e.userId === id).sort((a, b) => b.id - a.id);
   }
 
   /** GET /manage/invitations (supervisor+) */
@@ -719,7 +738,9 @@ export class SampleBackOffice implements BackOffice {
     if (input.agencyId && input.role !== "agent") {
       throw new BackOfficeError("invalid_input");
     }
-    const open = this.tables.invitations.find((i) => i.email === input.email && i.status === "open");
+    const open = this.tables.invitations.find(
+      (i) => i.email === input.email && i.status === "open",
+    );
     if (open) throw new BackOfficeError("conflict");
     const now = this.now();
     const token = crypto.randomUUID();

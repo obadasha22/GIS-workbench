@@ -17,12 +17,12 @@ import type { Db } from "../db";
 import type { Access, V1Env } from "./app";
 import { inquiryJson } from "./contact";
 import { priceUsdSql, searchFolded } from "./derived";
+import { checkCodes, LISTING_CODE_COLUMNS, listingCodeRefs, subtypeUnder } from "./catalog";
 import { fail } from "./errors";
 import { caller, ownOnly, PAGE_SIZE, pageNumber, readBody, readQuery } from "./input";
 import {
   geometry,
   insertFromValues,
-  listingCodesKnown,
   listingRecord,
   mediaRecords,
   setFromValues,
@@ -137,7 +137,14 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, listingInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!listingCodesKnown(input)) return fail(c, "unknown_code", 422);
+    if (!subtypeUnder(await c.get("catalog")(), input.category, input.subtype))
+      return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, listingCodeRefs(input), {
+      table: "listings",
+      id: id.data,
+      columns: LISTING_CODE_COLUMNS,
+    });
+    if (codes) return fail(c, codes, 422);
     // The portal shows the agency and its badge, so agents may name only their own.
     if (!hasAccess(user, "editor") && input.agencyId !== null && input.agencyId !== user.agencyId)
       return fail(c, "invalid_input", 400);

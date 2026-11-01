@@ -16,6 +16,7 @@ const MIGRATIONS = [
   "002_realestate.sql",
   "003_access.sql",
   "004_v4_model.sql",
+  "005_catalog.sql",
 ];
 export const TEST_DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/${DATABASE}`;
 

@@ -1,5 +1,5 @@
 import {
-  catalogSeed,
+  catalogStore,
   DEAL_TYPES,
   INVESTMENT_DEALS,
   listingInputSchema,
@@ -48,7 +48,7 @@ export function dealTypesOf(_category: ListingCategory): DealType[] {
 export function newListingForm(contactName: string): ListingForm {
   return {
     category: "residential",
-    subtype: subtypesOf(catalogSeed, "residential")[0]!,
+    subtype: subtypesOf(catalogStore.get(), "residential")[0] ?? "",
     dealType: "sale",
     projectId: null,
     rentPeriod: "month",

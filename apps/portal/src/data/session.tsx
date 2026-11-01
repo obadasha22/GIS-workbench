@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import peopleFile from "@damascus/shared/fixtures/people.json";
-import { userSchema, type User } from "@damascus/shared";
+import { catalogStore, userSchema, type User } from "@damascus/shared";
 import { API_BASE, API_MODE, authToken, signOut as endAuthSession } from "../lib/auth";
 import { ApiPortalData } from "./api";
 
@@ -56,6 +56,12 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
     const current = (await authToken()) ? await api.me().catch(() => null) : null;
     setUser(current);
     setStatus(statusOf(current));
+    // The team's code lists; until they load (or if they fail) the compiled seed shows.
+    if (current?.status === "active")
+      void api
+        .catalog()
+        .then((catalog) => catalogStore.set(catalog))
+        .catch(() => undefined);
     return current;
   }, [api]);
 

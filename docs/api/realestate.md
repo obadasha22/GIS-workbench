@@ -85,6 +85,31 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
 - Public media are served from `MEDIA_BASE_URL` + `key` (see "Request budget"), not through
   the Worker.
 
+## Plan v4 changes (packet V4-2, migration `005_catalog.sql`)
+
+- The code lists live in `realestate.catalog_items` (list, code, Arabic and English labels,
+  parent, standards, colour, icon, in filters, position, hidden, version), seeded from
+  `catalogSeed` (version 4). `catalog-sql.test.ts` checks the migration's rows equal the seed.
+- The listing category is any catalog code (`listingCategorySchema` is the code pattern). The
+  API checks every code a write names against the table: `unknown_code` for a missing one,
+  `hidden_code` for a hidden one the record did not already hold. The API keeps the catalog
+  per isolate for `CATALOG_TTL_SECONDS` (60) and drops it after its own catalog writes.
+- New categories `industrial`, `tourism` and `mixed_use` with two subtypes each (labels to be
+  confirmed by the team); `projects_investment` is hidden. Owner kinds carry their map
+  colours.
+- `FIXED_CATALOG_LISTS` (deal type, offer method, availability, owner kind, legal class,
+  party kind, right type): labels only, no new codes (`403 fixed_list`) and never hidden.
+- Both apps start from the compiled seed (`catalogStore`) and replace it with `GET /catalog`
+  once signed in; sample mode keeps the seed.
+- The smart search still reads the compiled seed for its code lists (V4-4 revisits it).
+
+| Method | Path                          | Access     | Request                   | Response                                                                                   |
+| ------ | ----------------------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/catalog`                    | member     | none                      | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
+| GET    | `/manage/catalog/:list`       | staff_read | none                      | `catalogListPageSchema` (entries with `usage`)                                             |
+| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema` | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
+| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema` | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+
 ## Listing and parcel routes (`member`)
 
 Answers are the same for every member, cached after the sign-in check, `Cache-Control: private`.

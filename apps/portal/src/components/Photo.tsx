@@ -1,13 +1,15 @@
 import type { ListingCategory } from "@damascus/shared";
-import { Building2, Factory, House, Trees, type LucideIcon } from "lucide-react";
+import { Building2, Factory, House, LandPlot, Trees, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<ListingCategory, LucideIcon> = {
+// Categories the team adds in the back office fall back to a plain plot.
+const ICONS: Record<string, LucideIcon> = {
   land_agricultural: Trees,
   residential: House,
   commercial: Building2,
   projects_investment: Factory,
+  industrial: Factory,
 };
-const TINTS: Record<ListingCategory, string> = {
+const TINTS: Record<string, string> = {
   land_agricultural: "from-emerald-100 to-lime-50 text-emerald-700",
   residential: "from-indigo-100 to-sky-50 text-indigo-700",
   commercial: "from-amber-100 to-orange-50 text-amber-700",
@@ -25,10 +27,10 @@ export default function Photo({
   category: ListingCategory;
   className?: string;
 }) {
-  const Icon = ICONS[category];
+  const Icon = ICONS[category] ?? LandPlot;
   return (
     <div
-      className={`flex items-center justify-center bg-gradient-to-br ${TINTS[category]} ${className}`}
+      className={`flex items-center justify-center bg-gradient-to-br ${TINTS[category] ?? TINTS.land_agricultural} ${className}`}
       aria-hidden
     >
       <Icon className="size-1/3 max-h-16 max-w-16 opacity-70" strokeWidth={1.5} />

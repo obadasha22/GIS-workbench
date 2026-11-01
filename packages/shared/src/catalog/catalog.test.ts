@@ -16,6 +16,7 @@ import {
   catalogCodes,
   catalogLabel,
   catalogSchema,
+  FIXED_CATALOG_LISTS,
   isCatalogCode,
   subtypesOf,
 } from "./schema";
@@ -28,7 +29,6 @@ describe("catalog", () => {
 
   it("labels exactly the codes the contract fixes", () => {
     const fixed = {
-      listing_category: LISTING_CATEGORIES,
       deal_type: DEAL_TYPES,
       offer_method: OFFER_METHODS,
       availability: AVAILABILITY,
@@ -39,6 +39,24 @@ describe("catalog", () => {
     } as const;
     for (const [list, codes] of Object.entries(fixed))
       expect(catalogCodes(catalogSeed, list as keyof typeof fixed)).toEqual([...codes]);
+    expect(Object.keys(fixed).sort()).toEqual([...FIXED_CATALOG_LISTS].sort());
+    // Categories are editable (V4-2); the sample data's four stay, projects_investment hidden.
+    expect(catalogCodes(catalogSeed, "listing_category", true)).toEqual(
+      expect.arrayContaining([...LISTING_CATEGORIES]),
+    );
+    expect(isCatalogCode(catalogSeed, "listing_category", "projects_investment")).toBe(false);
+  });
+
+  it("gives the owner kinds their map colours", () => {
+    expect(
+      Object.fromEntries(catalogSeed.lists.owner_kind.map((entry) => [entry.code, entry.color])),
+    ).toEqual({
+      state: "#1C6B4C",
+      municipality: "#2F7FA3",
+      waqf: "#8A5AA8",
+      cooperative: "#C26B2D",
+      private: "#78827D",
+    });
   });
 
   it("gives Arabic and English labels and subtypes per category", () => {
@@ -70,7 +88,8 @@ describe("catalog", () => {
     // Every party kind and listing category has a mapping; legal classes and rights all but
     // the ones no standard covers (documented in docs/research/standards-mapping.md).
     expect(mapped("party_kind")).toBe(1);
-    expect(mapped("listing_category")).toBe(1);
+    // mixed_use has no standard value (LBCS records mixed use as several codes).
+    expect(mapped("listing_category")).toBe(6 / 7);
     expect(mapped("legal_class")).toBe(1);
     expect(mapped("right_type")).toBeGreaterThanOrEqual(0.8);
   });

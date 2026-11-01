@@ -8,7 +8,7 @@ import type { Catalog } from "./schema";
 // availability, owner_kind, legal_class, party_kind, right_type) must keep exactly those codes;
 // a test checks it.
 export const catalogSeed = {
-  version: 3,
+  version: 4,
   lists: {
     listing_category: [
       {
@@ -30,7 +30,22 @@ export const catalogSeed = {
         code: "projects_investment",
         label: { ar: "مشاريع واستثمار", en: "Projects and investment" },
         standards: { reso: "PropertyType.BusinessOpportunity" },
+        // Plan v4 (D7): the deal type now says how a property is offered, so this category
+        // is hidden; old records keep its label.
+        deprecated: true,
       },
+      // Plan v4 categories; Arabic labels to be confirmed by the team.
+      {
+        code: "industrial",
+        label: { ar: "صناعي", en: "Industrial" },
+        standards: { lbcs: "function:3000" },
+      },
+      {
+        code: "tourism",
+        label: { ar: "سياحي", en: "Tourism" },
+        standards: { lbcs: "function:1300" },
+      },
+      { code: "mixed_use", label: { ar: "متعدد الاستخدامات", en: "Mixed use" } },
     ],
     listing_subtype: [
       {
@@ -195,6 +210,40 @@ export const catalogSeed = {
         label: { ar: "فرصة استثمارية", en: "Investment opportunity" },
         standards: { reso: "PropertyType.BusinessOpportunity" },
       },
+      {
+        code: "industrial_land",
+        parent: "industrial",
+        label: { ar: "أرض في منطقة صناعية", en: "Land in an industrial zone" },
+        standards: { lbcs: "function:3000" },
+      },
+      {
+        code: "industrial_facility",
+        parent: "industrial",
+        label: { ar: "منشأة صناعية", en: "Industrial facility" },
+        standards: { lbcs: "function:3000" },
+      },
+      {
+        code: "tourism_land",
+        parent: "tourism",
+        label: { ar: "أرض سياحية", en: "Tourism land" },
+        standards: { lbcs: "function:1300" },
+      },
+      {
+        code: "tourism_facility",
+        parent: "tourism",
+        label: { ar: "منشأة سياحية", en: "Tourism facility" },
+        standards: { lbcs: "function:1300" },
+      },
+      {
+        code: "mixed_use_land",
+        parent: "mixed_use",
+        label: { ar: "أرض متعددة الاستخدامات", en: "Mixed-use land" },
+      },
+      {
+        code: "mixed_use_building",
+        parent: "mixed_use",
+        label: { ar: "مبنى متعدد الاستخدامات", en: "Mixed-use building" },
+      },
     ],
     deal_type: [
       { code: "sale", label: { ar: "بيع", en: "Sale" } },
@@ -224,25 +273,29 @@ export const catalogSeed = {
     owner_kind: [
       {
         code: "state",
+        color: "#1C6B4C",
         label: { ar: "جهة حكومية", en: "State body" },
         standards: { ladm: "LA_PartyType.nonNaturalPerson" },
       },
       {
         code: "municipality",
+        color: "#2F7FA3",
         label: { ar: "بلدية", en: "Municipality" },
         standards: { ladm: "LA_PartyType.nonNaturalPerson" },
       },
       {
         code: "waqf",
+        color: "#8A5AA8",
         label: { ar: "وقف", en: "Waqf" },
         standards: { ladm: "LA_PartyType.nonNaturalPerson" },
       },
       {
         code: "cooperative",
+        color: "#C26B2D",
         label: { ar: "جمعية تعاونية", en: "Cooperative" },
         standards: { ladm: "LA_PartyType.nonNaturalPerson" },
       },
-      { code: "private", label: { ar: "ملكية خاصة", en: "Private owner" } },
+      { code: "private", color: "#78827D", label: { ar: "ملكية خاصة", en: "Private owner" } },
     ],
     // The legal forms of a long-term investment or partnership. A first list to be confirmed
     // by a lawyer or the state property body (docs/plans/v4-plan.md, section 5); the team can

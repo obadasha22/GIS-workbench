@@ -1,14 +1,13 @@
 import {
   type CatalogList,
   type FacetCounts,
-  LISTING_CATEGORIES,
   type ListingSearchQuery,
   type ListingSearchQueryInput,
   ROOM_BUCKETS,
 } from "@damascus/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { catalogLabel, formatMoney } from "../lib/format";
+import { catalogCodes, catalogLabel, formatMoney } from "../lib/format";
 
 type Patch = Partial<ListingSearchQueryInput>;
 
@@ -141,7 +140,11 @@ export default function Filters({
     <div className="flex flex-col">
       <Section title={t("filters.category")}>
         <Options
-          codes={LISTING_CATEGORIES}
+          codes={[
+            ...catalogCodes("listing_category"),
+            // A chosen code stays listed even once hidden.
+            ...(query.category ?? []).filter((c) => !catalogCodes("listing_category").includes(c)),
+          ]}
           label={catalog("listing_category")}
           counts={facets?.category}
           chosen={query.category}

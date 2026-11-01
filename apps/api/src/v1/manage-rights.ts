@@ -1,13 +1,13 @@
 import type { Hono } from "hono";
 import { idSchema, partyInputSchema, rightInputSchema } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { checkCodes } from "./catalog";
 import { fail } from "./errors";
 import { caller, readBody, readQuery } from "./input";
 import {
   deleted,
   partyRecord,
   rightRecord,
-  stateBodyKnown,
   upsert,
   valuesCte,
   withHistory,
@@ -143,7 +143,12 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, partyInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!stateBodyKnown(input.stateBody)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, [["state_body", input.stateBody]], {
+      table: "parties",
+      id: id.data,
+      columns: { state_body: "state_body" },
+    });
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {

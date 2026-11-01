@@ -19,14 +19,19 @@ import {
 } from "./common";
 import { parcelPublicSchema, SHARES_TOTAL } from "./parcel";
 
+/**
+ * The categories of the first catalogs, used by the sample data. Plan v4 (V4-2): the team edits
+ * the category list in the back office, so a category is any catalog code and the API checks
+ * it against the catalog in the database.
+ */
 export const LISTING_CATEGORIES = [
   "land_agricultural",
   "residential",
   "commercial",
   "projects_investment",
 ] as const;
-export const listingCategorySchema = z.enum(LISTING_CATEGORIES);
-export type ListingCategory = z.infer<typeof listingCategorySchema>;
+export const listingCategorySchema = catalogCodeSchema;
+export type ListingCategory = string;
 
 // How a property is offered. "investment" is a long-term investment (usufruct, BOT…) and
 // "partnership" a public-private partnership (Law 5/2016); their legal form is

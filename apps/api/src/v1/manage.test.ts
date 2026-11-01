@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { catalogSeed } from "@damascus/shared";
 import type { Db } from "../db";
 import { v1Routes } from "./app";
 import { stateError } from "./errors";
@@ -31,7 +32,12 @@ function setup(role = "agent") {
   const db = { query, transaction: vi.fn() } as unknown as Db;
   const verify = async (header: string | undefined) =>
     header === "Bearer bob" ? { sub: "bob", name: "Bob", email: null, emailVerified: true } : null;
-  const routes = v1Routes({ db: () => db, verify, legacyRoutes: true });
+  const routes = v1Routes({
+    db: () => db,
+    verify,
+    legacyRoutes: true,
+    catalog: async () => catalogSeed,
+  });
   const send = (method: string, path: string, body?: unknown, signedIn = true) =>
     routes.request(
       path,
@@ -351,6 +357,19 @@ describe("back-office routes", () => {
     });
     expect([res.status, await res.json()]).toEqual([403, { error: "self_review" }]);
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuse a hidden code the record did not already hold", async () => {
+    // projects_investment is hidden in the seed; the stored row (second query) holds none.
+    const { query, send } = setup("editor");
+    const res = await send("PUT", `/manage/listings/${ID}`, {
+      ...LISTING,
+      category: "projects_investment",
+      subtype: "investment_opportunity",
+      dealType: "investment",
+    });
+    expect([res.status, await res.json()]).toEqual([422, { error: "hidden_code" }]);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it("check catalog codes against the catalog", async () => {

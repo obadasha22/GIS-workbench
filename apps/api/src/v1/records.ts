@@ -1,5 +1,4 @@
 import type { Context } from "hono";
-import { catalogSeed, isCatalogCode, subtypesOf } from "@damascus/shared";
 import { iso } from "../db";
 import { fail } from "./errors";
 import { day, localized, money, point, type Params } from "./sql";
@@ -20,6 +19,7 @@ export const HISTORY_ENTITIES = [
   "media",
   "agency",
   "setting",
+  "catalog_item",
 ] as const;
 export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 
@@ -244,31 +244,3 @@ export function written(c: Context, row: { record: unknown; found?: boolean } | 
   if (row?.record) return c.json(row.record);
   return row?.found === false ? fail(c, "not_found", 404) : fail(c, "conflict", 409);
 }
-
-// Catalog codes are checked here (unknown_code); the database checks only their form.
-export function listingCodesKnown(listing: {
-  category: string;
-  subtype: string;
-  titleDocument: string | null;
-  amenities: string[];
-  investmentForm: string | null;
-}): boolean {
-  return (
-    subtypesOf(catalogSeed, listing.category).includes(listing.subtype) &&
-    (listing.investmentForm === null ||
-      isCatalogCode(catalogSeed, "investment_form", listing.investmentForm)) &&
-    (listing.titleDocument === null ||
-      isCatalogCode(catalogSeed, "title_document", listing.titleDocument)) &&
-    listing.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code))
-  );
-}
-
-/** Units and project units name any listing subtype. */
-export const subtypeKnown = (code: string) => isCatalogCode(catalogSeed, "listing_subtype", code);
-
-export const parcelCodesKnown = (parcel: { landUse: string | null; zoning: string | null }) =>
-  (parcel.landUse === null || isCatalogCode(catalogSeed, "land_use", parcel.landUse)) &&
-  (parcel.zoning === null || isCatalogCode(catalogSeed, "zoning", parcel.zoning));
-
-export const stateBodyKnown = (code: string | null) =>
-  code === null || isCatalogCode(catalogSeed, "state_body", code);

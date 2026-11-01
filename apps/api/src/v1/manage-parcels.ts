@@ -12,12 +12,12 @@ import {
   type ParcelStatus,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { checkCodes } from "./catalog";
 import { fail } from "./errors";
 import { caller, readBody, readQuery } from "./input";
 import {
   geometry,
   insertFromValues,
-  parcelCodesKnown,
   parcelRecord,
   setFromValues,
   valuesCte,
@@ -94,7 +94,15 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, parcelInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!parcelCodesKnown(input)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(
+      c,
+      [
+        ["land_use", input.landUse],
+        ["zoning", input.zoning],
+      ],
+      { table: "parcels", id: id.data, columns: { land_use: "land_use", zoning: "zoning" } },
+    );
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {

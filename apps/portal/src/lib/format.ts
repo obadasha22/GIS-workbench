@@ -1,20 +1,30 @@
-import { type CatalogList, catalogSeed, type Money } from "@damascus/shared";
+import { type CatalogList, catalogStore, inFilters, type Money } from "@damascus/shared";
 
 export type Lang = "ar" | "en";
 export const lang = (language: string): Lang => (language === "en" ? "en" : "ar");
 
-/** A code's label from the catalog compiled into the app (no catalog route, by the contract). */
+/**
+ * A code's label from the catalog (`GET /catalog`, or the compiled seed in sample mode and
+ * until it loads). Hidden codes keep their label for old records.
+ */
 export function catalogLabel(list: CatalogList, code: string, language: string): string {
-  const entry = (
-    catalogSeed.lists[list] as readonly { code: string; label: Record<Lang, string> }[]
-  ).find((item) => item.code === code);
+  const entry = catalogStore.get().lists[list].find((item) => item.code === code);
   return entry?.label[lang(language)] ?? code;
 }
 
+/** The codes offered in the filters, in the catalog's order: not hidden, `inFilters`. */
 export function catalogCodes(list: CatalogList, parent?: string): string[] {
-  return (catalogSeed.lists[list] as readonly { code: string; parent?: string }[])
-    .filter((item) => parent === undefined || item.parent === parent)
+  return catalogStore
+    .get()
+    .lists[list].filter(
+      (item) => inFilters(item) && (parent === undefined || item.parent === parent),
+    )
     .map((item) => item.code);
+}
+
+/** A code's map colour from the catalog, if it has one. */
+export function catalogColor(list: CatalogList, code: string): string | undefined {
+  return catalogStore.get().lists[list].find((item) => item.code === code)?.color;
 }
 
 const locale = (language: string) => (lang(language) === "ar" ? "ar-SY-u-nu-latn" : "en-GB");

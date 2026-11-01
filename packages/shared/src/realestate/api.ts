@@ -20,6 +20,11 @@ export const API_ERRORS = [
   "unknown_code", // 422: code missing from the catalog, or subtype outside its category
   "owner_mismatch", // 422: the owner party's kind does not match the listing's owner kind
   "owner_required", // 422: a public owner's party must be linked before the listing is published
+  "hidden_code", // 422: a hidden catalog code on a new or changed value
+  "fixed_list", // 403: the list's codes are fixed by the contract (labels only)
+  "code_taken", // 409: the list already has this code
+  "code_in_use", // 409: hiding a code records use needs confirmHidden
+  "bad_parent", // 422: the parent is missing from the parent list, or the list takes none
   "payload_too_large", // 413
   "rate_limited", // 429
   "setup_required", // 503: database or auth not configured

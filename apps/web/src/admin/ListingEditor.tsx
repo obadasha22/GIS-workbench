@@ -4,9 +4,8 @@ import { useNavigate, useParams } from "react-router";
 import { MapPin, Send } from "lucide-react";
 import {
   canTransition,
-  catalogSeed,
+  catalogCodes,
   CURRENCIES,
-  LISTING_CATEGORIES,
   LISTING_TRANSITIONS,
   subtypesOf,
   type Layer,
@@ -17,6 +16,7 @@ import {
 import MapCanvas, { type MapHandle } from "../map/MapCanvas";
 import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
+import { useCatalog } from "../lib/catalog";
 import { useFormat } from "./format";
 import {
   buildListingInput,
@@ -66,6 +66,10 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
   const navigate = useNavigate();
   const { data, user, changed } = useSession();
   const format = useFormat();
+  const catalog = useCatalog();
+  // Hidden codes are not offered, except the one the listing already holds.
+  const offered = (codes: string[], held: string) =>
+    codes.includes(held) || !held ? codes : [held, ...codes];
   const canvas = useRef<MapHandle>(null);
   const [ready, setReady] = useState(false);
   const [placing, setPlacing] = useState(false);
@@ -111,7 +115,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
     const deals = dealTypesOf(next);
     set({
       category: next,
-      subtype: subtypesOf(catalogSeed, next)[0]!,
+      subtype: subtypesOf(catalog, next)[0] ?? "",
       dealType: deals.includes(form.dealType) ? form.dealType : deals[0]!,
     });
   }
@@ -176,7 +180,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
             value={form.category}
             onChange={(e) => category(e.target.value as ListingCategory)}
           >
-            {LISTING_CATEGORIES.map((code) => (
+            {offered(catalogCodes(catalog, "listing_category"), form.category).map((code) => (
               <option key={code} value={code}>
                 {format.label("listing_category", code)}
               </option>
@@ -189,7 +193,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
             value={form.subtype}
             onChange={(e) => set({ subtype: e.target.value })}
           >
-            {subtypesOf(catalogSeed, form.category).map((code) => (
+            {offered(subtypesOf(catalog, form.category), form.subtype).map((code) => (
               <option key={code} value={code}>
                 {format.label("listing_subtype", code)}
               </option>

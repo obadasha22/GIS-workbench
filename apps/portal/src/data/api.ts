@@ -1,4 +1,6 @@
 import {
+  catalogSchema,
+  type Catalog,
   listingPinsSchema,
   listingQueryToParams,
   listingSearchResultSchema,
@@ -87,6 +89,11 @@ export class ApiPortalData implements PortalData {
       if ((err as Error).message === "not_found") return null;
       throw err;
     }
+  }
+
+  /** `GET /catalog`. */
+  async catalog(): Promise<Catalog> {
+    return this.request("/catalog", {}, catalogSchema);
   }
 
   // Access and account operations

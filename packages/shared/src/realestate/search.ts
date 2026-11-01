@@ -78,7 +78,7 @@ const set = <T extends z.ZodType>(item: T, max: number) => z.array(item).min(1).
 const listingSearchFields = z
   .object({
     q: z.string().trim().min(1).max(200).optional(),
-    category: set(listingCategorySchema, 4).optional(),
+    category: set(listingCategorySchema, 30).optional(),
     subtype: set(catalogCodeSchema, 30).optional(),
     dealType: set(dealTypeSchema, DEAL_TYPES.length).optional(),
     offerMethod: set(offerMethodSchema, 3).optional(),

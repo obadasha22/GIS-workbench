@@ -300,6 +300,22 @@ new facets and the removed routes answering 404.
 Tests: schema and route tests (fixed lists, taken codes, hidden codes, version conflicts,
 roles), database tests for the seed, `usage` counts and the history row.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The four new lists and `partnership` were already added in V4-1. Step 2's new categories
+  are `industrial`, `tourism` and `mixed_use`, each with two subtypes; no research note gives
+  their Arabic labels, so they are marked for the team to confirm. `mixed_use` has no
+  standard mapping (LBCS records mixed use as several codes).
+- The seed keeps hidden entries as `deprecated: true` (the field the contract already had);
+  `inFilters: false` leaves an entry out of the clients' filters.
+- `catalog_items` has a uuid `id` for its history entries, `created_by`/`updated_by` as
+  text without a foreign key (the seed's rows are by `system`), and `fixed` and
+  `parent_list` as generated columns; the parent is a composite foreign key.
+- `GET /catalog`'s `ETag` comes from the sum of the entries' versions (it changes with every
+  edit and every new entry). `/manage/catalog/:list` needs `staff_read`.
+- Fixed lists may be renamed but never hidden (`fixed_list`).
+- The smart search keeps the compiled seed for now.
+
 ### V4-3. Design foundation
 
 **Goal.** Both apps share one look: the tokens of platform plan section 6 and the components

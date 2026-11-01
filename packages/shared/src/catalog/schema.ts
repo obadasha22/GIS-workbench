@@ -24,21 +24,51 @@ export const CATALOG_LISTS = [
 export const catalogListSchema = z.enum(CATALOG_LISTS);
 export type CatalogList = z.infer<typeof catalogListSchema>;
 
+/**
+ * Lists whose codes drive behaviour in code (a tender needs a deadline, a private owner is
+ * never named): the team renames their entries but cannot add codes (`fixed_list`).
+ */
+export const FIXED_CATALOG_LISTS = [
+  "deal_type",
+  "offer_method",
+  "availability",
+  "owner_kind",
+  "legal_class",
+  "party_kind",
+  "right_type",
+] as const satisfies readonly CatalogList[];
+export const isFixedList = (list: CatalogList) =>
+  (FIXED_CATALOG_LISTS as readonly CatalogList[]).includes(list);
+/** The parent list of a list whose entries name a parent. */
+export const PARENT_LISTS: Partial<Record<CatalogList, CatalogList>> = {
+  listing_subtype: "listing_category",
+};
+/** Seconds the API keeps the catalog per isolate, and clients per session. */
+export const CATALOG_TTL_SECONDS = 60;
+
 export const catalogCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
 const label = z.string().trim().min(1).max(120);
+export const catalogColorSchema = z.string().regex(/^#[0-9A-F]{6}$/);
+const labels = z.object({ ar: label, en: label }).strict();
+const standards = z
+  .object({ ladm: z.string().max(80), lbcs: z.string().max(80), reso: z.string().max(80) })
+  .partial()
+  .strict();
 
 export const catalogEntrySchema = z
   .object({
     code: catalogCodeSchema,
-    label: z.object({ ar: label, en: label }).strict(),
+    label: labels,
     // listing_subtype entries name their listing_category.
     parent: catalogCodeSchema.optional(),
     // Mappings to international standards, filled by the research track.
-    standards: z
-      .object({ ladm: z.string().max(80), lbcs: z.string().max(80), reso: z.string().max(80) })
-      .partial()
-      .strict()
-      .optional(),
+    standards: standards.optional(),
+    // Map and chip colour (owner kinds), and an icon code from the apps' icon set.
+    color: catalogColorSchema.optional(),
+    icon: catalogCodeSchema.optional(),
+    // Left out of the clients' filters (still offered in forms).
+    inFilters: z.literal(false).optional(),
+    // Hidden: no longer offered in forms and filters; old records keep its label.
     deprecated: z.literal(true).optional(),
   })
   .strict();
@@ -47,6 +77,7 @@ export type CatalogEntry = z.infer<typeof catalogEntrySchema>;
 const entries = z.array(catalogEntrySchema).min(1).max(500);
 export const catalogSchema = z
   .object({
+    // The seed's version, or the database revision (the sum of the entries' versions).
     version: z.number().int().min(1),
     lists: z.object(
       Object.fromEntries(CATALOG_LISTS.map((list) => [list, entries])) as Record<
@@ -100,3 +131,50 @@ export function subtypesOf(catalog: Catalog, category: string): string[] {
     .filter((entry) => entry.parent === category && !entry.deprecated)
     .map((entry) => entry.code);
 }
+
+/** Whether a code is offered in the clients' filters. */
+export const inFilters = (entry: CatalogEntry) => !entry.deprecated && entry.inFilters !== false;
+
+// The back office's category manager (V4-2 routes, V4-7 screen).
+const itemFields = {
+  label: labels,
+  parent: catalogCodeSchema.nullable().default(null),
+  standards: standards.default({}),
+  color: catalogColorSchema.nullable().default(null),
+  icon: catalogCodeSchema.nullable().default(null),
+  inFilters: z.boolean().default(true),
+  position: z.number().int().min(0).max(999),
+};
+export const catalogItemSchema = z
+  .object({
+    // For the item's history (GET /manage/history/catalog_item/:id).
+    id: z.uuid(),
+    list: catalogListSchema,
+    code: catalogCodeSchema,
+    ...itemFields,
+    hidden: z.boolean(),
+    version: z.number().int().min(1),
+    updatedAt: z.string(),
+    updatedBy: z.string(),
+    usage: z.number().int().min(0),
+  })
+  .strict();
+export type CatalogItem = z.infer<typeof catalogItemSchema>;
+export const catalogListPageSchema = z
+  .object({ list: catalogListSchema, fixed: z.boolean(), items: z.array(catalogItemSchema) })
+  .strict();
+/** POST /manage/catalog/:list: a new entry. */
+export const catalogItemCreateSchema = z
+  .object({ code: catalogCodeSchema, ...itemFields })
+  .strict();
+export type CatalogItemCreate = z.infer<typeof catalogItemCreateSchema>;
+/** PUT /manage/catalog/:list/:code. Hiding a code records use needs `confirmHidden`. */
+export const catalogItemUpdateSchema = z
+  .object({
+    ...itemFields,
+    hidden: z.boolean(),
+    confirmHidden: z.boolean().default(false),
+    version: z.number().int().min(1),
+  })
+  .strict();
+export type CatalogItemUpdate = z.infer<typeof catalogItemUpdateSchema>;
