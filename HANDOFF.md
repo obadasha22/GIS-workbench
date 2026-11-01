@@ -27,7 +27,10 @@ Phase 3 is at Gate G1:
   availability and the owner kind and party; `partnership` deals; parcels drawn by agents;
   the team's contact numbers in `realestate.settings`; `GET /listings/shapes`. Migration
   `004_v4_model.sql` is tested on local PostGIS only, not applied to Neon. Favourites, saved
-  searches, notifications, inquiries, ID checks and owner names answer 404. Next: V4-2.
+  searches, notifications, inquiries, ID checks and owner names answer 404.
+- V4-2 (record 44, same branch): the code lists in `realestate.catalog_items` (migration
+  `005_catalog.sql`, local PostGIS only), `GET /catalog` and the `/manage/catalog` routes;
+  both apps read the catalog from the API after sign-in. Next: V4-3.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -61,8 +64,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md).
+[V4-2: catalog in the database, catalog routes](docs/handoffs/2026-11-01-44-v4-2-catalog.md).
 Previous:
+[V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
 [Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md),
 [Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md),
