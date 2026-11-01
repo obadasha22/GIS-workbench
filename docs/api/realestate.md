@@ -219,6 +219,8 @@ rights only (not deleted, not ended).
 | DELETE | `/manage/projects/:id/units/:unitId`        | agent            | none                                   | 204                                                                               |
 | GET    | `/manage/parcels?bbox=&status=`             | staff_read       | none                                   | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
 | GET    | `/manage/parcels/:id`                       | staff_read       | none                                   | `parcelSchema`                                                                    |
+| GET    | `/manage/parcels/selectable?bbox=`          | agent            | none                                   | `{ parcels: selectableParcelSchema[] (≤ 1000), truncated }`; see below            |
+| POST   | `/manage/parcels`                           | agent            | `agentParcelInputSchema`               | 201 `parcelSchema` (`agent_trace`, draft); `outside_region`, `parcel_overlap`     |
 | PUT    | `/manage/parcels/:id`                       | editor           | `parcelInputSchema`                    | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
 | POST   | `/manage/parcels/:id/status`                | editor           | `parcelStatusChangeSchema`             | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
 | GET    | `/manage/parcels/:id/rights`                | editor           | none                                   | `{ rights: rightSchema[], parties: partySchema[] }`                               |
@@ -238,6 +240,20 @@ rights only (not deleted, not ended).
 | PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                    | `fxRateSchema`; refreshes `price_usd`                                             |
 | GET    | `/manage/settings`                          | admin            | none                                   | `{ settings: settingSchema[] }`                                                   |
 | PUT    | `/manage/settings/:key`                     | admin            | `settingInputSchema` (version 0 = new) | `settingSchema`; `conflict` on a stale version                                    |
+
+### The agent's land (V4-6)
+
+- `GET /manage/parcels/selectable?bbox=` lists published parcels plus the caller's own
+  `agent_trace` outlines in draft or in review: outline, measured area, admin area, legal
+  class, status, source, `approximate` and `mine`. No rights, parties or notes.
+- `POST /manage/parcels` saves an outline an agent draws. The server forces `source =
+agent_trace`, `approximate = true`, `confidence = low` and status `draft`; a taken id is
+  `409 conflict`. Rights, parties and parcel status stay `editor`.
+- `PUT /manage/listings/:id` from an `agent`: `parcelId` must be a published parcel, the
+  agent's own non-retired `agent_trace` outline, or the one the listing already has;
+  otherwise `422 parcel_unavailable`.
+- `POST /manage/listings/:id/status` to `in_review` from an `agent` needs a `document` media
+  item on the listing (the authority to offer it); otherwise `400 authority_missing`.
 
 ### Access routes
 

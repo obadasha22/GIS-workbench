@@ -39,7 +39,11 @@ Phase 3 is at Gate G1:
   the URL.
 - V4-5 (record 47, same branch): the opportunity page: gallery and viewer, deadline box,
   owner line, logged call and WhatsApp, terms, nearby places, the media address in the
-  build. Next: V4-6.
+  build.
+- V4-6 (record 48, same branch): every v4 field in the listing form; the agent's four-step
+  flow (choose or draw the land, offer, photos and authority document, send); agents limited
+  to published or their own outlines; `authority_missing` without a document; the review
+  card shows the outline and the document. Next: V4-7.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -73,8 +77,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md).
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md).
 Previous:
+[V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md),
 [V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
 [Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md),

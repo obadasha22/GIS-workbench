@@ -458,6 +458,25 @@ map ("agent selects land" board).
 4. Tests: an agent can't read rights or parties, can't see another agent's drafts, can't
    publish; the forced source; E2E of the four steps in sample mode.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The steps are "Choose the land", "Classify and offer" (with the agent's phone and
+  WhatsApp), "Photos and authority" and "Send to review". The contact moved to the second
+  step because the listing contract needs it, and the listing is saved from that step on so
+  photos and the document can attach to it. "Save draft" works from the second step; the
+  first only picks the land.
+- Selectable parcels are loaded for the whole region box (`REGION_BBOX`, at most 1000).
+  Drawing uses the map's polygon tool; the outline is saved as soon as it is closed.
+- The deadline is entered as a day and closes at 23:59 Damascus time (`T20:59:00Z`).
+- An agent leaves the owner party empty; the reviewer adds it. The party picker shows for
+  `editor` and above, filtered by owner kind.
+- The review card of a listing shows its outline, a gold flag when an agent drew it, with a
+  link to the parcel editor, and the authority documents. The drawn outline stays a draft
+  until a supervisor or editor publishes it there; until then the clients' map shows the
+  listing as a pin.
+- The sample store keeps uploaded files in memory: a page reload in sample mode forgets the
+  document (the E2E test moves between pages inside the app).
+
 ### V4-7. Category manager and team settings
 
 **Goal.** The "manage categories" board, and the team's phone numbers.
