@@ -377,6 +377,20 @@ compares them with the boards and fixes or reports differences before V4-4.
 5. E2E: filter by owner type and see the count and the outlines change; open a card; phone
    layout with the sheet.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- Outlines and pins are asked for once per filter change for the whole region (`bbox` =
+  `REGION_BBOX`, at most 500 outlines), like the pins, so panning makes no request. A listing
+  with an outline has no price pill; below zoom 13 it shows as a dot in its owner colour.
+- The search box stays in the page's own bar under the header (with the deal tabs and the
+  smart-search chips), not inside the green header.
+- Filters added: owner kind (with the catalog colours), offer method and "closes within 30
+  days" (`deadlineBefore` = today + 30). Category, area, price, rooms and size stay; land use
+  and legal class wait for their catalog lists to be marked `inFilters`.
+- The map view is kept in the URL hash (`#map=zoom/lon/lat`); a filter change fits the map to
+  the new pins again.
+- The legend shows on desktop only; on phones the sheet would cover it.
+
 ### V4-5. Opportunity page
 
 **Goal.** The "opportunity page" board.
