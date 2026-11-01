@@ -1,9 +1,13 @@
 # GIS platform handoff
 
-Date: 2026-10-30 (Asia/Damascus).
+Date: 2026-11-01 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
-Branch: `p3/8-pilot` (sequential Phase 3 chain: `p3/4-api-access` -> `p3/5-backoffice-api` -> `p3/6-members-app` -> `p3/7-one-worker` -> `p3/8-pilot`):
-Phase 3 complete up to Gate G1:
+Branch: `p3/g1-fixes-qg85x2`, which carries the whole Phase 3 chain on top of `main`
+(`242587c` step 1, then P3-2 … P3-8 and the G1 review fixes `b5eff00`). Only
+`p3/contract-access` (`242587c`, pull request #11) was on GitHub before; the branch names
+`p3/4-api-access` … `p3/8-pilot` in record 39 were local only.
+
+Phase 3 is at Gate G1:
 
 - P3-2: Removed satellite, hybrid, and population layers.
 - P3-3: Applied new platform names, noindex metadata, and icons.
@@ -12,7 +16,14 @@ Phase 3 complete up to Gate G1:
 - P3-6: Members' portal on API, landing page, auth flows, smart search chips.
 - P3-7: One Worker architecture for / and /admin, unified distribution, SPA fallback, staff map at /admin/map.
 - P3-8: Closed pilot runbook (`docs/PILOT.md`), admin bootstrap script (`apps/api/scripts/bootstrap-admin.sql`).
-  Gate G1 reached and ready for review.
+- G1 fixes: Neon Auth SDK sign-in through the same-origin `/api/auth` proxy, the
+  `allowBuilds` pin for `core-js@3.51.0`. Checked on 2026-11-01: types, 292 unit tests, build,
+  `build:preview`, basemap, handoff, 149 database tests on local PostGIS, 28 E2E tests.
+
+The plan from here to Gate G2, for the implementing AI, is
+[docs/plans/completion-plan.md](docs/plans/completion-plan.md) (G1 close-out, Phase 4,
+Phase 5, rules, checks, open owner decisions). The Phase 3 plan it replaces is
+[docs/plans/phase-3-plan.md](docs/plans/phase-3-plan.md).
 
 `main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
 owner revised the plan that day: a closed platform (staff, plus agents and members by
@@ -36,8 +47,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md).
+[Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md).
 Previous:
+[Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md),
 [Phase 3 step 1: six roles, account status and access contract](docs/handoffs/2026-10-30-38-p3-contract-access.md).
 Plan v3:
 
