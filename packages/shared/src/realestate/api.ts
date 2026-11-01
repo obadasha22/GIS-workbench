@@ -25,6 +25,8 @@ export const API_ERRORS = [
   "code_taken", // 409: the list already has this code
   "code_in_use", // 409: hiding a code records use needs confirmHidden
   "bad_parent", // 422: the parent is missing from the parent list, or the list takes none
+  "authority_missing", // 400: an agent's listing goes to review without the authority document
+  "parcel_unavailable", // 422: an agent's listing names a parcel that is not published or theirs
   "payload_too_large", // 413
   "rate_limited", // 429
   "setup_required", // 503: database or auth not configured

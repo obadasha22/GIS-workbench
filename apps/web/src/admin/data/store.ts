@@ -24,6 +24,7 @@ import {
   mediaInputSchema,
   ownershipShares,
   PARCEL_TRANSITIONS,
+  agentParcelInputSchema,
   parcelInputSchema,
   parcelSchema,
   parcelStatusChangeSchema,
@@ -54,7 +55,9 @@ import {
   type ListingStatusChange,
   type Media,
   type MediaInput,
+  type AgentParcelInput,
   type Parcel,
+  type SelectableParcel,
   type ParcelInput,
   type ParcelStatusChange,
   type Party,
@@ -132,6 +135,10 @@ export interface BackOffice {
   parcel(id: string): Promise<Parcel>;
   putParcel(id: string, body: ParcelInput): Promise<Parcel>;
   parcelStatus(id: string, body: ParcelStatusChange): Promise<Parcel>;
+  /** `GET /manage/parcels/selectable`: published parcels and the caller's own outlines. */
+  selectableParcels(): Promise<SelectableParcel[]>;
+  /** `POST /manage/parcels`: an outline an agent draws (agent_trace, approximate, draft). */
+  createAgentParcel(body: AgentParcelInput): Promise<Parcel>;
   parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }>;
   putRight(id: string, body: RightInput): Promise<Right>;
   deleteRight(id: string): Promise<void>;
@@ -422,6 +429,62 @@ export class SampleBackOffice implements BackOffice {
     return moved;
   }
 
+  /** GET /manage/parcels/selectable (the sample answers the whole region). */
+  async selectableParcels(): Promise<SelectableParcel[]> {
+    const user = this.require("agent");
+    return this.tables.parcels
+      .filter(
+        (p) =>
+          p.status === "published" ||
+          (p.createdBy === user.id &&
+            p.source === "agent_trace" &&
+            (p.status === "draft" || p.status === "in_review")),
+      )
+      .map((p) => ({
+        id: p.id,
+        geometry: p.geometry,
+        areaMeasuredM2: p.areaMeasuredM2,
+        adminArea: p.adminArea,
+        legalClass: p.legalClass,
+        status: p.status,
+        source: p.source,
+        approximate: p.approximate,
+        mine: p.status !== "published" && p.createdBy === user.id,
+      }));
+  }
+
+  /** POST /manage/parcels: the server sets the source, precision, confidence and status. */
+  async createAgentParcel(body: AgentParcelInput): Promise<Parcel> {
+    const user = this.require("agent");
+    const input = parse(agentParcelInputSchema, body);
+    if (this.tables.parcels.some((p) => p.id === input.id)) throw new BackOfficeError("conflict");
+    if (overlappingParcels(input.geometry, this.tables.parcels, input.id).length > 0)
+      throw new BackOfficeError("parcel_overlap");
+    const saved = this.write(this.tables.parcels, "parcel", input.id, 0, user, (meta) => ({
+      geometry: input.geometry,
+      cadastralZone: null,
+      parcelNumber: null,
+      areaDeclaredM2: null,
+      approximate: true,
+      source: "agent_trace" as const,
+      confidence: "low" as const,
+      sourceNote: null,
+      legalClass: null,
+      landUse: null,
+      zoning: null,
+      insideMasterPlan: null,
+      maxFloors: null,
+      notes: input.notes,
+      ...meta,
+      status: "draft" as const,
+      areaMeasuredM2: areaM2(input.geometry),
+      adminArea: null,
+      centroid: pointOnSurface(input.geometry),
+    }));
+    this.persist();
+    return saved;
+  }
+
   /** GET /manage/parcels/:id/rights: the parcel's rights and the parties they name. */
   async parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }> {
     this.require("editor");
@@ -512,6 +575,17 @@ export class SampleBackOffice implements BackOffice {
     if (input.projectId) this.found(this.tables.projects, input.projectId);
     const existing = this.tables.listings.find((l) => l.id === id);
     if (existing) this.ownListing(user, id);
+    // An agent puts a listing on a published parcel or an outline they drew.
+    if (!hasAccess(user, "editor") && input.parcelId !== null) {
+      const parcel = this.tables.parcels.find((p) => p.id === input.parcelId);
+      const allowed =
+        existing?.parcelId === input.parcelId ||
+        parcel?.status === "published" ||
+        (parcel?.createdBy === user.id &&
+          parcel.source === "agent_trace" &&
+          parcel.status !== "retired");
+      if (!allowed) throw new BackOfficeError("parcel_unavailable");
+    }
     const backToReview =
       existing &&
       !hasAccess(user, "supervisor") &&
@@ -547,6 +621,13 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const change = parse(listingStatusChangeSchema, body);
     const listing = this.ownListing(user, id);
+    // A licensed agent sends a listing to review with the document that lets them offer it.
+    if (
+      change.to === "in_review" &&
+      user.role === "agent" &&
+      !this.media.some((m) => m.ownerId === id && m.kind === "document")
+    )
+      throw new BackOfficeError("authority_missing");
     const approved = change.to === "active" && listing.status === "in_review";
     const moved = this.move(
       this.tables.listings,

@@ -149,6 +149,18 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     if (!hasAccess(user, "editor") && input.agencyId !== null && input.agencyId !== user.agencyId)
       return fail(c, "invalid_input", 400);
     if (!(await ownerMatches(c.get("db"), input))) return fail(c, "owner_mismatch", 422);
+    // An agent puts a listing on a published parcel or on an outline they drew; a parcel the
+    // listing already holds stays allowed.
+    if (!hasAccess(user, "editor") && input.parcelId !== null) {
+      const [ok] = await c.get("db").query(
+        `SELECT 1 FROM realestate.parcels p WHERE p.id = $1::uuid AND (p.status = 'published'
+           OR (p.created_by = $2::text AND p.source = 'agent_trace' AND p.status <> 'retired')
+           OR EXISTS (SELECT 1 FROM realestate.listings l WHERE l.id = $3::uuid
+             AND l.parcel_id = p.id))`,
+        [input.parcelId, user.id, id.data],
+      );
+      if (!ok) return fail(c, "parcel_unavailable", 422);
+    }
     // A supervisor's edit keeps a published listing published, so it keeps its owner linked.
     if (
       input.version > 0 &&
@@ -277,9 +289,13 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
       author_id: string;
       version: number;
       owner_unlinked: boolean;
+      has_authority: boolean;
     }>(
       `SELECT status, author_id, version,
-         owner_kind <> 'private' AND owner_party_id IS NULL AS owner_unlinked
+         owner_kind <> 'private' AND owner_party_id IS NULL AS owner_unlinked,
+         EXISTS (SELECT 1 FROM realestate.media m WHERE m.owner_type = 'listing'
+           AND m.owner_id = listings.id AND m.kind = 'document'
+           AND m.deleted_at IS NULL) AS has_authority
        FROM realestate.listings
        WHERE id = $1 AND ($2::text IS NULL OR author_id = $2::text)`,
       [id.data, ownOnly(user)],
@@ -288,6 +304,9 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     if (cur.version !== input.version) return fail(c, "conflict", 409);
     // Clients see a public owner's name, so the reviewer links the party before publishing.
     if (input.to === "active" && cur.owner_unlinked) return fail(c, "owner_required", 422);
+    // A licensed agent sends a listing to review with the document that lets them offer it.
+    if (input.to === "in_review" && user.role === "agent" && !cur.has_authority)
+      return fail(c, "authority_missing", 400);
     const isAuthor = cur.author_id === user.id;
     const actor = { role: user.role, isAuthor };
     if (!canTransition(LISTING_TRANSITIONS, cur.status, input.to, actor)) {

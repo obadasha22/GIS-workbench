@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sampleTables } from "./store";
-import { testBackOffice } from "./testing";
+import { authorize, testBackOffice } from "./testing";
 import { listingInput } from "../listing-input";
 
 const waitingListing = sampleTables().listings.find((l) => l.status === "in_review")!;
@@ -12,6 +12,7 @@ describe("review queue", () => {
     const draft = sampleTables().listings.find(
       (l) => l.status === "draft" && l.authorId === "sample-agent-1",
     )!;
+    await authorize(data, draft.id);
     await data.listingStatus(draft.id, { to: "in_review", note: null, version: draft.version });
     await expect(data.review()).rejects.toThrow("access_denied");
     as("editor");
@@ -65,6 +66,7 @@ describe("review queue", () => {
     const { id } = sampleTables().listings.find(
       (l) => l.status === "draft" && l.authorId === "sample-agent-1",
     )!;
+    await authorize(data, id);
     const sent = await data.listingStatus(id, { to: "in_review", note: null, version: 1 });
     const back = await data.listingStatus(id, { to: "draft", note: null, version: sent.version });
     expect(back.status).toBe("draft");
@@ -81,6 +83,7 @@ describe("history", () => {
       ...listingInput(await data.listing(id)),
       title: { ar: "عنوان جديد" },
     });
+    await authorize(data, id);
     await data.listingStatus(id, { to: "in_review", note: null, version: edited.version });
     await expect(data.history("listing", id)).rejects.toThrow("access_denied");
     as("supervisor");

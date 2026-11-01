@@ -1,4 +1,6 @@
 import type {
+  AgentParcelInput,
+  SelectableParcel,
   AccessRequest,
   AccessRequestDecision,
   AccessRequestStatus,
@@ -28,7 +30,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@damascus/shared";
-import { catalogSchema, type Catalog } from "@damascus/shared";
+import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
@@ -97,6 +99,21 @@ export class ApiBackOffice implements BackOffice {
   async putParcel(id: string, body: ParcelInput): Promise<Parcel> {
     return this.request<Parcel>(`/manage/parcels/${encodeURIComponent(id)}`, {
       method: "PUT",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async selectableParcels(): Promise<SelectableParcel[]> {
+    // The whole region; the map holds every outline an agent may choose.
+    const res = await this.request<{ parcels: SelectableParcel[] }>(
+      `/manage/parcels/selectable?bbox=${REGION_BBOX.join(",")}`,
+    );
+    return res.parcels;
+  }
+
+  async createAgentParcel(body: AgentParcelInput): Promise<Parcel> {
+    return this.request<Parcel>("/manage/parcels", {
+      method: "POST",
       body: JSON.stringify(body),
     });
   }

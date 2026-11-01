@@ -26,7 +26,9 @@ import {
   newListingForm,
   type ListingForm,
 } from "./listing-form";
+import AgentListingWizard from "./AgentListingWizard";
 import ListingPhotos from "./ListingPhotos";
+import OfferFields from "./OfferFields";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
@@ -42,12 +44,15 @@ export default function ListingEditorPage() {
 
 function Loaded({ id }: { id: string }) {
   const { t } = useTranslation();
+  const { user } = useSession();
   const state = useLoad(
     (back) => (id === "new" ? Promise.resolve(undefined) : back.listing(id)),
     [id],
   );
   if (state.error)
     return <FormMessage tone="error">{t(`admin.errors.${state.error}`)}</FormMessage>;
+  // A licensed agent starts a listing from the land (V4-6).
+  if (id === "new" && user?.role === "agent") return <AgentListingWizard />;
   if (id !== "new" && !state.data)
     return <p className="p-4 text-sm text-ink-muted">{t("admin.loading")}</p>;
   return <ListingEditor stored={state.data} />;
@@ -302,8 +307,10 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
           checked={form.onRequest}
           onChange={(e) => set({ onRequest: e.target.checked })}
         />
-        {t("admin.listings.onRequest")}
+        {t(form.offerMethod === "direct" ? "admin.listings.onRequest" : "admin.listings.byBid")}
       </label>
+
+      <OfferFields form={form} set={set} />
 
       <div>
         <div className="mb-1 flex items-center justify-between gap-2">

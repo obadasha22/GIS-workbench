@@ -179,6 +179,10 @@ describe("PUT /manage/listings/:id", () => {
     });
     const noParcel = inputOf(508, 0, { parcelId: uuid(404) });
     expect(await call(AGENT, "PUT", `/manage/listings/${uuid(3)}`, noParcel)).toEqual({
+      status: 422,
+      body: { error: "parcel_unavailable" },
+    });
+    expect(await call(EDITOR, "PUT", `/manage/listings/${uuid(3)}`, noParcel)).toEqual({
       status: 400,
       body: { error: "invalid_input" },
     });
@@ -336,6 +340,31 @@ describe("GET /manage/listings", () => {
 describe("POST /manage/listings/:id/status", () => {
   const change = (user: string, n: number, to: string, version: number, note?: string) =>
     call(user, "POST", `/manage/listings/${id(n)}/status`, { to, version, note });
+  // The agent's authority to offer listing 508 (V4-6): a staff-only document.
+  const AUTHORITY = "a0000000-0000-4000-8000-000000000508";
+  beforeEach(async () => {
+    await pool.query(
+      `INSERT INTO realestate.media (id, owner_type, owner_id, kind, position, visibility, key,
+         content_type, bytes, created_by, updated_by)
+       VALUES ($1, 'listing', $2, 'document', 0, 'staff', $3, 'application/pdf', 1000, $4, $4)`,
+      [AUTHORITY, id(508), "staff/listing/authority-508.pdf", AGENT],
+    );
+  });
+
+  it("sends an agent's listing to review only with the authority document", async () => {
+    await pool.query("DELETE FROM realestate.media WHERE id = $1", [AUTHORITY]);
+    expect(await change(AGENT, 508, "in_review", 1)).toEqual({
+      status: 400,
+      body: { error: "authority_missing" },
+    });
+    // Staff send their own listings without one.
+    await pool.query("UPDATE realestate.listings SET author_id = $1 WHERE id = $2", [
+      EDITOR,
+      id(508),
+    ]);
+    expect((await change(EDITOR, 508, "in_review", 1)).status).toBe(200);
+  });
+
   const notifications = async (user: string) =>
     (
       await pool.query<{ json: unknown }>(

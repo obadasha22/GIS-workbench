@@ -464,7 +464,9 @@
       "payload_too_large": "The file is too large.",
       "rate_limited": "Too many requests. Try again shortly.",
       "setup_required": "The service is not set up yet.",
-      "storage_unavailable": "File storage is unavailable right now."
+      "storage_unavailable": "File storage is unavailable right now.",
+      "authority_missing": "Attach the document that authorises you to offer this land before sending it to review.",
+      "parcel_unavailable": "This parcel cannot be used: choose a published parcel or an outline you drew."
     },
     "save": "Save",
     "cancel": "Cancel",
@@ -695,8 +697,25 @@
         "location": "Location",
         "contact": "Contact",
         "validUntil": "Validity",
-        "form": "The form"
-      }
+        "form": "The form",
+        "offerMethod": "Offer method",
+        "offerDeadline": "Offers close on",
+        "announcementRef": "Announcement no.",
+        "terms": "Offer terms",
+        "investmentForm": "Investment form",
+        "investmentYears": "Term (years)",
+        "availability": "Availability",
+        "ownerKind": "Owner",
+        "ownerPartyId": "Owner body",
+        "parcelId": "Land"
+      },
+      "byBid": "Price by offers (no price shown)",
+      "offer": "Offer",
+      "owner": "Owner",
+      "partySearch": "Search owner bodies",
+      "noParty": "Not linked yet",
+      "partyHint": "Clients see this name. The reviewer links it if you leave it empty.",
+      "privateHint": "A private owner is never named to clients."
     },
     "photos": {
       "title": "Photos",
@@ -727,11 +746,42 @@
       "noHistory": "No changes to this record are saved yet.",
       "version": "Saved version {{version}}",
       "moved": "{{from}} → {{to}}",
-      "system": "Daily job"
+      "system": "Daily job",
+      "land": "Land",
+      "noLand": "No land outline is linked to this listing.",
+      "traced": "The agent drew this outline; it is approximate and not yet checked against the cadastre.",
+      "openParcel": "Review the outline",
+      "authority": "Authority to sell or lease",
+      "noAuthority": "No authority document is attached."
     },
     "signInPrompt": "Sign in to continue.",
     "staffOnly": "This console is for the team and agents.",
     "toMembersApp": "Go to the members' app",
-    "notApproved": "Your account isn't active yet, or it's suspended."
+    "notApproved": "Your account isn't active yet, or it's suspended.",
+    "agentFlow": {
+      "title": "New listing on land",
+      "steps": {
+        "land": "Choose the land",
+        "offer": "Classify and offer",
+        "photos": "Photos and authority",
+        "send": "Send to review"
+      },
+      "landHint": "Click a parcel on the map, or draw a new outline if the land has none. A drawn outline is approximate and reviewed with your listing.",
+      "drawNew": "Draw a new outline",
+      "drawHint": "Click the corners, then click the last corner again to finish.",
+      "chooseFirst": "Choose or draw the land first.",
+      "chosen": "Chosen parcel: {{area}} m².",
+      "chosenMine": "Your outline: {{area}} m² (approximate, reviewed with the listing).",
+      "noneChosen": "No land chosen yet.",
+      "next": "Next",
+      "previous": "Previous",
+      "saveDraft": "Save draft",
+      "draftSaved": "Draft saved.",
+      "document": "Authority to offer",
+      "documentHint": "One document (PDF or photo) showing you may offer this land. Only staff see it.",
+      "documentUpload": "Attach the document",
+      "documentAdded": "Document attached.",
+      "sendHint": "The team reviews the land, the document and the listing before clients see it."
+    }
   }
 }
