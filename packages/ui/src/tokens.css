@@ -1,0 +1,60 @@
+/* Generated from tokens.ts (tokens.test.ts checks they match). Platform plan section 6. */
+:root {
+  --gis-page: #f4f6f4;
+  --gis-surface: #f4f6f4;
+  --gis-surface-elevated: #ffffff;
+  --gis-ink: #1c2421;
+  --gis-ink-muted: #5b6661;
+  --gis-ink-faint: #66716c;
+  --gis-line: #d8e0db;
+  --gis-header: #12402f;
+  --gis-on-header: #ffffff;
+  --gis-primary: #1c6b4c;
+  --gis-on-primary: #ffffff;
+  --gis-primary-strong: #12402f;
+  --gis-primary-subtle: #e6f2ec;
+  --gis-gold: #e8b53a;
+  --gis-gold-ink: #7a5b0c;
+  --gis-gold-subtle: #fbefcb;
+  --gis-ok: #1c6b4c;
+  --gis-ok-subtle: #e6f2ec;
+  --gis-warn: #8a5a0b;
+  --gis-warn-subtle: #fbefcb;
+  --gis-danger: #a12b2b;
+  --gis-danger-subtle: #fbe9e7;
+  --gis-focus: #e8b53a;
+  --gis-radius: 10px;
+  --gis-radius-lg: 12px;
+  --gis-shadow: 0 1px 2px rgb(18 64 47 / 0.06), 0 4px 16px rgb(18 64 47 / 0.08);
+  --gis-font: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  color-scheme: light;
+}
+
+.dark,
+[data-theme="dark"] {
+  --gis-page: #0f1714;
+  --gis-surface: #0f1714;
+  --gis-surface-elevated: #18231f;
+  --gis-ink: #e8efeb;
+  --gis-ink-muted: #a7b4ae;
+  --gis-ink-faint: #8d9a94;
+  --gis-line: #2d3a35;
+  --gis-header: #0b2a1f;
+  --gis-on-header: #ffffff;
+  --gis-primary: #5cc096;
+  --gis-on-primary: #0f1714;
+  --gis-primary-strong: #8ad6b5;
+  --gis-primary-subtle: #173a2c;
+  --gis-gold: #e8b53a;
+  --gis-gold-ink: #f3d27a;
+  --gis-gold-subtle: #3a2e0c;
+  --gis-ok: #5cc096;
+  --gis-ok-subtle: #173a2c;
+  --gis-warn: #f3d27a;
+  --gis-warn-subtle: #3a2e0c;
+  --gis-danger: #f19a92;
+  --gis-danger-subtle: #3d1a18;
+  --gis-focus: #e8b53a;
+  --gis-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}

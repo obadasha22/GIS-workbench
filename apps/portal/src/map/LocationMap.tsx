@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadBasemapStyle, loadWhenZoomed, REGION_BBOX, registerBasemapProtocol } from "./basemap";
 
-const COLOR = "#4f46e5";
+const COLOR = "#1C6B4C";
 /** Radius of the circle drawn for an approximate listing (the grid is about 300 m). */
 const APPROXIMATE_RADIUS_M = 300;
 

@@ -1,8 +1,8 @@
 {
   "app": {
-    "name": "أطلس دمشق العقاري",
-    "title": "أطلس دمشق العقاري | Damascus Property Atlas",
-    "shortName": "أطلس",
+    "name": "GIS",
+    "title": "GIS",
+    "shortName": "GIS",
     "switchLanguage": "English"
   },
   "money": {
@@ -133,7 +133,7 @@
     "gesturePhone": "استعمل إصبعين لتحريك الخريطة"
   },
   "landing": {
-    "title": "أطلس دمشق العقاري",
+    "title": "GIS",
     "subtitle": "دليل جغرافي موثق للعقارات والمقاسم والحقوق في دمشق وريف دمشق.",
     "enterPortal": "تصفح العقارات",
     "signIn": "تسجيل الدخول",
@@ -261,7 +261,7 @@
     "supervisor": "مشرف البيانات",
     "editor": "محرر بيانات",
     "observer": "مُطّلع",
-    "agent": "وكيل معتمد",
-    "member": "عضو"
+    "agent": "وكيل مرخّص",
+    "member": "عميل"
   }
 }

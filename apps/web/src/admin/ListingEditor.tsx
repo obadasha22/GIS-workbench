@@ -56,7 +56,7 @@ function Loaded({ id }: { id: string }) {
 const LOCATION_LAYER: Layer = {
   id: "00000000-0000-4000-8000-00000000b001",
   name: "listing",
-  color: "#4f46e5",
+  color: "#1C6B4C",
   version: 1,
   updatedAt: "2026-10-29T00:00:00Z",
 };

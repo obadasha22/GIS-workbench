@@ -41,14 +41,14 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
     success: <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />,
     error: <AlertCircle className="size-4 text-rose-500 shrink-0" />,
     warning: <AlertTriangle className="size-4 text-amber-500 shrink-0" />,
-    info: <Info className="size-4 text-indigo-500 shrink-0" />,
+    info: <Info className="size-4 text-primary shrink-0" />,
   };
 
   const bgStyles = {
     success: "border-emerald-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
     error: "border-rose-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
     warning: "border-amber-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
-    info: "border-indigo-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
+    info: "border-primary/30 bg-white/95 dark:bg-slate-900/95 text-ink",
   };
 
   return (

@@ -34,7 +34,7 @@ export type ResultsMapProps = {
 
 const PIN_COLOR = "#ffffff";
 const PIN_ACTIVE = "#0f172a";
-const CLUSTER_COLOR = "#4f46e5";
+const CLUSTER_COLOR = "#1C6B4C";
 const EMPTY: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
 /** A rounded pill drawn once and stretched around each price (MapLibre's icon-text-fit). */

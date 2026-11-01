@@ -1,7 +1,7 @@
 {
-  "appName": "Damascus Property Atlas",
-  "shortName": "Atlas",
-  "workspaceTitle": "Map — Atlas",
+  "appName": "GIS",
+  "shortName": "GIS",
+  "workspaceTitle": "Map — GIS",
   "tagline": "Damascus and Rif Dimashq map workspace · OpenStreetMap data",
   "login": {
     "title": "Sign in",
@@ -28,7 +28,7 @@
     "short": "عربي"
   },
   "map": {
-    "title": "Damascus Property Atlas workspace",
+    "title": "GIS workspace",
     "subtitle": "Draw, inspect and analyse Damascus and Rif Dimashq. Your work saves in this browser.",
     "canvas": "Detailed map of Damascus and Rif Dimashq",
     "credits": "Map credits",
@@ -115,7 +115,7 @@
       "import_properties": "Feature {{feature}}: attributes must be text, numbers, true/false or empty; nested values and lists are not supported yet. No data was imported.",
       "import_outside": "Feature {{feature}} lies outside the Damascus and Rif Dimashq governorates. No data was imported."
     },
-    "preview": "Damascus Property Atlas workspace",
+    "preview": "GIS workspace",
     "previewNote": "Edits are saved in this browser.",
     "select": "Select and pan",
     "controls": "Map controls",
@@ -405,7 +405,7 @@
     "light": "Switch to light mode"
   },
   "admin": {
-    "title": "Atlas Console",
+    "title": "GIS — Back office",
     "nav": {
       "home": "Home",
       "map": "Map",
@@ -421,8 +421,8 @@
       "supervisor": "Data supervisor",
       "editor": "Data editor",
       "observer": "Observer",
-      "agent": "Approved agent",
-      "member": "Member"
+      "agent": "Licensed agent",
+      "member": "Client"
     },
     "signedInAs": "{{name}} · {{role}}",
     "devRole": "Sample role",

@@ -20,10 +20,9 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 export function Button({ tone = "plain", className = "", ...props }: ButtonProps) {
   const tones = {
-    primary: "bg-primary text-white hover:bg-primary-strong",
+    primary: "bg-primary text-on-primary hover:bg-primary-strong",
     plain: "border border-line bg-surface-elevated text-ink hover:bg-surface",
-    danger:
-      "border border-red-300 bg-surface-elevated text-red-700 hover:bg-red-50 dark:text-red-300",
+    danger: "border border-danger bg-surface-elevated text-danger hover:bg-danger-subtle",
   };
   return (
     <button
@@ -35,24 +34,24 @@ export function Button({ tone = "plain", className = "", ...props }: ButtonProps
 }
 
 const statusTones: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  in_review: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  published: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  active: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  under_offer: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-  pending: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  approved: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  accepted: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  open: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-  rejected: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
-  suspended: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
+  draft: "bg-surface text-ink-muted",
+  in_review: "bg-warn-subtle text-warn",
+  published: "bg-ok-subtle text-ok",
+  active: "bg-ok-subtle text-ok",
+  under_offer: "bg-gold-subtle text-gold-ink",
+  pending: "bg-warn-subtle text-warn",
+  approved: "bg-ok-subtle text-ok",
+  accepted: "bg-ok-subtle text-ok",
+  open: "bg-gold-subtle text-gold-ink",
+  rejected: "bg-danger-subtle text-danger",
+  suspended: "bg-danger-subtle text-danger",
 };
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return (
     <span
       className={`inline-block shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-        statusTones[status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+        statusTones[status] ?? "bg-surface text-ink-faint"
       }`}
     >
       {t(`admin.status.${status}`)}
@@ -66,9 +65,7 @@ export function FormMessage({ tone, children }: { tone: "error" | "ok"; children
     <p
       role={tone === "error" ? "alert" : "status"}
       className={`rounded-lg px-3 py-2 text-xs ${
-        tone === "error"
-          ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-200"
-          : "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-200"
+        tone === "error" ? "bg-danger-subtle text-danger" : "bg-ok-subtle text-ok"
       }`}
     >
       {children}

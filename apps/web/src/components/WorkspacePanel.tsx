@@ -698,7 +698,7 @@ export default function WorkspacePanel({
                       >
                         <span
                           className="size-2 rounded-full shrink-0"
-                          style={{ background: layer?.color || "#4f46e5" }}
+                          style={{ background: layer?.color || "#1C6B4C" }}
                           aria-hidden="true"
                         />
                         <span className="truncate text-xs font-medium text-ink">{fName}</span>

@@ -1,8 +1,8 @@
 {
   "app": {
-    "name": "Damascus Property Atlas",
-    "title": "أطلس دمشق العقاري | Damascus Property Atlas",
-    "shortName": "Atlas",
+    "name": "GIS",
+    "title": "GIS",
+    "shortName": "GIS",
     "switchLanguage": "العربية"
   },
   "money": {
@@ -133,7 +133,7 @@
     "gesturePhone": "Use two fingers to move the map"
   },
   "landing": {
-    "title": "Damascus Property Atlas",
+    "title": "GIS",
     "subtitle": "A verified geographic index of real estate, parcels, and rights across Damascus and Rif Dimashq.",
     "enterPortal": "Browse properties",
     "signIn": "Sign in",
@@ -261,7 +261,7 @@
     "supervisor": "Data supervisor",
     "editor": "Data editor",
     "observer": "Observer",
-    "agent": "Approved agent",
-    "member": "Member"
+    "agent": "Licensed agent",
+    "member": "Client"
   }
 }

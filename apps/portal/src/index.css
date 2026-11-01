@@ -1,39 +1,32 @@
 @import "tailwindcss";
-@import "@fontsource-variable/noto-sans-arabic";
+@import "@damascus/ui/tokens.css";
+@import "@damascus/ui/base.css";
+@import "@damascus/ui/components.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-/* Light only in this first version; the colours match the back office's palette. */
-@theme {
-  --font-sans:
-    "Noto Sans Arabic Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
-  --color-surface: #f8fafc;
-  --color-surface-elevated: #ffffff;
-  --color-ink: #0f172a;
-  --color-ink-muted: #64748b;
-  --color-ink-faint: #94a3b8;
-  --color-primary: #4f46e5;
-  --color-primary-strong: #3730a3;
-  --color-primary-subtle: #eef2ff;
-  --color-line: #e2e8f0;
-  --color-ok: #047857;
-  --color-ok-subtle: #ecfdf5;
-  --color-warn: #b45309;
-  --color-warn-subtle: #fffbeb;
-}
-
-html {
-  font-family: var(--font-sans);
-}
-
-body {
-  background-color: var(--color-surface);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Numbers, prices and areas read left to right inside Arabic text. */
-.ltr-nums {
-  direction: ltr;
-  unicode-bidi: isolate;
+/* The shared tokens of packages/ui (platform plan section 6) as Tailwind colours. */
+@theme inline {
+  --font-sans: var(--gis-font);
+  --color-surface: var(--gis-page);
+  --color-surface-elevated: var(--gis-surface-elevated);
+  --color-ink: var(--gis-ink);
+  --color-ink-muted: var(--gis-ink-muted);
+  --color-ink-faint: var(--gis-ink-faint);
+  --color-primary: var(--gis-primary);
+  --color-on-primary: var(--gis-on-primary);
+  --color-primary-strong: var(--gis-primary-strong);
+  --color-primary-subtle: var(--gis-primary-subtle);
+  --color-line: var(--gis-line);
+  --color-header: var(--gis-header);
+  --color-on-header: var(--gis-on-header);
+  --color-gold: var(--gis-gold);
+  --color-gold-ink: var(--gis-gold-ink);
+  --color-gold-subtle: var(--gis-gold-subtle);
+  --color-ok: var(--gis-ok);
+  --color-ok-subtle: var(--gis-ok-subtle);
+  --color-warn: var(--gis-warn);
+  --color-warn-subtle: var(--gis-warn-subtle);
+  --color-danger: var(--gis-danger);
+  --color-danger-subtle: var(--gis-danger-subtle);
+  --radius-card: var(--gis-radius-lg);
 }
