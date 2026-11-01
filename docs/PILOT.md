@@ -36,8 +36,11 @@ psql "$DATABASE_URL" -f apps/api/migrations/003_access.sql
 3. Load the official OCHA administrative boundary polygons (governorates, districts, sub-districts, neighbourhoods):
 
 ```bash
-node apps/api/scripts/load-geography.mjs
+node apps/api/scripts/load-geography.mjs "$DATABASE_URL"
 ```
+
+Run it from the repository root after `pnpm install` (it uses the API's `pg` package). It
+expects `Loaded the region and 149 admin areas.`
 
 **Check:**
 
@@ -47,7 +50,7 @@ node apps/api/scripts/load-geography.mjs
 psql "$DATABASE_URL" -c "SELECT count(*) AS total_areas FROM realestate.admin_areas; SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = 'realestate';"
 ```
 
-Expected result: `total_areas` > 0 and 12+ realestate tables created.
+Expected result: `total_areas` = 149 and 26 tables in the `realestate` schema (after `003`).
 
 ---
 
@@ -107,7 +110,9 @@ curl -I https://damascus-gis-preview.<your-subdomain>.workers.dev/
 curl -I https://damascus-gis-preview.<your-subdomain>.workers.dev/admin
 ```
 
-Expected result: HTTP 200 OK, `X-Robots-Tag: noindex, nofollow`, and Content-Security-Policy containing `https://*.neon.tech`.
+Expected result: HTTP 200 OK, `X-Robots-Tag: noindex, nofollow`, and a Content-Security-Policy with
+`connect-src 'self'`. The browser never calls Neon directly: sign-in goes through `/api/auth/*` on this
+origin, so `*.neon.tech` must **not** appear in the policy.
 
 ---
 
@@ -116,7 +121,9 @@ Expected result: HTTP 200 OK, `X-Robots-Tag: noindex, nofollow`, and Content-Sec
 **Owner** action:
 
 1. Open `https://damascus-gis-preview.<your-subdomain>.workers.dev/sign-in?mode=signUp` in a browser.
-2. Create an account with the owner's email address and enter the code from the email (this creates an initial `pending` row in `realestate.users`).
+2. Create an account with the owner's email address and enter the code from the email. The app's
+   first signed-in call (`GET /api/v1/me`) creates the owner's `pending` row in `realestate.users`;
+   the page then says the account is waiting for approval. That is expected.
 3. Promote the owner user to active system administrator:
 
 ```bash
@@ -204,11 +211,18 @@ Conduct end-to-end verification across iOS Safari (iPhone) and Chrome (Android) 
 **Owner** action to immediately restrict access to administrators only:
 
 ```bash
-psql "$DATABASE_URL" -c "
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
 BEGIN;
-  UPDATE realestate.users
-  SET status = 'suspended', updated_at = now(), version = version + 1
-  WHERE role <> 'admin';
+  WITH suspended AS (
+    UPDATE realestate.users
+    SET status = 'suspended', updated_at = now(), version = version + 1
+    WHERE status = 'active' AND role <> 'admin'
+    RETURNING id, role
+  )
+  INSERT INTO realestate.user_events
+    (user_id, kind, from_role, to_role, from_status, to_status, reason, actor_id)
+  SELECT id, 'access_changed', role, role, 'active', 'suspended', 'emergency lockdown', NULL
+  FROM suspended;
 
   UPDATE realestate.invitations
   SET status = 'revoked', revoked_at = now()
@@ -218,6 +232,9 @@ COMMIT;
 ```
 
 **Check:**
+
+Every suspension is written to `realestate.user_events` with the reason `emergency lockdown`, so each
+person can be restored one by one from `/admin/users`. Pending accounts have no role and stay pending.
 
 - [ ] Verify all non-admin users are suspended:
 
@@ -252,9 +269,30 @@ Monitor resource usage regularly during the pilot to stay well within free tier 
    - **Watch:** Cloudflare Dashboard -> Workers & Pages -> `damascus-gis-preview` -> Metrics.
    - **Protection:** Static assets (`/basemap/*`, `/data/*`, JS/CSS bundles) are served directly by Workers Assets without invoking Worker CPU time. Member routes utilize edge caching with `max-age=60`.
 2. **Neon PostgreSQL Compute & Storage:**
-   - **Limit:** 0.5 GiB storage, 100 compute hours / month on Free Tier.
+   - **Limit:** 1 GB storage per project (since 2026-10-02), 100 compute hours / month on Free Tier.
    - **Watch:** Neon Console -> Project -> Usage.
    - **Protection:** Connection pooling enabled; pooling queries via `@neondatabase/serverless` HTTP driver. Auto-suspend set to 5 minutes of inactivity.
 3. **Cloudflare R2 Storage & Operations:**
    - **Limit:** 10 GB storage / month, 1,000,000 Class A operations, 10,000,000 Class B operations.
    - **Watch:** Cloudflare Dashboard -> R2 -> Overview -> Metrics.
+
+---
+
+## 5. Local dry run (reviewer, no owner accounts)
+
+What can be checked without the owner's Neon branch, Cloudflare token or phones, and how. Last
+run on 2026-11-01 (handoff record 42).
+
+1. `pnpm -C apps/api db:up` starts the local PostGIS (Docker, `127.0.0.1:54329`). Create a
+   separate database and run step 1's commands against
+   `postgres://postgres:postgres@127.0.0.1:54329/<database>`, then step 4's
+   `bootstrap-admin.sql` after inserting a `pending` user by hand (a stand-in for sign-up), and
+   section 3's lockdown.
+2. `pnpm build:preview`, then `wrangler dev --env preview` from a throwaway copy of
+   `apps/api/wrangler.jsonc` **without** the `ai` binding and `account_id` (Workers AI always
+   runs remotely and needs `CLOUDFLARE_API_TOKEN`). Check step 3's headers on
+   `http://127.0.0.1:8787`.
+3. What a local run cannot show: the data routes answer `503 setup_required` without
+   `DATABASE_URL`, and the Neon HTTP driver cannot reach a local PostGIS, so `/api/v1/*` with
+   data, sign-in (`/api/auth/*` needs Neon Auth), R2 uploads and the smart search are checked
+   only on the owner's preview deployment (steps 2–6).

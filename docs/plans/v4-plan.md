@@ -329,7 +329,10 @@ compares them with the boards and fixes or reports differences before V4-4.
 1. Gallery: the listing's media in `position` order, the first photo large and four small,
    "show all photos (N)" opening a full-screen viewer (keys, swipe, captions, the drone and
    plan kinds labelled). Images from R2 at the shrunk size; `loading="lazy"` after the first.
-   No photos → one map-coloured placeholder, never a broken image.
+   No photos → one map-coloured placeholder, never a broken image. Photos come from
+   `MEDIA_BASE_URL` + key, but no such variable is set in `apps/api/wrangler.jsonc` and both
+   `_headers` files allow `img-src 'self'` only (found in the G1 dry run): add the variable,
+   pass it to the apps, and add that one origin to `img-src` in both `_headers` files.
 2. "On the map": a small MapLibre map with the outline, still until tapped; "open in the full
    map" goes to `/` with the listing selected.
 3. Facts from the catalog labels (size, land use, legal class, area, investment years, outline

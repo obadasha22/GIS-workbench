@@ -16,6 +16,9 @@ Phase 3 is at Gate G1:
 - P3-6: Members' portal on API, landing page, auth flows, smart search chips.
 - P3-7: One Worker architecture for / and /admin, unified distribution, SPA fallback, staff map at /admin/map.
 - P3-8: Closed pilot runbook (`docs/PILOT.md`), admin bootstrap script (`apps/api/scripts/bootstrap-admin.sql`).
+- G1-F (record 42): the open G1 tests (auth proxy redirects, token renewal in both apps, a
+  clients' app E2E spec), the back office header string, and a local dry run of
+  `docs/PILOT.md` with its fixes. Gate G1 now waits only for the owner's merge of #12 and go.
 - G1 fixes: Neon Auth SDK sign-in through the same-origin `/api/auth` proxy, the
   `allowBuilds` pin for `core-js@3.51.0`. Checked on 2026-11-01: types, 292 unit tests, build,
   `build:preview`, basemap, handoff, 149 database tests on local PostGIS, 28 E2E tests.
@@ -50,8 +53,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md).
+[G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md).
 Previous:
+[Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md),
 [Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md),
 [Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md),
 [Phase 3 step 1: six roles, account status and access contract](docs/handoffs/2026-10-30-38-p3-contract-access.md).
