@@ -414,6 +414,25 @@ compares them with the boards and fixes or reports differences before V4-4.
 5. Breadcrumb from the admin areas; tags for offer type, method and availability; the owner
    line with its colour, or «ملكية خاصة» for a private owner.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- `MEDIA_BASE_URL` is an empty var in `apps/api/wrangler.jsonc` until the owner creates the
+  public bucket. `pnpm build:preview` reads `MEDIA_BASE_URL` from the environment, passes it
+  to the apps as `VITE_MEDIA_BASE_URL` and adds its origin to `img-src` in the built
+  `_headers` (the one copy the Worker serves); the source `_headers` files are unchanged.
+  Without it the page shows the placeholder.
+- Contact: the first tap on «اتصل» or «واتساب» calls `POST /listings/:id/contact` (logged),
+  then both buttons become the `tel:` and `https://wa.me/<digits>` links. Browsers do not open
+  the dialler or a new tab from the end of a request, so a second tap dials.
+- The small map keeps MapLibre's cooperative gestures (a page scroll does not move it)
+  instead of "still until tapped". "Open in the full map" goes to `/#map=16/lon/lat` with the
+  listing's card open.
+- Nearby places: the nearest hospital, school, university, mosque, pharmacy or bank from
+  `/data/businesses.geojson`, the three closest of those, straight-line distances.
+- "By bid" reads «حسب العروض» / "By offers", which fits auctions and tenders alike.
+- The governorate names in the breadcrumb come from the locale files (`areas.SY01`,
+  `areas.SY03`); the labels file has only the lower levels.
+
 ### V4-6. Listing form v4 and the agent's select-land flow
 
 **Goal.** The team and agents can enter every v4 field; agents select or draw the land on the

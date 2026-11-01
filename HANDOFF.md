@@ -36,7 +36,10 @@ Phase 3 is at Gate G1:
   Gate GD (comparing with the boards) is still open.
 - V4-4 (record 46, same branch): the client map: owner-coloured parcel outlines, owner,
   offer method and deadline filters with counts, the results sheet on phones, the view in
-  the URL. Next: V4-5.
+  the URL.
+- V4-5 (record 47, same branch): the opportunity page: gallery and viewer, deadline box,
+  owner line, logged call and WhatsApp, terms, nearby places, the media address in the
+  build. Next: V4-6.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -70,7 +73,7 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[V4-4: client map](docs/handoffs/2026-11-01-46-v4-4-client-map.md).
+[V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md).
 Previous:
 [V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
