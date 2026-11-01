@@ -8,6 +8,7 @@ import {
   type ListingSearchResult,
   type Parcel,
   PINS_LIMIT,
+  SHAPES_LIMIT,
   agencySchema,
   foldName,
   listingPublicSchema,
@@ -20,7 +21,7 @@ import listingsFile from "@damascus/shared/fixtures/listings.json";
 import parcelsFile from "@damascus/shared/fixtures/parcels.json";
 import partiesFile from "@damascus/shared/fixtures/parties.json";
 import peopleFile from "@damascus/shared/fixtures/people.json";
-import type { ListingPins, PortalData } from "./types";
+import type { ListingPins, ListingShapes, PortalData } from "./types";
 
 // The public routes answered from packages/shared/fixtures, following the API's rules
 // (apps/api/src/v1/search.ts on track/api) closely enough to build the pages against. The
@@ -331,6 +332,28 @@ export function pinRows(rows: Row[], query: ListingSearchQuery): ListingPins {
   };
 }
 
+export function shapeRows(rows: Row[], query: ListingSearchQuery): ListingShapes {
+  const matching = rows
+    .filter(
+      (row) =>
+        row.parcel !== null &&
+        row.listing.locationPrecision !== "approximate" &&
+        inBase(row, query) &&
+        inFacets(row, query),
+    )
+    .sort(newestFirst);
+  return {
+    shapes: matching.slice(0, SHAPES_LIMIT).map(({ listing, parcel }) => ({
+      listingId: listing.id,
+      parcelId: parcel!.id,
+      ownerKind: listing.ownerKind,
+      dealType: listing.dealType,
+      geometry: parcel!.geometry,
+    })),
+    truncated: matching.length > SHAPES_LIMIT,
+  };
+}
+
 /** Keeps only the keys a strict public schema allows. */
 function pick<T extends object>(record: T, keys: readonly string[]): Partial<T> {
   return Object.fromEntries(
@@ -377,6 +400,7 @@ export function fixtureData(): PortalData {
   return {
     search: async (query) => searchRows(all(), query),
     pins: async (query) => pinRows(all(), query),
+    shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),
     revealContact: async (id) =>
       all().find((row) => row.listing.id === id)?.listing.contact ?? null,

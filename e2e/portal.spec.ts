@@ -52,3 +52,42 @@ test("a sample client searches, opens a listing and switches to English", async 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Request access" })).toBeVisible();
 });
+
+test("the client map filters by owner, redraws the outlines and opens a card", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Sample member 1" }).click();
+  const map = page.getByTestId("results-map");
+  // The sample data has two listings on published parcels: one private, one waqf.
+  await expect(map).toHaveAttribute("data-outlines", "2");
+  const results = page.locator('a[href^="/listings/"]');
+  await expect(results).toHaveCount(6);
+
+  const phone = (page.viewportSize()?.width ?? 1280) < 1024;
+  if (phone) await page.getByRole("button", { name: /^الفلاتر/ }).click();
+  const waqf = page.getByRole("checkbox", { name: /وقف/ });
+  await waqf.click();
+  await expect(waqf).toBeChecked();
+  await expect(map).toHaveAttribute("data-outlines", "1");
+  await expect(page).toHaveURL(/ownerKind=waqf/);
+  if (phone) {
+    await expect(page.getByRole("button", { name: "اعرض 1 نتيجة" })).toBeVisible();
+    await page.getByRole("button", { name: "اعرض 1 نتيجة" }).click();
+    // The results sheet: half height, then full, then a peek that leaves the map free.
+    const handle = page.getByRole("button", { name: "عرض نتائج أكثر أو أقل" });
+    await handle.click();
+    await expect(handle).toHaveAttribute("aria-expanded", "true");
+    await handle.click();
+    await expect(handle).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("وقف");
+
+  // The map fits the one result, its outline in the middle of the free part of the map (the
+  // upper half on phones, above the sheet): a click there opens its card.
+  await page.waitForTimeout(1500);
+  const box = (await map.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / (phone ? 4 : 2));
+  const card = page.getByTestId("mini-card");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("وقف");
+});

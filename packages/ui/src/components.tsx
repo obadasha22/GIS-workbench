@@ -118,7 +118,7 @@ export function Tag({
 
 export const SHEET_HEIGHTS = ["peek", "half", "full"] as const;
 export type SheetHeight = (typeof SHEET_HEIGHTS)[number];
-/** A bottom sheet with three heights on phones; a plain panel from 768px. */
+/** A bottom sheet with three heights on phones and tablets; a plain panel from 1024px. */
 export function Sheet({
   height,
   onHeight,

@@ -1,5 +1,6 @@
 import type {
   ListingPin,
+  ListingShape,
   ListingPublic,
   ListingSearchQuery,
   ListingSearchResult,
@@ -7,6 +8,9 @@ import type {
 
 /** The answer of `GET /listings/pins` (`listingPinsSchema`). */
 export type ListingPins = { pins: ListingPin[]; truncated: boolean };
+
+/** The answer of `GET /listings/shapes` (`listingShapesSchema`). */
+export type ListingShapes = { shapes: ListingShape[]; truncated: boolean };
 
 /** The answer of `POST /listings/:id/contact`. */
 export type ListingContact = { name: string; phone: string; whatsapp: boolean };
@@ -22,6 +26,11 @@ export interface PortalData {
   search(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingSearchResult>;
   /** `GET /listings/pins` (sort and page are ignored). */
   pins(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingPins>;
+  /**
+   * `GET /listings/shapes`: the outlines of the matching listings' published parcels. The
+   * portal asks for the whole region once per filter change, as for the pins.
+   */
+  shapes(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingShapes>;
   /** `GET /listings/:id`; null for 404. */
   listing(id: string, signal?: AbortSignal): Promise<ListingPublic | null>;
 }

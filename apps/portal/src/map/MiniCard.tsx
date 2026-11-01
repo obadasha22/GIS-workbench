@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import Photo from "../components/Photo";
 import { portalData } from "../data";
-import { catalogLabel, formatNumber } from "../lib/format";
+import { catalogLabel, formatDate, formatNumber } from "../lib/format";
 import { localized } from "../lib/text";
-import { Price } from "../search/ResultCard";
+import { OwnerTag, Price } from "../search/ResultCard";
 
 /**
  * The opened pin's card. It reads the listing page's route, which the browser caches for
@@ -35,8 +35,11 @@ export default function MiniCard({
   }, [id]);
   if (!listing) return null;
   return (
-    <div className="absolute inset-x-3 bottom-20 z-10 mx-auto max-w-sm lg:bottom-12">
-      <div className="relative flex gap-3 rounded-xl border border-line bg-surface-elevated p-2.5 shadow-xl">
+    <div className="absolute inset-x-3 bottom-[10rem] z-10 mx-auto max-w-sm lg:bottom-12">
+      <div
+        data-testid="mini-card"
+        className="relative flex gap-3 rounded-xl border border-line bg-surface-elevated p-2.5 shadow-xl"
+      >
         <Photo category={listing.category} className="h-20 w-20 shrink-0 rounded-lg" />
         <Link
           to={`/listings/${listing.id}`}
@@ -45,6 +48,7 @@ export default function MiniCard({
         >
           <span className="text-xs text-ink-muted">
             {catalogLabel("listing_subtype", listing.subtype, i18n.language)} ·{" "}
+            {catalogLabel("deal_type", listing.dealType, i18n.language)} ·{" "}
             <span className="ltr-nums">{formatNumber(listing.areaM2, i18n.language)}</span>{" "}
             {t("listing.m2")}
           </span>
@@ -52,6 +56,16 @@ export default function MiniCard({
             {localized(listing.title, i18n.language)}
           </span>
           <Price item={listing} className="font-bold" />
+          <span className="flex flex-wrap gap-1.5 text-xs">
+            <OwnerTag kind={listing.owner.kind} />
+            {listing.offerDeadline && (
+              <span className="rounded bg-gold-subtle px-1.5 py-0.5 font-semibold text-gold-ink">
+                {t("listing.deadline", {
+                  value: formatDate(listing.offerDeadline, i18n.language),
+                })}
+              </span>
+            )}
+          </span>
         </Link>
         <button
           type="button"

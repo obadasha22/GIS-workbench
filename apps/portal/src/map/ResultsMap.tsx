@@ -1,5 +1,6 @@
-import type { ListingPin } from "@damascus/shared";
-import type { FeatureCollection, Point } from "geojson";
+import type { ListingPin, ListingShape } from "@damascus/shared";
+import { Legend } from "@damascus/ui";
+import type { FeatureCollection, Geometry, Point } from "geojson";
 import {
   type FilterSpecification,
   type GeoJSONSource,
@@ -10,7 +11,7 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatMoney } from "../lib/format";
+import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 import {
   loadWhenZoomed,
   loadBasemapStyle,
@@ -19,9 +20,12 @@ import {
   START_BBOX,
 } from "./basemap";
 import MiniCard from "./MiniCard";
+import { hashFromView, viewFromHash } from "./view-hash";
 
 export type ResultsMapProps = {
   pins: ListingPin[];
+  /** Outlines of the listings with a published parcel; their pins become dots below zoom 13. */
+  shapes: ListingShape[];
   failed: boolean;
   hovered: string | null;
   selected: string | null;
@@ -36,6 +40,14 @@ const PIN_COLOR = "#ffffff";
 const PIN_ACTIVE = "#0f172a";
 const CLUSTER_COLOR = "#1C6B4C";
 const EMPTY: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
+const NO_SHAPES: FeatureCollection<Geometry> = { type: "FeatureCollection", features: [] };
+/** The gold of the tokens: the hovered or opened outline. */
+const GOLD = "#E8B53A";
+const OTHER_OWNER = "#78827D";
+/** Below this zoom an outlined listing is a dot as well, so it can be found. */
+const DOT_MAX_ZOOM = 13;
+const ownerColor = (kind: string) => catalogColor("owner_kind", kind) ?? OTHER_OWNER;
+const SELECTABLE = ["pin-prices", "pin-prices-active", "shape-fill", "shape-dots"];
 
 /** A rounded pill drawn once and stretched around each price (MapLibre's icon-text-fit). */
 function pillImage(fill: string, stroke: string) {
@@ -98,12 +110,14 @@ function priceLayer(
 }
 
 export default function ResultsMap(props: ResultsMapProps) {
-  const { pins, failed, hovered, selected, onHover, onSelect, visible, search } = props;
+  const { pins, shapes, failed, hovered, selected, onHover, onSelect, visible, search } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  // A view from the URL wins over the first fit to the pins.
+  const keepView = useRef(viewFromHash(location.hash) !== null);
   const handlers = useRef({ onHover, onSelect });
   handlers.current = { onHover, onSelect };
 
@@ -125,7 +139,40 @@ export default function ResultsMap(props: ResultsMapProps) {
           clusterRadius: 48,
           clusterMaxZoom: 15,
         };
+        style.sources.shapes = { type: "geojson", data: NO_SHAPES };
+        style.sources.dots = { type: "geojson", data: EMPTY };
         style.layers.push(
+          {
+            id: "shape-fill",
+            type: "fill",
+            source: "shapes",
+            paint: { "fill-color": ["get", "color"], "fill-opacity": 0.3 },
+          },
+          {
+            id: "shape-line",
+            type: "line",
+            source: "shapes",
+            paint: { "line-color": ["get", "color"], "line-width": 2 },
+          },
+          {
+            id: "shape-active",
+            type: "line",
+            source: "shapes",
+            filter: ["in", ["get", "id"], ["literal", []]],
+            paint: { "line-color": GOLD, "line-width": 4 },
+          },
+          {
+            id: "shape-dots",
+            type: "circle",
+            source: "dots",
+            maxzoom: DOT_MAX_ZOOM,
+            paint: {
+              "circle-color": ["get", "color"],
+              "circle-radius": 7,
+              "circle-stroke-color": "#ffffff",
+              "circle-stroke-width": 2,
+            },
+          },
           {
             id: "pin-clusters",
             type: "circle",
@@ -157,7 +204,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         instance = new MapLibreMap({
           container: container.current,
           style,
-          bounds: START_BBOX,
+          ...(viewFromHash(location.hash) ?? { bounds: START_BBOX }),
           maxBounds: REGION_BBOX,
           maxZoom: 19,
           // Phones fold the credits into MapLibre's "i" button, as the back office does.
@@ -174,6 +221,14 @@ export default function ResultsMap(props: ResultsMapProps) {
           i18n.language === "ar" ? "top-left" : "top-right",
         );
         // The pill images join the style once it has loaded, so they are not dropped with it.
+        // Only while the search page is shown: a late event must not touch another page's URL.
+        const page = location.pathname;
+        instance.on("moveend", () => {
+          if (disposed || location.pathname !== page) return;
+          const center = instance!.getCenter();
+          const hash = hashFromView(instance!.getZoom(), center.lng, center.lat);
+          history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
+        });
         instance.on("load", () => {
           if (disposed || !instance) return;
           const pill = pillImage(PIN_COLOR, "#cbd5e1");
@@ -187,7 +242,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         instance.on("error", (event) => {
           if (String(event.error?.message).startsWith("basemap_failed")) setMapFailed(true);
         });
-        for (const layer of ["pin-prices", "pin-prices-active"]) {
+        for (const layer of SELECTABLE) {
           instance.on("click", layer, (event) => {
             const id = event.features?.[0]?.properties?.id as string | undefined;
             if (id) handlers.current.onSelect(id);
@@ -219,7 +274,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         // A click on the map away from any pin closes the mini card.
         instance.on("click", (event) => {
           const hits = instance!.queryRenderedFeatures(event.point, {
-            layers: ["pin-prices", "pin-prices-active", "pin-clusters"],
+            layers: [...SELECTABLE, "pin-clusters"],
           });
           if (hits.length === 0) handlers.current.onSelect(null);
         });
@@ -236,27 +291,59 @@ export default function ResultsMap(props: ResultsMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language]);
 
-  // New pins (one request per filter change): redraw and fit the map to them.
+  // New pins and outlines (one request each per filter change): redraw and fit the map.
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
-    const data: FeatureCollection<Point> = {
+    const outlined = new Set(shapes.map((shape) => shape.listingId));
+    const point = (pin: ListingPin, properties: Record<string, string>) => ({
+      type: "Feature" as const,
+      geometry: { type: "Point" as const, coordinates: pin.position },
+      properties: { id: pin.id, ...properties },
+    });
+    instance.getSource<GeoJSONSource>("pins")?.setData({
       type: "FeatureCollection",
-      features: pins.map((pin) => ({
+      features: pins
+        .filter((pin) => !outlined.has(pin.id))
+        .map((pin) =>
+          point(pin, {
+            label: pin.price
+              ? formatMoney(pin.price, t, i18n.language, true)
+              : t(pin.offerMethod === "direct" ? "map.onRequest" : "listing.byBid"),
+          }),
+        ),
+    });
+    instance.getSource<GeoJSONSource>("dots")?.setData({
+      type: "FeatureCollection",
+      features: pins
+        .filter((pin) => outlined.has(pin.id))
+        .map((pin) => point(pin, { color: ownerColor(pin.ownerKind) })),
+    });
+    instance.getSource<GeoJSONSource>("shapes")?.setData({
+      type: "FeatureCollection",
+      features: shapes.map((shape) => ({
         type: "Feature",
-        geometry: { type: "Point", coordinates: pin.position },
-        properties: {
-          id: pin.id,
-          label: pin.price ? formatMoney(pin.price, t, i18n.language, true) : t("map.onRequest"),
-        },
+        geometry: shape.geometry,
+        properties: { id: shape.listingId, color: ownerColor(shape.ownerKind) },
       })),
-    };
-    instance.getSource<GeoJSONSource>("pins")?.setData(data);
+    });
     if (pins.length === 0) return;
+    if (keepView.current) {
+      keepView.current = false;
+      return;
+    }
     const bounds = new LngLatBounds();
     for (const pin of pins) bounds.extend(pin.position);
-    instance.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 0 });
-  }, [pins, ready, t, i18n.language]);
+    // On phones the results sheet covers the lower half: fit the pins above it.
+    const sheet = matchMedia("(max-width: 1023px)").matches
+      ? instance.getContainer().clientHeight / 2
+      : 0;
+    instance.fitBounds(bounds, {
+      padding: { top: 60, left: 60, right: 60, bottom: 60 + sheet },
+      maxZoom: 15,
+      duration: 0,
+    });
+  }, [pins, shapes, ready, t, i18n.language]);
 
   // The hovered card and the opened pin are drawn dark above the rest.
   useEffect(() => {
@@ -264,6 +351,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     if (!ready || !instance) return;
     const ids = [hovered, selected].filter((id): id is string => id !== null);
     instance.setFilter("pin-prices-active", ["in", ["get", "id"], ["literal", ids]]);
+    instance.setFilter("shape-active", ["in", ["get", "id"], ["literal", ids]]);
   }, [hovered, selected, ready]);
 
   // The phone view hides the map pane; it needs a resize when it shows again.
@@ -272,13 +360,22 @@ export default function ResultsMap(props: ResultsMapProps) {
   }, [visible]);
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" data-testid="results-map" data-outlines={shapes.length}>
       <div ref={container} className="h-full w-full" />
       {(mapFailed || failed) && (
         <p className="absolute inset-x-4 top-4 rounded-lg bg-warn-subtle p-3 text-sm text-warn shadow">
           {t(mapFailed ? "map.failed" : "search.busy")}
         </p>
       )}
+      <div className="pointer-events-none absolute top-2 start-2 z-[5] max-lg:hidden">
+        <Legend
+          title={t("map.legend")}
+          items={catalogCodes("owner_kind").map((kind) => ({
+            label: catalogLabel("owner_kind", kind, i18n.language),
+            color: ownerColor(kind),
+          }))}
+        />
+      </div>
       {selected && <MiniCard id={selected} search={search} onClose={() => onSelect(null)} />}
     </div>
   );

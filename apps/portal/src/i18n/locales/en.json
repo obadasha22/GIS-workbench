@@ -32,7 +32,8 @@
     "showMap": "Map",
     "showList": "List",
     "interpreted": "Understood from search",
-    "removeChip": "Remove filter"
+    "removeChip": "Remove filter",
+    "sheet": "Show more or fewer results"
   },
   "filters": {
     "title": "Filters",
@@ -54,7 +55,11 @@
     "areaM2": "Area (m²)",
     "clear": "Clear filters",
     "close": "Close",
-    "show": "Show {{value}} results"
+    "show": "Show {{value}} results",
+    "offerMethod": "Offer method",
+    "ownerKind": "Owner",
+    "deadline": "Deadline",
+    "deadlineSoon": "Closes within 30 days"
   },
   "listing": {
     "back": "Back to results",
@@ -122,7 +127,10 @@
     "phoneLogged": "Every view of the number is logged.",
     "phoneFailed": "Could not get the number. Try again.",
     "phoneRateLimited": "You've viewed many numbers today. Try tomorrow.",
-    "call": "Call"
+    "call": "Call",
+    "byBid": "By bid",
+    "deadline": "Closes {{value}}",
+    "privateOwner": "Private ownership"
   },
   "map": {
     "title": "Property map",
@@ -130,7 +138,8 @@
     "failed": "The map could not load. Try reloading the page.",
     "gestureDesktop": "Use Ctrl + scroll to zoom the map",
     "gestureMac": "Use ⌘ + scroll to zoom the map",
-    "gesturePhone": "Use two fingers to move the map"
+    "gesturePhone": "Use two fingers to move the map",
+    "legend": "Owner"
   },
   "landing": {
     "title": "GIS",

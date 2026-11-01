@@ -1,6 +1,12 @@
 import type { ListingSearchQuery, ListingSearchResult } from "@damascus/shared";
 import { useEffect, useRef, useState } from "react";
-import { filterKey, type ListingPins, portalData, searchFromQuery } from "../data";
+import {
+  filterKey,
+  type ListingPins,
+  type ListingShapes,
+  portalData,
+  searchFromQuery,
+} from "../data";
 
 /** One list request per user action, after this pause (the contract's request budget). */
 export const SEARCH_DEBOUNCE_MS = 400;
@@ -19,6 +25,11 @@ export function useSearch(query: ListingSearchQuery) {
     failed: false,
   });
   const [pins, setPins] = useState<Loaded<ListingPins>>({
+    data: null,
+    loading: true,
+    failed: false,
+  });
+  const [shapes, setShapes] = useState<Loaded<ListingShapes>>({
     data: null,
     loading: true,
     failed: false,
@@ -63,5 +74,21 @@ export function useSearch(query: ListingSearchQuery) {
     return () => controller.abort();
   }, [pinsKey]);
 
-  return { list, pins };
+  // The outlines follow the pins: once per filter change, for the whole region.
+  useEffect(() => {
+    const controller = new AbortController();
+    setShapes((state) => ({ ...state, loading: true, failed: false }));
+    portalData
+      .shapes(current.current, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setShapes({ data, loading: false, failed: false });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setShapes((state) => ({ ...state, loading: false, failed: true }));
+      });
+    return () => controller.abort();
+  }, [pinsKey]);
+
+  return { list, pins, shapes };
 }

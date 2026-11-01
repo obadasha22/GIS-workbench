@@ -219,11 +219,12 @@
 }
 .gis-sheet__body {
   flex: 1;
+  min-block-size: 0;
   overflow: auto;
   padding-inline: 1rem;
   padding-block-end: 1rem;
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .gis-sheet {
     position: static;
     max-block-size: none;

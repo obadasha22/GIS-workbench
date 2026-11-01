@@ -2,6 +2,8 @@ import {
   catalogSchema,
   type Catalog,
   listingPinsSchema,
+  listingShapesSchema,
+  REGION_BBOX,
   listingQueryToParams,
   listingSearchResultSchema,
   type AccessRequest,
@@ -12,7 +14,7 @@ import {
   type ListingSearchResult,
   type User,
 } from "@damascus/shared";
-import type { ListingContact, ListingPins, PortalData } from "./types";
+import type { ListingContact, ListingPins, ListingShapes, PortalData } from "./types";
 
 export class ApiPortalData implements PortalData {
   constructor(
@@ -68,6 +70,18 @@ export class ApiPortalData implements PortalData {
       `/listings/pins${params ? `?${params}` : ""}`,
       { signal },
       listingPinsSchema,
+    );
+  }
+
+  async shapes(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingShapes> {
+    const params = listingQueryToParams({ ...query, bbox: query.bbox ?? [...REGION_BBOX] });
+    params.delete("sort");
+    params.delete("page");
+    params.delete("pageSize");
+    return this.request<ListingShapes>(
+      `/listings/shapes?${params.toString()}`,
+      { signal },
+      listingShapesSchema,
     );
   }
 

@@ -1,12 +1,14 @@
 import {
   listingPinsSchema,
+  listingShapesSchema,
   listingPublicSchema,
   listingSearchQuerySchema,
   listingSearchResultSchema,
   type ListingSearchQueryInput,
 } from "@damascus/shared";
 import { describe, expect, it } from "vitest";
-import { buildRows, pinRows, priceEdges, publicListing, searchRows } from "./fixtures";
+import { deadlineSoon } from "../search/Filters";
+import { buildRows, pinRows, priceEdges, publicListing, searchRows, shapeRows } from "./fixtures";
 import { filterKey, queryFromSearch, searchFromQuery } from ".";
 
 const rows = buildRows();
@@ -93,6 +95,36 @@ describe("sample pins and listing page", () => {
     expect(publicListing(rows, id(503))?.parcel).toBeNull();
     expect(publicListing(rows, id(504))?.parcel?.legalClass).toBe("mulk");
     expect(publicListing(rows, id(505))).toBeNull();
+  });
+});
+
+describe("sample outlines", () => {
+  const shapes = (input: ListingSearchQueryInput = {}) =>
+    listingShapesSchema.parse(shapeRows(rows, listingSearchQuerySchema.parse(input))).shapes;
+
+  it("outlines exact listings with a published parcel, matching the pins' parcel ids", () => {
+    const all = shapes();
+    const pins = pinRows(rows, listingSearchQuerySchema.parse({})).pins;
+    expect(all.length).toBeGreaterThan(0);
+    for (const shape of all) {
+      const pin = pins.find((p) => p.id === shape.listingId)!;
+      expect(pin.parcelId).toBe(shape.parcelId);
+      expect(pin.ownerKind).toBe(shape.ownerKind);
+    }
+    expect(pins.filter((p) => p.parcelId !== null)).toHaveLength(all.length);
+  });
+
+  it("follows the filters", () => {
+    const kind = shapes()[0]!.ownerKind;
+    const only = shapes({ ownerKind: [kind] });
+    expect(only.length).toBeGreaterThan(0);
+    expect(only.every((shape) => shape.ownerKind === kind)).toBe(true);
+  });
+});
+
+describe("closes soon", () => {
+  it("looks 30 days ahead", () => {
+    expect(deadlineSoon(new Date("2026-11-01T10:00:00Z"))).toBe("2026-12-01");
   });
 });
 

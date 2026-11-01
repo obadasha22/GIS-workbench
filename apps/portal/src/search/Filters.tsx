@@ -7,9 +7,16 @@ import {
 } from "@damascus/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { catalogCodes, catalogLabel, formatMoney } from "../lib/format";
+import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 
 type Patch = Partial<ListingSearchQueryInput>;
+
+/** How far ahead "closes soon" looks. */
+export const DEADLINE_SOON_DAYS = 30;
+/** The `deadlineBefore` day for "closes within 30 days", from today. */
+export function deadlineSoon(now = new Date()): string {
+  return new Date(now.getTime() + DEADLINE_SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,7 +42,9 @@ function Options({
   counts,
   chosen,
   onChange,
+  color,
 }: {
+  color?: (code: string) => string | undefined;
   codes: readonly string[];
   label: (code: string) => string;
   counts: Record<string, number> | undefined;
@@ -65,6 +74,13 @@ function Options({
                   onChange(next.length ? next : undefined);
                 }}
               />
+              {color && (
+                <span
+                  className="size-3 shrink-0 rounded-sm"
+                  style={{ background: color(code) }}
+                  aria-hidden
+                />
+              )}
               <span>{label(code)}</span>
               <Count value={count} />
             </label>
@@ -136,8 +152,45 @@ export default function Filters({
   const money = (amount: number) =>
     formatMoney({ amount: Math.max(amount, 1), currency: query.currency }, t, language, true);
 
+  const soon = deadlineSoon();
   return (
     <div className="flex flex-col">
+      <Section title={t("filters.ownerKind")}>
+        <Options
+          codes={catalogCodes("owner_kind")}
+          label={catalog("owner_kind")}
+          color={(code) => catalogColor("owner_kind", code)}
+          counts={facets?.ownerKind}
+          chosen={query.ownerKind}
+          onChange={(ownerKind) =>
+            update({ ownerKind: ownerKind as ListingSearchQuery["ownerKind"] })
+          }
+        />
+      </Section>
+
+      <Section title={t("filters.offerMethod")}>
+        <Options
+          codes={catalogCodes("offer_method")}
+          label={catalog("offer_method")}
+          counts={facets?.offerMethod}
+          chosen={query.offerMethod}
+          onChange={(offerMethod) =>
+            update({ offerMethod: offerMethod as ListingSearchQuery["offerMethod"] })
+          }
+        />
+        <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={query.deadlineBefore !== undefined}
+            onChange={() =>
+              update({ deadlineBefore: query.deadlineBefore === undefined ? soon : undefined })
+            }
+          />
+          <span>{t("filters.deadlineSoon")}</span>
+        </label>
+      </Section>
+
       <Section title={t("filters.category")}>
         <Options
           codes={[

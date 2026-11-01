@@ -9,11 +9,14 @@ const ICONS: Record<string, LucideIcon> = {
   projects_investment: Factory,
   industrial: Factory,
 };
+// The map's green for land, its gold for buildings.
+const LAND = "from-primary-subtle to-surface text-primary";
+const BUILT = "from-gold-subtle to-surface text-gold-ink";
 const TINTS: Record<string, string> = {
-  land_agricultural: "from-emerald-100 to-lime-50 text-emerald-700",
-  residential: "from-indigo-100 to-sky-50 text-indigo-700",
-  commercial: "from-amber-100 to-orange-50 text-amber-700",
-  projects_investment: "from-violet-100 to-fuchsia-50 text-violet-700",
+  land_agricultural: LAND,
+  residential: BUILT,
+  commercial: BUILT,
+  mixed_use: BUILT,
 };
 
 /**
@@ -30,7 +33,7 @@ export default function Photo({
   const Icon = ICONS[category] ?? LandPlot;
   return (
     <div
-      className={`flex items-center justify-center bg-gradient-to-br ${TINTS[category] ?? TINTS.land_agricultural} ${className}`}
+      className={`flex items-center justify-center bg-gradient-to-br ${TINTS[category] ?? LAND} ${className}`}
       aria-hidden
     >
       <Icon className="size-1/3 max-h-16 max-w-16 opacity-70" strokeWidth={1.5} />
