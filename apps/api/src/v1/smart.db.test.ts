@@ -12,7 +12,10 @@ const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
 const pool = new pg.Pool({ connectionString: url });
 const db = pgDb(pool);
-const routes = v1Routes({ db: () => db, verify: async () => null });
+const routes = v1Routes({
+  db: () => db,
+  verify: async () => ({ sub: "sample-member-1", name: null, email: null, emailVerified: true }),
+});
 const answering = (response: unknown) => ({ run: vi.fn(async () => ({ response })) });
 const LISTING = "00000000-0000-4000-8000-000000000501";
 let area: { pcode: string; name_ar: string; name_en: string };

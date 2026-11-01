@@ -6,7 +6,6 @@ import type { InvitationPreview } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
 import { formatDate } from "../lib/format";
 
-
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const { t, i18n } = useTranslation();
@@ -51,10 +50,11 @@ export default function InvitePage() {
       setAccepted(true);
       await refreshUser();
       setTimeout(() => {
-        navigate("/search", { replace: true });
+        navigate("/", { replace: true });
       }, 1500);
     } catch (err: unknown) {
-      setError((err as Error).message || t("invite.acceptFailed"));
+      const code = (err as Error).message;
+      setError(t(`invite.errors.${code}`, { defaultValue: t("invite.acceptFailed") }));
     } finally {
       setBusy(false);
     }
@@ -102,7 +102,6 @@ export default function InvitePage() {
               <span className="rounded bg-surface-elevated px-2 py-0.5 font-medium text-primary">
                 {t(`roles.${preview.role}`)}
               </span>
-
             </p>
             <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-muted">
               <Clock className="size-3.5" aria-hidden />
@@ -123,11 +122,9 @@ export default function InvitePage() {
           <div className="mt-6 flex flex-col gap-3">
             {status === "unauthenticated" ? (
               <div className="space-y-3">
-                <p className="text-xs text-ink-muted leading-relaxed">
-                  {t("invite.signInFirst")}
-                </p>
+                <p className="text-xs text-ink-muted leading-relaxed">{t("invite.signInFirst")}</p>
                 <Link
-                  to={`/sign-in`}
+                  to={`/sign-in?next=/invite/${token}`}
                   className="block w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90"
                 >
                   {t("landing.signIn")}

@@ -9,47 +9,14 @@ import { fixtureData } from "./fixtures";
 import type { PortalData } from "./types";
 
 import { ApiPortalData } from "./api";
-import { PORTAL_TOKEN_KEY } from "./session";
+import { API_BASE, API_MODE, authToken } from "../lib/auth";
 
 export type { ListingPins, PortalData } from "./types";
 
-const apiPortalData = new ApiPortalData("/api/v1", () => {
-  try {
-    return localStorage.getItem(PORTAL_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-});
-
-function hasApiOrToken(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return Boolean(localStorage.getItem(PORTAL_TOKEN_KEY) || import.meta.env.VITE_API_URL);
-  } catch {
-    return false;
-  }
-}
-
-const samplePortalData = fixtureData();
-
-/** The one place Phase 3 swaps the sample data for the API. */
-export const portalData: PortalData = {
-  search(query, signal) {
-    return hasApiOrToken()
-      ? apiPortalData.search(query, signal)
-      : samplePortalData.search(query, signal);
-  },
-  pins(query, signal) {
-    return hasApiOrToken()
-      ? apiPortalData.pins(query, signal)
-      : samplePortalData.pins(query, signal);
-  },
-  listing(id, signal) {
-    return hasApiOrToken()
-      ? apiPortalData.listing(id, signal)
-      : samplePortalData.listing(id, signal);
-  },
-};
+/** Sample data without an API (`VITE_API_URL` empty), the API with one. */
+export const portalData: PortalData = API_MODE
+  ? new ApiPortalData(API_BASE, authToken)
+  : fixtureData();
 
 /** The search in the page URL, in the contract's canonical form; an invalid one is dropped. */
 export function queryFromSearch(search: string): ListingSearchQuery {

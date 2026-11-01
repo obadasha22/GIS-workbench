@@ -39,11 +39,11 @@ import {
 export class ApiBackOffice implements BackOffice {
   constructor(
     private readonly baseUrl: string = "/api/v1",
-    private readonly getToken: () => string | null = () => null,
+    private readonly getToken: () => string | null | Promise<string | null> = () => null,
   ) {}
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const token = this.getToken();
+    const token = await this.getToken();
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {

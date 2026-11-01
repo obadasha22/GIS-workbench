@@ -8,12 +8,16 @@ import type {
 /** The answer of `GET /listings/pins` (`listingPinsSchema`). */
 export type ListingPins = { pins: ListingPin[]; truncated: boolean };
 
+/** The answer of `POST /listings/:id/contact`. */
+export type ListingContact = { name: string; phone: string; whatsapp: boolean };
+
 /**
- * What the portal reads, one method per public route of docs/api/realestate.md. Today it is
- * answered from the sample data; in Phase 3 an implementation that calls `/api/v1` replaces
- * it without changing the pages.
+ * What the portal reads, one method per route of docs/api/realestate.md, answered from the sample
+ * data in sample mode and from `/api/v1` otherwise, without changing the pages.
  */
 export interface PortalData {
+  /** `POST /listings/:id/contact`: every reveal is logged; null for 404. */
+  revealContact(id: string): Promise<ListingContact | null>;
   /** `GET /listings/search`. */
   search(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingSearchResult>;
   /** `GET /listings/pins` (sort and page are ignored). */

@@ -13,6 +13,7 @@
   "dependencies": {
     "@damascus/shared": "workspace:*",
     "@fontsource-variable/noto-sans-arabic": "^5.3.0",
+    "@neondatabase/auth": "0.7.0-beta",
     "@turf/area": "7.3.0",
     "@turf/boolean-point-in-polygon": "7.3.0",
     "@turf/buffer": "7.3.0",

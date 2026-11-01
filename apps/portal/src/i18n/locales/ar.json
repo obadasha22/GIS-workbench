@@ -34,7 +34,6 @@
     "interpreted": "فهمنا من بحثك",
     "removeChip": "إزالة الفلتر"
   },
-
   "filters": {
     "title": "الفلاتر",
     "dealType": "نوع العرض",
@@ -73,7 +72,6 @@
     "advertiser": "المعلن",
     "verifiedAgency": "مكتب موثّق",
     "showPhone": "اعرض رقم الهاتف",
-    "signInForPhone": "الرقم بيبيّن بعد تسجيل الدخول (قريباً)، وكل عرض للرقم بينسجّل.",
     "hasWhatsapp": "عنده واتساب",
     "notFound": "هالإعلان مش موجود أو انتهى.",
     "notGiven": "غير مذكور",
@@ -119,7 +117,11 @@
       "low": "منخفضة",
       "medium": "متوسطة",
       "high": "عالية"
-    }
+    },
+    "phoneLogged": "كل عرض للرقم بينسجّل.",
+    "phoneFailed": "ما قدرنا نجيب الرقم. جرّب مرة تانية.",
+    "phoneRateLimited": "عرضت أرقام كتير اليوم. جرّب بكرا.",
+    "call": "اتصل"
   },
   "map": {
     "title": "خريطة العقارات",
@@ -145,17 +147,49 @@
   },
   "auth": {
     "signInTitle": "تسجيل الدخول",
-    "signInSubtitle": "أدخل رمز الحساب للوصول إلى المنصة",
-    "signInFailed": "فشل تسجيل الدخول. يرجى التأكد من بيانات الاعتماد.",
-    "tokenLabel": "رمز المصادقة",
-    "verifying": "جار التحقق…",
+    "signInSubtitle": "أدخل بريدك وكلمة المرور.",
+    "signUpTitle": "إنشاء حساب",
+    "signUpSubtitle": "أنشئ حسابك، ثم يراجع الفريق طلبك.",
+    "verifyTitle": "تأكيد البريد",
+    "verifySubtitle": "أدخل الرمز الذي وصلك بالبريد.",
+    "forgotTitle": "نسيت كلمة المرور",
+    "forgotSubtitle": "سنرسل رمزاً إلى بريدك.",
+    "resetTitle": "كلمة مرور جديدة",
+    "resetSubtitle": "أدخل الرمز وكلمة المرور الجديدة.",
+    "sampleSubtitle": "وضع العينة: اختر مستخدماً.",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "newPassword": "كلمة المرور الجديدة",
+    "passwordHint": "{{count}} أحرف على الأقل.",
+    "code": "الرمز",
+    "working": "جارٍ التنفيذ…",
     "signInButton": "تسجيل الدخول",
-    "devSwitchTitle": "حسابات التطوير",
-    "devSampleMember": "عضو تجريبي",
-    "devSampleAgent": "وسيط تجريبي",
-    "devSamplePending": "قيد المراجعة تجريبي",
+    "signUpButton": "إنشاء الحساب",
+    "verifyButton": "تأكيد",
+    "forgotButton": "إرسال الرمز",
+    "resetButton": "تغيير كلمة المرور",
+    "codeSent": "أرسلنا رمزاً إلى {{email}}. تحقق من البريد غير المرغوب أيضاً.",
+    "passwordChanged": "تغيّرت كلمة المرور. سجّل الدخول بها.",
+    "forgotLink": "نسيت كلمة المرور؟",
     "noAccountPrompt": "ليس لديك حساب؟",
-    "requestAccessLink": "طلب وصول"
+    "signUpLink": "أنشئ حساباً",
+    "requestAccessLink": "طلب وصول",
+    "resendCode": "إرسال الرمز من جديد",
+    "backToSignIn": "العودة إلى تسجيل الدخول",
+    "errors": {
+      "failed": "تعذّر إتمام العملية. حاول مرة أخرى.",
+      "invalid_credentials": "البريد أو كلمة المرور غير صحيحة.",
+      "user_already_exists": "لهذا البريد حساب. سجّل الدخول.",
+      "invalid_otp": "الرمز غير صحيح.",
+      "otp_expired": "انتهت صلاحية الرمز. اطلب رمزاً جديداً.",
+      "too_many_attempts": "محاولات كثيرة. اطلب رمزاً جديداً.",
+      "invalid_origin": "هذا الموقع غير مضاف في إعدادات تسجيل الدخول.",
+      "weak_password": "كلمة المرور قصيرة.",
+      "email_address_invalid": "البريد غير صالح.",
+      "email_exists": "لهذا البريد حساب. سجّل الدخول.",
+      "over_request_rate_limit": "محاولات كثيرة. انتظر قليلاً وحاول مرة أخرى.",
+      "over_email_send_rate_limit": "أرسلنا رموزاً كثيرة. انتظر قليلاً وحاول مرة أخرى."
+    }
   },
   "accessRequest": {
     "reasonTooShort": "يرجى كتابة سبب لا يقل عن 10 أحرف.",
@@ -178,7 +212,11 @@
     "reasonHint": "10 أحرف على الأقل. تتم مراجعة الطلب من مشرفي البيانات.",
     "submitting": "جار الإرسال…",
     "submitButton": "إرسال الطلب",
-    "haveAccount": "لديك حساب بالفعل؟"
+    "errors": {
+      "access_denied": "أكّد بريدك أولاً، ثم أعد المحاولة.",
+      "rate_limited": "طلبات كثيرة اليوم. حاول غداً.",
+      "invalid_input": "تحقق من الحقول."
+    }
   },
   "pending": {
     "checkFailed": "تعذر التحقق من حالة الحساب.",
@@ -189,7 +227,10 @@
     "submittedAt": "أُرسل بتاريخ {{date}}",
     "checking": "جار التحقق…",
     "checkStatus": "تحديث الحالة",
-    "withdrawButton": "سحب الطلب"
+    "withdrawButton": "سحب الطلب",
+    "blockedTitle": "الحساب غير مفعّل",
+    "blockedDescription": "أوقف الفريق هذا الحساب أو أغلقه. تواصل مع من دعاك.",
+    "noRequest": "لم يصلنا طلب وصول منك بعد."
   },
   "invite": {
     "invalid": "رابط الدعوة غير صالح أو منتهي الصلاحية.",
@@ -204,7 +245,12 @@
     "revoked": "تم إلغاء هذه الدعوة.",
     "signInFirst": "يرجى تسجيل الدخول أولاً لقبول الدعوة.",
     "accepting": "جار القبول…",
-    "acceptButton": "قبول الدعوة"
+    "acceptButton": "قبول الدعوة",
+    "errors": {
+      "access_denied": "سجّل الدخول بالبريد الذي وصلته الدعوة.",
+      "invitation_invalid": "هذه الدعوة لم تعد صالحة.",
+      "conflict": "حسابك مفعّل أو موقوف، فلا يقبل دعوة."
+    }
   },
   "account": {
     "signOut": "تسجيل الخروج"
@@ -218,5 +264,3 @@
     "member": "عضو"
   }
 }
-
-

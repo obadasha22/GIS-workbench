@@ -10,6 +10,7 @@ import {
 } from "@damascus/shared";
 import { RequireAccess } from "./AdminLayout";
 import { errorCode, useLoad, useSession } from "./session";
+import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
 export default function UsersPage() {
@@ -146,9 +147,7 @@ function UsersList() {
                           {t("admin.users.editAccess")}
                         </Button>
                       )}
-                      <Button onClick={() => openHistory(user)}>
-                        {t("admin.users.history")}
-                      </Button>
+                      <Button onClick={() => openHistory(user)}>{t("admin.users.history")}</Button>
                     </div>
                   </td>
                 </tr>
@@ -348,6 +347,7 @@ function HistoryModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const format = useFormat();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -358,7 +358,9 @@ function HistoryModal({
 
         <div className="mt-4 max-h-80 overflow-y-auto">
           {loading ? (
-            <p className="py-4 text-center text-xs text-ink-muted">{t("admin.users.loadingHistory")}</p>
+            <p className="py-4 text-center text-xs text-ink-muted">
+              {t("admin.users.loadingHistory")}
+            </p>
           ) : events.length === 0 ? (
             <p className="py-4 text-center text-xs text-ink-muted">{t("admin.users.noHistory")}</p>
           ) : (
@@ -368,7 +370,7 @@ function HistoryModal({
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-ink">{t(`admin.userEvents.${e.kind}`)}</span>
                     <span className="text-[11px] text-ink-muted">
-                      {new Date(e.createdAt).toLocaleString()}
+                      {format.dateTime(e.createdAt)}
                     </span>
                   </div>
                   {e.toRole && (
@@ -381,9 +383,7 @@ function HistoryModal({
                       {t("admin.users.status")}: {t(`admin.statuses.${e.toStatus}`)}
                     </p>
                   )}
-                  {e.reason && (
-                    <p className="mt-1 rounded bg-surface p-1.5 text-ink">{e.reason}</p>
-                  )}
+                  {e.reason && <p className="mt-1 rounded bg-surface p-1.5 text-ink">{e.reason}</p>}
                 </li>
               ))}
             </ul>

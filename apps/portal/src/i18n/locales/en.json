@@ -34,7 +34,6 @@
     "interpreted": "Understood from search",
     "removeChip": "Remove filter"
   },
-
   "filters": {
     "title": "Filters",
     "dealType": "Deal type",
@@ -73,7 +72,6 @@
     "advertiser": "Advertiser",
     "verifiedAgency": "Verified agency",
     "showPhone": "Show phone number",
-    "signInForPhone": "The number shows after signing in (coming soon), and every view is logged.",
     "hasWhatsapp": "On WhatsApp",
     "notFound": "This listing does not exist or has ended.",
     "notGiven": "Not given",
@@ -119,7 +117,11 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High"
-    }
+    },
+    "phoneLogged": "Every view of the number is logged.",
+    "phoneFailed": "Could not get the number. Try again.",
+    "phoneRateLimited": "You've viewed many numbers today. Try tomorrow.",
+    "call": "Call"
   },
   "map": {
     "title": "Property map",
@@ -145,17 +147,49 @@
   },
   "auth": {
     "signInTitle": "Sign in",
-    "signInSubtitle": "Enter your account token to access the platform",
-    "signInFailed": "Sign-in failed. Please check your credentials.",
-    "tokenLabel": "Authentication token",
-    "verifying": "Verifying…",
+    "signInSubtitle": "Enter your email and password.",
+    "signUpTitle": "Create an account",
+    "signUpSubtitle": "Create your account; the team then reviews your request.",
+    "verifyTitle": "Confirm your email",
+    "verifySubtitle": "Enter the code we emailed you.",
+    "forgotTitle": "Forgot your password",
+    "forgotSubtitle": "We'll email you a code.",
+    "resetTitle": "New password",
+    "resetSubtitle": "Enter the code and your new password.",
+    "sampleSubtitle": "Sample mode: pick a user.",
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHint": "At least {{count}} characters.",
+    "code": "Code",
+    "working": "Working…",
     "signInButton": "Sign in",
-    "devSwitchTitle": "Development accounts",
-    "devSampleMember": "Sample member",
-    "devSampleAgent": "Sample agent",
-    "devSamplePending": "Sample pending",
-    "noAccountPrompt": "Don't have an account?",
-    "requestAccessLink": "Request access"
+    "signUpButton": "Create account",
+    "verifyButton": "Confirm",
+    "forgotButton": "Send code",
+    "resetButton": "Change password",
+    "codeSent": "We sent a code to {{email}}. Check your spam folder too.",
+    "passwordChanged": "Your password changed. Sign in with it.",
+    "forgotLink": "Forgot your password?",
+    "noAccountPrompt": "No account?",
+    "signUpLink": "Create one",
+    "requestAccessLink": "Request access",
+    "resendCode": "Send the code again",
+    "backToSignIn": "Back to sign in",
+    "errors": {
+      "failed": "That didn't work. Please try again.",
+      "invalid_credentials": "Wrong email or password.",
+      "user_already_exists": "This email already has an account. Sign in.",
+      "invalid_otp": "That code is wrong.",
+      "otp_expired": "That code expired. Ask for a new one.",
+      "too_many_attempts": "Too many tries. Ask for a new code.",
+      "invalid_origin": "This site isn't added in the sign-in settings.",
+      "weak_password": "That password is too short.",
+      "email_address_invalid": "That email isn't valid.",
+      "email_exists": "This email already has an account. Sign in.",
+      "over_request_rate_limit": "Too many tries. Wait a little and try again.",
+      "over_email_send_rate_limit": "Too many codes sent. Wait a little and try again."
+    }
   },
   "accessRequest": {
     "reasonTooShort": "Please provide a reason with at least 10 characters.",
@@ -178,7 +212,11 @@
     "reasonHint": "Minimum 10 characters. Reviewed by data supervisors.",
     "submitting": "Submitting…",
     "submitButton": "Submit request",
-    "haveAccount": "Already have an account?"
+    "errors": {
+      "access_denied": "Confirm your email first, then try again.",
+      "rate_limited": "Too many requests today. Try tomorrow.",
+      "invalid_input": "Check the fields."
+    }
   },
   "pending": {
     "checkFailed": "Could not check account status.",
@@ -189,7 +227,10 @@
     "submittedAt": "Submitted on {{date}}",
     "checking": "Checking status…",
     "checkStatus": "Check status",
-    "withdrawButton": "Withdraw request"
+    "withdrawButton": "Withdraw request",
+    "blockedTitle": "Account not active",
+    "blockedDescription": "The team suspended or closed this account. Contact whoever invited you.",
+    "noRequest": "We haven't received an access request from you yet."
   },
   "invite": {
     "invalid": "This invitation link is invalid or has expired.",
@@ -204,7 +245,12 @@
     "revoked": "This invitation has been revoked.",
     "signInFirst": "Please sign in to accept this invitation.",
     "accepting": "Accepting…",
-    "acceptButton": "Accept invitation"
+    "acceptButton": "Accept invitation",
+    "errors": {
+      "access_denied": "Sign in with the email this invitation went to.",
+      "invitation_invalid": "This invitation is no longer valid.",
+      "conflict": "This account is already active or suspended, so it can't accept an invitation."
+    }
   },
   "account": {
     "signOut": "Sign out"
@@ -218,5 +264,3 @@
     "member": "Member"
   }
 }
-
-

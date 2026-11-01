@@ -9,7 +9,52 @@ import { dailyJob } from "./v1/daily";
 
 type Bindings = MapBindings & { ASSETS?: Fetcher };
 
+/** Tells Neon Auth a request came through a trusted proxy (the SDK sends the same). */
+const NEON_AUTH_PROXY_HEADER = "x-neon-auth-middleware";
+
 export const app = new Hono<{ Bindings: Bindings }>();
+
+// Neon Auth behind our own origin, as its Next.js handler does: on Neon's domain the session
+// cookie is a third-party cookie, which Safari blocks. Only what Neon Auth needs is forwarded.
+const AUTH_HEADERS = [
+  "user-agent",
+  "authorization",
+  "referer",
+  "content-type",
+  "x-neon-client-info",
+];
+app.all("/api/auth/*", async (c) => {
+  if (!c.env?.NEON_AUTH_URL) return c.json({ error: "setup_required" }, 503);
+  const url = new URL(c.req.url);
+  const headers = new Headers({ Origin: c.req.header("origin") ?? url.origin });
+  headers.set(NEON_AUTH_PROXY_HEADER, "true");
+  for (const name of AUTH_HEADERS) {
+    const value = c.req.header(name);
+    if (value) headers.set(name, value);
+  }
+  const cookies = (c.req.header("cookie") ?? "")
+    .split(/;\s*/)
+    .filter((cookie) => cookie.startsWith("__Secure-neon-auth"));
+  if (cookies.length) headers.set("Cookie", cookies.join("; "));
+  const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
+  const upstream = await fetch(
+    `${c.env.NEON_AUTH_URL}${url.pathname.slice("/api/auth".length)}${url.search}`,
+    {
+      method: c.req.method,
+      headers,
+      body: hasBody ? await c.req.text() : undefined,
+      redirect: "manual",
+    },
+  );
+  const response = new Response(upstream.body, upstream);
+  response.headers.set("Cache-Control", "no-store");
+  // The cookie must belong to this origin, whatever domain Neon Auth names.
+  response.headers.delete("set-cookie");
+  for (const cookie of upstream.headers.getSetCookie())
+    response.headers.append("set-cookie", cookie.replace(/;\s*domain=[^;]*/i, ""));
+  return response;
+});
+
 // Before the map routes: their middleware covers every path under /api.
 app.route("/api/v1", v1Routes());
 app.route("/api", mapRoutes);
@@ -47,27 +92,15 @@ async function scheduled(controller: { scheduledTime: number }, env: Bindings) {
   }
 }
 
-// Back office (/admin, /admin/*) and members portal (/*) with SPA fallback.
+// Deep links into the back office. Asks for `/admin/`, not `/admin/index.html`: Workers Assets
+// answers the latter with a redirect to the former, which comes back here and never ends.
 app.get("*", async (c) => {
   const assets = c.env?.ASSETS;
-  if (!assets) return c.notFound();
-
   const url = new URL(c.req.url);
+  if (!assets || url.pathname.startsWith("/api/")) return c.notFound();
+  const isFile = url.pathname.slice(url.pathname.lastIndexOf("/")).includes(".");
   const isAdmin = url.pathname === "/admin" || url.pathname.startsWith("/admin/");
-  const hasExt = url.pathname.slice(url.pathname.lastIndexOf("/")).includes(".");
-
-  if (isAdmin && !hasExt) {
-    const fallbackUrl = new URL("/admin/index.html", url.origin);
-    return assets.fetch(new Request(fallbackUrl.toString(), c.req.raw));
-  }
-
-  const assetRes = await assets.fetch(c.req.raw);
-  if (assetRes.status !== 404) return assetRes;
-
-  const fallbackPath = isAdmin ? "/admin/index.html" : "/index.html";
-  const fallbackUrl = new URL(fallbackPath, url.origin);
-  return assets.fetch(new Request(fallbackUrl.toString(), c.req.raw));
+  return assets.fetch(isAdmin && !isFile ? new URL("/admin/", url.origin) : c.req.raw);
 });
-
 
 export default { fetch: app.fetch, scheduled };

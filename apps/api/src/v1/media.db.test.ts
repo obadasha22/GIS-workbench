@@ -101,7 +101,7 @@ beforeEach(async () => {
   priv = memoryBucket();
   await seedFixtures(pool);
   await pool.query(
-    `INSERT INTO realestate.users (id, role, display_name) VALUES ($1, 'agent', 'Agent 2')`,
+    `INSERT INTO realestate.users (id, role, status, display_name) VALUES ($1, 'agent', 'active', 'Agent 2')`,
     [OTHER_AGENT],
   );
 });
@@ -148,7 +148,11 @@ describe("POST /manage/media", () => {
     const { status, body } = await upload(SUPERVISOR, "/manage/media", jpeg(800, 600), photo());
     expect(status).toBe(200);
     expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
-    const page = await routes.request(`/listings/${ACTIVE}`, {}, env());
+    const page = await routes.request(
+      `/listings/${ACTIVE}`,
+      { headers: { Authorization: "Bearer sample-member-1" } },
+      env(),
+    );
     const shown = listingPublicSchema.parse(await page.json());
     expect(shown.media).toEqual([
       {
@@ -174,7 +178,13 @@ describe("POST /manage/media", () => {
     expect(pub.objects.size).toBe(0);
     expect(await listing(ACTIVE)).toEqual({ status: "active", version: 1 });
     const page = listingPublicSchema.parse(
-      await (await routes.request(`/listings/${ACTIVE}`, {}, env())).json(),
+      await (
+        await routes.request(
+          `/listings/${ACTIVE}`,
+          { headers: { Authorization: "Bearer sample-member-1" } },
+          env(),
+        )
+      ).json(),
     );
     expect(page.media).toEqual([]);
   });

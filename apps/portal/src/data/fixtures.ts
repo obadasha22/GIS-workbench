@@ -349,5 +349,7 @@ export function fixtureData(): PortalData {
     search: async (query) => searchRows(all(), query),
     pins: async (query) => pinRows(all(), query),
     listing: async (id) => publicListing(all(), id),
+    revealContact: async (id) =>
+      all().find((row) => row.listing.id === id)?.listing.contact ?? null,
   };
 }

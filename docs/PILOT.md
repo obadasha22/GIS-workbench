@@ -40,6 +40,7 @@ node apps/api/scripts/load-geography.mjs
 ```
 
 **Check:**
+
 - [ ] Run the check query:
 
 ```bash
@@ -57,29 +58,33 @@ Expected result: `total_areas` > 0 and 12+ realestate tables created.
 1. In the Cloudflare Dashboard, create two R2 buckets:
    - `damascus-media-preview` (public listing photos and attachments)
    - `damascus-private-preview` (private ID documents and legal records)
-2. Configure Worker secrets for the preview environment:
+2. Configure the Worker secret for the preview environment:
 
 ```bash
 cd apps/api
 wrangler secret put DATABASE_URL --env preview
 # Enter the Neon connection pooler string (postgres://...neon.tech/neondb?sslmode=require)
-
-wrangler secret put NEON_AUTH_URL --env preview
-# Enter the Neon Auth endpoint URL (e.g. https://...neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth)
 ```
 
-3. In Neon Auth settings, configure allowed callback and redirect origins:
-   - Add the Worker preview origin: `https://damascus-gis-preview.<your-subdomain>.workers.dev`
-   - Add local origins if testing: `http://localhost:5173`, `http://localhost:5174`, `http://localhost:8787`
+`NEON_AUTH_URL` is not a secret: it is a variable in `apps/api/wrangler.jsonc`. Check that it names
+the branch this pilot uses. The browser never calls it: the Worker forwards `/api/auth/*` to it, so
+the session cookie stays first-party on Safari.
+
+3. In the Neon Console, under Auth settings for that branch:
+   - Turn on sign-up with email, and "Verify at Sign-up" with **Verification code**.
+   - Add the Worker preview origin to the trusted domains:
+     `https://damascus-gis-preview.<your-subdomain>.workers.dev`
+   - Before real users: set custom SMTP. Neon's shared sender is for getting started.
 
 **Check:**
+
 - [ ] Run secret verification check:
 
 ```bash
 cd apps/api && wrangler secret list --env preview
 ```
 
-Expected result: `DATABASE_URL` and `NEON_AUTH_URL` are listed as configured.
+Expected result: `DATABASE_URL` is listed as configured.
 
 ---
 
@@ -94,6 +99,7 @@ pnpm deploy:preview
 ```
 
 **Check:**
+
 - [ ] Verify HTTP response headers and status:
 
 ```bash
@@ -109,8 +115,8 @@ Expected result: HTTP 200 OK, `X-Robots-Tag: noindex, nofollow`, and Content-Sec
 
 **Owner** action:
 
-1. Open `https://damascus-gis-preview.<your-subdomain>.workers.dev/sign-in` in a browser.
-2. Sign in with the owner's email address (this creates an initial `pending` row in `realestate.users`).
+1. Open `https://damascus-gis-preview.<your-subdomain>.workers.dev/sign-in?mode=signUp` in a browser.
+2. Create an account with the owner's email address and enter the code from the email (this creates an initial `pending` row in `realestate.users`).
 3. Promote the owner user to active system administrator:
 
 ```bash
@@ -118,6 +124,7 @@ psql "$DATABASE_URL" -v email='owner@example.com' -f apps/api/scripts/bootstrap-
 ```
 
 **Check:**
+
 - [ ] Verify administrator status and audit log:
 
 ```bash
@@ -145,6 +152,7 @@ psql "$DATABASE_URL" -c "SELECT id, email, role, status FROM realestate.users WH
 4. Data supervisor reviews and approves submitted listings at `/admin/review`.
 
 **Check:**
+
 - [ ] Verify active parcels and listings count in the pilot area:
 
 ```bash
@@ -161,11 +169,17 @@ Conduct end-to-end verification across iOS Safari (iPhone) and Chrome (Android) 
 
 - [ ] **Sign-in & Access Request:**
   - Visitor visits `/`: sees landing page with map visual, name, and subtitle; no listings or counts leaked.
-  - Visitor submits request access form with phone `+963...` and reason (10+ characters).
+  - Visitor creates an account, enters the emailed code, then submits the request access form with phone `+963...` and reason (10+ characters).
   - Status updates to `/pending` with option to withdraw request.
+  - Forgot password: the emailed code sets a new password.
+  - Reload after signing in, on iPhone Safari too: still signed in.
+  - `/admin` while signed out: a prompt that leads to `/sign-in?next=/admin`, and back after signing in.
 - [ ] **Invitation Acceptance:**
   - Open invite link (`/invite/<token>`): displays inviter name, assigned role, and expiry date.
-  - Sign in and accept: promotes user to active role and redirects to search.
+  - Sign in or create an account with the invited email and accept: promotes user to active role and redirects to search.
+  - Another email: refused with a message.
+- [ ] **Contact Reveal:**
+  - On a listing page, "Show phone number" gives a number that can be tapped to call.
 - [ ] **Map & Search Experience:**
   - Verify Arabic RTL layout and English LTR alignment.
   - Two-finger pan and pinch zoom on MapLibre canvas without page bounce (`100svh`).
@@ -204,6 +218,7 @@ COMMIT;
 ```
 
 **Check:**
+
 - [ ] Verify all non-admin users are suspended:
 
 ```bash

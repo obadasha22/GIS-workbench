@@ -174,7 +174,15 @@ describe("PUT /manage/parcels/:id", () => {
     ]);
     expect((await history("parcel", id(101))).rows.map((r) => r.version)).toEqual([2]);
     // Gone from the portal until approved.
-    expect((await routes.request(`/parcels/${id(101)}`, {}, env)).status).toBe(404);
+    expect(
+      (
+        await routes.request(
+          `/parcels/${id(101)}`,
+          { headers: { Authorization: "Bearer sample-member-1" } },
+          env,
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it("lets reviewers edit a published parcel without review", async () => {
@@ -264,7 +272,15 @@ describe("POST /manage/parcels/:id/status", () => {
       version: 3,
       updatedBy: SUPERVISOR,
     });
-    expect((await routes.request(`/parcels/${uuid(1)}`, {}, env)).status).toBe(200);
+    expect(
+      (
+        await routes.request(
+          `/parcels/${uuid(1)}`,
+          { headers: { Authorization: "Bearer sample-member-1" } },
+          env,
+        )
+      ).status,
+    ).toBe(200);
     const retired = await change(SUPERVISOR, uuid(1), "retired", 3, "دمج مع القطعة 9102");
     expect(parcelSchema.parse(retired.body)).toMatchObject({ status: "retired", version: 4 });
     expect((await events(uuid(1))).rows).toEqual([

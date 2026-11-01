@@ -19,7 +19,7 @@ export function memberRole(
 ): Identity["role"] | null {
   if (status !== "active" || !role) return null;
   if (role === "admin" || role === "supervisor" || role === "editor") return "editor";
-  if (role === "observer" || role === "agent" || role === "member") return "viewer";
+  if (role === "observer") return "viewer";
   return null;
 }
 

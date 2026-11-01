@@ -66,7 +66,7 @@ const projectUnit = (n: number) => projectsFile.projectUnits.find((u) => u.id ==
 beforeEach(async () => {
   await seedFixtures(pool);
   await pool.query(
-    `INSERT INTO realestate.users (id, role, display_name) VALUES ($1, 'agent', 'Agent 2')`,
+    `INSERT INTO realestate.users (id, role, status, display_name) VALUES ($1, 'agent', 'active', 'Agent 2')`,
     [OTHER_AGENT],
   );
 });
@@ -212,7 +212,11 @@ describe("project units", () => {
     expect(snapshot.rows[0]!.snapshot).toMatchObject({ version: 2, label: "A-2" });
     expect(snapshot.rows[0]!.snapshot.deletedAt).toMatch(/Z$/);
     // The portal stops showing it.
-    const page = await routes.request(`/projects/${id(601)}`, {}, env);
+    const page = await routes.request(
+      `/projects/${id(601)}`,
+      { headers: { Authorization: "Bearer sample-member-1" } },
+      env,
+    );
     const labels = projectPublicSchema.parse(await page.json()).units.map((u) => u.label);
     expect(labels).toEqual(["A-1", "B-5", "B-6", "C-1"]);
     // A deleted unit is not edited.

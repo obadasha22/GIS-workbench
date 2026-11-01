@@ -1,4 +1,4 @@
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import {
   accessRequestDecisionSchema,
   accessRequestInputSchema,
@@ -19,12 +19,7 @@ import {
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
 import { caller, RATE_WINDOW, readBody } from "./input";
-import {
-  accessRequestRecord,
-  agencyRecord,
-  invitationRecord,
-  userEventRecord,
-} from "./records";
+import { accessRequestRecord, agencyRecord, invitationRecord, userEventRecord } from "./records";
 import { USER_COLUMNS } from "./users";
 import { iso } from "../db";
 
@@ -69,26 +64,21 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
   app.post("/invitations/:token/accept", access("account"), async (c) => {
     const user = caller(c);
     const claims = c.get("claims");
-    if (!claims?.emailVerified || !user.email) return fail(c, "access_denied", 403);
+    // The token's email, not the stored one: it must be verified at Neon Auth today.
+    const email = claims?.emailVerified ? claims.email?.toLowerCase() : null;
+    if (!email) return fail(c, "access_denied", 403);
     if (user.status !== "pending") return fail(c, "conflict", 409);
 
     const token = c.req.param("token");
     const tokenHash = await sha256Hex(token);
     const [inv] = await c.get("db").query<{
-      id: string;
       email: string;
-      role: string;
-      agencyId: string | null;
       status: string;
-      invitedBy: string;
       inviterActive: boolean;
-      expiresAt: string;
     }>(
-      `SELECT i.id, i.email, i.role, i.agency_id AS "agencyId",
+      `SELECT i.email,
          CASE WHEN i.status = 'open' AND i.expires_at <= now() THEN 'expired' ELSE i.status END AS status,
-         i.invited_by AS "invitedBy",
-         (u.status = 'active') AS "inviterActive",
-         ${iso("i.expires_at")} AS "expiresAt"
+         (u.status = 'active') AS "inviterActive"
        FROM realestate.invitations i
        JOIN realestate.users u ON u.id = i.invited_by
        WHERE i.token_hash = $1`,
@@ -96,33 +86,39 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     );
     if (!inv || inv.status !== "open" || !inv.inviterActive)
       return fail(c, "invitation_invalid", 410);
-    if (user.email.toLowerCase() !== inv.email.toLowerCase())
-      return fail(c, "access_denied", 403);
+    if (email !== inv.email) return fail(c, "access_denied", 403);
 
+    // Every rule again in the one statement: a data-modifying CTE runs whether or not another
+    // reads it, so each write hangs on `inv` having claimed the invitation.
     const ACCEPT_SQL = `WITH inv AS (
-      UPDATE realestate.invitations
-      SET status = 'accepted', accepted_by = $1, accepted_at = now()
-      WHERE token_hash = $2 AND status = 'open' AND expires_at > now()
-      RETURNING *
+      UPDATE realestate.invitations i
+      SET status = 'accepted', accepted_by = $1::text, accepted_at = now()
+      FROM realestate.users inviter
+      WHERE i.token_hash = $2 AND i.status = 'open' AND i.expires_at > now()
+        AND i.email = $3::text
+        AND inviter.id = i.invited_by AND inviter.status = 'active'
+        AND EXISTS (SELECT 1 FROM realestate.users me
+                    WHERE me.id = $1::text AND me.status = 'pending')
+      RETURNING i.role, i.agency_id, i.invited_by
     ), u AS (
-      UPDATE realestate.users
-      SET role = (SELECT role FROM inv),
-          agency_id = (SELECT agency_id FROM inv),
-          status = 'active',
-          updated_at = now(),
-          version = version + 1
-      WHERE id = $1
-      RETURNING *
+      UPDATE realestate.users target
+      SET role = inv.role, agency_id = inv.agency_id, status = 'active',
+          updated_at = now(), version = target.version + 1
+      FROM inv
+      WHERE target.id = $1::text
+      RETURNING target.*
+    ), closed AS (
+      UPDATE realestate.access_requests
+      SET status = 'withdrawn', version = version + 1, updated_at = now()
+      WHERE user_id = $1::text AND status = 'pending' AND EXISTS (SELECT 1 FROM inv)
     ), evt AS (
       INSERT INTO realestate.user_events
         (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
-      SELECT $1, 'invitation_accepted', $3, (SELECT role FROM inv), $4, 'active', (SELECT invited_by FROM inv)
+      SELECT $1::text, 'invitation_accepted', NULL, inv.role, 'pending', 'active', inv.invited_by
       FROM inv
     ) SELECT ${USER_COLUMNS} FROM u`;
 
-    const [updated] = await c
-      .get("db")
-      .query(ACCEPT_SQL, [user.id, tokenHash, user.role, user.status]);
+    const [updated] = await c.get("db").query(ACCEPT_SQL, [user.id, tokenHash, email]);
     if (!updated) return fail(c, "invitation_invalid", 410);
     return c.json(userSchema.parse(updated));
   });
@@ -130,15 +126,17 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
   app.post("/access-requests", access("account"), async (c) => {
     const user = caller(c);
     const claims = c.get("claims");
-    if (!claims?.emailVerified || !user.email) return fail(c, "access_denied", 403);
+    const email = claims?.emailVerified ? claims.email?.toLowerCase() : null;
+    if (!email) return fail(c, "access_denied", 403);
     if (user.status !== "pending") return fail(c, "conflict", 409);
     const input = await readBody(c, accessRequestInputSchema);
     if (!input) return fail(c, "invalid_input", 400);
 
-    const [existing] = await c.get("db").query(
-      `SELECT 1 FROM realestate.access_requests WHERE user_id = $1 AND status = 'pending'`,
-      [user.id],
-    );
+    const [existing] = await c
+      .get("db")
+      .query(`SELECT 1 FROM realestate.access_requests WHERE user_id = $1 AND status = 'pending'`, [
+        user.id,
+      ]);
     if (existing) return fail(c, "conflict", 409);
 
     const [rate] = await c.get("db").query<{ count: number }>(
@@ -162,17 +160,19 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
       VALUES ($2, 'request_submitted', NULL, $4, 'pending', 'pending', $2)
     ) SELECT ${accessRequestRecord("req")} AS record FROM req`;
 
-    const [row] = await c.get("db").query<{ record: unknown }>(INSERT_REQ, [
-      id,
-      user.id,
-      user.email,
-      input.kind,
-      input.displayName,
-      input.phone,
-      input.reason,
-      input.agencyName ?? null,
-      input.licenseNo ?? null,
-    ]);
+    const [row] = await c
+      .get("db")
+      .query<{ record: unknown }>(INSERT_REQ, [
+        id,
+        user.id,
+        email,
+        input.kind,
+        input.displayName,
+        input.phone,
+        input.reason,
+        input.agencyName ?? null,
+        input.licenseNo ?? null,
+      ]);
     if (!row) throw new Error("request_not_created");
     return c.json(accessRequestSchema.parse(row.record), 201);
   });
@@ -193,7 +193,7 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     const user = caller(c);
     await c.get("db").query(
       `UPDATE realestate.access_requests
-       SET status = 'withdrawn', updated_at = now()
+       SET status = 'withdrawn', version = version + 1, updated_at = now()
        WHERE user_id = $1 AND status = 'pending'`,
       [user.id],
     );
@@ -206,8 +206,7 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     if (!input) return fail(c, "invalid_input", 400);
     if (user.role === "supervisor" && !INVITER_ROLES.supervisor.includes(input.role))
       return fail(c, "access_denied", 403);
-    if (input.agencyId && input.role !== "agent")
-      return fail(c, "invalid_input", 400);
+    if (input.agencyId && input.role !== "agent") return fail(c, "invalid_input", 400);
 
     const [existing] = await c.get("db").query(
       `SELECT 1 FROM realestate.invitations
@@ -234,15 +233,17 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
       VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, now() + interval '${INVITATION_DAYS} days')
       RETURNING ${invitationRecord("realestate.invitations")} AS record`;
 
-    const [row] = await c.get("db").query<{ record: unknown }>(INSERT_INV, [
-      id,
-      tokenHash,
-      input.email,
-      input.role,
-      input.agencyId ?? null,
-      input.note ?? null,
-      user.id,
-    ]);
+    const [row] = await c
+      .get("db")
+      .query<{ record: unknown }>(INSERT_INV, [
+        id,
+        tokenHash,
+        input.email,
+        input.role,
+        input.agencyId ?? null,
+        input.note ?? null,
+        user.id,
+      ]);
     if (!row) throw new Error("invitation_not_created");
     return c.json(
       invitationCreatedSchema.parse({
@@ -277,7 +278,7 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  const revokeInvitation = async (c: Context<V1Env>) => {
+  app.post("/manage/invitations/:id/revoke", access("supervisor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
@@ -290,9 +291,7 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     );
     if (!row) return fail(c, "not_found", 404);
     return c.json(invitationSchema.parse(row.record));
-  };
-  app.post("/manage/invitations/:id/revoke", access("supervisor"), revokeInvitation);
-  app.delete("/manage/invitations/:id", access("supervisor"), revokeInvitation);
+  });
 
   app.get("/manage/access-requests", access("supervisor"), async (c) => {
     const page = Math.max(1, Number(c.req.query("page")) || 1);
@@ -316,31 +315,20 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  const handleDecision = async (
-    c: Context<V1Env>,
-    explicitDecision?: "approve" | "reject",
-  ) => {
+  app.post("/manage/access-requests/:id/decision", access("supervisor"), async (c) => {
     const user = caller(c);
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
-
-    const body = await c.req.json().catch(() => null);
-    const decisionData = explicitDecision
-      ? { ...body, decision: explicitDecision }
-      : body;
-    const parsed = accessRequestDecisionSchema.safeParse(decisionData);
-    if (!parsed.success) return fail(c, "invalid_input", 400);
-    const input = parsed.data;
+    const input = await readBody(c, accessRequestDecisionSchema);
+    if (!input) return fail(c, "invalid_input", 400);
+    if (input.agencyId && input.role !== "agent") return fail(c, "invalid_input", 400);
 
     const [req] = await c.get("db").query<{
       id: string;
       userId: string;
       status: string;
       version: number;
-    }>(
-      `SELECT id, user_id AS "userId", status, version FROM realestate.access_requests WHERE id = $1`,
-      [id.data],
-    );
+    }>(`SELECT id, user_id AS "userId", status, version FROM realestate.access_requests WHERE id = $1`, [id.data]);
     if (!req) return fail(c, "not_found", 404);
     if (req.userId === user.id) return fail(c, "self_review", 403);
     if (req.status !== "pending") return fail(c, "invalid_transition", 409);
@@ -349,61 +337,55 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     if (input.decision === "approve") {
       const APPROVE_SQL = `WITH req AS (
         UPDATE realestate.access_requests
-        SET status = 'approved', decided_by = $2, decided_at = now(), version = version + 1, updated_at = now()
-        WHERE id = $1 AND version = $3 RETURNING *
+        SET status = 'approved', decided_by = $2::text, decided_at = now(), version = version + 1, updated_at = now()
+        WHERE id = $1 AND version = $3 AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM realestate.users p
+                      WHERE p.id = user_id AND p.status = 'pending')
+        RETURNING *
       ), u AS (
         UPDATE realestate.users
-        SET role = $4, agency_id = $5, status = 'active', updated_at = now(), version = version + 1
+        SET role = $4::text, agency_id = $5::uuid, status = 'active', updated_at = now(), version = version + 1
         WHERE id = (SELECT user_id FROM req) RETURNING *
       ), evt AS (
         INSERT INTO realestate.user_events
           (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
-        SELECT req.user_id, 'request_approved', NULL, $4, 'pending', 'active', $2
+        SELECT req.user_id, 'request_approved', NULL, $4::text, 'pending', 'active', $2::text
         FROM req
       ) SELECT ${accessRequestRecord("req")} AS record FROM req`;
 
-      const [row] = await c.get("db").query<{ record: unknown }>(APPROVE_SQL, [
-        id.data,
-        user.id,
-        input.version,
-        input.role,
-        input.agencyId ?? null,
-      ]);
-      if (!row) throw new Error("request_not_updated");
+      const [row] = await c
+        .get("db")
+        .query<{ record: unknown }>(APPROVE_SQL, [
+          id.data,
+          user.id,
+          input.version,
+          input.role,
+          input.agencyId ?? null,
+        ]);
+      // Decided by someone else meanwhile, or the person's status changed.
+      if (!row) return fail(c, "conflict", 409);
       return c.json(accessRequestSchema.parse(row.record));
     } else {
       const REJECT_SQL = `WITH req AS (
         UPDATE realestate.access_requests
-        SET status = 'rejected', decided_by = $2, decided_at = now(), rejection_reason = $4,
+        SET status = 'rejected', decided_by = $2::text, decided_at = now(), rejection_reason = $4::text,
           version = version + 1, updated_at = now()
-        WHERE id = $1 AND version = $3 RETURNING *
+        WHERE id = $1 AND version = $3 AND status = 'pending' RETURNING *
       ), evt AS (
         INSERT INTO realestate.user_events
           (user_id, kind, from_role, to_role, from_status, to_status, reason, actor_id)
-        SELECT req.user_id, 'request_rejected', NULL, NULL, 'pending', 'pending', $4, $2
+        SELECT req.user_id, 'request_rejected', NULL, NULL, 'pending', 'pending', $4::text, $2::text
         FROM req
       ) SELECT ${accessRequestRecord("req")} AS record FROM req`;
 
-      const [row] = await c.get("db").query<{ record: unknown }>(REJECT_SQL, [
-        id.data,
-        user.id,
-        input.version,
-        input.reason,
-      ]);
-      if (!row) throw new Error("request_not_updated");
+      const [row] = await c
+        .get("db")
+        .query<{ record: unknown }>(REJECT_SQL, [id.data, user.id, input.version, input.reason]);
+      // Decided by someone else meanwhile, or the person's status changed.
+      if (!row) return fail(c, "conflict", 409);
       return c.json(accessRequestSchema.parse(row.record));
     }
-  };
-
-  app.post("/manage/access-requests/:id/decision", access("supervisor"), (c) =>
-    handleDecision(c),
-  );
-  app.post("/manage/access-requests/:id/approve", access("supervisor"), (c) =>
-    handleDecision(c, "approve"),
-  );
-  app.post("/manage/access-requests/:id/reject", access("supervisor"), (c) =>
-    handleDecision(c, "reject"),
-  );
+  });
 
   app.get("/manage/users/:id/events", access("admin"), async (c) => {
     const id = userIdSchema.safeParse(c.req.param("id"));

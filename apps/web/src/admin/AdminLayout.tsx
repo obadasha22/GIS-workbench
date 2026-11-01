@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
@@ -13,10 +13,10 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { hasAccess } from "@damascus/shared";
+import { hasAccess, type AccessLevel } from "@damascus/shared";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
 import { pageLevel, pagesFor, type AdminPage } from "./pages";
-
+import { API_MODE } from "../lib/auth";
 
 const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
@@ -37,7 +37,7 @@ export default function AdminLayout() {
 
 function AdminFrame() {
   const { t } = useTranslation();
-  const { user, token, signOut } = useSession();
+  const { user, loading, signOut } = useSession();
   const location = useLocation();
 
   useEffect(() => {
@@ -82,10 +82,10 @@ function AdminFrame() {
           );
         })}
 
-        {token && (
+        {API_MODE && user && (
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink md:mt-2"
           >
             <LogOut className="size-4" aria-hidden="true" />
@@ -95,14 +95,23 @@ function AdminFrame() {
         {import.meta.env.DEV && <DevRoleSwitcher />}
       </nav>
       <div className="min-w-0 flex-1 md:overflow-y-auto">
-        {user ? (
+        {loading ? null : user?.status === "active" && user.role !== "member" ? (
           <Outlet />
+        ) : user?.status === "active" ? (
+          <Notice>
+            {t("admin.staffOnly")}{" "}
+            <a href="/" className="font-semibold text-primary underline">
+              {t("admin.toMembersApp")}
+            </a>
+          </Notice>
+        ) : user ? (
+          <Notice>{t("admin.notApproved")}</Notice>
         ) : (
           <Notice>
-            {t("admin.signInLater")}{" "}
-            <NavLink to="/admin/sign-in" className="font-semibold text-primary underline">
+            {t("admin.signInPrompt")}{" "}
+            <a href="/sign-in?next=/admin" className="font-semibold text-primary underline">
               {t("login.title")}
-            </NavLink>
+            </a>
           </Notice>
         )}
       </div>
@@ -152,6 +161,12 @@ function DevRoleSwitcher() {
 }
 
 /** Shows `page` only to roles its menu entry is shown to; the data layer checks again. */
+/** For a page outside the menu's list, such as the map. */
+export function RequireLevel({ level, children }: { level: AccessLevel; children: ReactNode }) {
+  const { t } = useTranslation();
+  return useCan(level) ? children : <Notice>{t("admin.noAccess")}</Notice>;
+}
+
 export function RequireAccess({ page, children }: { page: AdminPage; children: React.ReactNode }) {
   const { t } = useTranslation();
   return useCan(pageLevel(page)) ? children : <Notice>{t("admin.noAccess")}</Notice>;

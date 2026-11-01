@@ -1,5 +1,73 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import worker, { app } from "./index";
+
+describe("/api/auth proxy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const env = { NEON_AUTH_URL: "https://auth.example/neondb/auth" } as never;
+  /** Answers every forwarded call with `answer` and keeps the request for the test to read. */
+  function upstream(answer: Response) {
+    const fetcher = vi.fn(async (_url: string, _init: RequestInit) => answer);
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  it("answers setup_required without NEON_AUTH_URL", async () => {
+    const res = await app.request("/api/auth/token");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "setup_required" });
+  });
+
+  it("forwards the path, query, body and only what Neon Auth needs", async () => {
+    const fetcher = upstream(new Response("{}"));
+    await app.request(
+      "https://atlas.example/api/auth/sign-in/email?x=1",
+      {
+        method: "POST",
+        body: '{"email":"a@example.org"}',
+        headers: {
+          "content-type": "application/json",
+          origin: "https://atlas.example",
+          "x-private": "secret",
+          cookie: "other=1; __Secure-neon-auth.session_token=abc; tracking=2",
+        },
+      },
+      env,
+    );
+    const [url, init] = fetcher.mock.calls[0]!;
+    const headers = init.headers as Headers;
+    expect(url).toBe("https://auth.example/neondb/auth/sign-in/email?x=1");
+    expect(init.body).toBe('{"email":"a@example.org"}');
+    expect(headers.get("origin")).toBe("https://atlas.example");
+    expect(headers.get("x-neon-auth-middleware")).toBe("true");
+    expect(headers.get("x-private")).toBeNull();
+    expect(headers.get("cookie")).toBe("__Secure-neon-auth.session_token=abc");
+  });
+
+  it("sends no body on GET and defaults Origin to this site", async () => {
+    const fetcher = upstream(new Response("{}"));
+    await app.request("https://atlas.example/api/auth/token", {}, env);
+    const init = fetcher.mock.calls[0]![1];
+    expect(init.body).toBeUndefined();
+    expect((init.headers as Headers).get("origin")).toBe("https://atlas.example");
+  });
+
+  it("keeps the cookie on this origin and never lets an answer be cached", async () => {
+    const answer = new Response("{}");
+    answer.headers.append(
+      "set-cookie",
+      "__Secure-neon-auth.session_token=abc; Domain=auth.example; Path=/; Secure; HttpOnly",
+    );
+    answer.headers.append("set-cookie", "__Secure-neon-auth.x=1; Path=/; domain=.example");
+    upstream(answer);
+    const res = await app.request("https://atlas.example/api/auth/sign-in/email", {}, env);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.getSetCookie()).toEqual([
+      "__Secure-neon-auth.session_token=abc; Path=/; Secure; HttpOnly",
+      "__Secure-neon-auth.x=1; Path=/",
+    ]);
+  });
+});
 
 describe("GET /healthz", () => {
   it("returns ok", async () => {
@@ -41,68 +109,40 @@ describe("asset serving and SPA fallback", () => {
       },
     } as unknown as Fetcher;
 
-    const res = await app.request(
-      "/admin/assets/app.js",
-      {},
-      { ASSETS: mockAssets } as unknown as never,
-    );
+    const res = await app.request("/admin/assets/app.js", {}, {
+      ASSETS: mockAssets,
+    } as unknown as never);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("console.log('admin');");
   });
 
-  it("falls back to /admin/index.html for /admin routes", async () => {
-    let requestedPath = "";
-    const mockAssets = {
-      fetch: async (req: Request) => {
-        const url = new URL(req.url);
-        requestedPath = url.pathname;
-        if (url.pathname === "/admin/index.html") {
-          return new Response("<html>admin index</html>", { status: 200 });
-        }
-        return new Response("not found", { status: 404 });
+  // A fake that behaves like Workers Assets: /admin/index.html redirects to /admin/.
+  const assets = () => {
+    const asked: string[] = [];
+    const fetcher = {
+      fetch: async (input: Request | URL) => {
+        const { pathname } = new URL(input instanceof Request ? input.url : input);
+        asked.push(pathname);
+        if (pathname === "/admin/index.html") return new Response(null, { status: 307 });
+        return new Response(`page ${pathname}`, { status: 200 });
       },
     } as unknown as Fetcher;
+    return { asked, env: { ASSETS: fetcher } as unknown as never };
+  };
 
-    const res = await app.request(
-      "/admin/parcels",
-      {},
-      { ASSETS: mockAssets } as unknown as never,
-    );
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("<html>admin index</html>");
-    expect(requestedPath).toBe("/admin/index.html");
-
-    const resAdmin = await app.request(
-      "/admin",
-      {},
-      { ASSETS: mockAssets } as unknown as never,
-    );
-    expect(resAdmin.status).toBe(200);
-    expect(await resAdmin.text()).toBe("<html>admin index</html>");
-    expect(requestedPath).toBe("/admin/index.html");
+  it("answers back-office deep links with the page at /admin/, never a redirect", async () => {
+    for (const path of ["/admin", "/admin/", "/admin/map", "/admin/listings/abc"]) {
+      const { asked, env } = assets();
+      const res = await app.request(path, {}, env);
+      expect(res.status).toBe(200);
+      expect(asked).toEqual(["/admin/"]);
+    }
   });
 
-  it("falls back to /index.html for portal routes", async () => {
-    let requestedPath = "";
-    const mockAssets = {
-      fetch: async (req: Request) => {
-        const url = new URL(req.url);
-        requestedPath = url.pathname;
-        if (url.pathname === "/index.html") {
-          return new Response("<html>portal index</html>", { status: 200 });
-        }
-        return new Response("not found", { status: 404 });
-      },
-    } as unknown as Fetcher;
-
-    const res = await app.request(
-      "/search",
-      {},
-      { ASSETS: mockAssets } as unknown as never,
-    );
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("<html>portal index</html>");
-    expect(requestedPath).toBe("/index.html");
+  it("keeps unknown API paths out of the pages", async () => {
+    const { asked, env } = assets();
+    const res = await app.request("/api/v1/nope", {}, env);
+    expect(res.status).toBe(404);
+    expect(asked).toEqual([]);
   });
 });
-

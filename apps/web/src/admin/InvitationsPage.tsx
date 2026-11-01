@@ -7,6 +7,7 @@ import {
   type UserRole,
 } from "@damascus/shared";
 import { RequireAccess } from "./AdminLayout";
+import { useFormat } from "./format";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
@@ -20,6 +21,7 @@ export default function InvitationsPage() {
 
 function InvitationsList() {
   const { t } = useTranslation();
+  const format = useFormat();
   const { user, data, changed } = useSession();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -78,7 +80,7 @@ function InvitationsList() {
           <p className="mt-1 text-xs text-ink-muted">{t("admin.invitations.createdHint")}</p>
           <p className="mt-1 text-xs text-ink-muted">
             {t("admin.invitations.expiresOn", {
-              date: new Date(createdInvite.expiresAt).toLocaleDateString(),
+              date: format.dateTime(createdInvite.expiresAt),
             })}
           </p>
           <div className="mt-2 flex items-center gap-2">
@@ -109,8 +111,12 @@ function InvitationsList() {
               <tr>
                 <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.email")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.role")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.status")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.expiresAt")}</th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t("admin.invitations.status")}
+                </th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t("admin.invitations.expiresAt")}
+                </th>
                 <th className="px-4 py-3 text-end font-medium">{t("admin.invitations.actions")}</th>
               </tr>
             </thead>
@@ -126,9 +132,7 @@ function InvitationsList() {
                   <td className="px-4 py-3">
                     <StatusBadge status={inv.status} />
                   </td>
-                  <td className="px-4 py-3 text-ink-muted">
-                    {new Date(inv.expiresAt).toLocaleDateString()}
-                  </td>
+                  <td className="px-4 py-3 text-ink-muted">{format.dateTime(inv.expiresAt)}</td>
                   <td className="px-4 py-3 text-end">
                     {inv.status === "open" && (
                       <Button

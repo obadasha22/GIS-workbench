@@ -35,8 +35,8 @@ describe("Neon identity and map membership", () => {
     expect(memberRole("supervisor", "active")).toBe("editor");
     expect(memberRole("editor", "active")).toBe("editor");
     expect(memberRole("observer", "active")).toBe("viewer");
-    expect(memberRole("agent", "active")).toBe("viewer");
-    expect(memberRole("member", "active")).toBe("viewer");
+    expect(memberRole("agent", "active")).toBeNull();
+    expect(memberRole("member", "active")).toBeNull();
     expect(memberRole("member", "pending")).toBeNull();
     expect(memberRole("member", "suspended")).toBeNull();
     expect(memberRole("member", "closed")).toBeNull();
@@ -58,23 +58,26 @@ describe("Neon identity and map membership", () => {
       }) as unknown as Db["query"],
       transaction: vi.fn(),
     };
+    expect(await authenticate(`Bearer ${await token("admin-user")}`, env, mockDb)).toEqual({
+      id: "admin-user",
+      role: "editor",
+    });
+    expect(await authenticate(`Bearer ${await token("member-user")}`, env, mockDb)).toBeNull();
+    expect(await authenticate(`Bearer ${await token("suspended-user")}`, env, mockDb)).toBeNull();
+    expect(await authenticate(`Bearer ${await token("stranger")}`, env, mockDb)).toBeNull();
     expect(
-      await authenticate(`Bearer ${await token("admin-user")}`, env, mockDb),
-    ).toEqual({ id: "admin-user", role: "editor" });
-    expect(
-      await authenticate(`Bearer ${await token("member-user")}`, env, mockDb),
-    ).toEqual({ id: "member-user", role: "viewer" });
-    expect(
-      await authenticate(`Bearer ${await token("suspended-user")}`, env, mockDb),
+      await authenticate(
+        `Bearer ${await token("admin-user", "https://attacker.test")}`,
+        env,
+        mockDb,
+      ),
     ).toBeNull();
     expect(
-      await authenticate(`Bearer ${await token("stranger")}`, env, mockDb),
-    ).toBeNull();
-    expect(
-      await authenticate(`Bearer ${await token("admin-user", "https://attacker.test")}`, env, mockDb),
-    ).toBeNull();
-    expect(
-      await authenticate(`Bearer ${await token("admin-user", env.NEON_AUTH_URL, "-1s")}`, env, mockDb),
+      await authenticate(
+        `Bearer ${await token("admin-user", env.NEON_AUTH_URL, "-1s")}`,
+        env,
+        mockDb,
+      ),
     ).toBeNull();
     expect(await authenticate("Bearer invalid", env, mockDb)).toBeNull();
     expect(await authenticate(undefined, env, mockDb)).toBeNull();

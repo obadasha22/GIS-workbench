@@ -10,12 +10,12 @@ import {
   type ListingSearchResult,
   type User,
 } from "@damascus/shared";
-import type { ListingPins, PortalData } from "./types";
+import type { ListingContact, ListingPins, PortalData } from "./types";
 
 export class ApiPortalData implements PortalData {
   constructor(
     private readonly baseUrl: string = "/api/v1",
-    private readonly getToken: () => string | null = () => null,
+    private readonly getToken: () => string | null | Promise<string | null> = () => null,
   ) {}
 
   private async request<T>(
@@ -23,7 +23,7 @@ export class ApiPortalData implements PortalData {
     init: RequestInit = {},
     schema?: { parse(val: unknown): T },
   ): Promise<T> {
-    const token = this.getToken();
+    const token = await this.getToken();
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -78,6 +78,17 @@ export class ApiPortalData implements PortalData {
     }
   }
 
+  async revealContact(id: string): Promise<ListingContact | null> {
+    try {
+      return await this.request<ListingContact>(`/listings/${encodeURIComponent(id)}/contact`, {
+        method: "POST",
+      });
+    } catch (err: unknown) {
+      if ((err as Error).message === "not_found") return null;
+      throw err;
+    }
+  }
+
   // Access and account operations
   async me(): Promise<User> {
     return this.request<User>("/me");
@@ -110,10 +121,8 @@ export class ApiPortalData implements PortalData {
   }
 
   async acceptInvitation(token: string): Promise<User> {
-    return this.request<User>(
-      `/invitations/${encodeURIComponent(token)}/accept`,
-      { method: "POST" },
-    );
+    return this.request<User>(`/invitations/${encodeURIComponent(token)}/accept`, {
+      method: "POST",
+    });
   }
 }
-

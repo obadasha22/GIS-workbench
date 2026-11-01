@@ -59,11 +59,16 @@ contract pull request to `main`.
 
 ## Listing and parcel routes (`member`)
 
-Until step 4 these routes are `public`: `Cache-Control: public, max-age=60` (listing and
-project pages `max-age=300`), no cookies and no `Authorization` header, so equal URLs give
-equal answers. Step 4 switches them from `public` with the edge cache: answers are the same
-for every member, cached after the sign-in check, `Cache-Control: private`. The only `public`
-routes left are then the landing page and `GET /invitations/:token`.
+Answers are the same for every member, cached after the sign-in check, `Cache-Control: private`.
+The only `public` route left is `GET /invitations/:token`, beside the landing page itself.
+
+## Sign-in (`/api/auth/*`, outside `/api/v1`)
+
+The Worker forwards `/api/auth/*` to `NEON_AUTH_URL`, so the session cookie is first-party: Safari
+blocks it on Neon's own domain. It forwards only the headers Neon Auth needs and only its
+`__Secure-neon-auth*` cookies, strips `Domain` from the cookies it returns, and answers
+`Cache-Control: no-store`. Without `NEON_AUTH_URL` the answer is `503 setup_required`. The browser
+exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Authorization: Bearer`.
 
 | Method | Path                    | Request                                         | Response                                                          |
 | ------ | ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
@@ -177,7 +182,7 @@ rights only (not deleted, not ended).
 | GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin            | none                                  | `pageOf(ownerNameViewSchema)`                                                     |
 | PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                   | `fxRateSchema`; refreshes `price_usd`                                             |
 
-### Access routes (built in step 4)
+### Access routes
 
 | Method | Path                                    | Access           | Request                       | Response                                                                |
 | ------ | --------------------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |

@@ -79,7 +79,7 @@ const history = (entityId: string) =>
 beforeEach(async () => {
   await seedFixtures(pool);
   await pool.query(
-    `INSERT INTO realestate.users (id, role, display_name) VALUES ($1, 'agent', 'Agent 2')`,
+    `INSERT INTO realestate.users (id, role, status, display_name) VALUES ($1, 'agent', 'active', 'Agent 2')`,
     [OTHER_AGENT],
   );
 });
@@ -139,7 +139,11 @@ describe("PUT /manage/listings/:id", () => {
     ]);
     expect((await history(id(501))).rows.map((r) => r.version)).toEqual([2]);
     // Gone from the portal until approved.
-    const page = await routes.request(`/listings/${id(501)}`, {}, env);
+    const page = await routes.request(
+      `/listings/${id(501)}`,
+      { headers: { Authorization: "Bearer sample-member-1" } },
+      env,
+    );
     expect(page.status).toBe(404);
   });
 

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import type { AccessRequestKind } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
 
 export default function RequestAccessPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { api } = usePortalSession();
+  const { api, status } = usePortalSession();
 
   const [kind, setKind] = useState<AccessRequestKind>("member");
   const [displayName, setDisplayName] = useState("");
@@ -18,6 +18,11 @@ export default function RequestAccessPage() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The request carries the signed-in, verified email, so the account comes first.
+  if (status === "unauthenticated")
+    return <Navigate to="/sign-in?mode=signUp&next=/request-access" replace />;
+  if (status === "authenticated") return <Navigate to="/" replace />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,7 +48,10 @@ export default function RequestAccessPage() {
       });
       navigate("/pending", { replace: true });
     } catch (err: unknown) {
-      setError((err as Error).message || t("accessRequest.failed"));
+      const code = (err as Error).message;
+      // Already asked: the pending page shows that request.
+      if (code === "conflict") navigate("/pending", { replace: true });
+      else setError(t(`accessRequest.errors.${code}`, { defaultValue: t("accessRequest.failed") }));
     } finally {
       setBusy(false);
     }
@@ -158,9 +166,7 @@ export default function RequestAccessPage() {
               minLength={10}
               maxLength={500}
             />
-            <span className="text-[10px] text-ink-faint">
-              {t("accessRequest.reasonHint")}
-            </span>
+            <span className="text-[10px] text-ink-faint">{t("accessRequest.reasonHint")}</span>
           </div>
 
           <button
@@ -171,13 +177,6 @@ export default function RequestAccessPage() {
             {busy ? t("accessRequest.submitting") : t("accessRequest.submitButton")}
           </button>
         </form>
-
-        <div className="mt-5 text-center text-xs text-ink-muted">
-          <span>{t("accessRequest.haveAccount")}</span>{" "}
-          <Link to="/sign-in" className="font-semibold text-primary underline">
-            {t("auth.signInButton")}
-          </Link>
-        </div>
       </div>
     </div>
   );

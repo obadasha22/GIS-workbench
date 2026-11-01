@@ -416,7 +416,6 @@
       "invitations": "Invitations",
       "users": "Users"
     },
-
     "roles": {
       "admin": "System administrator",
       "supervisor": "Data supervisor",
@@ -430,7 +429,6 @@
     "resetSample": "Reset sample data",
     "resetConfirm": "Drop every change saved in this browser and go back to the sample data?",
     "sampleData": "Fictional sample data; changes are kept in this browser only.",
-    "signInLater": "Signing in to the back office arrives with accounts in Phase 3.",
     "noAccess": "Your role cannot open this page.",
     "loading": "Loading…",
     "home": {
@@ -491,15 +489,6 @@
       "request_approved": "Request approved",
       "request_rejected": "Request rejected",
       "access_changed": "Access changed"
-    },
-    "signIn": {
-      "title": "Atlas Console Sign In",
-      "subtitle": "Sign in with your approved staff or agent account",
-      "tokenLabel": "Token or Neon Auth Session",
-      "submit": "Sign in",
-      "loading": "Verifying…",
-      "notApproved": "Your account is pending review and has not been approved yet.",
-      "failed": "Sign in failed. Check your token and credentials."
     },
     "users": {
       "subtitle": "Manage user accounts, roles, and status",
@@ -600,7 +589,14 @@
       "under_offer": "Under offer",
       "closed": "Closed",
       "withdrawn": "Withdrawn",
-      "expired": "Expired"
+      "expired": "Expired",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "suspended": "Suspended",
+      "open": "Open",
+      "accepted": "Accepted",
+      "revoked": "Revoked"
     },
     "parcels": {
       "new": "New parcel",
@@ -696,7 +692,7 @@
     "photos": {
       "title": "Photos",
       "add": "Add photos",
-      "hint": "Photos are shrunk in the browser before upload. The first photo is the cover. In this sample version photos last until the page is reloaded.",
+      "hint": "Photos are shrunk in the browser before upload. The first photo is the cover.",
       "afterSave": "Save the listing first, then add photos.",
       "cover": "Cover",
       "earlier": "Move photo earlier",
@@ -719,10 +715,14 @@
       "approved": "Approved and published.",
       "returned": "Returned to draft with your note.",
       "history": "History",
-      "noHistory": "No changes to this record are saved in this browser yet.",
+      "noHistory": "No changes to this record are saved yet.",
       "version": "Saved version {{version}}",
       "moved": "{{from}} → {{to}}",
       "system": "Daily job"
-    }
+    },
+    "signInPrompt": "Sign in to continue.",
+    "staffOnly": "This console is for the team and agents.",
+    "toMembersApp": "Go to the members' app",
+    "notApproved": "Your account isn't active yet, or it's suspended."
   }
 }

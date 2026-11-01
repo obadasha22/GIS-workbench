@@ -40,6 +40,12 @@ const statusTones: Record<string, string> = {
   published: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
   active: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
   under_offer: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
+  pending: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+  approved: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
+  accepted: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
+  open: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
+  rejected: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
+  suspended: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
 };
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();

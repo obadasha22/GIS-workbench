@@ -11,7 +11,7 @@ function runBuild(filter) {
     windows ? ["/d", "/s", "/c", `pnpm --filter ${filter} build`] : ["--filter", filter, "build"],
     {
       cwd: fileURLToPath(root),
-      env: { ...process.env, VITE_NEON_AUTH_URL: "", VITE_API_URL: "" },
+      env: { ...process.env, VITE_API_URL: "/api/v1" },
       stdio: "inherit",
     },
   );

@@ -51,8 +51,8 @@ const viewPage = pageOf(ownerNameViewSchema);
 beforeEach(async () => {
   await seedFixtures(pool);
   await pool.query(
-    `INSERT INTO realestate.users (id, role, display_name, phone, created_at)
-     VALUES ($1, 'admin', 'مدير الاختبار', '+963110000099', now() + interval '1 s')`,
+    `INSERT INTO realestate.users (id, role, status, display_name, phone, created_at)
+     VALUES ($1, 'admin', 'active', 'مدير الاختبار', '+963110000777', now() + interval '1 s')`,
     [OTHER_ADMIN],
   );
 });
@@ -84,7 +84,7 @@ describe("GET /manage/users", () => {
     expect(await ids("?role=member")).toEqual([CLIENT]);
     expect(await ids(`?q=${encodeURIComponent("الاختبار")}`)).toEqual([OTHER_ADMIN]);
     expect(await ids("?q=sample%20AGENT")).toEqual([AGENT]);
-    expect(await ids("?q=963110000099")).toEqual([OTHER_ADMIN]);
+    expect(await ids("?q=963110000777")).toEqual([OTHER_ADMIN]);
     expect(await ids("?role=member&q=admin")).toEqual([]);
   });
 });
@@ -132,6 +132,8 @@ describe("PUT /manage/users/:id/access", () => {
     const selfRes = await call(ADMIN, "PUT", `/manage/users/${ADMIN}/access`, {
       ...ACCESS,
       role: "admin",
+      agencyId: null,
+      agentVerified: false,
     });
     expect(selfRes.status).toBe(403);
     expect(selfRes.body).toEqual({ error: "self_review" });

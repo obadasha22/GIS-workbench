@@ -1,14 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import Shell from "./components/Shell";
 import HomePage from "./pages/HomePage";
-import AdminLayout from "./admin/AdminLayout";
+import AdminLayout, { RequireLevel } from "./admin/AdminLayout";
 import Dashboard from "./admin/Dashboard";
 import ParcelsPage from "./admin/ParcelsPage";
 import ListingsPage from "./admin/ListingsPage";
 import ListingEditorPage from "./admin/ListingEditor";
 import ReviewPage from "./admin/ReviewPage";
 
-import SignInPage from "./admin/SignInPage";
 import UsersPage from "./admin/UsersPage";
 import InvitationsPage from "./admin/InvitationsPage";
 import AccessRequestsPage from "./admin/AccessRequestsPage";
@@ -22,8 +21,14 @@ export default function App() {
           {/* The back office; the public portal (apps/portal) takes / at the merge stage. */}
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
-            <Route path="map" element={<HomePage />} />
-            <Route path="sign-in" element={<SignInPage />} />
+            <Route
+              path="map"
+              element={
+                <RequireLevel level="staff_read">
+                  <HomePage />
+                </RequireLevel>
+              }
+            />
 
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:id" element={<ListingEditorPage />} />

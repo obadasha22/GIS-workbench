@@ -1,130 +1,92 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
-import type { User } from "@damascus/shared";
+import peopleFile from "@damascus/shared/fixtures/people.json";
+import { userSchema, type User } from "@damascus/shared";
+import { API_BASE, API_MODE, authToken, signOut as endAuthSession } from "../lib/auth";
 import { ApiPortalData } from "./api";
 
-export const PORTAL_TOKEN_KEY = "portal.token";
-
-export type SessionStatus = "loading" | "authenticated" | "pending" | "unauthenticated";
+export type SessionStatus = "loading" | "authenticated" | "pending" | "blocked" | "unauthenticated";
 
 type PortalSession = {
   user: User | null;
-  token: string | null;
   status: SessionStatus;
   api: ApiPortalData;
-  signIn(token: string, user?: User): Promise<void>;
-  signOut(): void;
+  /** Sample mode only: act as a sample user. */
+  useSample(id: string): void;
+  signOut(): Promise<void>;
   refreshUser(): Promise<User | null>;
 };
 
 const PortalSessionContext = createContext<PortalSession | null>(null);
 
-function storedToken(): string | null {
+const SAMPLE_USER_KEY = "portal.sampleUser";
+export const sampleUsers = peopleFile.users.map((user) => userSchema.parse(user));
+
+function storedSample(): User | null {
+  if (API_MODE) return null;
   try {
-    return localStorage.getItem(PORTAL_TOKEN_KEY);
+    const id = localStorage.getItem(SAMPLE_USER_KEY);
+    return sampleUsers.find((user) => user.id === id) ?? null;
   } catch {
     return null;
   }
 }
 
-export function PortalSessionProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(storedToken);
-  const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<SessionStatus>(() => (storedToken() ? "loading" : "unauthenticated"));
+function statusOf(user: User | null): SessionStatus {
+  if (!user) return "unauthenticated";
+  if (user.status === "active") return "authenticated";
+  return user.status === "pending" ? "pending" : "blocked";
+}
 
-  const api = useMemo(() => new ApiPortalData("/api/v1", () => token), [token]);
+export function PortalSessionProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(storedSample);
+  const [status, setStatus] = useState<SessionStatus>(() =>
+    API_MODE ? "loading" : statusOf(storedSample()),
+  );
+  const api = useMemo(() => new ApiPortalData(API_BASE || "/api/v1", authToken), []);
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
-    if (!token) {
-      setUser(null);
-      setStatus("unauthenticated");
-      return null;
+    if (!API_MODE) {
+      const sample = storedSample();
+      setUser(sample);
+      setStatus(statusOf(sample));
+      return sample;
     }
-    try {
-      const u = await api.me();
-      setUser(u);
-      if (u.status === "active") {
-        setStatus("authenticated");
-      } else if (u.status === "pending") {
-        setStatus("pending");
-      } else {
-        setStatus("unauthenticated");
-      }
-      return u;
-    } catch (err: unknown) {
-      const msg = (err as Error).message;
-      if (msg === "not_approved") {
-        setStatus("pending");
-      } else {
-        setStatus("unauthenticated");
-      }
-      return null;
-    }
-  }, [token, api]);
+    // Without a session there is nothing to ask the API.
+    const current = (await authToken()) ? await api.me().catch(() => null) : null;
+    setUser(current);
+    setStatus(statusOf(current));
+    return current;
+  }, [api]);
 
   useEffect(() => {
-    if (!token) {
-      setStatus("unauthenticated");
-      return;
-    }
-    let live = true;
-    refreshUser().then((u) => {
-      if (!live) return;
-      if (!u && status === "loading") {
-        // failed to fetch me
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [token, refreshUser]);
+    void refreshUser();
+  }, [refreshUser]);
 
-  const signIn = useCallback(
-    async (newToken: string, directUser?: User) => {
-      try {
-        localStorage.setItem(PORTAL_TOKEN_KEY, newToken);
-      } catch {
-        // ignore
-      }
-      setToken(newToken);
-      if (directUser) {
-        setUser(directUser);
-        setStatus(directUser.status === "active" ? "authenticated" : "pending");
-      } else {
-        setStatus("loading");
-        const client = new ApiPortalData("/api/v1", () => newToken);
-        try {
-          const u = await client.me();
-          setUser(u);
-          setStatus(u.status === "active" ? "authenticated" : "pending");
-        } catch (err: unknown) {
-          if ((err as Error).message === "not_approved") {
-            setStatus("pending");
-          } else {
-            setStatus("unauthenticated");
-            throw err;
-          }
-        }
-      }
-    },
-    [],
-  );
-
-  const signOut = useCallback(() => {
+  const useSample = useCallback((id: string) => {
     try {
-      localStorage.removeItem(PORTAL_TOKEN_KEY);
+      localStorage.setItem(SAMPLE_USER_KEY, id);
     } catch {
-      // ignore
+      // Blocked storage: sample mode has nothing else to remember it with.
     }
-    setToken(null);
+    const sample = sampleUsers.find((candidate) => candidate.id === id) ?? null;
+    setUser(sample);
+    setStatus(statusOf(sample));
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      localStorage.removeItem(SAMPLE_USER_KEY);
+    } catch {
+      // Blocked storage: nothing was stored.
+    }
+    await endAuthSession();
     setUser(null);
     setStatus("unauthenticated");
   }, []);
 
   return (
-    <PortalSessionContext.Provider
-      value={{ user, token, status, api, signIn, signOut, refreshUser }}
-    >
+    <PortalSessionContext.Provider value={{ user, status, api, useSample, signOut, refreshUser }}>
       {children}
     </PortalSessionContext.Provider>
   );
@@ -147,7 +109,7 @@ export function RequireMember({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (status === "pending") {
+  if (status === "pending" || status === "blocked") {
     return <Navigate to="/pending" replace />;
   }
 

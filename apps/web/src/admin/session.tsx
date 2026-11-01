@@ -8,14 +8,14 @@ import {
   type ErrorCode,
 } from "./data/store";
 import { ApiBackOffice } from "./data/api";
+import { API_BASE, API_MODE, authToken, signOut as endAuthSession } from "../lib/auth";
 
-// Who is using the back office. In development without a live token, builds pick a sample user
-// per role with the role switcher; with a token or in production, they use the live API.
+// Who is using the back office. With an API (`VITE_API_URL`) the signed-in Neon Auth user; without
+// one, in development, a sample user per role from the role switcher.
 
 /** Sample staff and agent users the role switcher offers, highest role first. */
 export const devUsers = sampleUsers.filter((user) => user.role !== "member" && user.role !== null);
 const DEV_USER_KEY = "admin.devUser";
-export const AUTH_TOKEN_KEY = "admin.token";
 
 function storedDevUser(): User | null {
   if (!import.meta.env.DEV) return null;
@@ -28,112 +28,76 @@ function storedDevUser(): User | null {
   return devUsers.find((user) => user.id === id) ?? devUsers[0] ?? null;
 }
 
-function storedToken(): string | null {
-  try {
-    return localStorage.getItem(AUTH_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
 type Session = {
   user: User | null;
-  token: string | null;
+  /** The API hasn't said who this is yet. */
+  loading: boolean;
   /** The data layer; every page reads and writes through it. */
   data: BackOffice;
   /** Bumped after every write, so pages read again. */
   revision: number;
   changed(): void;
   switchUser(id: string): void;
-  signIn(token: string, user: User): void;
-  signOut(): void;
+  signOut(): Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(storedToken);
-  const [user, setUser] = useState<User | null>(() => (storedToken() ? null : storedDevUser()));
+  const [user, setUser] = useState<User | null>(() => (API_MODE ? null : storedDevUser()));
+  const [loading, setLoading] = useState(API_MODE);
   const [revision, setRevision] = useState(0);
   const current = useCurrent(user);
 
-  const sampleData = useMemo(
-    () => new SampleBackOffice(() => current.user, localStorage),
+  const data: BackOffice = useMemo(
+    () =>
+      API_MODE
+        ? new ApiBackOffice(API_BASE, authToken)
+        : new SampleBackOffice(() => current.user, localStorage),
     [current],
   );
-  const apiData = useMemo(() => new ApiBackOffice("/api/v1", () => token), [token]);
-  const data: BackOffice = token ? apiData : sampleData;
 
   const changed = useCallback(() => setRevision((r) => r + 1), []);
 
   useEffect(() => {
-    if (!token) return;
+    if (!API_MODE) return;
     let live = true;
-    apiData.me().then(
-      (u) => {
-        if (live) setUser(u);
-      },
-      () => {
-        if (live) {
-          try {
-            localStorage.removeItem(AUTH_TOKEN_KEY);
-          } catch {
-            // ignore
-          }
-          setToken(null);
-          setUser(storedDevUser());
-        }
-      },
-    );
+    // Refused or signed out: no user, and the layout offers signing in.
+    void data
+      .me()
+      .catch(() => null)
+      .then((me) => {
+        if (!live) return;
+        setUser(me);
+        setLoading(false);
+      });
     return () => {
       live = false;
     };
-  }, [token, apiData]);
+  }, [data]);
 
   const switchUser = useCallback(
     (id: string) => {
       const next = devUsers.find((u) => u.id === id) ?? null;
       try {
         if (next) localStorage.setItem(DEV_USER_KEY, next.id);
-        localStorage.removeItem(AUTH_TOKEN_KEY);
       } catch {
         // Blocked storage: the choice lasts for this visit.
       }
-      setToken(null);
       setUser(next);
       changed();
     },
     [changed],
   );
 
-  const signIn = useCallback(
-    (newToken: string, newUser: User) => {
-      try {
-        localStorage.setItem(AUTH_TOKEN_KEY, newToken);
-      } catch {
-        // ignore
-      }
-      setToken(newToken);
-      setUser(newUser);
-      changed();
-    },
-    [changed],
-  );
-
-  const signOut = useCallback(() => {
-    try {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-    } catch {
-      // ignore
-    }
-    setToken(null);
-    setUser(storedDevUser());
-    changed();
-  }, [changed]);
+  const signOut = useCallback(async () => {
+    await endAuthSession();
+    window.location.assign("/");
+  }, []);
 
   return (
     <SessionContext.Provider
-      value={{ user, token, data, revision, changed, switchUser, signIn, signOut }}
+      value={{ user, loading, data, revision, changed, switchUser, signOut }}
     >
       {children}
     </SessionContext.Provider>

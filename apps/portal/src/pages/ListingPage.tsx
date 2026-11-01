@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router";
 import Photo from "../components/Photo";
 import { portalData } from "../data";
+import type { ListingContact } from "../data/types";
 import { useAreaName } from "../lib/areas";
 import { catalogLabel, formatDate, formatNumber } from "../lib/format";
 import { localized } from "../lib/text";
@@ -76,6 +77,26 @@ function ShareButton({ title }: { title: string }) {
 
 function Contact({ listing }: { listing: ListingPublic }) {
   const { t, i18n } = useTranslation();
+  const [contact, setContact] = useState<ListingContact | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const reveal = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const found = await portalData.revealContact(listing.id);
+      if (found) setContact(found);
+      else setFailure("listing.phoneFailed");
+    } catch (err) {
+      setFailure(
+        (err as Error).message === "rate_limited"
+          ? "listing.phoneRateLimited"
+          : "listing.phoneFailed",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-elevated p-4 lg:sticky lg:top-18">
       <Price item={listing} className="text-2xl font-bold" />
@@ -100,16 +121,34 @@ function Contact({ listing }: { listing: ListingPublic }) {
           </p>
         )}
       </div>
-      {/* The phone is revealed by a logged, signed-in request; sign-in arrives in Phase 3. */}
-      <button
-        type="button"
-        disabled
-        className="flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 font-semibold text-white disabled:opacity-60"
-      >
-        <Phone className="size-4" aria-hidden />
-        {t("listing.showPhone")}
-      </button>
-      <p className="text-sm text-ink-muted">{t("listing.signInForPhone")}</p>
+      {contact ? (
+        <a
+          href={`tel:${contact.phone}`}
+          dir="ltr"
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 font-semibold text-white"
+          aria-label={t("listing.call")}
+        >
+          <Phone className="size-4" aria-hidden />
+          {contact.phone}
+        </a>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void reveal()}
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 font-semibold text-white disabled:opacity-60"
+        >
+          <Phone className="size-4" aria-hidden />
+          {t("listing.showPhone")}
+        </button>
+      )}
+      {failure ? (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {t(failure)}
+        </p>
+      ) : (
+        <p className="text-sm text-ink-muted">{t("listing.phoneLogged")}</p>
+      )}
       {listing.contactWhatsapp && (
         <p className="flex items-center gap-1.5 text-sm text-ok">
           <MessageCircle className="size-4" aria-hidden />
