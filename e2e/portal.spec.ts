@@ -40,8 +40,10 @@ test("a sample client searches, opens a listing and switches to English", async 
   await results.first().click();
   await expect(page).toHaveURL(/\/listings\/[0-9a-f-]{36}$/);
   await expect(page.locator("h1")).toContainText("للإيجار");
-  await page.getByRole("button", { name: "اعرض رقم الهاتف" }).click();
-  await expect(page.locator('a[href^="tel:+"]').first()).toBeVisible();
+  await expect(page.getByTestId("owner")).toContainText("ملكية خاصة");
+  // The first tap on "call" is logged and turns the buttons into the tel: and wa.me links.
+  await page.locator("button:visible", { hasText: "اتصل" }).click();
+  await expect(page.locator('a[href^="tel:+"]:visible')).toBeVisible();
 
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -90,4 +92,23 @@ test("the client map filters by owner, redraws the outlines and opens a card", a
   const card = page.getByTestId("mini-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("وقف");
+});
+
+test("an auction page shows its deadline, owner and nearby places, and opens the full map", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Sample member 1" }).click();
+  await expect(page).toHaveURL(`${portal}/`);
+  await page.goto("/listings/00000000-0000-4000-8000-000000000506");
+  await expect(page.locator('[data-testid="deadline"]:visible')).toContainText("آخر موعد للتقديم");
+  await expect(page.getByTestId("owner")).toContainText("الجهة المالكة");
+  await expect(page.getByTestId("nearby")).toContainText("بخط مستقيم");
+  // No media address in sample mode: a placeholder, never a broken image.
+  await expect(page.locator(".gis-gallery__placeholder")).toBeVisible();
+  await expect(page.locator("main img")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "افتح في الخريطة الكاملة" }).click();
+  await expect(page).toHaveURL(/\/#map=16\.00\//);
+  await expect(page.getByTestId("mini-card")).toBeVisible();
 });

@@ -37,6 +37,10 @@
       "vars": {
         "NEON_AUTH_URL": "https://ep-old-union-ba5aa0dz.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth",
         "WEB_ORIGINS": "",
+        // The public media bucket's address (https://…, no trailing slash). Empty until the
+        // owner creates the public bucket; `pnpm build:preview` reads the same value from the
+        // MEDIA_BASE_URL environment variable for the apps and the CSP.
+        "MEDIA_BASE_URL": "",
       },
     },
   },

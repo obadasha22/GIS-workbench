@@ -100,7 +100,11 @@
       "floor": "Floor",
       "buildYear": "Year built",
       "place": "Area",
-      "validUntil": "Listed until"
+      "validUntil": "Listed until",
+      "investmentForm": "Investment form",
+      "investmentYears": "Investment years",
+      "availability": "Availability",
+      "offerMethod": "Offer method"
     },
     "legal": {
       "title": "Legal facts",
@@ -128,9 +132,45 @@
     "phoneFailed": "Could not get the number. Try again.",
     "phoneRateLimited": "You've viewed many numbers today. Try tomorrow.",
     "call": "Call",
-    "byBid": "By bid",
+    "byBid": "By offers",
     "deadline": "Closes {{value}}",
-    "privateOwner": "Private ownership"
+    "privateOwner": "Private ownership",
+    "whatsapp": "WhatsApp",
+    "contactLogged": "Your first tap shows the number and is logged.",
+    "daysLeft": "Days left: {{value}}",
+    "closed": "Offers closed",
+    "closesOn": "Closes on {{value}}",
+    "announcement": "Announcement no. {{value}}",
+    "showAll": "Show all photos ({{value}})",
+    "photo": "Photo {{value}} of {{total}}",
+    "closeViewer": "Close photos",
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo",
+    "mediaKinds": {
+      "photo": "Photo",
+      "floor_plan": "Plan",
+      "video": "Video",
+      "drone": "Drone photo",
+      "document": "Document"
+    },
+    "openFullMap": "Open in the full map",
+    "owner": "Owner",
+    "terms": "Offer terms",
+    "nearby": {
+      "title": "Nearby",
+      "note": "Straight-line distances, not by road.",
+      "none": "No places listed nearby.",
+      "kinds": {
+        "hospital": "Hospital",
+        "school": "School",
+        "university": "University",
+        "mosque": "Mosque",
+        "pharmacy": "Pharmacy",
+        "bank": "Bank"
+      }
+    },
+    "distanceM": "{{value}} m",
+    "distanceKm": "{{value}} km"
   },
   "map": {
     "title": "Property map",
@@ -272,5 +312,9 @@
     "observer": "Observer",
     "agent": "Licensed agent",
     "member": "Client"
+  },
+  "areas": {
+    "SY01": "Damascus",
+    "SY03": "Rural Damascus"
   }
 }

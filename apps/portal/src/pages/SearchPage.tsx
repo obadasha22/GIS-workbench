@@ -41,9 +41,12 @@ export default function SearchPage() {
   const { list, pins, shapes } = useSearch(query);
   const areaName = useAreaName(language);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  // "Open in the full map" on a listing page arrives with that listing selected.
+  const [selected, setSelected] = useState<string | null>(
+    (location.state as { selected?: string } | null)?.selected ?? null,
+  );
   // Phones: the map fills the page and the results sit in a sheet with three heights.
-  const [sheetHeight, setSheetHeight] = useState<SheetHeight>("half");
+  const [sheetHeight, setSheetHeight] = useState<SheetHeight>(selected ? "peek" : "half");
   const [sheet, setSheet] = useState(false);
   const [text, setText] = useState(query.q ?? "");
 

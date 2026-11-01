@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import i18n from "i18next";
 import { lang } from "./format";
+
+const GOVERNORATES = ["SY01", "SY03"];
 
 // Area names for the area filter and the cards, from the static admin labels the back office
 // already serves (OCHA COD-AB: districts, sub-districts and neighbourhoods; about 32 KB).
@@ -37,5 +40,8 @@ export function useAreaName(language: string): (pcode: string | null) => string 
       live = false;
     };
   }, []);
-  return (pcode) => (pcode ? (loaded.get(pcode)?.[lang(language)] ?? pcode) : null);
+  // The two governorates are not in the labels file; their names are in the locale files.
+  const governorate = (pcode: string) =>
+    GOVERNORATES.includes(pcode) ? i18n.getFixedT(lang(language))(`areas.${pcode}`) : pcode;
+  return (pcode) => (pcode ? (loaded.get(pcode)?.[lang(language)] ?? governorate(pcode)) : null);
 }

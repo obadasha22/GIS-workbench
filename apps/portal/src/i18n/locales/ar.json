@@ -100,7 +100,11 @@
       "floor": "الطابق",
       "buildYear": "سنة البناء",
       "place": "المنطقة",
-      "validUntil": "الإعلان صالح لـ"
+      "validUntil": "الإعلان صالح لـ",
+      "investmentForm": "صيغة الاستثمار",
+      "investmentYears": "مدة الاستثمار (سنوات)",
+      "availability": "الإتاحة",
+      "offerMethod": "طريقة العرض"
     },
     "legal": {
       "title": "المعلومات القانونية",
@@ -128,9 +132,45 @@
     "phoneFailed": "ما قدرنا نجيب الرقم. جرّب مرة تانية.",
     "phoneRateLimited": "عرضت أرقام كتير اليوم. جرّب بكرا.",
     "call": "اتصل",
-    "byBid": "بالمزايدة",
+    "byBid": "حسب العروض",
     "deadline": "ينتهي التقديم {{value}}",
-    "privateOwner": "ملكية خاصة"
+    "privateOwner": "ملكية خاصة",
+    "whatsapp": "واتساب",
+    "contactLogged": "أول ضغطة تُظهر الرقم وتُسجَّل.",
+    "daysLeft": "الأيام المتبقية: {{value}}",
+    "closed": "انتهى التقديم",
+    "closesOn": "آخر موعد للتقديم {{value}}",
+    "announcement": "رقم الإعلان {{value}}",
+    "showAll": "عرض كل الصور ({{value}})",
+    "photo": "الصورة {{value}} من {{total}}",
+    "closeViewer": "إغلاق الصور",
+    "previousPhoto": "الصورة السابقة",
+    "nextPhoto": "الصورة التالية",
+    "mediaKinds": {
+      "photo": "صورة",
+      "floor_plan": "مخطط",
+      "video": "فيديو",
+      "drone": "صورة جوية",
+      "document": "مستند"
+    },
+    "openFullMap": "افتح في الخريطة الكاملة",
+    "owner": "الجهة المالكة",
+    "terms": "شروط العرض",
+    "nearby": {
+      "title": "بالقرب من العقار",
+      "note": "المسافات بخط مستقيم، لا عبر الطرق.",
+      "none": "لا أماكن مسجلة قريبة.",
+      "kinds": {
+        "hospital": "مشفى",
+        "school": "مدرسة",
+        "university": "جامعة",
+        "mosque": "جامع",
+        "pharmacy": "صيدلية",
+        "bank": "مصرف"
+      }
+    },
+    "distanceM": "{{value}} م",
+    "distanceKm": "{{value}} كم"
   },
   "map": {
     "title": "خريطة العقارات",
@@ -272,5 +312,9 @@
     "observer": "مُطّلع",
     "agent": "وكيل مرخّص",
     "member": "عميل"
+  },
+  "areas": {
+    "SY01": "دمشق",
+    "SY03": "ريف دمشق"
   }
 }
