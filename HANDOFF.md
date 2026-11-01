@@ -20,10 +20,13 @@ Phase 3 is at Gate G1:
   `allowBuilds` pin for `core-js@3.51.0`. Checked on 2026-11-01: types, 292 unit tests, build,
   `build:preview`, basemap, handoff, 149 database tests on local PostGIS, 28 E2E tests.
 
-The plan from here to Gate G2, for the implementing AI, is
-[docs/plans/completion-plan.md](docs/plans/completion-plan.md) (G1 close-out, Phase 4,
-Phase 5, rules, checks, open owner decisions). The Phase 3 plan it replaces is
-[docs/plans/phase-3-plan.md](docs/plans/phase-3-plan.md).
+Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
+(state-owned land on the map for invited clients and investors, licensed agents, a curated
+catalog edited in the back office, green-and-gold redesign; favourites, notifications, ID
+checks and the price index removed; the name is «GIS» until chosen). The plan for the
+implementing AI is [docs/plans/v4-plan.md](docs/plans/v4-plan.md) (G1 close-out, packets
+V4-1 … V4-9). It supersedes [docs/plans/completion-plan.md](docs/plans/completion-plan.md),
+which replaced [docs/plans/phase-3-plan.md](docs/plans/phase-3-plan.md).
 
 `main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
 owner revised the plan that day: a closed platform (staff, plus agents and members by
@@ -47,8 +50,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md).
+[Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md).
 Previous:
+[Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md),
 [Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md),
 [Phase 3 step 1: six roles, account status and access contract](docs/handoffs/2026-10-30-38-p3-contract-access.md).
 Plan v3:

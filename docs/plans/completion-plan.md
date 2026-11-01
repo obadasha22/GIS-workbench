@@ -1,5 +1,8 @@
 # Damascus Property Atlas: completion plan (Gate G1 close-out, Phase 4, Phase 5, Gate G2)
 
+> **Superseded on 2026-11-01 by [v4-plan.md](v4-plan.md)** (plan v4). Its Phase 4 and 5
+> packets are cancelled; its G1 close-out, rules and checks carry over into the v4 plan.
+
 Repository: `obadasha22/GIS`. Written 2026-11-01 by the reviewer (Claude Code) for the
 implementing AI (you). It replaces the Phase 3 plan
 ([phase-3-plan.md](phase-3-plan.md)) from Gate G1 on; that plan's packets P3-2 … P3-8 are done
