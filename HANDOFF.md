@@ -30,7 +30,10 @@ Phase 3 is at Gate G1:
   searches, notifications, inquiries, ID checks and owner names answer 404.
 - V4-2 (record 44, same branch): the code lists in `realestate.catalog_items` (migration
   `005_catalog.sql`, local PostGIS only), `GET /catalog` and the `/manage/catalog` routes;
-  both apps read the catalog from the API after sign-in. Next: V4-3.
+  both apps read the catalog from the API after sign-in.
+- V4-3 (record 45, same branch): `packages/ui` with the green-and-gold tokens, self-hosted
+  Cairo and shared components; both apps on the new palette; the name «GIS» and its icon.
+  Gate GD (comparing with the boards) is still open. Next: V4-4.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -64,7 +67,7 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[V4-2: catalog in the database, catalog routes](docs/handoffs/2026-11-01-44-v4-2-catalog.md).
+[V4-3: design foundation](docs/handoffs/2026-11-01-45-v4-3-ui.md).
 Previous:
 [V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),

@@ -340,6 +340,23 @@ the boards use.
 **Gate GD:** the reviewer builds both apps, screenshots the main screens at 375 px and desktop,
 compares them with the boards and fixes or reports differences before V4-4.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The apps keep their Tailwind classes; `@theme inline` maps the colour names (`primary`,
+  `ink`, `line`, `gold`, `danger`, …) to the `--gis-*` tokens of `packages/ui/src/tokens.css`,
+  so existing markup takes the new palette. The CSS classes (`gis-btn`, `gis-chip`,
+  `gis-card`, …) and components are used by new screens from V4-4 on; old screens move to them
+  as they are rebuilt, not all at once.
+- The portal header is the shared `Header` (dark green); the back office workspace header
+  keeps its layout with the new "GIS" mark. Status pills, buttons and messages use the token
+  colours (ok, warn, gold, danger).
+- There is no web manifest in either app; the name is in the locale files, the page titles,
+  `favicon.svg` and `apple-touch-icon.png` (rendered from the SVG).
+- `tokens.ts` is the source; `tokens.css` is checked against it by the unit test, which also
+  checks the contrast pairs in both themes.
+- Gate GD was not run: the boards were not available in the implementing session. The
+  reviewer still has to compare the screens with them.
+
 ### V4-4. Client map
 
 **Goal.** The "client map" and "phone map" boards, on real data.
