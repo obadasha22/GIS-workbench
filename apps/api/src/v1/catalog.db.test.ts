@@ -101,6 +101,69 @@ describe("GET /catalog", () => {
   });
 });
 
+describe("POST /manage/catalog/:list/order", () => {
+  async function page() {
+    return catalogListPageSchema.parse(
+      (await call(ADMIN, "GET", "/manage/catalog/listing_category")).body,
+    );
+  }
+  it("reorders a complete list and records every version in one statement", async () => {
+    const before = await page();
+    const items = before.items
+      .slice()
+      .reverse()
+      .map(({ code, version }) => ({ code, version }));
+    expect(
+      (await call(SUPERVISOR, "POST", "/manage/catalog/listing_category/order", { items })).status,
+    ).toBe(204);
+    const after = await page();
+    expect(after.items.map((x) => x.code)).toEqual(items.map((x) => x.code));
+    expect(after.items.every((x) => x.version === 2)).toBe(true);
+    const history = await pool.query(
+      "SELECT count(*)::int AS n FROM realestate.history WHERE entity_type = 'catalog_item'",
+    );
+    expect(history.rows[0].n).toBe(items.length);
+  });
+  it("rejects stale and incomplete orders without partial writes", async () => {
+    const before = await page();
+    const items = before.items
+      .slice()
+      .reverse()
+      .map(({ code, version }) => ({ code, version }));
+    const stale = items.map((x, i) => (i === 0 ? { ...x, version: 99 } : x));
+    for (const order of [stale, items.slice(1)]) {
+      expect(
+        (await call(ADMIN, "POST", "/manage/catalog/listing_category/order", { items: order }))
+          .status,
+      ).toBe(409);
+      expect((await page()).items).toEqual(before.items);
+    }
+    expect(
+      (
+        await call(ADMIN, "POST", "/manage/catalog/listing_category/order", {
+          items: [items[0], items[0]],
+        })
+      ).status,
+    ).toBe(400);
+    for (const user of [EDITOR, AGENT, CLIENT])
+      expect(
+        (await call(user, "POST", "/manage/catalog/listing_category/order", { items })).status,
+      ).toBe(403);
+  });
+  it("allows only one of two simultaneous orders from the same version", async () => {
+    const before = await page();
+    const items = before.items.map(({ code, version }) => ({ code, version }));
+    const results = await Promise.all([
+      call(ADMIN, "POST", "/manage/catalog/listing_category/order", { items }),
+      call(SUPERVISOR, "POST", "/manage/catalog/listing_category/order", {
+        items: items.slice().reverse(),
+      }),
+    ]);
+    expect(results.map((x) => x.status).sort()).toEqual([204, 409]);
+    expect((await page()).items.every((x) => x.version === 2)).toBe(true);
+  });
+});
+
 describe("GET /manage/catalog/:list", () => {
   it("lists the entries with how many records use them", async () => {
     const res = await call(EDITOR, "GET", "/manage/catalog/listing_category");

@@ -103,12 +103,13 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   once signed in; sample mode keeps the seed.
 - The smart search still reads the compiled seed for its code lists (V4-4 revisits it).
 
-| Method | Path                          | Access     | Request                   | Response                                                                                   |
-| ------ | ----------------------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------ |
-| GET    | `/catalog`                    | member     | none                      | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
-| GET    | `/manage/catalog/:list`       | staff_read | none                      | `catalogListPageSchema` (entries with `usage`)                                             |
-| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema` | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
-| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema` | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+| Method | Path                          | Access     | Request                                                               | Response                                                                                   |
+| ------ | ----------------------------- | ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/catalog`                    | member     | none                                                                  | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
+| GET    | `/manage/catalog/:list`       | staff_read | none                                                                  | `catalogListPageSchema` (entries with `usage`)                                             |
+| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema`                                             | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
+| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema`                                             | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+| POST   | `/manage/catalog/:list/order` | supervisor | `catalogOrderSchema` (complete `{ items: [{ code, version }] }` list) | 204; `conflict` if any entry/version is missing or stale; duplicate codes are invalid      |
 
 ## Listing and parcel routes (`member`)
 
@@ -384,3 +385,11 @@ Workers Paid ($5 a month) moves to Phase 6, when money exists.
   region refuses every located row.
 - `CORS`: the portal and back office are served from the same origin by one Worker; keep the
   `WEB_ORIGINS` allow-list for the preview.
+
+### Category ordering (V4-7)
+
+The order request contains every entry in one list, including hidden entries, in its new
+order. Maximum 500 unique codes; each names its read version. The server locks that list’s
+rows in UUID order, validates all versions and updates their positions, versions and history
+in one statement. A rejected order writes no entries. Staff can read the manager; only a
+supervisor or admin can create, edit or reorder. An observer/editor has no write controls.

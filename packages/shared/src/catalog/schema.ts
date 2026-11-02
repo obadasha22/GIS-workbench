@@ -178,3 +178,15 @@ export const catalogItemUpdateSchema = z
   })
   .strict();
 export type CatalogItemUpdate = z.infer<typeof catalogItemUpdateSchema>;
+
+/** Complete list order with the versions the editor read; applied atomically. */
+export const catalogOrderSchema = z
+  .object({
+    items: z
+      .array(z.object({ code: catalogCodeSchema, version: z.number().int().min(1) }).strict())
+      .min(1)
+      .max(500),
+  })
+  .strict()
+  .refine((body) => new Set(body.items.map((item) => item.code)).size === body.items.length);
+export type CatalogOrder = z.infer<typeof catalogOrderSchema>;
