@@ -491,6 +491,15 @@ map ("agent selects land" board).
 4. Tests: roles, fixed lists, conflict on a stale version, the confirmation, E2E of adding a
    subtype and seeing it in the clients' filters in sample mode.
 
+**As built (2026-11-02).** The category table, bilingual side panel, preview, history and
+admin-only contact forms are implemented. Observers and editors read categories; supervisors
+and admins edit them. Drag handles and the up/down buttons use a new atomic
+`POST /manage/catalog/:list/order` with all read versions, rather than two independent writes.
+The client subtype filter now reads the edited catalog. Both sample apps share a validated
+catalog snapshot on the unified origin; the two-origin Vite E2E explicitly transfers that
+sample snapshot. Production uses the existing authenticated catalog API. The private design
+board comparison (Gate GD) remains unverified.
+
 ### V4-8. Closed pilot
 
 **Goal.** A pilot the owner can run on Neon with a handful of invited clients and agents.
@@ -505,6 +514,12 @@ map ("agent selects land" board).
 
 **Gate G2:** the reviewer runs section 3 in full, compares every screen with its board, and
 reports per packet. The owner decides the pilot.
+
+**As built (2026-11-02).** `docs/PILOT.md` now covers migrations 004/005, categories,
+team contact, the agent workflow, media configuration and v4 acceptance. `docs/PILOT_DATA.md`
+sets the source and privacy requirements for real opportunities. Device checks are marked
+not run where no physical device was available. No owner account, live data or deployment
+was changed; G2 still requires the live/device/design review.
 
 ### V4-9. Clean-up (after the pilot, owner's yes)
 

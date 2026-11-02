@@ -59,7 +59,8 @@
     "offerMethod": "Offer method",
     "ownerKind": "Owner",
     "deadline": "Deadline",
-    "deadlineSoon": "Closes within 30 days"
+    "deadlineSoon": "Closes within 30 days",
+    "subtype": "Property subtype"
   },
   "listing": {
     "back": "Back to results",

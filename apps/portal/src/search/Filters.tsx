@@ -7,6 +7,7 @@ import {
 } from "@damascus/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCatalog } from "../lib/catalog";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 
 type Patch = Partial<ListingSearchQueryInput>;
@@ -59,7 +60,7 @@ function Options({
         return (
           <li key={code}>
             <label
-              className={`flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
                 count === 0 && !checked ? "opacity-50" : ""
               }`}
             >
@@ -139,6 +140,7 @@ export default function Filters({
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  const currentCatalog = useCatalog();
   const catalog = (list: CatalogList) => (code: string) => catalogLabel(list, code, language);
   const areaCodes = Object.entries(facets?.adminArea ?? {})
     .sort(([, a], [, b]) => b - a)
@@ -178,7 +180,7 @@ export default function Filters({
             update({ offerMethod: offerMethod as ListingSearchQuery["offerMethod"] })
           }
         />
-        <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface">
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface">
           <input
             type="checkbox"
             className="size-4 accent-primary"
@@ -202,6 +204,28 @@ export default function Filters({
           counts={facets?.category}
           chosen={query.category}
           onChange={(category) => update({ category: category as ListingSearchQuery["category"] })}
+        />
+      </Section>
+
+      <Section title={t("filters.subtype")}>
+        <Options
+          codes={[
+            ...catalogCodes("listing_subtype").filter(
+              (code) =>
+                !query.category?.length ||
+                currentCatalog.lists.listing_subtype.some(
+                  (entry) =>
+                    entry.code === code && entry.parent && query.category?.includes(entry.parent),
+                ),
+            ),
+            ...(query.subtype ?? []).filter(
+              (code) => !catalogCodes("listing_subtype").includes(code),
+            ),
+          ]}
+          label={catalog("listing_subtype")}
+          counts={facets?.subtype}
+          chosen={query.subtype}
+          onChange={(subtype) => update({ subtype })}
         />
       </Section>
 
@@ -245,7 +269,7 @@ export default function Filters({
             return (
               <li key={bucket.min}>
                 <label
-                  className={`flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
                     bucket.count === 0 && !checked ? "opacity-50" : ""
                   }`}
                 >

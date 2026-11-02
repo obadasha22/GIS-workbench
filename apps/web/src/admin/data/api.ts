@@ -1,3 +1,14 @@
+import {
+  catalogItemSchema,
+  catalogListPageSchema,
+  settingSchema,
+  type CatalogOrder,
+  type CatalogList,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type SettingKey,
+  type SettingInput,
+} from "@damascus/shared";
 import type {
   AgentParcelInput,
   SelectableParcel,
@@ -70,7 +81,45 @@ export class ApiBackOffice implements BackOffice {
   }
 
   async catalog(): Promise<Catalog> {
-    return catalogSchema.parse(await this.request<unknown>("/catalog"));
+    return catalogSchema.parse(await this.request<unknown>("/catalog", { cache: "no-store" }));
+  }
+
+  async catalogItems(list: CatalogList) {
+    return catalogListPageSchema.parse(await this.request<unknown>(`/manage/catalog/${list}`));
+  }
+  async createCatalogItem(list: CatalogList, body: CatalogItemCreate) {
+    return catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  async updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate) {
+    return catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}/${encodeURIComponent(code)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  async orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void> {
+    await this.request(`/manage/catalog/${list}/order`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+  async settings() {
+    const result = await this.request<{ settings: unknown }>("/manage/settings");
+    return settingSchema.array().parse(result.settings);
+  }
+  async putSetting(key: SettingKey, body: SettingInput) {
+    return settingSchema.parse(
+      await this.request<unknown>(`/manage/settings/${key}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
   }
 
   async me(): Promise<User> {

@@ -22,7 +22,7 @@ const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
 
 /** How many filters are set, for the phone's filter button. */
 function activeFilters(query: ListingSearchQuery): number {
-  const keys = ["category", "adminArea", "ownerKind", "offerMethod"] as const;
+  const keys = ["category", "subtype", "adminArea", "ownerKind", "offerMethod"] as const;
   return (
     keys.filter((key) => query[key]?.length).length +
     Number(query.deadlineBefore !== undefined) +

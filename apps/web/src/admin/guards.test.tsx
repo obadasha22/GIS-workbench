@@ -20,6 +20,8 @@ describe("the data layer guards each role as the API does", () => {
       requests: [(data) => data.accessRequests()],
       invitations: [(data) => data.invitations()],
       users: [(data) => data.users()],
+      categories: [(data) => data.catalogItems("listing_category")],
+      settings: [(data) => data.settings()],
     };
 
   for (const role of ROLES)
@@ -64,6 +66,8 @@ describe("every admin page refuses roles below its menu level", () => {
       requests: (await import("./AccessRequestsPage")).default,
       invitations: (await import("./InvitationsPage")).default,
       users: (await import("./UsersPage")).default,
+      categories: (await import("./CategoriesPage")).default,
+      settings: (await import("./SettingsPage")).default,
     };
   });
 
@@ -87,6 +91,8 @@ describe("every admin page refuses roles below its menu level", () => {
     ["requests", "requests", {}],
     ["invitations", "invitations", {}],
     ["users", "users", {}],
+    ["categories", "categories", {}],
+    ["settings", "settings", {}],
   ];
   for (const [name, page, { refusalsOnly }] of guarded)
     it(`guards ${name}`, () => {

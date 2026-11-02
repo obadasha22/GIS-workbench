@@ -1,6 +1,6 @@
-# Damascus Property Atlas: Closed Pilot Runbook
+# GIS: Closed Pilot Runbook
 
-This runbook guides the platform owner through bootstrapping, deploying, testing, and operating the closed pilot for the **Damascus Property Atlas** (أطلس دمشق العقاري) and **Atlas Console** (أطلس — لوحة الإدارة).
+This runbook guides the platform owner through bootstrapping, deploying, testing, and operating the closed pilot for **GIS**, its clients’ map and its back office. This is the v4 pilot; the platform remains invitation-only.
 
 Every step below is an **Owner** action (never performed automatically by AI workers). Each step contains an exact check command to verify success before proceeding to the next step.
 
@@ -31,6 +31,8 @@ Every step below is an **Owner** action (never performed automatically by AI wor
 psql "$DATABASE_URL" -f apps/api/migrations/001_shared_map.sql
 psql "$DATABASE_URL" -f apps/api/migrations/002_realestate.sql
 psql "$DATABASE_URL" -f apps/api/migrations/003_access.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/004_v4_model.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/005_catalog.sql
 ```
 
 3. Load the official OCHA administrative boundary polygons (governorates, districts, sub-districts, neighbourhoods):
@@ -50,7 +52,11 @@ expects `Loaded the region and 149 admin areas.`
 psql "$DATABASE_URL" -c "SELECT count(*) AS total_areas FROM realestate.admin_areas; SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = 'realestate';"
 ```
 
-Expected result: `total_areas` = 149 and 26 tables in the `realestate` schema (after `003`).
+Expected result: `total_areas` = 149 and 28 tables in the `realestate` schema (after `005`).
+The added tables are `settings` and `catalog_items`. The catalog migration includes the seed;
+do not replace it with invented opportunity records. If `001`–`003` are already applied,
+review the existing schema and apply only `004` and `005`, each after owner approval.
+Take a recoverable branch/backup before an existing database is changed.
 
 ---
 
@@ -95,7 +101,11 @@ Expected result: `DATABASE_URL` is listed as configured.
 
 **Owner** action:
 
-1. From the repository root, build the unified distribution (portal at root `/`, back office at `/admin`, shared basemap/data at root):
+1. Set `MEDIA_BASE_URL` to the HTTPS address of the **public photos** bucket when building
+   the unified preview. Use the same address in the Worker preview vars. The build passes it
+   to both apps and adds only its origin to CSP `img-src`. Do not expose the private bucket
+   or put its address in `MEDIA_BASE_URL`. Until configured, leave photos out of the pilot.
+2. From the repository root, build the unified distribution (portal at root `/`, back office at `/admin`, shared basemap/data at root):
 
 ```bash
 pnpm deploy:preview
@@ -138,25 +148,32 @@ psql "$DATABASE_URL" -v email='owner@example.com' -f apps/api/scripts/bootstrap-
 psql "$DATABASE_URL" -c "SELECT id, email, role, status FROM realestate.users WHERE role = 'admin'; SELECT user_id, kind, reason FROM realestate.user_events WHERE reason = 'bootstrap';"
 ```
 
-- [ ] Navigate to `/admin`: verify Atlas Console loads without access errors.
+- [ ] Navigate to `/admin`: verify the GIS back office loads without access errors.
 
 ---
 
-### Step 5: Team Invitations & Pilot Area Onboarding
+### Step 5: Team, catalog, contacts and real opportunities
 
-**Owner** action:
+**Owner** actions, approved separately before real people or data are added:
 
-1. From `/admin/invitations`, issue invitations to the pilot staff:
-   - 1 Data Supervisor (`supervisor`)
-   - 2 Field Editors (`editor`)
-   - 1 Observer (`observer`)
-2. Issue invitations to initial pilot participants:
-   - 2–3 Approved Real Estate Agents (`agent`), associating their verified agency.
-   - 5–10 Client Members (`member`).
-3. Have field editors trace the designated pilot neighbourhood (e.g. Al-Mezzeh or Old City):
-   - Record parcels with legal class (Mulq, Amiri, Waqf), zoning, and ownership shares (out of 2400).
-   - Enter listings associated with the traced parcels and submit for review.
-4. Data supervisor reviews and approves submitted listings at `/admin/review`.
+1. Invite the pilot staff through `/admin/invitations`: a supervisor, field editors and an
+   observer. Invite only verified licensed agents and the small approved client group. Check
+   each invite's email, role and agency before sharing its link.
+2. As supervisor, review `/admin/categories`: bilingual labels, subtype parents, standards,
+   colours, order and filter visibility. Confirm investment forms with a qualified reviewer.
+   Codes in fixed lists cannot be added or hidden; editable codes are hidden, never deleted.
+3. As admin, set the verified team phone and WhatsApp in `/admin/settings`, in E.164 format.
+   Clear a number rather than using a fictional contact. Supervisor, observer and agent
+   accounts must be refused on this page.
+4. Enter a few sourced opportunities using [PILOT_DATA.md](PILOT_DATA.md). In the parcel
+   editor, check the outline, legal class, cadastral identifiers and verified source. Keep
+   uncertainty visible; a traced outline is not a legal survey.
+5. Check the agent's `/admin/listings/new` flow: choose published land or draw their own,
+   enter the offer and contact, attach photos and the staff-only authority document, then
+   send for review. The supervisor checks the outline, source and authority before approving.
+6. Publish only independently reviewed opportunities. A listing's publication does not
+   publish its draft parcel: separately approve/publish the outline when justified, or keep
+   the approximate pin and warning. Use a client account to check the map and detail page.
 
 **Check:**
 
@@ -191,13 +208,27 @@ Conduct end-to-end verification across iOS Safari (iPhone) and Chrome (Android) 
   - Verify Arabic RTL layout and English LTR alignment.
   - Two-finger pan and pinch zoom on MapLibre canvas without page bounce (`100svh`).
   - Search natural language query (e.g. `شقة للبيع في المزة`): chips appear for interpreted filters and can be cleared with `(x)`.
-  - Tap property card: opens details page (`/listings/:id`) showing verified rights, legal shares, and approximate location.
+  - Tap property card: opens details page (`/listings/:id`) showing the offer, source reference, deadline, terms, photos and approximate outline. Private owners’ names must never appear.
 - [ ] **Field GPS Corner Tracker:**
   - In `/admin/parcels`, click "Add corner from GPS" on a mobile device.
   - Confirm GPS collection keeps readings with accuracy ≤10 m and averages 3+ samples before adding the corner.
 - [ ] **Supervisor Review & Four-Eyes Enforcement:**
   - Editor cannot approve their own submitted listing.
   - Supervisor approves listing; listing becomes visible to members.
+- [ ] **Catalog and team settings:**
+  - Add a permitted subtype and verify it appears in the clients’ filters after refresh.
+  - Observer and editor can read categories; neither can save or reorder them.
+  - A fixed list cannot gain or hide codes. Hiding a used editable code requires confirmation.
+  - Two editors using the same version: one succeeds and the stale request gets `conflict`;
+    no partially reordered list or missing history rows.
+  - Team numbers persist after reload and are the fallback on an opportunity without agent
+    contact. Call and WhatsApp links use only the intended number.
+- [ ] **Agent flow and privacy:**
+  - An agent sees published outlines plus their own drafts, never other agents’ drafts or
+    private owner details. Sending without authority is refused.
+  - A member, observer and agent cannot read staff-only authority documents.
+  - Compare Arabic and English on a real iPhone and Android device against the approved
+    design boards. Verify keyboard/focus, map gestures, photo viewer and sign-in persistence.
 - [ ] **Administrative Controls & Suspension:**
   - Admin suspends a user with a mandatory reason; open invitations issued by or sent to that user are revoked.
   - Suspended user is denied access immediately on all authenticated routes.
@@ -296,3 +327,25 @@ run on 2026-11-01 (handoff record 42).
    `DATABASE_URL`, and the Neon HTTP driver cannot reach a local PostGIS, so `/api/v1/*` with
    data, sign-in (`/api/auth/*` needs Neon Auth), R2 uploads and the smart search are checked
    only on the owner's preview deployment (steps 2–6).
+
+## 6. V4 acceptance and device record
+
+Prepared on 2026-11-02. A passing local suite is not approval to start the live pilot.
+
+| Check                                           | Status / required evidence                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| V4-1–V4-6                                       | Existing commits through `d5569f1`; inherited checks are in records 43–48.                                     |
+| V4-7                                            | Categories, ordering, history, role restrictions and team settings; current results are in the latest handoff. |
+| V4-8                                            | This runbook and the real-data guide are prepared; no real opportunity entered.                                |
+| Gate GD / design boards                         | Not verified: private Claude design boards are not available in this checkout.                                 |
+| Real iPhone Safari, Arabic and English          | Not run: no real device attached. Mobile Chromium emulation is separate evidence.                              |
+| Real Android, Arabic and English                | Not run: no real device attached.                                                                              |
+| Real Neon Auth, emails, cookies and JWT         | Not run: requires the owner’s configured preview and accounts.                                                 |
+| Live migrations, R2, deployment and pilot users | Not performed; each remains a separate owner-approved operation.                                               |
+| Gate G2                                         | Owner review required, including the above gaps.                                                               |
+| V4-9                                            | Deferred until the pilot is accepted and the owner explicitly approves cleanup. No drop migration applied.     |
+
+For every real-device run, record date, device/OS/browser versions, language, account role,
+steps, result and screenshot/issue reference here or in a new handoff. Never claim a device
+passed based on an emulated viewport. Do not import real ownership data until privacy and
+role checks on the live preview pass.

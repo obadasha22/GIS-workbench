@@ -414,7 +414,9 @@
       "review": "Review",
       "requests": "Access requests",
       "invitations": "Invitations",
-      "users": "Users"
+      "users": "Users",
+      "categories": "Categories",
+      "settings": "Team settings"
     },
     "roles": {
       "admin": "System administrator",
@@ -782,6 +784,64 @@
       "documentUpload": "Attach the document",
       "documentAdded": "Document attached.",
       "sendHint": "The team reviews the land, the document and the listing before clients see it."
+    },
+    "catalog": {
+      "title": "Categories",
+      "intro": "Keep the code lists, filters and map colours consistent.",
+      "list": "Code list",
+      "add": "Add entry",
+      "edit": "Entry details",
+      "fixed": "These codes drive platform behaviour. You can edit their labels and presentation, but cannot add or hide codes.",
+      "readOnly": "Read-only access. A supervisor or admin can change these lists.",
+      "label": "Label",
+      "labelAr": "Arabic label",
+      "labelEn": "English label",
+      "code": "Code",
+      "parent": "Parent category",
+      "color": "Colour (hex)",
+      "icon": "Icon code",
+      "mapping": "Standard mapping",
+      "filters": "Show in client filters",
+      "hidden": "Hidden",
+      "visible": "Visible",
+      "formOnly": "Forms only",
+      "hide": "Hide entry",
+      "usage": "Records using this code",
+      "order": "Order",
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down",
+      "confirmHide": "This code is used by {{count}} record(s). Hide it from new forms and filters? Existing records keep their labels.",
+      "preview": "Chip and legend preview",
+      "empty": "No entries in this list.",
+      "snapshot": "View saved fields",
+      "ladm": "LADM mapping",
+      "lbcs": "LBCS mapping",
+      "reso": "RESO mapping",
+      "lists": {
+        "listing_category": "Property categories",
+        "listing_subtype": "Property subtypes",
+        "deal_type": "Offer types",
+        "offer_method": "Offer methods",
+        "availability": "Availability",
+        "owner_kind": "Owner types",
+        "investment_form": "Investment forms",
+        "legal_class": "Legal classes",
+        "title_document": "Title documents",
+        "land_use": "Land use",
+        "zoning": "Zoning",
+        "party_kind": "Party types",
+        "state_body": "Public bodies",
+        "right_type": "Rights",
+        "amenity": "Amenities"
+      }
+    },
+    "settings": {
+      "title": "Team settings",
+      "intro": "The team contact appears on opportunities without an agent contact.",
+      "team_phone": "Team phone",
+      "team_whatsapp": "Team WhatsApp",
+      "numberHint": "Use an international number beginning with + (E.164). Leave blank to clear it.",
+      "saved": "Saved."
     }
   }
 }

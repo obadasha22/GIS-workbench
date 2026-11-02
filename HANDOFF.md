@@ -1,5 +1,30 @@
 # GIS platform handoff
 
+## Current state — 2026-11-02 (Asia/Damascus)
+
+Branch: `codex/v4-completion`, based on `p3/g1-fixes-qg85x2` at `d5569f1` (V4-6).
+Author/agent: Codex. Work is local; nothing pushed, merged or deployed in this session.
+The owner's original dirty checkout was preserved; this work uses a separate clone.
+
+- V4-1–V4-6 are on the source branch; `main` at `f56010f` contains Phase 3, not those packets.
+- V4-7 is implemented: categories, bilingual editing, preview, history, safe atomic ordering,
+  read-only staff access and admin-only team contact. Client filters now include dynamic
+  subtypes. The new contract is in `110c883`; the implementation follows it on this branch.
+- V4-8 preparation is complete: the v4 pilot runbook and real-opportunity data guide are in
+  place. No real opportunities, invitations, live migrations or owner infrastructure changed.
+- Gate GD/design boards, real devices and live Neon Auth/R2 remain unverified. Gate G2 and
+  the pilot need the owner's acceptance of that evidence and the live/device checks.
+- V4-9 cleanup remains deferred until after pilot acceptance and explicit owner approval.
+  Hidden features and their tables were preserved; no destructive migration was applied.
+- Actual checks: 340 unit tests, types, builds, 174 PGlite/PostGIS database tests, 44 E2E,
+  61 basemap tests and 9 handoff tests. The final category spec (including keyboard and drag)
+  also passes all six desktop/mobile cases. Docker PostGIS and real-device checks did not run.
+
+Latest record:
+[V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md).
+
+## Earlier summary (historical, through V4-6)
+
 Date: 2026-11-01 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
 Branch: `p3/g1-fixes-qg85x2`, which carries the whole Phase 3 chain on top of `main`
