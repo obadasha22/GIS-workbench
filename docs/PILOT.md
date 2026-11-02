@@ -319,6 +319,11 @@ run on 2026-11-01 (handoff record 42).
    `postgres://postgres:postgres@127.0.0.1:54329/<database>`, then step 4's
    `bootstrap-admin.sql` after inserting a `pending` user by hand (a stand-in for sign-up), and
    section 3's lockdown.
+   If Windows reserves the default port, use `GIS_TEST_DB_PORT` for the verified local
+   container port and set `TEST_DATABASE_URL` to that same loopback port/database for tests.
+   The continuation run used `55432`; this is a local test setting, not a live Neon address.
+   Before resetting an existing container, the helper checks its image and exact loopback
+   binding and refuses mismatches. It does not silently replace or remove a container.
 2. `pnpm build:preview`, then `wrangler dev --env preview` from a throwaway copy of
    `apps/api/wrangler.jsonc` **without** the `ai` binding and `account_id` (Workers AI always
    runs remotely and needs `CLOUDFLARE_API_TOKEN`). Check step 3's headers on
@@ -337,7 +342,7 @@ Prepared on 2026-11-02. A passing local suite is not approval to start the live 
 | V4-1–V4-6                                       | Existing commits through `d5569f1`; inherited checks are in records 43–48.                                     |
 | V4-7                                            | Categories, ordering, history, role restrictions and team settings; current results are in the latest handoff. |
 | V4-8                                            | This runbook and the real-data guide are prepared; no real opportunity entered.                                |
-| Gate GD / design boards                         | Not verified: private Claude design boards are not available in this checkout.                                 |
+| Gate GD / design boards                         | Reference located in Claude; its contents timed out, so visual comparison is not verified.                     |
 | Real iPhone Safari, Arabic and English          | Not run: no real device attached. Mobile Chromium emulation is separate evidence.                              |
 | Real Android, Arabic and English                | Not run: no real device attached.                                                                              |
 | Real Neon Auth, emails, cookies and JWT         | Not run: requires the owner’s configured preview and accounts.                                                 |
@@ -349,3 +354,21 @@ For every real-device run, record date, device/OS/browser versions, language, ac
 steps, result and screenshot/issue reference here or in a new handoff. Never claim a device
 passed based on an emulated viewport. Do not import real ownership data until privacy and
 role checks on the live preview pass.
+
+### Continuation verification, 2026-11-02
+
+The real local Docker PostGIS suite now passes: 177 tests, including queued edit/reorder
+races in both orderings, history/no-partial-write checks and independent-list progress.
+The test server was PostgreSQL 17.5 / PostGIS 3.5 on loopback port 55432. This closes the
+previous PGlite-only database evidence gap, not the live Neon or physical-device checks.
+
+The referenced design artifact was located at
+[GIS redesign: map, filters, categories](https://claude.ai/artifact/HqGRDfVEtH3b1nBc71UBFd).
+Its content failed to load during this review. A matching title is not proof of a completed
+board comparison; Gate GD remains open. Do not replace the reference with implementation
+screenshots or infer owner acceptance.
+
+The catalog manager reports a successful save/reorder separately from a failed catalog
+refresh. It retains the saved result, refreshes the table and shows a localized warning;
+users are not prompted to repeat a committed write as though it failed. Network/malformed
+service errors in the back-office client use the existing service-unavailable error.

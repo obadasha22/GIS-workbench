@@ -63,9 +63,10 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   | `supervisor`       | `supervisor`, `admin`                                              |
   | `admin`            | `admin`                                                            |
 
-  Agents reach only the records they authored; the other roles reach all. Owner names
-  (parties, rights and their history) need `editor` in the back office and `verified` on the
-  portal, so the observer and agents never see them.
+  Agents reach only their authorized records. Private owners' identities (parties, rights
+  and their restricted history) need `editor` in the back office; they are never exposed to
+  members, agents or observers. Public owner-body names may appear in published projections.
+  The legacy verified owner-name endpoints below are disabled in v4.
 
 - Ids are UUIDs made on the device. Writes are `PUT /<things>/:id` with the full input and the
   `version` last read: `0` creates, a stale version returns `409 conflict`. `DELETE` is a soft
@@ -79,8 +80,9 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   `parcel_overlap` and `shares_exceeded`; the API maps them to those codes. `not_approved`,
   `self_review` and `invitation_invalid` are explained where they apply.
 - Catalog codes (subtype, land use, zoning, amenities, title document, state body) are
-  checked against `catalogSeed`; a subtype must belong to its category (`unknown_code`).
-- Public responses never include owner names, party records, staff notes, the contact phone
+  checked against the database catalog; `catalogSeed` bootstraps it and supplies sample data.
+  A subtype must belong to its category (`unknown_code`).
+- Public responses never include private owner identities, party records, staff notes, the contact phone
   or staff-only media.
 - Public media are served from `MEDIA_BASE_URL` + `key` (see "Request budget"), not through
   the Worker.
@@ -189,10 +191,12 @@ Search rules:
 | POST   | `/me/id-verification`       | member  | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
 | GET    | `/me/id-verification`       | member  | none                        | `idVerificationSchema` or `null`                                                 |
 
-Contact: an inquiry is logged and notifies the author (`inquiry_received`). The phone and
-WhatsApp flag are revealed on tap, signed in, and every reveal is logged.
+In v4, inquiries and their notifications are disabled. Phone/WhatsApp contact is revealed
+through the signed-in contact route and logged; there is no client messaging feature.
 
-## Owner names (`verified`)
+## Legacy owner names (disabled in v4)
+
+The following contract is historical reference for V4-9 cleanup, not an enabled v4 endpoint.
 
 | Method | Path                  | Access   | Request                   | Response             |
 | ------ | --------------------- | -------- | ------------------------- | -------------------- |

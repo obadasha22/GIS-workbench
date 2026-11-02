@@ -1,6 +1,35 @@
 # GIS platform handoff
 
-## Current state — 2026-11-02 (Asia/Damascus)
+## Current readiness review — 2026-11-02 (Asia/Damascus)
+
+Branch: `continuation/v4-readiness`, based on `aab2a1f` (completed local V4-7).
+Author/agent: Codex. Code commits `4faeb6c` (auth/database) and `b9f8560` (catalog recovery).
+Nothing pushed, merged to main, deployed or applied to a live database in this continuation.
+
+- Real Docker PostgreSQL 17.5 / PostGIS 3.5 now passes 177 tests, including edit/reorder races
+  in both orders and independent-list progress. This closes the old PGlite-only evidence gap.
+- Auth forwarding now bounds input and upstream wait and returns private, consistent errors.
+  The local workerd runtime verified success, rewritten cookies, redirect, failure, timeout,
+  body limit and routing/headers using a local stub, not live Neon.
+- Catalog writes remain successful if the follow-up read fails; a localized warning replaces
+  false failure feedback. Network/malformed service failures use the existing availability error.
+- Unit tests 348, types, app/unified builds, basemap 61 and handoff 9 pass. Existing 44 browser
+  cases passed; the new two recovery cases passed after correcting test fault injection.
+  The complete updated category/settings spec is also checked in this delivery.
+- Located the design reference at
+  [GIS redesign: map, filters, categories](https://claude.ai/artifact/HqGRDfVEtH3b1nBc71UBFd),
+  but its contents timed out. Gate GD remains unverified; do not substitute implementation shots.
+- Still pending: actual design comparison, owner-authorized preview/resources/migrations,
+  live Neon Auth/R2, real iPhone/Android/GPS, Gate G2 and pilot acceptance. No V4-9 cleanup.
+- Local Docker uses loopback port 55432 because Windows reserves the default 54329. The
+  helper accepts `GIS_TEST_DB_PORT` and refuses an unexpected image/port before any reset.
+
+Latest record:
+[Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md).
+
+## Prior continuation summary (historical, record 49)
+
+### State recorded before this readiness review
 
 Branch: `codex/v4-completion`, based on `p3/g1-fixes-qg85x2` at `d5569f1` (V4-6).
 Author/agent: Codex. Work is local; nothing pushed, merged or deployed in this session.
