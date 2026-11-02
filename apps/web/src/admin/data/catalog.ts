@@ -1,5 +1,6 @@
 import {
   CATALOG_LISTS,
+  catalogStore,
   type CatalogEntry,
   catalogSeed,
   type Catalog,
@@ -8,6 +9,16 @@ import {
   type CatalogList,
 } from "@damascus/shared";
 import type { Tables } from "./store";
+
+/** Keep a committed write successful even when the follow-up catalog read fails. */
+export async function refreshCatalog(read: () => Promise<Catalog>): Promise<boolean> {
+  try {
+    catalogStore.set(await read());
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Only fields accepted by the strict PUT schema (never spread a server record into it). */
 export function catalogItemBody(item: CatalogItem): CatalogItemUpdate {

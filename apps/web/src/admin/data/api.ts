@@ -1,4 +1,5 @@
 import {
+  apiErrorSchema,
   catalogItemSchema,
   catalogListPageSchema,
   settingSchema,
@@ -63,16 +64,19 @@ export class ApiBackOffice implements BackOffice {
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    } catch {
+      throw new BackOfficeError("storage_unavailable");
+    }
     if (!res.ok) {
-      let code: ErrorCode = "invalid_input";
+      let code: ErrorCode = "storage_unavailable";
       try {
-        const json = (await res.json()) as { error?: string };
-        if (json && typeof json.error === "string") {
-          code = json.error as ErrorCode;
-        }
+        const parsed = apiErrorSchema.safeParse(await res.json());
+        if (parsed.success) code = parsed.data.error;
       } catch {
-        // use fallback invalid_input
+        // An unavailable or malformed service answer is not a user's input error.
       }
       throw new BackOfficeError(code);
     }

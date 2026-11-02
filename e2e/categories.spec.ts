@@ -24,6 +24,39 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("locale", "en"));
 });
 
+test("a saved entry remains successful when the follow-up catalog refresh fails", async ({
+  page,
+}) => {
+  await page.goto("/admin/categories");
+  await page.getByRole("button", { name: "Add entry", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Add entry" });
+  await panel.getByLabel("Arabic label").fill("تصنيف تجريبي");
+  await panel.getByLabel("English label").fill("Refresh test");
+  await panel.getByLabel("Code", { exact: true }).fill("refresh_test");
+  await page.evaluate(async () => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((name) => new URL(name).pathname.endsWith("/src/admin/data/store.ts"))
+      .slice(-1)[0];
+    if (!modulePath) throw new Error("Sample data module was not loaded");
+    const { SampleBackOffice } = await import(modulePath);
+    SampleBackOffice.prototype.catalog = async () => {
+      throw new Error("Simulated read failure");
+    };
+  });
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel).not.toBeVisible();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved. The latest catalog could not be loaded.",
+  );
+  await expect(page.getByRole("button", { name: "Refresh test", exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Refresh test", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Saved version 1");
+});
+
 test("a supervisor adds a subtype, sees its history and makes it available to clients", async ({
   page,
   context,

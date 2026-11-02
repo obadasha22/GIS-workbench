@@ -5,13 +5,12 @@ import {
   catalogItemCreateSchema,
   catalogItemUpdateSchema,
   PARENT_LISTS,
-  catalogStore,
   type CatalogItem,
   type CatalogList,
 } from "@damascus/shared";
 import { DataTable, SidePanel } from "@damascus/ui";
 import { RequireAccess } from "./AdminLayout";
-import { catalogItemBody } from "./data/catalog";
+import { catalogItemBody, refreshCatalog } from "./data/catalog";
 import { useCatalog } from "../lib/catalog";
 import { errorCode, useCan, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass } from "./ui";
@@ -73,6 +72,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
   const [editing, setEditing] = useState<CatalogItem | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshWarning, setRefreshWarning] = useState(false);
   const dragged = useRef<string | null>(null);
   const items = result.data?.items ?? [];
   const lang = i18n.language.startsWith("ar") ? "ar" : "en";
@@ -87,11 +87,12 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
     next.splice(to, 0, moved);
     setBusy(true);
     setError(null);
+    setRefreshWarning(false);
     try {
       await data.orderCatalog(list, {
         items: next.map(({ code, version }) => ({ code, version })),
       });
-      catalogStore.set(await data.catalog());
+      setRefreshWarning(!(await refreshCatalog(() => data.catalog())));
     } catch (cause) {
       setError(errorCode(cause));
     } finally {
@@ -118,6 +119,11 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
       {!canEdit && <p className="mb-3 text-sm text-ink-muted">{t("admin.catalog.readOnly")}</p>}
       {(result.error || error) && (
         <FormMessage tone="error">{t(`admin.errors.${error ?? result.error}`)}</FormMessage>
+      )}
+      {refreshWarning && (
+        <p role="status" className="mb-3 rounded-lg bg-warn-subtle p-3 text-sm text-warn">
+          {t("admin.catalog.refreshWarning")}
+        </p>
       )}
       {!result.data && !result.error && <p role="status">{t("admin.loading")}</p>}
       {result.data && (
@@ -259,6 +265,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
           fixed={result.data?.fixed ?? false}
           canEdit={canEdit}
           close={() => setEditing(null)}
+          onSaved={(refreshed) => setRefreshWarning(!refreshed)}
         />
       )}
     </div>
@@ -272,6 +279,7 @@ function EntryPanel({
   fixed,
   canEdit,
   close,
+  onSaved,
 }: {
   list: CatalogList;
   item: CatalogItem | null;
@@ -279,6 +287,7 @@ function EntryPanel({
   fixed: boolean;
   canEdit: boolean;
   close(): void;
+  onSaved(refreshed: boolean): void;
 }) {
   const { t, i18n } = useTranslation();
   const { data, changed } = useSession();
@@ -365,8 +374,9 @@ function EntryPanel({
         }
         await data.createCatalogItem(list, body.data);
       }
-      catalogStore.set(await data.catalog());
+      const refreshed = await refreshCatalog(() => data.catalog());
       changed();
+      onSaved(refreshed);
       close();
     } catch (cause) {
       const code = errorCode(cause);

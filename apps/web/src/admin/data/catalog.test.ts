@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogStore, catalogSeed, SAMPLE_CATALOG_KEY } from "@damascus/shared";
-import { catalogItemBody } from "./catalog";
+import { catalogItemBody, refreshCatalog } from "./catalog";
 import { SampleBackOffice } from "./store";
 import { testBackOffice, sampleUser } from "./testing";
 
@@ -15,6 +15,22 @@ const create = {
   position: 99,
 };
 afterEach(() => catalogStore.set(catalogSeed));
+
+describe("catalog refresh after a committed write", () => {
+  it("updates the app snapshot on a successful read", async () => {
+    const next = structuredClone(catalogSeed);
+    next.version += 1;
+    expect(await refreshCatalog(async () => next)).toBe(true);
+    expect(catalogStore.get()).toBe(next);
+  });
+  it("retains the previous snapshot and returns a warning on read failure", async () => {
+    const before = catalogStore.get();
+    const read = vi.fn().mockRejectedValue(new Error("Offline"));
+    expect(await refreshCatalog(read)).toBe(false);
+    expect(catalogStore.get()).toBe(before);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("sample catalog and settings follow the API contract", () => {
   it("creates a subtype, persists it for both apps, and records each saved version", async () => {

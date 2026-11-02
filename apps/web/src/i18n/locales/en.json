@@ -833,7 +833,8 @@
         "state_body": "Public bodies",
         "right_type": "Rights",
         "amenity": "Amenities"
-      }
+      },
+      "refreshWarning": "Saved. The latest catalog could not be loaded. Reload when the connection returns."
     },
     "settings": {
       "title": "Team settings",

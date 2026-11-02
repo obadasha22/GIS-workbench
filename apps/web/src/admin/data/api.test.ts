@@ -1,8 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiBackOffice } from "./api";
 import { BackOfficeError } from "./store";
 
 describe("ApiBackOffice", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports network failure as service availability rather than invalid input", async () => {
+    const fetcher = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(new ApiBackOffice().me()).rejects.toMatchObject({ code: "storage_unavailable" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not expose unknown error codes or malformed service answers", async () => {
+    for (const body of ['{"error":"internal_server_details"}', "<html>Unavailable</html>"]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(body, { status: 503 })),
+      );
+      await expect(new ApiBackOffice().me()).rejects.toMatchObject({ code: "storage_unavailable" });
+    }
+  });
   it("attaches Authorization header when token is present", async () => {
     const fetchSpy = vi.fn(async () => {
       return new Response(JSON.stringify({ id: "user-1", role: "admin", status: "active" }), {
