@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker, { app } from "./index";
 
 describe("/api/auth proxy", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   const env = { NEON_AUTH_URL: "https://auth.example/neondb/auth" } as never;
   /** Answers every forwarded call with `answer` and keeps the request for the test to read. */
@@ -16,7 +19,65 @@ describe("/api/auth proxy", () => {
     const res = await app.request("/api/auth/token");
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "setup_required" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
+
+  it("returns a private, consistent error when the auth upstream is unreachable", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn().mockRejectedValue(new Error("upstream details: token=secret"));
+    vi.stubGlobal("fetch", fetcher);
+    const res = await app.request("https://atlas.example/api/auth/token", {}, env);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(log.mock.calls).toEqual([[JSON.stringify({ event: "auth_upstream_unavailable" })]]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds the upstream wait and handles its cancellation without retrying", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    const fetcher = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Timed out", "TimeoutError")),
+            { once: true },
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const pending = app.request("https://atlas.example/api/auth/token", {}, env);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    controller.abort();
+    const res = await pending;
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  for (const declaredLength of [true, false])
+    it(`refuses oversized auth bodies ${declaredLength ? "with" : "without"} Content-Length`, async () => {
+      const fetcher = upstream(new Response("{}"));
+      const body = "a".repeat(128 * 1024 + 1);
+      const res = await app.request(
+        "https://atlas.example/api/auth/sign-in/email",
+        {
+          method: "POST",
+          body,
+          headers: declaredLength ? { "Content-Length": String(body.length) } : {},
+        },
+        env,
+      );
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: "payload_too_large" });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(fetcher).not.toHaveBeenCalled();
+    });
 
   it("forwards the path, query, body and only what Neon Auth needs", async () => {
     const fetcher = upstream(new Response("{}"));

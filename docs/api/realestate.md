@@ -121,6 +121,10 @@ The only `public` route left is `GET /invitations/:token`, beside the landing pa
 The Worker forwards `/api/auth/*` to `NEON_AUTH_URL`, so the session cookie is first-party: Safari
 blocks it on Neon's own domain. It forwards only the headers Neon Auth needs and only its
 `__Secure-neon-auth*` cookies, strips `Domain` from the cookies it returns, and answers
+`Cache-Control: no-store`. Auth request bodies are bounded to 128 KiB (`413 payload_too_large`). Upstream fetches
+have a 10-second abort signal; a connection failure or timeout before the upstream response
+returns `503 storage_unavailable`, with a constant structured event and no upstream details
+or credentials in logs. Auth mutations are never retried automatically. All local errors use
 `Cache-Control: no-store`. Without `NEON_AUTH_URL` the answer is `503 setup_required`. The browser
 exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Authorization: Bearer`.
 

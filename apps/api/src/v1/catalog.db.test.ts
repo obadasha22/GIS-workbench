@@ -107,6 +107,19 @@ describe("POST /manage/catalog/:list/order", () => {
       (await call(ADMIN, "GET", "/manage/catalog/listing_category")).body,
     );
   }
+  async function waitForCatalogLocks(expected: number) {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const { rows } = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'
+           AND query LIKE '%realestate.catalog_items%' AND pid <> pg_backend_pid()`,
+      );
+      if ((rows[0]?.n ?? 0) >= expected) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error(`Catalog requests did not reach ${expected} lock waits`);
+  }
   it("reorders a complete list and records every version in one statement", async () => {
     const before = await page();
     const items = before.items
@@ -131,7 +144,8 @@ describe("POST /manage/catalog/:list/order", () => {
       .reverse()
       .map(({ code, version }) => ({ code, version }));
     const stale = items.map((x, i) => (i === 0 ? { ...x, version: 99 } : x));
-    for (const order of [stale, items.slice(1)]) {
+    const unknown = items.map((x, i) => (i === 0 ? { ...x, code: "unknown_test_code" } : x));
+    for (const order of [stale, items.slice(1), unknown]) {
       expect(
         (await call(ADMIN, "POST", "/manage/catalog/listing_category/order", { items: order }))
           .status,
@@ -162,6 +176,111 @@ describe("POST /manage/catalog/:list/order", () => {
     expect(results.map((x) => x.status).sort()).toEqual([204, 409]);
     expect((await page()).items.every((x) => x.version === 2)).toBe(true);
   });
+
+  for (const first of ["edit", "order"] as const)
+    it(`preserves data and history when ${first} queues first in an edit/reorder race`, async () => {
+      const before = await page();
+      const target = before.items.find((x) => x.code === "residential");
+      if (!target) throw new Error("Missing residential fixture");
+      const items = before.items
+        .slice()
+        .reverse()
+        .map(({ code, version }) => ({ code, version }));
+      const editBody = {
+        label: { ...target.label, en: `${target.label.en} edited` },
+        parent: target.parent,
+        standards: target.standards,
+        color: target.color,
+        icon: target.icon,
+        inFilters: target.inFilters,
+        position: target.position,
+        hidden: target.hidden,
+        version: target.version,
+      };
+      const edit = () =>
+        call(SUPERVISOR, "PUT", "/manage/catalog/listing_category/residential", editBody);
+      const order = () => call(ADMIN, "POST", "/manage/catalog/listing_category/order", { items });
+      const lock = await pool.connect();
+      const pending: ReturnType<typeof call>[] = [];
+      try {
+        await lock.query("BEGIN");
+        await lock.query("SELECT 1 FROM realestate.catalog_items WHERE id = $1 FOR UPDATE", [
+          target.id,
+        ]);
+        pending.push(first === "edit" ? edit() : order());
+        await waitForCatalogLocks(1);
+        pending.push(first === "edit" ? order() : edit());
+        await waitForCatalogLocks(2);
+        await lock.query("COMMIT");
+        const results = await Promise.all(pending);
+        expect(results.map((x) => x.status)).toEqual([first === "edit" ? 200 : 204, 409]);
+      } finally {
+        await lock.query("ROLLBACK").catch(() => undefined);
+        lock.release();
+        await Promise.allSettled(pending);
+      }
+      const after = await page();
+      const current = after.items.find((x) => x.id === target.id);
+      expect(current).toMatchObject({
+        label: first === "edit" ? editBody.label : target.label,
+        version: target.version + 1,
+      });
+      const changed = after.items.filter((x) => x.version > 1);
+      expect(changed).toHaveLength(first === "edit" ? 1 : before.items.length);
+      expect(after.items.map((x) => x.code)).toEqual(
+        first === "edit" ? before.items.map((x) => x.code) : items.map((x) => x.code),
+      );
+      const history = await pool.query<{ entity_id: string; version: number }>(
+        `SELECT entity_id, version FROM realestate.history WHERE entity_type = 'catalog_item'
+         AND entity_id = ANY($1::uuid[])`,
+        [before.items.map((x) => x.id)],
+      );
+      expect(history.rows).toHaveLength(changed.length);
+      for (const row of changed)
+        expect(history.rows).toContainEqual({ entity_id: row.id, version: row.version });
+      const retry = await call(ADMIN, "POST", "/manage/catalog/listing_category/order", {
+        items: after.items.map(({ code, version }) => ({ code, version })),
+      });
+      expect(retry.status).toBe(204);
+    }, 15_000);
+
+  it("does not block another list while a category order waits for a lock", async () => {
+    const before = await page();
+    const target = before.items[0];
+    if (!target) throw new Error("Missing catalog fixtures");
+    const other = catalogListPageSchema.parse(
+      (await call(ADMIN, "GET", "/manage/catalog/amenity")).body,
+    );
+    const lock = await pool.connect();
+    let pending: ReturnType<typeof call> | undefined;
+    try {
+      await lock.query("BEGIN");
+      await lock.query("SELECT 1 FROM realestate.catalog_items WHERE id = $1 FOR UPDATE", [
+        target.id,
+      ]);
+      pending = call(ADMIN, "POST", "/manage/catalog/listing_category/order", {
+        items: before.items.map(({ code, version }) => ({ code, version })),
+      });
+      await waitForCatalogLocks(1);
+      expect(
+        (
+          await call(SUPERVISOR, "POST", "/manage/catalog/amenity/order", {
+            items: other.items
+              .slice()
+              .reverse()
+              .map(({ code, version }) => ({ code, version })),
+          })
+        ).status,
+      ).toBe(204);
+      expect((await page()).items).toEqual(before.items);
+      await lock.query("COMMIT");
+      expect((await pending).status).toBe(204);
+    } finally {
+      await lock.query("ROLLBACK").catch(() => undefined);
+      lock.release();
+      if (pending) await Promise.allSettled([pending]);
+    }
+  }, 15_000);
 });
 
 describe("GET /manage/catalog/:list", () => {
