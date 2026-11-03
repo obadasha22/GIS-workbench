@@ -7,10 +7,14 @@ Branch: `p3/g1-fixes-qg85x2`. Two agents built V4-7 from V4-6 (`d5569f1`) in par
 (`0138e1c`) file for file, replacing the Claude Code V4-7 (`fe44d2f`, `93120eb`). `main` is
 still at `f56010f` and holds none of v4.
 
-- V4-1 … V4-7 are done and tested locally. V4-8 pilot documents are ready (`docs/PILOT.md`,
-  `docs/PILOT_DATA.md`); every live pilot step waits for the owner's yes.
-- Open: Gate GD (the design boards are not compared yet), live Neon Auth and R2, real iPhone,
-  Android and GPS, Gate G2 and pilot acceptance. V4-9 waits for the pilot and the owner's yes.
+- V4-1 … V4-7 are done and tested locally. V4-8 is live as a preview since 2026-11-03:
+  https://damascus-gis-preview.saae-syria.workers.dev on the SAAE Cloudflare account, Neon
+  branch `pilot-v1` (migrated, geography loaded), media in Neon Object Storage (R2 is not
+  enabled), the owner `obadasha33@gmail.com` is the admin. No email codes: new accounts stay
+  pending until an admin approves them (owner's decision). Details in record 52.
+- Open: a second account's sign-up end to end, Gate GD (the design boards are not compared
+  yet), real iPhone, Android and GPS, custom SMTP, Gate G2 and pilot acceptance. V4-9 waits for
+  the pilot and the owner's yes.
 - Two records carry the number 49: `2026-11-01-49-v4-7-categories.md` (the replaced Claude
   Code V4-7) and `2026-11-02-49-v4-7-and-pilot-preparation.md` (Codex, adopted). Codex's
   record 49 names its branch `codex/v4-completion`; it reached GitHub as
@@ -18,8 +22,9 @@ still at `f56010f` and holds none of v4.
   record 51.
 
 Latest record:
-[Adopt Codex's V4-7; storage guard in the clients' app](docs/handoffs/2026-11-03-51-adopt-codex-v4-7.md).
+[Live pilot preview on the SAAE account; sign-in fixed, admin approval](docs/handoffs/2026-11-03-52-live-pilot-preview.md).
 Previous:
+[Adopt Codex's V4-7; storage guard in the clients' app](docs/handoffs/2026-11-03-51-adopt-codex-v4-7.md),
 [Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md),
 [V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md),
 [V4-7, replaced: category manager and team settings](docs/handoffs/2026-11-01-49-v4-7-categories.md),

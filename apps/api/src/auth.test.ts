@@ -82,6 +82,19 @@ describe("Neon identity and map membership", () => {
     expect(await authenticate("Bearer invalid", env, mockDb)).toBeNull();
     expect(await authenticate(undefined, env, mockDb)).toBeNull();
   });
+  it("accepts Neon Auth's host as the issuer, as live tokens carry it, and no other host", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ keys: [publicKey] })),
+    );
+    const live = await token("user-1", "https://auth.example.test", "5m", { email: "a@b.test" });
+    expect(await verifyToken(`Bearer ${live}`, env.NEON_AUTH_URL)).toMatchObject({
+      sub: "user-1",
+      email: "a@b.test",
+    });
+    const other = await token("user-1", "https://auth.example.test.attacker.test");
+    expect(await verifyToken(`Bearer ${other}`, env.NEON_AUTH_URL)).toBeNull();
+  });
   it("keeps the subject, name, e-mail and emailVerified of any valid token", async () => {
     vi.stubGlobal(
       "fetch",

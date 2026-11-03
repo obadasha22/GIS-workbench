@@ -7,9 +7,6 @@
 export const API_BASE: string = import.meta.env.VITE_API_URL ?? "";
 export const API_MODE = API_BASE !== "";
 
-/** The error code (a key of `auth.errors`), or null when the call worked. */
-export type AuthResult = { error: string | null; emailVerified: boolean };
-
 async function createClient() {
   const { createAuthClient } = await import("@neondatabase/auth");
   return createAuthClient(new URL("/api/auth", window.location.origin).href);
@@ -75,34 +72,23 @@ export function authToken(): Promise<string | null> {
   return renewing;
 }
 
-export async function signIn(email: string, password: string): Promise<AuthResult> {
+// Each call answers with the error code (a key of `auth.errors`), or null when it worked.
+
+export async function signIn(email: string, password: string): Promise<string | null> {
   cached = null;
   const auth = await authClient();
-  const { data, error } = await attempt(() => auth.signIn.email({ email, password }));
-  return { error, emailVerified: Boolean(data?.user?.emailVerified) };
+  return (await attempt(() => auth.signIn.email({ email, password }))).error;
 }
 
-export async function signUp(email: string, password: string): Promise<AuthResult> {
+/**
+ * Creates the account and signs it in. There is no email code: the team approves each new
+ * account in the back office (owner, 2026-11-03), so Neon Auth's "Verify at Sign-up" is off.
+ */
+export async function signUp(email: string, password: string): Promise<string | null> {
   cached = null;
   const auth = await authClient();
   const name = email.split("@")[0] || email;
-  const { data, error } = await attempt(() => auth.signUp.email({ email, password, name }));
-  return { error, emailVerified: Boolean(data?.user?.emailVerified) };
-}
-
-export async function sendVerificationCode(email: string): Promise<string | null> {
-  const auth = await authClient();
-  const { error } = await attempt(() =>
-    auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" }),
-  );
-  return error;
-}
-
-export async function verifyEmail(email: string, otp: string): Promise<string | null> {
-  cached = null;
-  const auth = await authClient();
-  const { error } = await attempt(() => auth.emailOtp.verifyEmail({ email, otp }));
-  return error;
+  return (await attempt(() => auth.signUp.email({ email, password, name }))).error;
 }
 
 export async function sendResetCode(email: string): Promise<string | null> {

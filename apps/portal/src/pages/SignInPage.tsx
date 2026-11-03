@@ -2,18 +2,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { sampleUsers, usePortalSession } from "../data/session";
-import {
-  API_MODE,
-  resetPassword,
-  safeNext,
-  sendResetCode,
-  sendVerificationCode,
-  signIn,
-  signUp,
-  verifyEmail,
-} from "../lib/auth";
+import { API_MODE, resetPassword, safeNext, sendResetCode, signIn, signUp } from "../lib/auth";
 
-type Mode = "signIn" | "signUp" | "verify" | "forgot" | "reset";
+type Mode = "signIn" | "signUp" | "forgot" | "reset";
 const PASSWORD_MIN = 8;
 const field =
   "mt-1.5 w-full rounded-xl border border-line bg-surface p-2.5 text-sm text-ink outline-none focus:border-primary";
@@ -62,44 +53,19 @@ export default function SignInPage() {
     }
   }
 
-  async function askForCode() {
-    const failed = await sendVerificationCode(email);
-    if (failed) show(failed);
-    else {
-      setMode("verify");
-      setNotice(t("auth.codeSent", { email }));
-    }
+  /**
+   * After Neon Auth accepted the email and password: load the account, which the effect above
+   * then follows. Signed in but no account means the API refused or failed, so say so instead
+   * of leaving the form as it was.
+   */
+  async function enter(failed: string | null) {
+    if (failed) return show(failed);
+    if (!(await refreshUser())) show("account_unavailable");
   }
 
-  const submitSignIn = () =>
-    step(async () => {
-      const result = await signIn(email, password);
-      if (result.error === "email_not_confirmed") await askForCode();
-      else if (result.error) show(result.error);
-      else await refreshUser();
-    });
-
-  const submitSignUp = () =>
-    step(async () => {
-      const result = await signUp(email, password);
-      if (result.error) show(result.error);
-      else if (result.emailVerified) await refreshUser();
-      else {
-        // Neon Auth sends the first code as part of signing up.
-        setMode("verify");
-        setNotice(t("auth.codeSent", { email }));
-      }
-    });
-
-  const submitVerify = () =>
-    step(async () => {
-      const failed = await verifyEmail(email, code);
-      if (failed) return show(failed);
-      setCode("");
-      const result = await signIn(email, password);
-      if (result.error) show(result.error);
-      else await refreshUser();
-    });
+  const submitSignIn = () => step(async () => enter(await signIn(email, password)));
+  // New accounts start pending; the effect above sends them to /pending until approved.
+  const submitSignUp = () => step(async () => enter(await signUp(email, password)));
 
   const submitForgot = () =>
     step(async () => {
@@ -122,12 +88,11 @@ export default function SignInPage() {
   const submit = {
     signIn: submitSignIn,
     signUp: submitSignUp,
-    verify: submitVerify,
     forgot: submitForgot,
     reset: submitReset,
   }[mode];
   const needsPassword = mode === "signIn" || mode === "signUp" || mode === "reset";
-  const needsCode = mode === "verify" || mode === "reset";
+  const needsCode = mode === "reset";
   const ready =
     email.trim() !== "" &&
     (!needsPassword || password.length >= (mode === "signIn" ? 1 : PASSWORD_MIN)) &&
@@ -184,21 +149,19 @@ export default function SignInPage() {
         }}
         className="mt-5 space-y-4"
       >
-        {mode !== "verify" && (
-          <label className="block text-xs font-medium text-ink">
-            {t("auth.email")}
-            <input
-              type="email"
-              dir="ltr"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={busy}
-              className={field}
-            />
-          </label>
-        )}
+        <label className="block text-xs font-medium text-ink">
+          {t("auth.email")}
+          <input
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={busy}
+            className={field}
+          />
+        </label>
         {needsCode && (
           <label className="block text-xs font-medium text-ink">
             {t("auth.code")}
@@ -261,18 +224,6 @@ export default function SignInPage() {
               </Link>
             </p>
           </>
-        )}
-        {mode === "verify" && (
-          <p>
-            <button
-              type="button"
-              className={textLink}
-              disabled={busy}
-              onClick={() => void step(askForCode)}
-            >
-              {t("auth.resendCode")}
-            </button>
-          </p>
         )}
         {mode !== "signIn" && (
           <p>

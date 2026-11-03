@@ -7,8 +7,11 @@ import type { MapBindings } from "./auth";
 import { v1Routes } from "./v1/app";
 import { neonDb } from "./db";
 import { dailyJob } from "./v1/daily";
+import type { Bucket } from "./v1/media";
+import { withObjectStorage, type S3Settings } from "./v1/s3-bucket";
 
-type Bindings = MapBindings & { ASSETS?: Fetcher };
+type Bindings = MapBindings &
+  S3Settings & { ASSETS?: Fetcher; MEDIA?: Bucket; PRIVATE_MEDIA?: Bucket };
 
 /** Tells Neon Auth a request came through a trusted proxy (the SDK sends the same). */
 const NEON_AUTH_PROXY_HEADER = "x-neon-auth-middleware";
@@ -120,4 +123,9 @@ app.get("*", async (c) => {
   return assets.fetch(isAdmin && !isFile ? new URL("/admin/", url.origin) : c.req.raw);
 });
 
-export default { fetch: app.fetch, scheduled };
+// Media buckets: the R2 bindings when the account has R2, otherwise Neon Object Storage.
+export default {
+  fetch: (request: Request, env: Bindings, ctx: ExecutionContext) =>
+    app.fetch(request, withObjectStorage(env), ctx),
+  scheduled,
+};

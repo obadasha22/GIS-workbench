@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 const root = new URL("../", import.meta.url);
 const windows = process.platform === "win32";
 
-// Public media (listing photos) are served from an R2 bucket's public address, set here as
-// MEDIA_BASE_URL. The apps get it as VITE_MEDIA_BASE_URL and the CSP allows its origin for
-// images. Without it the pages show placeholders and the CSP stays as it is.
+// Public media (listing photos) are served from the public bucket's address (Neon Object
+// Storage or R2), set here as MEDIA_BASE_URL. The apps get it as VITE_MEDIA_BASE_URL and the
+// CSP allows its origin for images. Without it the pages show placeholders and the CSP stays as it is.
 const mediaBase = (process.env.MEDIA_BASE_URL ?? "").trim().replace(/\/+$/, "");
 let mediaOrigin = "";
 if (mediaBase) {

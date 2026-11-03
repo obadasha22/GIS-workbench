@@ -30,9 +30,9 @@ export type V1Bindings = {
   DATABASE_URL: string;
   NEON_AUTH_URL: string;
   WEB_ORIGINS: string;
-  /** R2: public media, served from MEDIA_BASE_URL. */
+  /** Public media, served from MEDIA_BASE_URL: R2, or Neon Object Storage (s3-bucket.ts). */
   MEDIA?: Bucket;
-  /** R2: ID images and staff-only media, read only through the Worker. */
+  /** ID images and staff-only media, read only through the Worker; R2 or Neon storage. */
   PRIVATE_MEDIA?: Bucket;
   /** Workers AI for the smart search; without it `q` is matched as text. */
   AI?: SmartAi;

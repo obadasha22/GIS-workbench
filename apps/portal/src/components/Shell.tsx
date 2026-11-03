@@ -27,7 +27,10 @@ export default function Shell() {
               <UserIcon className="size-3.5" aria-hidden />
               <span className="font-medium">{user.displayName || user.email}</span>
               <span className="rounded bg-gold-subtle px-1.5 py-0.5 text-[10px] font-semibold text-gold-ink">
-                {t(`roles.${user.role}`)}
+                {/* No role until the team approves the account. */}
+                {user.role
+                  ? t(`roles.${user.role}`)
+                  : t(user.status === "pending" ? "pending.title" : "pending.blockedTitle")}
               </span>
             </span>
 

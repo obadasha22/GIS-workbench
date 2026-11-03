@@ -200,9 +200,7 @@
     "signInTitle": "Sign in",
     "signInSubtitle": "Enter your email and password.",
     "signUpTitle": "Create an account",
-    "signUpSubtitle": "Create your account; the team then reviews your request.",
-    "verifyTitle": "Confirm your email",
-    "verifySubtitle": "Enter the code we emailed you.",
+    "signUpSubtitle": "Create your account; the team reviews and approves it.",
     "forgotTitle": "Forgot your password",
     "forgotSubtitle": "We'll email you a code.",
     "resetTitle": "New password",
@@ -216,7 +214,6 @@
     "working": "Working…",
     "signInButton": "Sign in",
     "signUpButton": "Create account",
-    "verifyButton": "Confirm",
     "forgotButton": "Send code",
     "resetButton": "Change password",
     "codeSent": "We sent a code to {{email}}. Check your spam folder too.",
@@ -225,7 +222,6 @@
     "noAccountPrompt": "No account?",
     "signUpLink": "Create one",
     "requestAccessLink": "Request access",
-    "resendCode": "Send the code again",
     "backToSignIn": "Back to sign in",
     "errors": {
       "failed": "That didn't work. Please try again.",
@@ -239,7 +235,8 @@
       "email_address_invalid": "That email isn't valid.",
       "email_exists": "This email already has an account. Sign in.",
       "over_request_rate_limit": "Too many tries. Wait a little and try again.",
-      "over_email_send_rate_limit": "Too many codes sent. Wait a little and try again."
+      "over_email_send_rate_limit": "Too many codes sent. Wait a little and try again.",
+      "account_unavailable": "You're signed in, but your account didn't load. Try again in a moment."
     }
   },
   "accessRequest": {
@@ -264,7 +261,7 @@
     "submitting": "Submitting…",
     "submitButton": "Submit request",
     "errors": {
-      "access_denied": "Confirm your email first, then try again.",
+      "access_denied": "Sign in again, then try again.",
       "rate_limited": "Too many requests today. Try tomorrow.",
       "invalid_input": "Check the fields."
     }

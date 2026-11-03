@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { hasAccess } from "@damascus/shared";
+import { API_MODE } from "../lib/auth";
 import { useFormat } from "./format";
 import { useLoad, useSession } from "./session";
 
@@ -37,7 +38,8 @@ export default function Dashboard() {
       <h1 className="text-lg font-bold text-ink">
         {t("admin.home.welcome", { name: t(`admin.roles.${user.role}`) })}
       </h1>
-      <p className="mt-1 text-sm text-ink-muted">{t("admin.sampleData")}</p>
+      {/* Sample mode only: on the API the data is real and shared. */}
+      {!API_MODE && <p className="mt-1 text-sm text-ink-muted">{t("admin.sampleData")}</p>}
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map((card) => (
           <Link

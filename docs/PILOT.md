@@ -11,7 +11,8 @@ Every step below is an **Owner** action (never performed automatically by AI wor
 - **Stack:** Free-tier architecture ($0 budget stack):
   - Cloudflare Workers (100,000 requests/day free allowance) + Workers Static Assets
   - Neon Serverless PostgreSQL (Free tier, PostGIS enabled)
-  - Cloudflare R2 (10 GB storage free tier)
+  - Neon Object Storage for photos and documents (5 GB per project on the Free plan); R2 when
+    the Cloudflare account has it enabled
   - Workers AI (`@cf/meta/llama-3.1-8b-instruct` free allowance)
   - OpenAerialMap & OCHA COD-AB administrative boundaries
 - **Security & Privacy:** Strictly closed platform. Every page serves `<meta name="robots" content="noindex, nofollow">` and HTTP header `X-Robots-Tag: noindex, nofollow`. Public search and unauthenticated data access are prohibited.
@@ -64,15 +65,24 @@ Take a recoverable branch/backup before an existing database is changed.
 
 **Owner** action:
 
-1. In the Cloudflare Dashboard, create two R2 buckets:
-   - `damascus-media-preview` (public listing photos and attachments)
-   - `damascus-private-preview` (private ID documents and legal records)
-2. Configure the Worker secret for the preview environment:
+1. Storage. R2 is not enabled on the account, so media use Neon Object Storage on the pilot
+   branch (`apps/api/src/v1/s3-bucket.ts`). On that branch, create two buckets: `media`
+   (`public_read`: listing photos and attachments) and `private-media` (`private`: ID
+   documents, authority documents and staff-only media). The endpoint, region, bucket names and
+   `MEDIA_BASE_URL` (`<endpoint>/media`) are variables in `apps/api/wrangler.jsonc`. Create a
+   Neon credential with the scopes `storage:read` and `storage:write`; its `token_id` and
+   `s3_secret_access_key` are shown once. With R2 instead, bind `MEDIA` and `PRIVATE_MEDIA`
+   under `r2_buckets`; R2 bindings take precedence.
+2. Configure the Worker secrets for the preview environment:
 
 ```bash
 cd apps/api
 wrangler secret put DATABASE_URL --env preview
 # Enter the Neon connection pooler string (postgres://...neon.tech/neondb?sslmode=require)
+wrangler secret put S3_ACCESS_KEY_ID --env preview
+# Enter the credential's token_id
+wrangler secret put S3_SECRET_ACCESS_KEY --env preview
+# Enter the credential's s3_secret_access_key
 ```
 
 `NEON_AUTH_URL` is not a secret: it is a variable in `apps/api/wrangler.jsonc`. Check that it names
@@ -80,7 +90,12 @@ the branch this pilot uses. The browser never calls it: the Worker forwards `/ap
 the session cookie stays first-party on Safari.
 
 3. In the Neon Console, under Auth settings for that branch:
-   - Turn on sign-up with email, and "Verify at Sign-up" with **Verification code**.
+   - Turn on sign-up with email and leave "Verify at Sign-up" **off**. New accounts are not
+     checked by an email code: each starts `pending`, and an admin or supervisor approves it in
+     the back office (Users or Join requests) (owner's decision, 2026-11-03). Approve only people
+     you know; the email address itself is not proven.
+   - Neon Auth signs tokens with its host as `iss` (without `/neondb/auth`); the API accepts
+     both forms.
    - Add the Worker preview origin to the trusted domains:
      `https://damascus-gis-preview.<your-subdomain>.workers.dev`
    - Before real users: set custom SMTP. Neon's shared sender is for getting started.
@@ -93,7 +108,7 @@ the session cookie stays first-party on Safari.
 cd apps/api && wrangler secret list --env preview
 ```
 
-Expected result: `DATABASE_URL` is listed as configured.
+Expected result: `DATABASE_URL`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` are listed.
 
 ---
 
@@ -131,7 +146,7 @@ origin, so `*.neon.tech` must **not** appear in the policy.
 **Owner** action:
 
 1. Open `https://damascus-gis-preview.<your-subdomain>.workers.dev/sign-in?mode=signUp` in a browser.
-2. Create an account with the owner's email address and enter the code from the email. The app's
+2. Create an account with the owner's email address (there is no email code). The app's
    first signed-in call (`GET /api/v1/me`) creates the owner's `pending` row in `realestate.users`;
    the page then says the account is waiting for approval. That is expected.
 3. Promote the owner user to active system administrator:
@@ -303,9 +318,9 @@ Monitor resource usage regularly during the pilot to stay well within free tier 
    - **Limit:** 1 GB storage per project (since 2026-10-02), 100 compute hours / month on Free Tier.
    - **Watch:** Neon Console -> Project -> Usage.
    - **Protection:** Connection pooling enabled; pooling queries via `@neondatabase/serverless` HTTP driver. Auto-suspend set to 5 minutes of inactivity.
-3. **Cloudflare R2 Storage & Operations:**
-   - **Limit:** 10 GB storage / month, 1,000,000 Class A operations, 10,000,000 Class B operations.
-   - **Watch:** Cloudflare Dashboard -> R2 -> Overview -> Metrics.
+3. **Neon Object Storage:**
+   - **Limit:** 5 GB per project on the Free plan; heavy use may be throttled (`503 SlowDown`).
+   - **Watch:** Neon Console -> branch Overview -> Project panel -> Object storage.
 
 ---
 

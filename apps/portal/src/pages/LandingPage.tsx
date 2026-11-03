@@ -21,26 +21,128 @@ export default function LandingPage() {
             {/* Grid pattern / Cadastral background */}
             <defs>
               <pattern id="street-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.3" />
+                <path
+                  d="M 40 0 L 0 0 0 40"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.5"
+                  strokeOpacity="0.3"
+                />
               </pattern>
             </defs>
             <rect width="100%" height="100%" fill="url(#street-grid)" />
 
             {/* Cadastral parcels */}
-            <rect x="35" y="30" width="45" height="35" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="85" y="30" width="40" height="35" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="130" y="30" width="55" height="35" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="35" y="70" width="70" height="45" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="110" y="70" width="75" height="45" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
+            <rect
+              x="35"
+              y="30"
+              width="45"
+              height="35"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="85"
+              y="30"
+              width="40"
+              height="35"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="130"
+              y="30"
+              width="55"
+              height="35"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="35"
+              y="70"
+              width="70"
+              height="45"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="110"
+              y="70"
+              width="75"
+              height="45"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
 
-            <rect x="220" y="45" width="60" height="40" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="285" y="45" width="75" height="40" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="220" y="90" width="80" height="50" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="305" y="90" width="55" height="50" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
+            <rect
+              x="220"
+              y="45"
+              width="60"
+              height="40"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="285"
+              y="45"
+              width="75"
+              height="40"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="220"
+              y="90"
+              width="80"
+              height="50"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="305"
+              y="90"
+              width="55"
+              height="50"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
 
-            <rect x="60" y="145" width="85" height="40" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="150" y="145" width="75" height="40" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
-            <rect x="250" y="160" width="90" height="45" rx="2" className="fill-surface-elevated stroke-line" strokeWidth="1" />
+            <rect
+              x="60"
+              y="145"
+              width="85"
+              height="40"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="150"
+              y="145"
+              width="75"
+              height="40"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
+            <rect
+              x="250"
+              y="160"
+              width="90"
+              height="45"
+              rx="2"
+              className="fill-surface-elevated stroke-line"
+              strokeWidth="1"
+            />
 
             {/* Barada river ribbon */}
             <path
@@ -52,15 +154,62 @@ export default function LandingPage() {
             />
 
             {/* Primary thoroughfares / Streets */}
-            <line x1="20" y1="20" x2="20" y2="220" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.6" />
-            <line x1="195" y1="15" x2="195" y2="225" stroke="currentColor" strokeWidth="3" strokeOpacity="0.7" />
-            <line x1="375" y1="20" x2="375" y2="220" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.6" />
-            <line x1="10" y1="125" x2="390" y2="125" stroke="currentColor" strokeWidth="2" strokeOpacity="0.5" />
-            <line x1="15" y1="195" x2="385" y2="195" stroke="currentColor" strokeWidth="2" strokeOpacity="0.5" />
+            <line
+              x1="20"
+              y1="20"
+              x2="20"
+              y2="220"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeOpacity="0.6"
+            />
+            <line
+              x1="195"
+              y1="15"
+              x2="195"
+              y2="225"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeOpacity="0.7"
+            />
+            <line
+              x1="375"
+              y1="20"
+              x2="375"
+              y2="220"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeOpacity="0.6"
+            />
+            <line
+              x1="10"
+              y1="125"
+              x2="390"
+              y2="125"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeOpacity="0.5"
+            />
+            <line
+              x1="15"
+              y1="195"
+              x2="385"
+              y2="195"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeOpacity="0.5"
+            />
 
             {/* Active focal marker */}
             <circle cx="155" cy="85" r="5" className="fill-primary" />
-            <circle cx="155" cy="85" r="10" className="stroke-primary" strokeWidth="1.5" strokeDasharray="3 2" />
+            <circle
+              cx="155"
+              cy="85"
+              r="10"
+              className="stroke-primary"
+              strokeWidth="1.5"
+              strokeDasharray="3 2"
+            />
           </svg>
           <div className="border-t border-line px-3 py-1.5 text-center text-[11px] text-ink-muted">
             {t("landing.closedPilotNotice")}
@@ -82,6 +231,14 @@ export default function LandingPage() {
             >
               {t("landing.enterPortal")}
             </Link>
+          ) : status === "pending" || status === "blocked" ? (
+            // Signed in, not approved yet: the account page, not another sign-in.
+            <Link
+              to="/pending"
+              className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary/90"
+            >
+              {t("pending.checkStatus")}
+            </Link>
           ) : (
             <>
               <Link
@@ -100,9 +257,7 @@ export default function LandingPage() {
           )}
         </div>
 
-        <p className="mt-12 text-xs text-ink-faint">
-          {t("landing.closedPilotNotice")}
-        </p>
+        <p className="mt-12 text-xs text-ink-faint">{t("landing.closedPilotNotice")}</p>
       </div>
     </div>
   );

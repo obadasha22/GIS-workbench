@@ -158,15 +158,13 @@ describe("invitations", () => {
     );
   });
 
-  it("refuses another email, an unverified email and a revoked or expired invitation", async () => {
+  it("refuses another email, no email and a revoked or expired invitation", async () => {
     const created = await invited();
     const path = `/invitations/${created.token}/accept`;
     expect(await call(token(NEWCOMER, "other@example.org"), "POST", path)).toEqual(
       errorOf("access_denied", 403),
     );
-    expect(await call(token(NEWCOMER, NEWCOMER_EMAIL, "no"), "POST", path)).toEqual(
-      errorOf("access_denied", 403),
-    );
+    expect(await call(token(NEWCOMER, ""), "POST", path)).toEqual(errorOf("access_denied", 403));
     expect((await userRow(NEWCOMER)).status).toBe("pending");
 
     await pool.query(
@@ -247,10 +245,20 @@ describe("access requests", () => {
     expect((await events(NEWCOMER)).map((e) => e.kind)).toEqual(["request_submitted"]);
   });
 
-  it("needs a verified email and a pending caller; one pending request each", async () => {
-    expect(
-      await call(token(NEWCOMER, NEWCOMER_EMAIL, "no"), "POST", "/access-requests", REQUEST),
-    ).toEqual(errorOf("access_denied", 403));
+  it("takes an unverified email: the team's approval is the check", async () => {
+    const res = await call(
+      token(NEWCOMER, NEWCOMER_EMAIL, "no"),
+      "POST",
+      "/access-requests",
+      REQUEST,
+    );
+    expect(res.status).toBe(201);
+  });
+
+  it("needs an email and a pending caller; one pending request each", async () => {
+    expect(await call(token(NEWCOMER, ""), "POST", "/access-requests", REQUEST)).toEqual(
+      errorOf("access_denied", 403),
+    );
     expect(await call(token(MEMBER), "POST", "/access-requests", REQUEST)).toEqual(
       errorOf("conflict", 409),
     );

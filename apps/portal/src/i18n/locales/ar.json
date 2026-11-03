@@ -200,9 +200,7 @@
     "signInTitle": "تسجيل الدخول",
     "signInSubtitle": "أدخل بريدك وكلمة المرور.",
     "signUpTitle": "إنشاء حساب",
-    "signUpSubtitle": "أنشئ حسابك، ثم يراجع الفريق طلبك.",
-    "verifyTitle": "تأكيد البريد",
-    "verifySubtitle": "أدخل الرمز الذي وصلك بالبريد.",
+    "signUpSubtitle": "أنشئ حسابك، ويراجعه الفريق ويوافق عليه.",
     "forgotTitle": "نسيت كلمة المرور",
     "forgotSubtitle": "سنرسل رمزاً إلى بريدك.",
     "resetTitle": "كلمة مرور جديدة",
@@ -216,7 +214,6 @@
     "working": "جارٍ التنفيذ…",
     "signInButton": "تسجيل الدخول",
     "signUpButton": "إنشاء الحساب",
-    "verifyButton": "تأكيد",
     "forgotButton": "إرسال الرمز",
     "resetButton": "تغيير كلمة المرور",
     "codeSent": "أرسلنا رمزاً إلى {{email}}. تحقق من البريد غير المرغوب أيضاً.",
@@ -225,7 +222,6 @@
     "noAccountPrompt": "ليس لديك حساب؟",
     "signUpLink": "أنشئ حساباً",
     "requestAccessLink": "طلب وصول",
-    "resendCode": "إرسال الرمز من جديد",
     "backToSignIn": "العودة إلى تسجيل الدخول",
     "errors": {
       "failed": "تعذّر إتمام العملية. حاول مرة أخرى.",
@@ -239,7 +235,8 @@
       "email_address_invalid": "البريد غير صالح.",
       "email_exists": "لهذا البريد حساب. سجّل الدخول.",
       "over_request_rate_limit": "محاولات كثيرة. انتظر قليلاً وحاول مرة أخرى.",
-      "over_email_send_rate_limit": "أرسلنا رموزاً كثيرة. انتظر قليلاً وحاول مرة أخرى."
+      "over_email_send_rate_limit": "أرسلنا رموزاً كثيرة. انتظر قليلاً وحاول مرة أخرى.",
+      "account_unavailable": "سجّلت الدخول، لكن تعذّر تحميل حسابك. حاول بعد قليل."
     }
   },
   "accessRequest": {
@@ -264,7 +261,7 @@
     "submitting": "جار الإرسال…",
     "submitButton": "إرسال الطلب",
     "errors": {
-      "access_denied": "أكّد بريدك أولاً، ثم أعد المحاولة.",
+      "access_denied": "سجّل الدخول من جديد، ثم أعد المحاولة.",
       "rate_limited": "طلبات كثيرة اليوم. حاول غداً.",
       "invalid_input": "تحقق من الحقول."
     }

@@ -305,8 +305,9 @@ Back-office rules:
   (`INVITER_ROLES`). Each is for one email and one role, works once and expires after
   `INVITATION_DAYS` (7). The token is 32 random bytes (base64url), returned once; only its
   SHA-256 is stored. No email is sent: the inviter copies the link and sends it.
-- Access requests: the person signs in first, so the request carries a verified email, then
-  sends one request (`agent` needs `agencyName`). One pending request per user. A supervisor
+- Access requests: the person signs in first, so the request carries the account's email (not
+  verified by Neon Auth on this platform: the team's approval is the check), then sends one
+  request (`agent` needs `agencyName`). One pending request per user. A supervisor
   approves it as `agent` or `member`, or rejects it with a reason.
 - Approval sets `published_at` and notifies the author (`listing_approved`); sending back sets
   `draft` with a note (`listing_returned`).

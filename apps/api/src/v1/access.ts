@@ -64,8 +64,9 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
   app.post("/invitations/:token/accept", access("account"), async (c) => {
     const user = caller(c);
     const claims = c.get("claims");
-    // The token's email, not the stored one: it must be verified at Neon Auth today.
-    const email = claims?.emailVerified ? claims.email?.toLowerCase() : null;
+    // The token's email, not the stored one. Neon Auth does not verify emails on this platform
+    // (owner, 2026-11-03): the invitation itself is the team's approval of this address.
+    const email = claims?.email?.toLowerCase() ?? null;
     if (!email) return fail(c, "access_denied", 403);
     if (user.status !== "pending") return fail(c, "conflict", 409);
 
@@ -126,7 +127,8 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
   app.post("/access-requests", access("account"), async (c) => {
     const user = caller(c);
     const claims = c.get("claims");
-    const email = claims?.emailVerified ? claims.email?.toLowerCase() : null;
+    // Unverified: a supervisor or admin approves every request, which is the check.
+    const email = claims?.email?.toLowerCase() ?? null;
     if (!email) return fail(c, "access_denied", 403);
     if (user.status !== "pending") return fail(c, "conflict", 409);
     const input = await readBody(c, accessRequestInputSchema);
