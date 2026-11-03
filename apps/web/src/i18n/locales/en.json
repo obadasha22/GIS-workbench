@@ -416,7 +416,8 @@
       "invitations": "Invitations",
       "users": "Users",
       "categories": "Categories",
-      "settings": "Team settings"
+      "settings": "Team settings",
+      "clientMap": "Client map"
     },
     "roles": {
       "admin": "System administrator",

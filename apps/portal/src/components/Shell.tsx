@@ -3,8 +3,12 @@ import { BrandMark, Header } from "@damascus/ui";
 import { Languages, LogOut, User as UserIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
+import { STAFF_ROLES } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
 import { applyLocale, type Locale } from "../i18n";
+
+/** Staff and agents run the back office as well; a plain link, because it is the other app. */
+const BACK_OFFICE_ROLES: readonly string[] = [...STAFF_ROLES, "agent"];
 
 export default function Shell() {
   const { t, i18n } = useTranslation();
@@ -33,6 +37,12 @@ export default function Shell() {
                   : t(user.status === "pending" ? "pending.title" : "pending.blockedTitle")}
               </span>
             </span>
+
+            {user.status === "active" && user.role && BACK_OFFICE_ROLES.includes(user.role) && (
+              <a href="/admin" className="gis-header__action font-semibold">
+                {t("nav.backOffice")}
+              </a>
+            )}
 
             <button
               type="button"

@@ -22,6 +22,7 @@ export default function SignInPage() {
   const [mode, setMode] = useState<Mode>(
     searchParams.get("mode") === "signUp" ? "signUp" : "signIn",
   );
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -65,7 +66,7 @@ export default function SignInPage() {
 
   const submitSignIn = () => step(async () => enter(await signIn(email, password)));
   // New accounts start pending; the effect above sends them to /pending until approved.
-  const submitSignUp = () => step(async () => enter(await signUp(email, password)));
+  const submitSignUp = () => step(async () => enter(await signUp(email, password, name.trim())));
 
   const submitForgot = () =>
     step(async () => {
@@ -96,7 +97,8 @@ export default function SignInPage() {
   const ready =
     email.trim() !== "" &&
     (!needsPassword || password.length >= (mode === "signIn" ? 1 : PASSWORD_MIN)) &&
-    (!needsCode || code.trim() !== "");
+    (!needsCode || code.trim() !== "") &&
+    (mode !== "signUp" || name.trim() !== "");
 
   const go = (target: Mode) => {
     setMode(target);
@@ -149,6 +151,22 @@ export default function SignInPage() {
         }}
         className="mt-5 space-y-4"
       >
+        {mode === "signUp" && (
+          <label className="block text-xs font-medium text-ink">
+            {t("auth.name")}
+            <input
+              type="text"
+              autoComplete="name"
+              required
+              minLength={1}
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={busy}
+              className={field}
+            />
+          </label>
+        )}
         <label className="block text-xs font-medium text-ink">
           {t("auth.email")}
           <input

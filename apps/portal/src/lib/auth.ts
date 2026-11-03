@@ -84,11 +84,15 @@ export async function signIn(email: string, password: string): Promise<string | 
  * Creates the account and signs it in. There is no email code: the team approves each new
  * account in the back office (owner, 2026-11-03), so Neon Auth's "Verify at Sign-up" is off.
  */
-export async function signUp(email: string, password: string): Promise<string | null> {
+export async function signUp(
+  email: string,
+  password: string,
+  name: string,
+): Promise<string | null> {
   cached = null;
   const auth = await authClient();
-  const name = email.split("@")[0] || email;
-  return (await attempt(() => auth.signUp.email({ email, password, name }))).error;
+  // The API turns the token's name into the user row's display name on the first /me call.
+  return (await attempt(() => auth.signUp.email({ email, password, name: name.trim() }))).error;
 }
 
 export async function sendResetCode(email: string): Promise<string | null> {

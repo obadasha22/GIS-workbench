@@ -214,6 +214,7 @@
     "resetTitle": "New password",
     "resetSubtitle": "Enter the code and your new password.",
     "sampleSubtitle": "Sample mode: pick a user.",
+    "name": "Full name",
     "email": "Email",
     "password": "Password",
     "newPassword": "New password",
@@ -310,6 +311,9 @@
   },
   "account": {
     "signOut": "Sign out"
+  },
+  "nav": {
+    "backOffice": "Back office"
   },
   "roles": {
     "admin": "System administrator",

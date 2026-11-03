@@ -416,7 +416,8 @@
       "invitations": "الدعوات",
       "users": "المستخدمون",
       "categories": "التصنيفات",
-      "settings": "إعدادات الفريق"
+      "settings": "إعدادات الفريق",
+      "clientMap": "خريطة العملاء"
     },
     "roles": {
       "admin": "مدير النظام",

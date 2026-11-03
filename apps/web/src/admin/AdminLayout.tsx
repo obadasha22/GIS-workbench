@@ -7,6 +7,7 @@ import {
   Settings,
   LayoutDashboard,
   LandPlot,
+  Globe,
   LogOut,
   Mail,
   Map,
@@ -81,6 +82,14 @@ function AdminFrame() {
           <LayoutDashboard className="size-4" aria-hidden="true" />
           {t("admin.nav.home")}
         </NavLink>
+        {/* The clients' app lives on the same origin; a plain link crosses over to it. */}
+        <a
+          href="/"
+          className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+        >
+          <Globe className="size-4" aria-hidden="true" />
+          {t("admin.nav.clientMap")}
+        </a>
         {user && hasAccess(user, "staff_read") && (
           <NavLink to="/admin/map" className={link}>
             <Map className="size-4" aria-hidden="true" />
