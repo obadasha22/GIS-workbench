@@ -116,6 +116,7 @@ export default function ResultsMap(props: ResultsMapProps) {
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   // A view from the URL wins over the first fit to the pins.
   const keepView = useRef(viewFromHash(location.hash) !== null);
   const handlers = useRef({ onHover, onSelect });
@@ -207,8 +208,8 @@ export default function ResultsMap(props: ResultsMapProps) {
           ...(viewFromHash(location.hash) ?? { bounds: START_BBOX }),
           maxBounds: REGION_BBOX,
           maxZoom: 19,
-          // Phones fold the credits into MapLibre's "i" button, as the back office does.
-          attributionControl: { compact: !matchMedia("(min-width: 768px)").matches },
+          // The credits fold into MapLibre's "i" button at every width.
+          attributionControl: { compact: true },
           dragRotate: false,
           pitchWithRotate: false,
           renderWorldCopies: false,
@@ -369,6 +370,14 @@ export default function ResultsMap(props: ResultsMapProps) {
     return () => observer.disconnect();
   }, [ready]);
 
+  // The legend is a small button now, so Escape closes it as well as a second click.
+  useEffect(() => {
+    if (!legendOpen) return;
+    const key = (event: KeyboardEvent) => event.key === "Escape" && setLegendOpen(false);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [legendOpen]);
+
   return (
     <div className="absolute inset-0" data-testid="results-map" data-outlines={shapes.length}>
       <div ref={container} className="h-full w-full" />
@@ -377,14 +386,26 @@ export default function ResultsMap(props: ResultsMapProps) {
           {t(mapFailed ? "map.failed" : "search.busy")}
         </p>
       )}
-      <div className="pointer-events-none absolute top-2 start-2 z-[5] max-lg:hidden">
-        <Legend
-          title={t("map.legend")}
-          items={catalogCodes("owner_kind").map((kind) => ({
-            label: catalogLabel("owner_kind", kind, i18n.language),
-            color: ownerColor(kind),
-          }))}
-        />
+      <div className="absolute bottom-[calc(9rem+0.75rem)] start-2 z-[6] lg:bottom-2">
+        {legendOpen && (
+          <div className="mb-2 rounded-lg border border-line bg-surface-elevated p-2 shadow-lg">
+            <Legend
+              title={t("map.legend")}
+              items={catalogCodes("owner_kind").map((kind) => ({
+                label: catalogLabel("owner_kind", kind, i18n.language),
+                color: ownerColor(kind),
+              }))}
+            />
+          </div>
+        )}
+        <button
+          type="button"
+          aria-expanded={legendOpen}
+          onClick={() => setLegendOpen(!legendOpen)}
+          className="rounded-full border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium shadow"
+        >
+          {t("map.legend")}
+        </button>
       </div>
       {selected && <MiniCard id={selected} search={search} onClose={() => onSelect(null)} />}
     </div>
