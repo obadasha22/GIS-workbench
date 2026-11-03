@@ -1,13 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { phoneSchema, SETTING_KEYS, type Setting, type SettingKey } from "@damascus/shared";
+import { SETTING_KEYS, settingInputSchema, type Setting, type SettingKey } from "@damascus/shared";
 import { RequireAccess } from "./AdminLayout";
-import { sampleUsers } from "./data/store";
-import { useFormat } from "./format";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass } from "./ui";
 
-/** /admin/settings (V4-7, admin): the team's phone and WhatsApp numbers. */
 export default function SettingsPage() {
   return (
     <RequireAccess page="settings">
@@ -18,94 +15,97 @@ export default function SettingsPage() {
 
 function TeamSettings() {
   const { t } = useTranslation();
-  const settings = useLoad((back) => back.settings(), []).data;
+  const { data } = useSession();
+  const settings = useLoad((back) => back.settings(), []);
   return (
-    <section className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
-      <h1 className="text-lg font-bold text-ink">{t("admin.settings.title")}</h1>
-      <p className="text-sm text-ink-muted">{t("admin.settings.hint")}</p>
-      {settings &&
+    <section className="max-w-2xl space-y-5 p-4 md:p-6">
+      <div>
+        <h1 className="text-xl font-bold">{t("admin.settings.title")}</h1>
+        <p className="mt-2 text-sm text-ink-muted">{t("admin.settings.intro")}</p>
+      </div>
+      {settings.error && (
+        <FormMessage tone="error">{t(`admin.errors.${settings.error}`)}</FormMessage>
+      )}
+      {!settings.data && !settings.error && <p role="status">{t("admin.loading")}</p>}
+      {settings.data &&
         SETTING_KEYS.map((key) => (
-          <SettingField key={key} settingKey={key} setting={settings.find((s) => s.key === key)} />
+          <SettingForm
+            key={key}
+            settingKey={key}
+            initial={settings.data?.find((x) => x.key === key)}
+            save={(value, version) => data.putSetting(key, { value, version })}
+          />
         ))}
     </section>
   );
 }
 
-/** Spaces, dashes and brackets are dropped; the number must then be E.164. */
-const compact = (value: string) => value.replace(/[\s\-()]/g, "");
-
-function SettingField({ settingKey, setting }: { settingKey: SettingKey; setting?: Setting }) {
+function SettingForm({
+  settingKey,
+  initial,
+  save,
+}: {
+  settingKey: SettingKey;
+  initial?: Setting;
+  save(value: string | null, version: number): Promise<Setting>;
+}) {
   const { t } = useTranslation();
-  const { data, changed } = useSession();
-  const format = useFormat();
-  const [value, setValue] = useState(setting?.value ?? "");
-  const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const id = `setting-${settingKey}`;
-
-  async function save(next: string | null) {
-    setMessage(null);
-    if (next !== null && !phoneSchema.safeParse(next).success) {
-      setMessage({ tone: "error", text: t("admin.settings.format") });
-      return;
-    }
-    setBusy(true);
-    try {
-      await data.putSetting(settingKey, { value: next, version: setting?.version ?? 0 });
-      setValue(next ?? "");
-      setMessage({ tone: "ok", text: t("admin.settings.saved") });
-      changed();
-    } catch (e) {
-      setMessage({ tone: "error", text: t(`admin.errors.${errorCode(e)}`) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const name = sampleUsers.find((user) => user.id === setting?.updatedBy)?.displayName;
+  const [value, setValue] = useState(initial?.value ?? "");
+  const [version, setVersion] = useState(initial?.version ?? 0);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ error: string } | "saved" | null>(null);
   return (
-    <div className="space-y-2 rounded-xl border border-line bg-surface-elevated p-3">
+    <form
+      className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (saving) return;
+        const parsed = settingInputSchema.safeParse({ value: value.trim() || null, version });
+        if (!parsed.success) {
+          setMessage({ error: "invalid_input" });
+          return;
+        }
+        setSaving(true);
+        setMessage(null);
+        void save(parsed.data.value, parsed.data.version)
+          .then(
+            (setting) => {
+              setVersion(setting.version);
+              setValue(setting.value ?? "");
+              setMessage("saved");
+            },
+            (cause: unknown) => setMessage({ error: errorCode(cause) }),
+          )
+          .finally(() => setSaving(false));
+      }}
+    >
       <Field label={t(`admin.settings.${settingKey}`)}>
         <input
-          id={id}
           type="tel"
+          autoComplete="tel"
           dir="ltr"
-          className={inputClass}
-          placeholder={t("admin.settings.placeholder")}
+          className={`${inputClass} min-h-11`}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          disabled={saving}
+          maxLength={16}
+          aria-describedby={`${settingKey}-hint`}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setMessage(null);
+          }}
         />
-        <span className="mt-1 block font-normal text-ink-faint">{t("admin.settings.format")}</span>
       </Field>
-      <p className="text-xs text-ink-faint">
-        {setting
-          ? t("admin.settings.updated", {
-              when: format.dateTime(setting.updatedAt),
-              name: `⁨${name ?? setting.updatedBy}⁩`,
-            })
-          : t("admin.settings.notSet")}
+      <p id={`${settingKey}-hint`} className="text-xs text-ink-muted">
+        {t("admin.settings.numberHint")}
       </p>
-      {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-      <div className="flex gap-2">
-        <Button
-          tone="primary"
-          disabled={busy || !value.trim()}
-          onClick={() => save(compact(value))}
-        >
-          {t("admin.settings.save")}
-        </Button>
-        {setting?.value && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              setValue("");
-              void save(null);
-            }}
-          >
-            {t("admin.settings.clear")}
-          </Button>
-        )}
-      </div>
-    </div>
+      {message && (
+        <FormMessage tone={message === "saved" ? "ok" : "error"}>
+          {message === "saved" ? t("admin.settings.saved") : t(`admin.errors.${message.error}`)}
+        </FormMessage>
+      )}
+      <Button className="min-h-11" type="submit" tone="primary" disabled={saving}>
+        {t(saving ? "admin.saving" : "admin.save")}
+      </Button>
+    </form>
   );
 }

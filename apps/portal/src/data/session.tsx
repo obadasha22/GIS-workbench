@@ -1,7 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import peopleFile from "@damascus/shared/fixtures/people.json";
-import { catalogStore, userSchema, type User } from "@damascus/shared";
+import {
+  SAMPLE_CATALOG_KEY,
+  readSampleCatalog,
+  catalogStore,
+  userSchema,
+  type User,
+} from "@damascus/shared";
 import { API_BASE, API_MODE, authToken, signOut as endAuthSession } from "../lib/auth";
 import { ApiPortalData } from "./api";
 
@@ -47,6 +53,7 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
     if (!API_MODE) {
+      catalogStore.set(readSampleCatalog(localStorage));
       const sample = storedSample();
       setUser(sample);
       setStatus(statusOf(sample));
@@ -68,6 +75,20 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  useEffect(() => {
+    if (API_MODE) return;
+    const refresh = () => catalogStore.set(readSampleCatalog(localStorage));
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key === SAMPLE_CATALOG_KEY || event.key === null) refresh();
+    };
+    window.addEventListener("storage", storageChanged);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("storage", storageChanged);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   const useSample = useCallback((id: string) => {
     try {

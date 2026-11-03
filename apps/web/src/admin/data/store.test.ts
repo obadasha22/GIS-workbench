@@ -184,8 +184,8 @@ describe("admin pages by role", () => {
       "requests",
       "invitations",
       "categories",
-      "users",
       "settings",
+      "users",
     ]);
   });
 });

@@ -4,6 +4,7 @@ import {
   CATALOG_TTL_SECONDS,
   catalogItemCreateSchema,
   catalogItemUpdateSchema,
+  catalogOrderSchema,
   catalogListSchema,
   catalogCodeSchema,
   isFixedList,
@@ -258,6 +259,39 @@ function fieldValues(p: Params, fields: ItemFields) {
 }
 
 export function catalogRoutes(app: Hono<V1Env>, access: Access, cache: CatalogCache) {
+  app.post("/manage/catalog/:list/order", access("supervisor"), async (c) => {
+    const list = catalogListSchema.safeParse(c.req.param("list"));
+    const input = await readBody(c, catalogOrderSchema);
+    if (!list.success || !input) return fail(c, "invalid_input", 400);
+    const order = input.items.map((item, position) => ({ ...item, position }));
+    const sql = `${withHistory(
+      "catalog_item",
+      [
+        `requested AS (SELECT * FROM jsonb_to_recordset($2::jsonb)
+        AS r(code text, version int, position int))`,
+        // Lock in one stable order before comparing versions. A concurrent edit either
+        // completes first and conflicts, or waits for this entire order and its history.
+        `locked AS MATERIALIZED (SELECT * FROM realestate.catalog_items WHERE list = $1::text
+        ORDER BY id FOR UPDATE)`,
+        `checked AS (SELECT 1 WHERE (SELECT count(*) FROM locked) = (SELECT count(*) FROM requested)
+        AND NOT EXISTS (SELECT 1 FROM locked l LEFT JOIN requested r ON r.code = l.code
+          WHERE r.code IS NULL OR r.version <> l.version))`,
+        `w AS (UPDATE realestate.catalog_items i SET position = r.position,
+          version = i.version + 1, updated_at = now(), updated_by = $3::text
+        FROM requested r, checked WHERE i.list = $1::text AND i.code = r.code
+        RETURNING i.*)`,
+      ],
+      catalogItemRecord,
+      "$3::text",
+    )} SELECT count(*)::int AS changed FROM j`;
+    const [row] = await c
+      .get("db")
+      .query<{ changed: number }>(sql, [list.data, JSON.stringify(order), caller(c).id]);
+    if (row?.changed !== order.length) return fail(c, "conflict", 409);
+    cache.clear();
+    return c.body(null, 204);
+  });
+
   app.get("/catalog", access("member"), edgeCache(), async (c) => {
     const catalog = await c.get("catalog")();
     const etag = `"catalog-${catalog.version}"`;

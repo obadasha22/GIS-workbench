@@ -1,3 +1,21 @@
+import {
+  catalogItemCreateSchema,
+  catalogItemUpdateSchema,
+  isFixedList,
+  PARENT_LISTS,
+  SAMPLE_CATALOG_KEY,
+  settingInputSchema,
+  catalogOrderSchema,
+  type CatalogOrder,
+  type CatalogItem,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type CatalogList,
+  type Setting,
+  type SettingInput,
+  type SettingKey,
+} from "@damascus/shared";
+import { sampleCatalogItems, catalogFromItems, catalogUsage } from "./catalog";
 import parcelsFile from "@damascus/shared/fixtures/parcels.json";
 import partiesFile from "@damascus/shared/fixtures/parties.json";
 import rightsFile from "@damascus/shared/fixtures/rights.json";
@@ -72,29 +90,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "@damascus/shared";
-import {
-  catalogItemCreateSchema,
-  catalogItemUpdateSchema,
-  isFixedList,
-  settingInputSchema,
-  type Catalog,
-  type CatalogItem,
-  type CatalogItemCreate,
-  type CatalogItemUpdate,
-  type CatalogList,
-  type CatalogListPage,
-  type Setting,
-  type SettingInput,
-  type SettingKey,
-} from "@damascus/shared";
-import {
-  buildCatalog,
-  byPosition,
-  parentValid,
-  seedRows,
-  usageCounts,
-  type CatalogRow,
-} from "./catalog-sample";
+import type { Catalog } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
 // The back office's data layer. Until the API is deployed (Phase 3) it runs the `/manage`
@@ -126,9 +122,8 @@ export type Tables = {
   accessRequests: AccessRequest[];
   userEvents: UserEvent[];
   agencies: Agency[];
-  // Added in V4-7; data saved before it starts from the seed and no settings.
-  catalog?: CatalogRow[];
-  settings?: Setting[];
+  catalogItems: CatalogItem[];
+  settings: Setting[];
 };
 
 /** The sample users, one per role. */
@@ -141,6 +136,8 @@ export function sampleTables(): Tables {
     rights: rightSchema.array().parse(rightsFile.rights),
     listings: listingSchema.array().parse(listingsFile.listings),
     projects: projectSchema.array().parse(projectsFile.projects),
+    catalogItems: sampleCatalogItems(),
+    settings: [],
     history: [],
     events: [],
     users: userSchema.array().parse(peopleFile.users),
@@ -153,8 +150,16 @@ export function sampleTables(): Tables {
 
 export interface BackOffice {
   me(): Promise<User>;
-  /** `GET /catalog`: the code lists (sample mode: the compiled seed). */
+  /** `GET /catalog`: the code lists (sample mode: the edited seed). */
   catalog(): Promise<Catalog>;
+  catalogItems(
+    list: CatalogList,
+  ): Promise<{ list: CatalogList; fixed: boolean; items: CatalogItem[] }>;
+  createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem>;
+  updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate): Promise<CatalogItem>;
+  orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void>;
+  settings(): Promise<Setting[]>;
+  putSetting(key: SettingKey, body: SettingInput): Promise<Setting>;
   listings(status?: ListingStatus): Promise<Listing[]>;
   parcels(): Promise<Parcel[]>;
   parcel(id: string): Promise<Parcel>;
@@ -173,16 +178,6 @@ export interface BackOffice {
   putListing(id: string, body: ListingInput): Promise<Listing>;
   listingStatus(id: string, body: ListingStatusChange): Promise<Listing>;
   review(): Promise<{ listings: Listing[]; parcels: Parcel[] }>;
-  /** `GET /manage/catalog/:list`: the entries with how many records use each. */
-  catalogList(list: CatalogList): Promise<CatalogListPage>;
-  /** `POST /manage/catalog/:list`. */
-  createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem>;
-  /** `PUT /manage/catalog/:list/:code`. */
-  updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate): Promise<CatalogItem>;
-  /** `GET /manage/settings`. */
-  settings(): Promise<Setting[]>;
-  /** `PUT /manage/settings/:key` (version 0 = new). */
-  putSetting(key: SettingKey, body: SettingInput): Promise<Setting>;
   history(
     entityType: EntityType,
     id: string,
@@ -255,13 +250,13 @@ export class SampleBackOffice implements BackOffice {
     protected readonly clock: () => Date = () => new Date(),
   ) {
     this.tables = this.load();
-    if (this.tables.catalog) catalogStore.set(buildCatalog(this.tables.catalog));
+    catalogStore.set(catalogFromItems(this.tables.catalogItems));
   }
 
   private load(): Tables {
     try {
       const saved = this.storage?.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as Tables;
+      if (saved) return { ...sampleTables(), ...JSON.parse(saved) } as Tables;
     } catch {
       // Unreadable or blocked storage: start again from the sample data.
     }
@@ -280,6 +275,7 @@ export class SampleBackOffice implements BackOffice {
   reset(): void {
     this.storage?.removeItem(STORAGE_KEY);
     this.tables = sampleTables();
+    this.storage?.removeItem(SAMPLE_CATALOG_KEY);
     catalogStore.set(catalogSeed);
   }
 
@@ -386,58 +382,78 @@ export class SampleBackOffice implements BackOffice {
 
   /** GET /me */
   async catalog(): Promise<Catalog> {
-    return this.tables.catalog ? buildCatalog(this.tables.catalog) : catalogStore.get();
+    return catalogStore.get();
   }
 
-  /** The catalog rows, from the seed until the first edit stores them. */
-  private catalogRows(): CatalogRow[] {
-    return (this.tables.catalog ??= seedRows(catalogSeed));
+  async catalogItems(list: CatalogList) {
+    this.require("staff_read");
+    return {
+      list,
+      fixed: isFixedList(list),
+      items: this.tables.catalogItems
+        .filter((item) => item.list === list)
+        .map((item) => ({
+          ...structuredClone(item),
+          usage: catalogUsage(this.tables, list, item.code),
+        }))
+        .sort((a, b) => a.position - b.position || a.code.localeCompare(b.code)),
+    };
   }
 
-  /** Stores a catalog edit with its history entry, and shows it in this app at once. */
-  private catalogWritten(row: CatalogRow, user: User): void {
+  private catalogParent(list: CatalogList, parent: string | null) {
+    const parentList = PARENT_LISTS[list];
+    if (
+      parentList
+        ? !this.tables.catalogItems.some((x) => x.list === parentList && x.code === parent)
+        : parent !== null
+    )
+      throw new BackOfficeError("bad_parent");
+  }
+
+  private catalogChanged() {
+    this.persist();
+    const catalog = catalogFromItems(this.tables.catalogItems);
+    catalogStore.set(catalog);
+    try {
+      this.storage?.setItem(SAMPLE_CATALOG_KEY, JSON.stringify(catalog));
+    } catch {
+      /* Blocked storage: the edited catalog lasts for this visit. */
+    }
+  }
+
+  private catalogHistory(item: CatalogItem, actorId: string) {
+    const { usage: _usage, ...snapshot } = item;
     this.tables.history.push({
       entityType: "catalog_item",
-      entityId: row.id,
-      version: row.version,
-      snapshot: structuredClone(row) as Record<string, unknown>,
-      actorId: user.id,
-      createdAt: row.updatedAt,
+      entityId: item.id,
+      version: item.version,
+      actorId,
+      createdAt: item.updatedAt,
+      snapshot,
     });
-    this.persist();
-    catalogStore.set(buildCatalog(this.catalogRows()));
-  }
-
-  async catalogList(list: CatalogList): Promise<CatalogListPage> {
-    this.require("staff_read");
-    const usage = usageCounts(this.tables, list);
-    const items = this.catalogRows()
-      .filter((row) => row.list === list)
-      .sort(byPosition)
-      .map((row) => ({ ...structuredClone(row), usage: usage.get(row.code) ?? 0 }));
-    return { list, fixed: isFixedList(list), items };
   }
 
   async createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem> {
     const user = this.require("supervisor");
     const input = parse(catalogItemCreateSchema, body);
     if (isFixedList(list)) throw new BackOfficeError("fixed_list");
-    const rows = this.catalogRows();
-    if (!parentValid(rows, list, input.parent)) throw new BackOfficeError("bad_parent");
-    if (rows.some((row) => row.list === list && row.code === input.code))
+    this.catalogParent(list, input.parent);
+    if (this.tables.catalogItems.some((x) => x.list === list && x.code === input.code))
       throw new BackOfficeError("code_taken");
-    const row: CatalogRow = {
+    const item: CatalogItem = {
+      ...input,
       id: crypto.randomUUID(),
       list,
-      ...input,
       hidden: false,
       version: 1,
       updatedAt: this.now(),
       updatedBy: user.id,
+      usage: 0,
     };
-    rows.push(row);
-    this.catalogWritten(row, user);
-    return { ...structuredClone(row), usage: 0 };
+    this.tables.catalogItems.push(item);
+    this.catalogHistory(item, user.id);
+    this.catalogChanged();
+    return structuredClone(item);
   }
 
   async updateCatalogItem(
@@ -446,53 +462,79 @@ export class SampleBackOffice implements BackOffice {
     body: CatalogItemUpdate,
   ): Promise<CatalogItem> {
     const user = this.require("supervisor");
-    const { confirmHidden, version, ...input } = parse(catalogItemUpdateSchema, body);
-    const rows = this.catalogRows();
-    const index = rows.findIndex((row) => row.list === list && row.code === code);
-    const current = rows[index];
+    const input = parse(catalogItemUpdateSchema, body);
+    const current = this.tables.catalogItems.find((x) => x.list === list && x.code === code);
     if (!current) throw new BackOfficeError("not_found");
-    // Fixed codes drive behaviour: they can be renamed, never hidden.
     if (input.hidden && isFixedList(list)) throw new BackOfficeError("fixed_list");
-    if (!parentValid(rows, list, input.parent)) throw new BackOfficeError("bad_parent");
-    const usage = usageCounts(this.tables, list).get(code) ?? 0;
-    if (input.hidden && !current.hidden && usage > 0 && !confirmHidden)
+    this.catalogParent(list, input.parent);
+    const usage = catalogUsage(this.tables, list, code);
+    if (input.hidden && !current.hidden && usage > 0 && !input.confirmHidden)
       throw new BackOfficeError("code_in_use");
-    if (current.version !== version) throw new BackOfficeError("conflict");
-    const row: CatalogRow = {
+    if (current.version !== input.version) throw new BackOfficeError("conflict");
+    const { confirmHidden: _confirm, ...fields } = input;
+    const item: CatalogItem = {
       ...current,
-      ...input,
+      ...fields,
+      usage,
       version: current.version + 1,
       updatedAt: this.now(),
       updatedBy: user.id,
     };
-    rows[index] = row;
-    this.catalogWritten(row, user);
-    return { ...structuredClone(row), usage };
+    this.tables.catalogItems = this.tables.catalogItems.map((x) => (x.id === item.id ? item : x));
+    this.catalogHistory(item, user.id);
+    this.catalogChanged();
+    return structuredClone(item);
+  }
+
+  async orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void> {
+    const user = this.require("supervisor");
+    const input = parse(catalogOrderSchema, body);
+    const current = this.tables.catalogItems.filter((item) => item.list === list);
+    if (
+      current.length !== input.items.length ||
+      current.some(
+        (item) =>
+          !input.items.some((next) => next.code === item.code && next.version === item.version),
+      )
+    )
+      throw new BackOfficeError("conflict");
+    for (const [position, next] of input.items.entries()) {
+      const index = this.tables.catalogItems.findIndex(
+        (item) => item.list === list && item.code === next.code,
+      );
+      const item = {
+        ...this.tables.catalogItems[index]!,
+        position,
+        version: next.version + 1,
+        updatedAt: this.now(),
+        updatedBy: user.id,
+      };
+      this.tables.catalogItems[index] = item;
+      this.catalogHistory(item, user.id);
+    }
+    this.catalogChanged();
   }
 
   async settings(): Promise<Setting[]> {
     this.require("admin");
-    return [...(this.tables.settings ?? [])].sort((a, b) => a.key.localeCompare(b.key));
+    return structuredClone(this.tables.settings);
   }
 
   async putSetting(key: SettingKey, body: SettingInput): Promise<Setting> {
     const user = this.require("admin");
     const input = parse(settingInputSchema, body);
-    const settings = (this.tables.settings ??= []);
-    const index = settings.findIndex((setting) => setting.key === key);
-    const existing = settings[index];
-    if (input.version !== (existing?.version ?? 0)) throw new BackOfficeError("conflict");
-    const setting: Setting = {
+    const existing = this.tables.settings.find((x) => x.key === key);
+    if ((existing?.version ?? 0) !== input.version) throw new BackOfficeError("conflict");
+    const record: Setting = {
       key,
       value: input.value,
       version: input.version + 1,
       updatedAt: this.now(),
       updatedBy: user.id,
     };
-    if (existing) settings[index] = setting;
-    else settings.push(setting);
+    this.tables.settings = [...this.tables.settings.filter((x) => x.key !== key), record];
     this.persist();
-    return setting;
+    return structuredClone(record);
   }
 
   async me(): Promise<User> {

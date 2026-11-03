@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_LOCALE } from "@damascus/shared";
 import { mapRoutes } from "./map";
@@ -23,7 +24,15 @@ const AUTH_HEADERS = [
   "content-type",
   "x-neon-client-info",
 ];
+app.use(
+  "/api/auth/*",
+  bodyLimit({
+    maxSize: 128 * 1024,
+    onError: (c) => c.json({ error: "payload_too_large" }, 413, { "Cache-Control": "no-store" }),
+  }),
+);
 app.all("/api/auth/*", async (c) => {
+  c.header("Cache-Control", "no-store");
   if (!c.env?.NEON_AUTH_URL) return c.json({ error: "setup_required" }, 503);
   const url = new URL(c.req.url);
   const headers = new Headers({ Origin: c.req.header("origin") ?? url.origin });
@@ -37,15 +46,23 @@ app.all("/api/auth/*", async (c) => {
     .filter((cookie) => cookie.startsWith("__Secure-neon-auth"));
   if (cookies.length) headers.set("Cookie", cookies.join("; "));
   const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
-  const upstream = await fetch(
-    `${c.env.NEON_AUTH_URL}${url.pathname.slice("/api/auth".length)}${url.search}`,
-    {
-      method: c.req.method,
-      headers,
-      body: hasBody ? await c.req.text() : undefined,
-      redirect: "manual",
-    },
-  );
+  const body = hasBody ? await c.req.text() : undefined;
+  let upstream: Response;
+  try {
+    upstream = await fetch(
+      `${c.env.NEON_AUTH_URL}${url.pathname.slice("/api/auth".length)}${url.search}`,
+      {
+        method: c.req.method,
+        headers,
+        body,
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  } catch {
+    console.error(JSON.stringify({ event: "auth_upstream_unavailable" }));
+    return c.json({ error: "storage_unavailable" }, 503);
+  }
   const response = new Response(upstream.body, upstream);
   response.headers.set("Cache-Control", "no-store");
   // The cookie must belong to this origin, whatever domain Neon Auth names.

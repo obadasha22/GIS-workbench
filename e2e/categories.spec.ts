@@ -1,84 +1,167 @@
-import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { test, expect, type Page } from "@playwright/test";
 
-// The category manager and the team settings (V4-7) in sample mode. The clients' app runs
-// its own sample data, so a new subtype is checked in the back office's listing form.
+const portal = process.env.E2E_PORTAL_URL ?? "http://127.0.0.1:5174";
+test.skip(Boolean(process.env.E2E_BASE_URL), "Catalog editing here uses isolated sample data.");
 
-async function actAs(page: Page, role: RegExp) {
+async function actAs(page: Page, role: string) {
   const select = page.getByTestId("dev-role");
-  const option = select.locator("option").filter({ hasText: role }).first();
-  await select.selectOption((await option.getAttribute("value"))!);
+  const option = select.getByRole("option", { name: role, exact: true });
+  const value = await option.getAttribute("value");
+  if (!value) throw new Error(`Missing sample role: ${role}`);
+  await select.selectOption(value);
+}
+async function list(page: Page, code: string, name: string) {
+  const select = page.locator("#catalog-list");
+  if (await select.isVisible()) await select.selectOption(code);
+  else
+    await page
+      .getByRole("navigation", { name: "Code list" })
+      .getByRole("button", { name, exact: true })
+      .click();
 }
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("locale", "en"));
 });
 
-test("a supervisor adds a subtype, the listing form offers it, fixed lists stay fixed", async ({
+test("a saved entry remains successful when the follow-up catalog refresh fails", async ({
   page,
 }) => {
-  await page.goto("/admin");
-  await actAs(page, /^Data supervisor$/);
   await page.goto("/admin/categories");
-  await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible();
-
-  // Pick the list: buttons on wider screens, a select on phones.
-  const listSelect = page.getByRole("combobox", { name: "List" });
-  if (await listSelect.isVisible()) await listSelect.selectOption("listing_subtype");
-  else await page.getByRole("button", { name: "Listing subtypes" }).click();
-  await page.getByRole("button", { name: "Add entry" }).click();
-  const panel = page.getByTestId("entry-panel");
-  await panel.getByRole("textbox", { name: /^Code/ }).fill("cold_store");
-  await panel.getByLabel("Arabic label").fill("مستودع تبريد");
-  await panel.getByLabel("English label").fill("Cold store");
-  await panel.getByLabel("Category").selectOption("industrial");
-  await expect(page.getByTestId("preview")).toContainText("Cold store");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Entry added.")).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: "cold_store" });
-  await expect(row).toContainText("Industrial");
-
-  // Its history holds the first version.
-  await row.click();
-  await expect(page.getByTestId("entry-history")).toContainText("Version 1");
-  await page.getByRole("button", { name: "Close" }).click();
-
-  // A fixed list explains why it has no "add".
-  if (await listSelect.isVisible()) await listSelect.selectOption("deal_type");
-  else await page.getByRole("button", { name: "Deal types" }).click();
-  await expect(page.getByTestId("fixed-note")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add entry" })).toHaveCount(0);
-
-  // Hiding a used category asks first.
-  if (await listSelect.isVisible()) await listSelect.selectOption("listing_category");
-  else await page.getByRole("button", { name: "Listing categories" }).click();
-  const used = page
-    .getByRole("row")
-    .filter({ has: page.getByRole("cell", { name: /^[1-9]\d*$/ }) })
-    .first();
-  await used.click();
-  await page.getByLabel(/^Hidden/).check();
-  await expect(page.getByTestId("hide-warning")).toContainText("records use this code");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Close" }).click();
-
-  // The new subtype shows in the listing form under its category.
-  await page.goto("/admin/listings/new");
-  await page.getByLabel("Category").selectOption("industrial");
-  await expect(page.getByLabel("Type").locator("option", { hasText: "Cold store" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Add entry", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Add entry" });
+  await panel.getByLabel("Arabic label").fill("تصنيف تجريبي");
+  await panel.getByLabel("English label").fill("Refresh test");
+  await panel.getByLabel("Code", { exact: true }).fill("refresh_test");
+  await page.evaluate(async () => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((name) => new URL(name).pathname.endsWith("/src/admin/data/store.ts"))
+      .slice(-1)[0];
+    if (!modulePath) throw new Error("Sample data module was not loaded");
+    const { SampleBackOffice } = await import(modulePath);
+    SampleBackOffice.prototype.catalog = async () => {
+      throw new Error("Simulated read failure");
+    };
+  });
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel).not.toBeVisible();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved. The latest catalog could not be loaded.",
+  );
+  await expect(page.getByRole("button", { name: "Refresh test", exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Refresh test", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Saved version 1");
 });
 
-test("an admin sets the team's phone number", async ({ page }) => {
-  await page.goto("/admin");
-  await actAs(page, /^System administrator$/);
+test("a supervisor adds a subtype, sees its history and makes it available to clients", async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/admin/categories");
+  await actAs(page, "Data supervisor");
+  await list(page, "listing_subtype", "Property subtypes");
+  await page.getByRole("button", { name: "Add entry", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Add entry" });
+  await panel.getByLabel("Arabic label").fill("مستودع مبرد تجريبي");
+  await panel.getByLabel("English label").fill("Cold store test");
+  await panel.getByLabel("Code", { exact: true }).fill("cold_store_test");
+  await panel.getByLabel("Parent category").selectOption("industrial");
+  await panel.getByLabel("Colour (hex)").fill("#176B50");
+  await expect(panel.getByLabel("Chip and legend preview")).toContainText("Cold store test");
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel).not.toBeVisible();
+  await page.getByRole("button", { name: "Cold store test", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Saved version 1");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Vite serves the two apps on different origins. Transfer the saved sample catalog to
+  // the portal's origin; the unified Worker uses one origin and needs no transfer.
+  const saved = await page.evaluate(() => localStorage.getItem("gis.sampleCatalog.v1"));
+  expect(saved).toBeTruthy();
+  const client = await context.newPage();
+  await client.addInitScript(
+    ({ value }) => {
+      if (value) localStorage.setItem("gis.sampleCatalog.v1", value);
+      localStorage.setItem("locale", "en");
+    },
+    { value: saved },
+  );
+  await client.goto(`${portal}/sign-in`);
+  await client.getByRole("button", { name: "Sample member 1", exact: true }).click();
+  await expect(client).toHaveURL(`${portal}/`);
+  await expect(client.getByTestId("results-map")).toBeVisible();
+  const filters = client.getByRole("button", { name: /^Filters/ });
+  if (await filters.isVisible()) await filters.click();
+  const option = client
+    .getByRole("checkbox", { name: /^Cold store test/ })
+    .filter({ visible: true });
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(client).toHaveURL(/subtype=cold_store_test/);
+  await client.close();
+  expect(errors).toEqual([]);
+});
+
+test("fixed lists, hiding a used entry, ordering and read-only roles", async ({ page }) => {
+  await page.goto("/admin/categories");
+  await list(page, "deal_type", "Offer types");
+  await expect(page.getByText(/These codes drive platform behaviour/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add entry", exact: true })).toHaveCount(0);
+  await list(page, "listing_category", "Property categories");
+  const first = page.locator("tbody tr").first();
+  const name = await first.locator("td").first().innerText();
+  await first.getByRole("button", { name: `Move ${name} down`, exact: true }).click();
+  await expect(page.locator("tbody tr").nth(1).locator("td").first()).toHaveText(name);
+  const moved = page.locator("tbody tr").nth(1);
+  await moved.getByRole("button", { name: `Move ${name} up`, exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("tbody tr").first().locator("td").first()).toHaveText(name);
+  // Mobile uses the buttons; desktop also checks native drag.
+  if (test.info().project.name === "chromium") {
+    await page
+      .locator("tbody tr")
+      .first()
+      .locator('[draggable="true"]')
+      .dragTo(page.locator("tbody tr").nth(1).locator('[draggable="true"]'));
+    await expect(page.locator("tbody tr").nth(1).locator("td").first()).toHaveText(name);
+  }
+  const used = page
+    .locator("tbody tr")
+    .filter({ has: page.getByRole("button", { name: "Residential", exact: true }) });
+  await used.getByRole("button", { name: "Residential", exact: true }).click();
+  await page.getByLabel("Hide entry", { exact: true }).check();
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("record(s)");
+    await dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(used).toContainText("Hidden");
+  await actAs(page, "Observer");
+  await expect(page.getByText(/Read-only access/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add entry", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Move .+ down$/ })).toHaveCount(0);
+});
+
+test("only an admin changes team numbers and the saved notice survives", async ({ page }) => {
   await page.goto("/admin/settings");
-  const phone = page.getByLabel("Team phone");
-  await phone.fill("0112223344");
-  await page.getByRole("button", { name: "Save" }).first().click();
-  await expect(page.getByRole("alert")).toContainText("International format");
-  await phone.fill("+963 11 222 3344");
-  await page.getByRole("button", { name: "Save" }).first().click();
-  await expect(page.getByText("Saved.")).toBeVisible();
-  await expect(page.getByLabel("Team phone")).toHaveValue("+963112223344");
-  await expect(page.getByText(/^Changed /)).toBeVisible();
+  await page.getByLabel("Team phone", { exact: true }).fill("0944000111");
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(page.getByRole("alert")).toContainText("Some fields are missing or invalid");
+  await page.getByLabel("Team phone", { exact: true }).fill("+963944000111");
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await page.reload();
+  await expect(page.getByLabel("Team phone", { exact: true })).toHaveValue("+963944000111");
+  await actAs(page, "Data supervisor");
+  await expect(page.getByText("Your role cannot open this page.")).toBeVisible();
 });

@@ -63,9 +63,10 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   | `supervisor`       | `supervisor`, `admin`                                              |
   | `admin`            | `admin`                                                            |
 
-  Agents reach only the records they authored; the other roles reach all. Owner names
-  (parties, rights and their history) need `editor` in the back office and `verified` on the
-  portal, so the observer and agents never see them.
+  Agents reach only their authorized records. Private owners' identities (parties, rights
+  and their restricted history) need `editor` in the back office; they are never exposed to
+  members, agents or observers. Public owner-body names may appear in published projections.
+  The legacy verified owner-name endpoints below are disabled in v4.
 
 - Ids are UUIDs made on the device. Writes are `PUT /<things>/:id` with the full input and the
   `version` last read: `0` creates, a stale version returns `409 conflict`. `DELETE` is a soft
@@ -79,8 +80,9 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   `parcel_overlap` and `shares_exceeded`; the API maps them to those codes. `not_approved`,
   `self_review` and `invitation_invalid` are explained where they apply.
 - Catalog codes (subtype, land use, zoning, amenities, title document, state body) are
-  checked against `catalogSeed`; a subtype must belong to its category (`unknown_code`).
-- Public responses never include owner names, party records, staff notes, the contact phone
+  checked against the database catalog; `catalogSeed` bootstraps it and supplies sample data.
+  A subtype must belong to its category (`unknown_code`).
+- Public responses never include private owner identities, party records, staff notes, the contact phone
   or staff-only media.
 - Public media are served from `MEDIA_BASE_URL` + `key` (see "Request budget"), not through
   the Worker.
@@ -103,12 +105,13 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   once signed in; sample mode keeps the seed.
 - The smart search still reads the compiled seed for its code lists (V4-4 revisits it).
 
-| Method | Path                          | Access     | Request                   | Response                                                                                   |
-| ------ | ----------------------------- | ---------- | ------------------------- | ------------------------------------------------------------------------------------------ |
-| GET    | `/catalog`                    | member     | none                      | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
-| GET    | `/manage/catalog/:list`       | staff_read | none                      | `catalogListPageSchema` (entries with `usage`)                                             |
-| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema` | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
-| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema` | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+| Method | Path                          | Access     | Request                                                               | Response                                                                                   |
+| ------ | ----------------------------- | ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/catalog`                    | member     | none                                                                  | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
+| GET    | `/manage/catalog/:list`       | staff_read | none                                                                  | `catalogListPageSchema` (entries with `usage`)                                             |
+| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema`                                             | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
+| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema`                                             | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+| POST   | `/manage/catalog/:list/order` | supervisor | `catalogOrderSchema` (complete `{ items: [{ code, version }] }` list) | 204; `conflict` if any entry/version is missing or stale; duplicate codes are invalid      |
 
 ## Listing and parcel routes (`member`)
 
@@ -120,6 +123,10 @@ The only `public` route left is `GET /invitations/:token`, beside the landing pa
 The Worker forwards `/api/auth/*` to `NEON_AUTH_URL`, so the session cookie is first-party: Safari
 blocks it on Neon's own domain. It forwards only the headers Neon Auth needs and only its
 `__Secure-neon-auth*` cookies, strips `Domain` from the cookies it returns, and answers
+`Cache-Control: no-store`. Auth request bodies are bounded to 128 KiB (`413 payload_too_large`). Upstream fetches
+have a 10-second abort signal; a connection failure or timeout before the upstream response
+returns `503 storage_unavailable`, with a constant structured event and no upstream details
+or credentials in logs. Auth mutations are never retried automatically. All local errors use
 `Cache-Control: no-store`. Without `NEON_AUTH_URL` the answer is `503 setup_required`. The browser
 exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Authorization: Bearer`.
 
@@ -184,10 +191,12 @@ Search rules:
 | POST   | `/me/id-verification`       | member  | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
 | GET    | `/me/id-verification`       | member  | none                        | `idVerificationSchema` or `null`                                                 |
 
-Contact: an inquiry is logged and notifies the author (`inquiry_received`). The phone and
-WhatsApp flag are revealed on tap, signed in, and every reveal is logged.
+In v4, inquiries and their notifications are disabled. Phone/WhatsApp contact is revealed
+through the signed-in contact route and logged; there is no client messaging feature.
 
-## Owner names (`verified`)
+## Legacy owner names (disabled in v4)
+
+The following contract is historical reference for V4-9 cleanup, not an enabled v4 endpoint.
 
 | Method | Path                  | Access   | Request                   | Response             |
 | ------ | --------------------- | -------- | ------------------------- | -------------------- |
@@ -384,3 +393,11 @@ Workers Paid ($5 a month) moves to Phase 6, when money exists.
   region refuses every located row.
 - `CORS`: the portal and back office are served from the same origin by one Worker; keep the
   `WEB_ORIGINS` allow-list for the preview.
+
+### Category ordering (V4-7)
+
+The order request contains every entry in one list, including hidden entries, in its new
+order. Maximum 500 unique codes; each names its read version. The server locks that list’s
+rows in UUID order, validates all versions and updates their positions, versions and history
+in one statement. A rejected order writes no entries. Staff can read the manager; only a
+supervisor or admin can create, edit or reorder. An observer/editor has no write controls.

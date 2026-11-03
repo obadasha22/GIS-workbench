@@ -1,3 +1,15 @@
+import {
+  apiErrorSchema,
+  catalogItemSchema,
+  catalogListPageSchema,
+  settingSchema,
+  type CatalogOrder,
+  type CatalogList,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type SettingKey,
+  type SettingInput,
+} from "@damascus/shared";
 import type {
   AgentParcelInput,
   SelectableParcel,
@@ -30,23 +42,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@damascus/shared";
-import {
-  catalogItemSchema,
-  catalogListPageSchema,
-  catalogSchema,
-  catalogStore,
-  REGION_BBOX,
-  settingSchema,
-  type Catalog,
-  type CatalogItem,
-  type CatalogItemCreate,
-  type CatalogItemUpdate,
-  type CatalogList,
-  type CatalogListPage,
-  type Setting,
-  type SettingInput,
-  type SettingKey,
-} from "@damascus/shared";
+import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
@@ -68,16 +64,19 @@ export class ApiBackOffice implements BackOffice {
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    } catch {
+      throw new BackOfficeError("storage_unavailable");
+    }
     if (!res.ok) {
-      let code: ErrorCode = "invalid_input";
+      let code: ErrorCode = "storage_unavailable";
       try {
-        const json = (await res.json()) as { error?: string };
-        if (json && typeof json.error === "string") {
-          code = json.error as ErrorCode;
-        }
+        const parsed = apiErrorSchema.safeParse(await res.json());
+        if (parsed.success) code = parsed.data.error;
       } catch {
-        // use fallback invalid_input
+        // An unavailable or malformed service answer is not a user's input error.
       }
       throw new BackOfficeError(code);
     }
@@ -86,52 +85,39 @@ export class ApiBackOffice implements BackOffice {
   }
 
   async catalog(): Promise<Catalog> {
-    return catalogSchema.parse(await this.request<unknown>("/catalog"));
+    return catalogSchema.parse(await this.request<unknown>("/catalog", { cache: "no-store" }));
   }
 
-  async catalogList(list: CatalogList): Promise<CatalogListPage> {
+  async catalogItems(list: CatalogList) {
     return catalogListPageSchema.parse(await this.request<unknown>(`/manage/catalog/${list}`));
   }
-
-  /** After an edit the app reloads the catalog, so forms and labels show it at once. */
-  private refreshCatalog(): void {
-    void this.catalog()
-      .then((catalog) => catalogStore.set(catalog))
-      .catch(() => undefined);
-  }
-
-  async createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem> {
-    const item = catalogItemSchema.parse(
+  async createCatalogItem(list: CatalogList, body: CatalogItemCreate) {
+    return catalogItemSchema.parse(
       await this.request<unknown>(`/manage/catalog/${list}`, {
         method: "POST",
         body: JSON.stringify(body),
       }),
     );
-    this.refreshCatalog();
-    return item;
   }
-
-  async updateCatalogItem(
-    list: CatalogList,
-    code: string,
-    body: CatalogItemUpdate,
-  ): Promise<CatalogItem> {
-    const item = catalogItemSchema.parse(
+  async updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate) {
+    return catalogItemSchema.parse(
       await this.request<unknown>(`/manage/catalog/${list}/${encodeURIComponent(code)}`, {
         method: "PUT",
         body: JSON.stringify(body),
       }),
     );
-    this.refreshCatalog();
-    return item;
   }
-
-  async settings(): Promise<Setting[]> {
-    const res = await this.request<{ settings: unknown[] }>("/manage/settings");
-    return settingSchema.array().parse(res.settings);
+  async orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void> {
+    await this.request(`/manage/catalog/${list}/order`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
   }
-
-  async putSetting(key: SettingKey, body: SettingInput): Promise<Setting> {
+  async settings() {
+    const result = await this.request<{ settings: unknown }>("/manage/settings");
+    return settingSchema.array().parse(result.settings);
+  }
+  async putSetting(key: SettingKey, body: SettingInput) {
     return settingSchema.parse(
       await this.request<unknown>(`/manage/settings/${key}`, {
         method: "PUT",

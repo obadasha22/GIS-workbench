@@ -1,611 +1,594 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import {
   CATALOG_LISTS,
-  catalogCodeSchema,
-  isFixedList,
+  catalogItemCreateSchema,
+  catalogItemUpdateSchema,
   PARENT_LISTS,
   type CatalogItem,
   type CatalogList,
 } from "@damascus/shared";
-import { Chip, DataTable, Legend, SidePanel, type Column } from "@damascus/ui";
+import { DataTable, SidePanel } from "@damascus/ui";
 import { RequireAccess } from "./AdminLayout";
-import { catalogUpdate } from "./catalog-form";
-import { sampleUsers } from "./data/store";
-import { useFormat } from "./format";
+import { catalogItemBody, refreshCatalog } from "./data/catalog";
+import { useCatalog } from "../lib/catalog";
 import { errorCode, useCan, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass } from "./ui";
+import { useFormat } from "./format";
 
-/** /admin/categories (V4-7): the code lists the team curates; supervisors and admins edit. */
 export default function CategoriesPage() {
+  const { t } = useTranslation();
+  const [list, setList] = useState<CatalogList>("listing_category");
   return (
     <RequireAccess page="categories">
-      <CategoryManager />
+      <section className="p-4 md:p-6">
+        <h1 className="mb-1 text-xl font-bold">{t("admin.catalog.title")}</h1>
+        <p className="mb-5 text-sm text-ink-muted">{t("admin.catalog.intro")}</p>
+        <div className="grid gap-5 xl:grid-cols-[12rem_minmax(0,1fr)]">
+          <div>
+            <label className="sr-only" htmlFor="catalog-list">
+              {t("admin.catalog.list")}
+            </label>
+            <select
+              id="catalog-list"
+              className={`${inputClass} min-h-11 xl:hidden`}
+              value={list}
+              onChange={(event) =>
+                setList(CATALOG_LISTS.find((x) => x === event.target.value) ?? "listing_category")
+              }
+            >
+              {CATALOG_LISTS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`admin.catalog.lists.${key}`)}
+                </option>
+              ))}
+            </select>
+            <nav className="hidden space-y-1 xl:block" aria-label={t("admin.catalog.list")}>
+              {CATALOG_LISTS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={key === list ? "page" : undefined}
+                  onClick={() => setList(key)}
+                  className={`block min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm ${key === list ? "bg-primary text-on-primary" : "hover:bg-surface"}`}
+                >
+                  {t(`admin.catalog.lists.${key}`)}
+                </button>
+              ))}
+            </nav>
+          </div>
+          <CatalogListEditor key={list} list={list} />
+        </div>
+      </section>
     </RequireAccess>
   );
 }
 
-type Message = { tone: "error" | "ok"; text: string };
-/** The open panel: an entry to edit, or a new one. */
-type Open = { item: CatalogItem } | { item: null };
-
-function CategoryManager() {
+function CatalogListEditor({ list }: { list: CatalogList }) {
   const { t, i18n } = useTranslation();
   const { data, changed } = useSession();
   const canEdit = useCan("supervisor");
-  const [list, setList] = useState<CatalogList>("listing_category");
-  const [open, setOpen] = useState<Open | null>(null);
-  const [message, setMessage] = useState<Message | null>(null);
+  const result = useLoad((back) => back.catalogItems(list), [list]);
+  const [editing, setEditing] = useState<CatalogItem | "new" | null>(null);
   const [busy, setBusy] = useState(false);
-  const page = useLoad((back) => back.catalogList(list), [list]).data;
-  const items = page?.list === list ? page.items : [];
-  const fixed = isFixedList(list);
-  const locale = i18n.language === "en" ? "en" : "ar";
+  const [error, setError] = useState<string | null>(null);
+  const [refreshWarning, setRefreshWarning] = useState(false);
+  const dragged = useRef<string | null>(null);
+  const items = result.data?.items ?? [];
+  const lang = i18n.language.startsWith("ar") ? "ar" : "en";
 
-  /** Swaps an entry with its neighbour; positions become the new order's indexes. */
-  async function move(index: number, by: -1 | 1) {
-    const other = items[index + by];
-    const item = items[index];
-    if (!item || !other) return;
-    // Equal positions (the code breaks the tie) take the indexes instead.
-    const [mine, theirs] =
-      item.position === other.position ? [index + by, index] : [other.position, item.position];
+  async function reorder(code: string, target: string) {
+    const from = items.findIndex((x) => x.code === code);
+    const to = items.findIndex((x) => x.code === target);
+    if (busy || !canEdit || from < 0 || to < 0 || from === to) return;
+    const next = [...items];
+    const moved = next.splice(from, 1)[0];
+    if (!moved) return;
+    next.splice(to, 0, moved);
     setBusy(true);
-    setMessage(null);
+    setError(null);
+    setRefreshWarning(false);
     try {
-      await data.updateCatalogItem(list, item.code, catalogUpdate(item, { position: mine }));
-      await data.updateCatalogItem(list, other.code, catalogUpdate(other, { position: theirs }));
-    } catch (error) {
-      setMessage({ tone: "error", text: t(`admin.errors.${errorCode(error)}`) });
+      await data.orderCatalog(list, {
+        items: next.map(({ code, version }) => ({ code, version })),
+      });
+      setRefreshWarning(!(await refreshCatalog(() => data.catalog())));
+    } catch (cause) {
+      setError(errorCode(cause));
     } finally {
       setBusy(false);
       changed();
     }
   }
 
-  const columns: Column<CatalogItem>[] = [
-    ...(canEdit
-      ? [
-          {
-            key: "order",
-            header: t("admin.categories.columns.order"),
-            cell: (item: CatalogItem) => {
-              const index = items.indexOf(item);
-              const name = item.label[locale];
-              return (
-                <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <OrderButton
-                    label={t("admin.categories.moveUp", { label: name })}
-                    disabled={busy || index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ArrowUp className="size-3.5" aria-hidden="true" />
-                  </OrderButton>
-                  <OrderButton
-                    label={t("admin.categories.moveDown", { label: name })}
-                    disabled={busy || index === items.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDown className="size-3.5" aria-hidden="true" />
-                  </OrderButton>
-                </span>
-              );
-            },
-          },
-        ]
-      : []),
-    {
-      key: "label",
-      header: t("admin.categories.columns.label"),
-      cell: (item) => (
-        <span className="flex items-center gap-2">
-          {item.color && (
-            <span
-              className="size-3 shrink-0 rounded-full"
-              style={{ background: item.color }}
-              aria-hidden="true"
-            />
-          )}
-          <span>
-            <span className="block font-medium">{item.label.ar}</span>
-            <span className="block text-xs text-ink-muted" dir="ltr">
-              {item.label.en}
-            </span>
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: "code",
-      header: t("admin.categories.columns.code"),
-      cell: (item) => (
-        <code className="text-xs" dir="ltr">
-          {item.code}
-        </code>
-      ),
-    },
-    ...(PARENT_LISTS[list]
-      ? [
-          {
-            key: "parent",
-            header: t("admin.categories.columns.parent"),
-            cell: (item: CatalogItem) => <ParentLabel list={list} code={item.parent} />,
-          },
-        ]
-      : []),
-    {
-      key: "inFilters",
-      header: t("admin.categories.columns.inFilters"),
-      cell: (item) => t(item.inFilters ? "admin.categories.yes" : "admin.categories.no"),
-    },
-    {
-      key: "usage",
-      header: t("admin.categories.columns.usage"),
-      cell: (item) => <span className="ltr-nums">{item.usage}</span>,
-    },
-    {
-      key: "state",
-      header: t("admin.categories.columns.state"),
-      cell: (item) => (
-        <span className={item.hidden ? "text-danger" : "text-ok"}>
-          {t(item.hidden ? "admin.categories.hidden" : "admin.categories.shown")}
-        </span>
-      ),
-    },
-  ];
-
   return (
-    <section className="mx-auto max-w-6xl p-4 md:p-6">
-      <h1 className="mb-4 text-lg font-bold text-ink">{t("admin.categories.title")}</h1>
-      <div className="flex flex-col gap-4 md:flex-row">
-        <nav aria-label={t("admin.categories.list")} className="md:w-56 md:shrink-0">
-          <label className="block md:hidden">
-            <span className="sr-only">{t("admin.categories.list")}</span>
-            <select
-              className={inputClass}
-              value={list}
-              onChange={(e) => {
-                setList(e.target.value as CatalogList);
-                setOpen(null);
-                setMessage(null);
-              }}
-            >
-              {CATALOG_LISTS.map((code) => (
-                <option key={code} value={code}>
-                  {t(`admin.categories.lists.${code}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ul className="hidden space-y-0.5 md:block">
-            {CATALOG_LISTS.map((code) => (
-              <li key={code}>
+    <div className="min-w-0" aria-busy={busy}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-bold">{t(`admin.catalog.lists.${list}`)}</h2>
+        {canEdit && result.data && !result.data.fixed && (
+          <Button className="min-h-11" tone="primary" onClick={() => setEditing("new")}>
+            {t("admin.catalog.add")}
+          </Button>
+        )}
+      </div>
+      {result.data?.fixed && (
+        <p className="mb-3 rounded-lg bg-gold-subtle p-3 text-sm text-gold-ink">
+          {t("admin.catalog.fixed")}
+        </p>
+      )}
+      {!canEdit && <p className="mb-3 text-sm text-ink-muted">{t("admin.catalog.readOnly")}</p>}
+      {(result.error || error) && (
+        <FormMessage tone="error">{t(`admin.errors.${error ?? result.error}`)}</FormMessage>
+      )}
+      {refreshWarning && (
+        <p role="status" className="mb-3 rounded-lg bg-warn-subtle p-3 text-sm text-warn">
+          {t("admin.catalog.refreshWarning")}
+        </p>
+      )}
+      {!result.data && !result.error && <p role="status">{t("admin.loading")}</p>}
+      {result.data && (
+        <DataTable
+          caption={t(`admin.catalog.lists.${list}`)}
+          rows={items}
+          rowKey={(item) => item.code}
+          columns={[
+            {
+              key: "label",
+              header: t("admin.catalog.label"),
+              cell: (item) => (
                 <button
                   type="button"
-                  aria-current={code === list ? "true" : undefined}
-                  onClick={() => {
-                    setList(code);
-                    setOpen(null);
-                    setMessage(null);
-                  }}
-                  className={`w-full rounded-lg px-3 py-1.5 text-start text-sm ${
-                    code === list
-                      ? "bg-primary-subtle font-medium text-primary"
-                      : "text-ink-muted hover:bg-surface hover:text-ink"
-                  }`}
+                  className="min-h-11 text-start font-semibold text-primary underline-offset-4 hover:underline"
+                  onClick={() => setEditing(item)}
                 >
-                  {t(`admin.categories.lists.${code}`)}
+                  {item.label[lang]}
                 </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-ink">
-              {t(`admin.categories.lists.${list}`)}
-            </h2>
-            {canEdit && !fixed && (
-              <Button
-                tone="primary"
-                onClick={() => {
-                  setMessage(null);
-                  setOpen({ item: null });
-                }}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("admin.categories.add")}
-              </Button>
-            )}
-          </div>
-          {fixed && (
-            <p
-              data-testid="fixed-note"
-              className="rounded-lg bg-gold-subtle px-3 py-2 text-sm text-gold-ink"
-            >
-              {t("admin.categories.fixedNote")}
-            </p>
-          )}
-          {!canEdit && <p className="text-sm text-ink-muted">{t("admin.categories.readOnly")}</p>}
-          {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-          {page && items.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t("admin.categories.empty")}</p>
-          ) : (
-            <DataTable
-              caption={t(`admin.categories.lists.${list}`)}
-              columns={columns}
-              rows={items}
-              rowKey={(item) => item.code}
-              selected={open?.item?.code ?? null}
-              onRowClick={(item) => {
-                setMessage(null);
-                setOpen({ item });
-              }}
-            />
-          )}
-        </div>
-      </div>
-      {open && (
-        <EntryPanel
-          key={`${list}:${open.item?.code ?? "new"}`}
-          list={list}
-          item={open.item}
-          position={items.length}
-          canEdit={canEdit}
-          onClose={() => setOpen(null)}
-          onSaved={(text) => {
-            setOpen(null);
-            setMessage({ tone: "ok", text });
-          }}
+              ),
+            },
+            {
+              key: "code",
+              header: t("admin.catalog.code"),
+              cell: (item) => <code dir="ltr">{item.code}</code>,
+            },
+            {
+              key: "parent",
+              header: t("admin.catalog.parent"),
+              cell: (item) => item.parent ?? "—",
+            },
+            {
+              key: "color",
+              header: t("admin.catalog.color"),
+              cell: (item) =>
+                item.color ? (
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="size-4 rounded-full border border-line"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <code dir="ltr">{item.color}</code>
+                  </span>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              key: "mapping",
+              header: t("admin.catalog.mapping"),
+              cell: (item) => (
+                <span dir="ltr">
+                  {Object.entries(item.standards)
+                    .map(([key, value]) => `${key.toUpperCase()}: ${value}`)
+                    .join(" · ") || "—"}
+                </span>
+              ),
+            },
+            {
+              key: "filters",
+              header: t("admin.catalog.filters"),
+              cell: (item) =>
+                t(
+                  item.hidden
+                    ? "admin.catalog.hidden"
+                    : item.inFilters
+                      ? "admin.catalog.visible"
+                      : "admin.catalog.formOnly",
+                ),
+            },
+            { key: "usage", header: t("admin.catalog.usage"), cell: (item) => item.usage },
+            ...(canEdit
+              ? [
+                  {
+                    key: "order",
+                    header: t("admin.catalog.order"),
+                    cell: (item: CatalogItem) => {
+                      const index = items.findIndex((x) => x.code === item.code);
+                      return (
+                        <div
+                          className="flex gap-1"
+                          draggable={!busy}
+                          onDragStart={(event) => {
+                            dragged.current = item.code;
+                            event.dataTransfer.setData("text/plain", item.code);
+                          }}
+                          onDragOver={(event) => {
+                            event.preventDefault();
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault();
+                            if (dragged.current) void reorder(dragged.current, item.code);
+                            dragged.current = null;
+                          }}
+                          onDragEnd={() => {
+                            dragged.current = null;
+                          }}
+                        >
+                          <Button
+                            className="min-h-11"
+                            disabled={busy || index === 0}
+                            aria-label={t("admin.catalog.moveUp", { name: item.label[lang] })}
+                            onClick={() => {
+                              const target = items[index - 1];
+                              if (target) void reorder(item.code, target.code);
+                            }}
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            className="min-h-11"
+                            disabled={busy || index === items.length - 1}
+                            aria-label={t("admin.catalog.moveDown", { name: item.label[lang] })}
+                            onClick={() => {
+                              const target = items[index + 1];
+                              if (target) void reorder(item.code, target.code);
+                            }}
+                          >
+                            ↓
+                          </Button>
+                        </div>
+                      );
+                    },
+                  },
+                ]
+              : []),
+          ]}
         />
       )}
-    </section>
-  );
-}
-
-function OrderButton(props: {
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={props.label}
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="flex size-7 items-center justify-center rounded-md border border-line text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
-    >
-      {props.children}
-    </button>
-  );
-}
-
-function ParentLabel({ list, code }: { list: CatalogList; code: string | null }) {
-  const format = useFormat();
-  const parentList = PARENT_LISTS[list];
-  if (!parentList || !code) return null;
-  return <span>{format.label(parentList, code)}</span>;
-}
-
-type Draft = {
-  code: string;
-  ar: string;
-  en: string;
-  parent: string;
-  color: string | null;
-  icon: string;
-  ladm: string;
-  lbcs: string;
-  reso: string;
-  inFilters: boolean;
-  hidden: boolean;
-};
-
-function draftOf(item: CatalogItem | null, parent: string): Draft {
-  return {
-    code: item?.code ?? "",
-    ar: item?.label.ar ?? "",
-    en: item?.label.en ?? "",
-    parent: item?.parent ?? parent,
-    color: item?.color ?? null,
-    icon: item?.icon ?? "",
-    ladm: item?.standards.ladm ?? "",
-    lbcs: item?.standards.lbcs ?? "",
-    reso: item?.standards.reso ?? "",
-    inFilters: item?.inFilters ?? true,
-    hidden: item?.hidden ?? false,
-  };
-}
-
-/** The side panel: edit an entry (or add one), preview its chip and legend, and its history. */
-function EntryPanel(props: {
-  list: CatalogList;
-  item: CatalogItem | null;
-  position: number;
-  canEdit: boolean;
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}) {
-  const { list, item, canEdit } = props;
-  const { t, i18n } = useTranslation();
-  const { data, changed } = useSession();
-  const format = useFormat();
-  const parentList = PARENT_LISTS[list];
-  const parents = useLoad(
-    (back) => (parentList ? back.catalogList(parentList) : Promise.resolve(null)),
-    [parentList],
-  ).data?.items;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(item, ""));
-  const [confirmed, setConfirmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const fixed = isFixedList(list);
-  const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
-  const parent = draft.parent || parents?.find((p) => !p.hidden)?.code || "";
-  const hidingUsed = Boolean(item && draft.hidden && !item.hidden && item.usage > 0);
-  const name = draft[i18n.language === "en" ? "en" : "ar"] || draft.code;
-  const color = draft.color ?? "#1C6B4C";
-  const readOnly = !canEdit;
-
-  async function save() {
-    setError(null);
-    if (!item && !catalogCodeSchema.safeParse(draft.code).success) {
-      setError(t("admin.errors.invalid_input"));
-      return;
-    }
-    const standards = Object.fromEntries(
-      (["ladm", "lbcs", "reso"] as const)
-        .map((key) => [key, draft[key].trim()] as const)
-        .filter(([, value]) => value),
-    );
-    const fields = {
-      label: { ar: draft.ar.trim(), en: draft.en.trim() },
-      parent: parentList ? parent : null,
-      standards,
-      color: draft.color,
-      icon: draft.icon.trim() || null,
-      inFilters: draft.inFilters,
-    };
-    setBusy(true);
-    try {
-      if (item)
-        await data.updateCatalogItem(
-          list,
-          item.code,
-          catalogUpdate(item, { ...fields, hidden: draft.hidden, confirmHidden: confirmed }),
-        );
-      else
-        await data.createCatalogItem(list, {
-          code: draft.code,
-          ...fields,
-          position: props.position,
-        });
-      changed();
-      props.onSaved(t(item ? "admin.categories.saved" : "admin.categories.added"));
-    } catch (e) {
-      setError(t(`admin.errors.${errorCode(e)}`));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <SidePanel
-      title={item ? name : t("admin.categories.newEntry")}
-      closeLabel={t("admin.close")}
-      onClose={props.onClose}
-      footer={
-        canEdit && (
-          <div className="flex gap-2">
-            <Button
-              tone="primary"
-              disabled={busy || !draft.ar.trim() || !draft.en.trim() || (hidingUsed && !confirmed)}
-              onClick={save}
-            >
-              {t("admin.save")}
-            </Button>
-            <Button onClick={props.onClose}>{t("admin.cancel")}</Button>
-          </div>
-        )
-      }
-    >
-      <div className="space-y-3" data-testid="entry-panel">
-        {!item && (
-          <Field label={t("admin.categories.fields.code")}>
-            <input
-              className={inputClass}
-              dir="ltr"
-              value={draft.code}
-              maxLength={48}
-              onChange={(e) => set({ code: e.target.value.toLowerCase() })}
-            />
-            <span className="mt-1 block font-normal text-ink-faint">
-              {t("admin.categories.fields.codeHint")}
-            </span>
-          </Field>
-        )}
-        <Field label={t("admin.categories.fields.labelAr")}>
-          <input
-            className={inputClass}
-            dir="rtl"
-            value={draft.ar}
-            maxLength={120}
-            disabled={readOnly}
-            onChange={(e) => set({ ar: e.target.value })}
-          />
-        </Field>
-        <Field label={t("admin.categories.fields.labelEn")}>
-          <input
-            className={inputClass}
-            dir="ltr"
-            value={draft.en}
-            maxLength={120}
-            disabled={readOnly}
-            onChange={(e) => set({ en: e.target.value })}
-          />
-        </Field>
-        {parentList && (
-          <Field label={t("admin.categories.fields.parent")}>
-            <select
-              className={inputClass}
-              value={parent}
-              disabled={readOnly}
-              onChange={(e) => set({ parent: e.target.value })}
-            >
-              {(parents ?? [])
-                .filter((p) => !p.hidden || p.code === parent)
-                .map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {format.label(parentList, p.code)}
-                  </option>
-                ))}
-            </select>
-          </Field>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("admin.categories.fields.color")}>
-            <span className="flex items-center gap-2">
-              <input
-                type="color"
-                className={`h-9 w-12 cursor-pointer rounded border border-line bg-surface ${
-                  draft.color ? "" : "opacity-30"
-                }`}
-                value={color}
-                disabled={readOnly}
-                onChange={(e) => set({ color: e.target.value.toUpperCase() })}
-              />
-              {draft.color ? (
-                <button
-                  type="button"
-                  className="text-xs text-primary underline disabled:opacity-50"
-                  disabled={readOnly}
-                  onClick={() => set({ color: null })}
-                >
-                  {t("admin.categories.fields.noColor")}
-                </button>
-              ) : (
-                <span className="text-xs text-ink-faint">
-                  {t("admin.categories.fields.noColor")}
-                </span>
-              )}
-            </span>
-          </Field>
-          <Field label={t("admin.categories.fields.icon")}>
-            <input
-              className={inputClass}
-              dir="ltr"
-              value={draft.icon}
-              maxLength={48}
-              disabled={readOnly}
-              onChange={(e) => set({ icon: e.target.value.toLowerCase() })}
-            />
-          </Field>
-        </div>
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-xs font-medium text-ink-muted">
-            {t("admin.categories.fields.standards")}
-          </legend>
-          <div className="grid grid-cols-3 gap-2">
-            {(["ladm", "lbcs", "reso"] as const).map((key) => (
-              <Field key={key} label={t(`admin.categories.fields.${key}`)}>
-                <input
-                  className={inputClass}
-                  dir="ltr"
-                  value={draft[key]}
-                  maxLength={80}
-                  disabled={readOnly}
-                  onChange={(e) => set({ [key]: e.target.value })}
-                />
-              </Field>
-            ))}
-          </div>
-        </fieldset>
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={draft.inFilters}
-            disabled={readOnly}
-            onChange={(e) => set({ inFilters: e.target.checked })}
-          />
-          {t("admin.categories.fields.inFilters")}
-        </label>
-        {item && !fixed && (
-          <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={draft.hidden}
-              disabled={readOnly}
-              onChange={(e) => {
-                set({ hidden: e.target.checked });
-                setConfirmed(false);
-              }}
-            />
-            {t("admin.categories.fields.hidden")}
-          </label>
-        )}
-        {hidingUsed && (
-          <div
-            data-testid="hide-warning"
-            className="space-y-2 rounded-lg bg-warn-subtle px-3 py-2 text-sm text-warn"
-          >
-            <p>{t("admin.categories.hideUsed", { count: item!.usage })}</p>
-            <label className="flex items-center gap-2 font-medium">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {t("admin.categories.hideConfirm")}
-            </label>
-          </div>
-        )}
-        <div className="space-y-2 rounded-lg border border-line p-3" data-testid="preview">
-          <p className="text-xs font-medium text-ink-muted">{t("admin.categories.preview")}</p>
-          <Chip pressed onToggle={() => undefined} color={draft.color ?? undefined}>
-            {name}
-          </Chip>
-          {draft.color && (
-            <Legend
-              title={t("admin.categories.previewLegend")}
-              items={[{ label: name, color: draft.color }]}
-            />
-          )}
-        </div>
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-        {item && <EntryHistory id={item.id} />}
-      </div>
-    </SidePanel>
-  );
-}
-
-function EntryHistory({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const format = useFormat();
-  const log = useLoad((back) => back.history("catalog_item", id), [id]).data;
-  if (!log || log.history.length === 0) return null;
-  return (
-    <div>
-      <h3 className="mb-1 text-xs font-bold text-ink-muted">{t("admin.categories.history")}</h3>
-      <ol className="space-y-1 border-s-2 border-line ps-3 text-xs" data-testid="entry-history">
-        {[...log.history].reverse().map((entry) => (
-          <li key={entry.version}>
-            <span className="text-ink">
-              {t("admin.categories.version", { version: entry.version })}
-            </span>{" "}
-            <span className="text-ink-faint">
-              · {format.dateTime(entry.createdAt)} · {actorName(entry.actorId, t)}
-            </span>
-          </li>
-        ))}
-      </ol>
+      {result.data?.items.length === 0 && (
+        <p className="p-4 text-sm text-ink-muted">{t("admin.catalog.empty")}</p>
+      )}
+      {editing && (
+        <EntryPanel
+          key={editing === "new" ? "new" : editing.id}
+          list={list}
+          item={editing === "new" ? null : editing}
+          nextPosition={Math.max(-1, ...items.map((x) => x.position)) + 1}
+          fixed={result.data?.fixed ?? false}
+          canEdit={canEdit}
+          close={() => setEditing(null)}
+          onSaved={(refreshed) => setRefreshWarning(!refreshed)}
+        />
+      )}
     </div>
   );
 }
 
-function actorName(id: string, t: (key: string) => string): string {
-  if (id === "system") return t("admin.categories.seeded");
-  return `⁨${sampleUsers.find((user) => user.id === id)?.displayName ?? id}⁩`;
+function EntryPanel({
+  list,
+  item,
+  nextPosition,
+  fixed,
+  canEdit,
+  close,
+  onSaved,
+}: {
+  list: CatalogList;
+  item: CatalogItem | null;
+  nextPosition: number;
+  fixed: boolean;
+  canEdit: boolean;
+  close(): void;
+  onSaved(refreshed: boolean): void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { data, changed } = useSession();
+  const catalog = useCatalog();
+  const firstField = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [form, setForm] = useState(() =>
+    item
+      ? { code: item.code, ...catalogItemBody(item) }
+      : {
+          code: "",
+          label: { ar: "", en: "" },
+          parent: null as string | null,
+          standards: {} as CatalogItem["standards"],
+          color: null as string | null,
+          icon: null as string | null,
+          inFilters: true,
+          position: nextPosition,
+          hidden: false,
+          version: 0,
+          confirmHidden: false,
+        },
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [usage, setUsage] = useState(item?.usage ?? 0);
+  const lang = i18n.language.startsWith("ar") ? "ar" : "en";
+  useEffect(() => {
+    const previous = document.activeElement;
+    const container = panel.current;
+    const focusable = () =>
+      Array.from(
+        container?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]',
+        ) ?? [],
+      );
+    (firstField.current?.disabled ? focusable()[0] : firstField.current)?.focus();
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const elements = focusable();
+      const first = elements[0],
+        last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    container?.addEventListener("keydown", trap);
+    return () => {
+      container?.removeEventListener("keydown", trap);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
+  const parentList = PARENT_LISTS[list];
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!canEdit || saving) return;
+    setError(null);
+    const { code, hidden, version, confirmHidden, ...fields } = form;
+    const confirmed = hidden && !item?.hidden && usage > 0;
+    if (confirmed && !window.confirm(t("admin.catalog.confirmHide", { count: usage }))) return;
+    setSaving(true);
+    try {
+      if (item) {
+        const body = catalogItemUpdateSchema.safeParse({
+          ...fields,
+          hidden,
+          version,
+          confirmHidden: confirmed || confirmHidden,
+        });
+        if (!body.success) {
+          setError("invalid_input");
+          return;
+        }
+        await data.updateCatalogItem(list, item.code, body.data);
+      } else {
+        const body = catalogItemCreateSchema.safeParse({ code, ...fields });
+        if (!body.success) {
+          setError("invalid_input");
+          return;
+        }
+        await data.createCatalogItem(list, body.data);
+      }
+      const refreshed = await refreshCatalog(() => data.catalog());
+      changed();
+      onSaved(refreshed);
+      close();
+    } catch (cause) {
+      const code = errorCode(cause);
+      setError(code);
+      if (code === "conflict") changed();
+      if (code === "code_in_use" && item) {
+        // Usage may have grown since the panel opened. Keep the user's fields, but ask
+        // with the refreshed count on the next save; the server remains the guard.
+        try {
+          const latest = await data.catalogItems(list);
+          setUsage(latest.items.find((entry) => entry.id === item.id)?.usage ?? usage);
+        } catch {
+          // Preserve the original refusal and the unsaved form if the refresh fails.
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div
+      ref={panel}
+      className="fixed inset-0 z-50 flex justify-end bg-black/20 [&_.gis-side-panel__header_button]:min-h-11 [&_.gis-side-panel__header_button]:min-w-11"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !saving) close();
+      }}
+    >
+      <SidePanel
+        title={item ? t("admin.catalog.edit") : t("admin.catalog.add")}
+        closeLabel={t("admin.close")}
+        onClose={() => {
+          if (!saving) close();
+        }}
+      >
+        <form className="space-y-4" onSubmit={(event) => void save(event)}>
+          {error && (
+            <FormMessage tone="error">
+              {t(`admin.errors.${error}`)}
+              {error === "conflict" && (
+                <Button className="min-h-11" onClick={close}>
+                  {t("admin.close")}
+                </Button>
+              )}
+            </FormMessage>
+          )}
+          <fieldset disabled={!canEdit || saving} className="space-y-3">
+            <Field label={t("admin.catalog.labelAr")}>
+              <input
+                ref={firstField}
+                className={`${inputClass} min-h-11`}
+                dir="rtl"
+                required
+                maxLength={120}
+                value={form.label.ar}
+                onChange={(e) => setForm({ ...form, label: { ...form.label, ar: e.target.value } })}
+              />
+            </Field>
+            <Field label={t("admin.catalog.labelEn")}>
+              <input
+                className={`${inputClass} min-h-11`}
+                dir="ltr"
+                required
+                maxLength={120}
+                value={form.label.en}
+                onChange={(e) => setForm({ ...form, label: { ...form.label, en: e.target.value } })}
+              />
+            </Field>
+            <Field label={t("admin.catalog.code")}>
+              <input
+                className={`${inputClass} min-h-11`}
+                dir="ltr"
+                required
+                pattern="[a-z][a-z0-9_]{0,47}"
+                maxLength={48}
+                disabled={Boolean(item)}
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+              />
+            </Field>
+            {parentList && (
+              <Field label={t("admin.catalog.parent")}>
+                <select
+                  className={`${inputClass} min-h-11`}
+                  required
+                  value={form.parent ?? ""}
+                  onChange={(e) => setForm({ ...form, parent: e.target.value || null })}
+                >
+                  <option value="">{t("admin.choose")}</option>
+                  {catalog.lists[parentList].map((entry) => (
+                    <option key={entry.code} value={entry.code}>
+                      {entry.label[lang]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label={t("admin.catalog.color")}>
+              <input
+                className={`${inputClass} min-h-11`}
+                dir="ltr"
+                placeholder="#176B50"
+                value={form.color ?? ""}
+                pattern="#[0-9A-Fa-f]{6}"
+                maxLength={7}
+                onChange={(e) =>
+                  setForm({ ...form, color: e.target.value ? e.target.value.toUpperCase() : null })
+                }
+              />
+            </Field>
+            <Field label={t("admin.catalog.icon")}>
+              <input
+                className={`${inputClass} min-h-11`}
+                dir="ltr"
+                value={form.icon ?? ""}
+                pattern="[a-z][a-z0-9_]{0,47}"
+                maxLength={48}
+                onChange={(e) => setForm({ ...form, icon: e.target.value || null })}
+              />
+            </Field>
+            {(["ladm", "lbcs", "reso"] as const).map((standard) => (
+              <Field key={standard} label={t(`admin.catalog.${standard}`)}>
+                <input
+                  className={`${inputClass} min-h-11`}
+                  dir="ltr"
+                  maxLength={80}
+                  value={form.standards[standard] ?? ""}
+                  onChange={(e) => {
+                    const standards = { ...form.standards };
+                    if (e.target.value) standards[standard] = e.target.value;
+                    else delete standards[standard];
+                    setForm({ ...form, standards });
+                  }}
+                />
+              </Field>
+            ))}
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.inFilters}
+                onChange={(e) => setForm({ ...form, inFilters: e.target.checked })}
+              />
+              {t("admin.catalog.filters")}
+            </label>
+            {item && !fixed && (
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.hidden}
+                  onChange={(e) => setForm({ ...form, hidden: e.target.checked })}
+                />
+                {t("admin.catalog.hide")}
+              </label>
+            )}
+          </fieldset>
+          <div
+            className="rounded-lg border border-line p-3"
+            aria-label={t("admin.catalog.preview")}
+          >
+            <p className="mb-2 text-xs text-ink-muted">{t("admin.catalog.preview")}</p>
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-line px-3 py-1 text-sm">
+              <span
+                className={`size-3 rounded-full border border-line ${form.color ? "" : "bg-surface"}`}
+                style={
+                  form.color && /^#[0-9A-F]{6}$/.test(form.color)
+                    ? { backgroundColor: form.color }
+                    : undefined
+                }
+              />
+              {form.label[lang] || t("admin.catalog.label")}
+            </span>
+          </div>
+          {canEdit && (
+            <Button className="min-h-11" type="submit" tone="primary" disabled={saving}>
+              {t(saving ? "admin.saving" : "admin.save")}
+            </Button>
+          )}
+        </form>
+        {item && <ItemHistory id={item.id} />}
+      </SidePanel>
+    </div>
+  );
+}
+
+function ItemHistory({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const log = useLoad((back) => back.history("catalog_item", id), [id]);
+  return (
+    <section className="mt-6 border-t border-line pt-4">
+      <h3 className="mb-2 font-semibold">{t("admin.review.history")}</h3>
+      {log.error && <FormMessage tone="error">{t(`admin.errors.${log.error}`)}</FormMessage>}
+      {log.data?.history.length === 0 && (
+        <p className="text-sm text-ink-muted">{t("admin.review.noHistory")}</p>
+      )}
+      <ol className="space-y-2">
+        {log.data?.history.map((entry) => (
+          <li key={entry.version} className="rounded-lg bg-surface p-2 text-xs">
+            <p>
+              {t("admin.review.version", { version: entry.version })} ·{" "}
+              {format.dateTime(entry.createdAt)}
+            </p>
+            <details>
+              <summary className="min-h-11 cursor-pointer py-3">
+                {t("admin.catalog.snapshot")}
+              </summary>
+              <pre dir="ltr" className="max-w-full overflow-auto text-start">
+                {JSON.stringify(entry.snapshot, null, 2)}
+              </pre>
+            </details>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
