@@ -43,7 +43,11 @@ Phase 3 is at Gate G1:
 - V4-6 (record 48, same branch): every v4 field in the listing form; the agent's four-step
   flow (choose or draw the land, offer, photos and authority document, send); agents limited
   to published or their own outlines; `authority_missing` without a document; the review
-  card shows the outline and the document. Next: V4-7.
+  card shows the outline and the document.
+- V4-7 (record 49, same branch): the category manager at `/admin/categories` (lists, table,
+  side panel with preview and history, reorder, confirmation before hiding a used code;
+  fixed lists explained) and the team phone and WhatsApp at `/admin/settings`. Next: V4-8
+  (closed pilot; each owner step is a separate yes).
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -77,8 +81,9 @@ and `obada/satellite-imagery`. Where the state below says a feature is "on" one 
 branches, it is now in `main`.
 
 Latest record:
-[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md).
+[V4-7: category manager and team settings](docs/handoffs/2026-11-01-49-v4-7-categories.md).
 Previous:
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md),
 [V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md),
 [V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),

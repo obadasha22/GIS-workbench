@@ -491,6 +491,24 @@ map ("agent selects land" board).
 4. Tests: roles, fixed lists, conflict on a stale version, the confirmation, E2E of adding a
    subtype and seeing it in the clients' filters in sample mode.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- `/admin/categories` opens for `staff_read` (observer and editor read, without the edit
+  controls); supervisors and admins edit. The lists sit on the side on wider screens and in
+  a select on phones; the side panel edits labels, category, colour, icon code, the LADM,
+  LBCS and RESO mappings, "in filters" and "hidden", and shows the version history.
+- Reordering is by the up and down buttons on each row (two `PUT`s that swap the
+  positions); drag and drop is left for later.
+- Hiding a used code shows how many records use it and needs a "hide it anyway" tick before
+  saving, which sends `confirmHidden`.
+- The preview shows the chip and, when the entry has a colour, the map legend line.
+- After an edit the back office reloads `GET /catalog`, so its forms offer the new entry at
+  once. In sample mode the catalog rows live with the other sample data in this browser.
+- The E2E test checks a new subtype in the back office's listing form: in sample mode the
+  clients' app keeps its own compiled catalog, so it sees the subtype only against the API.
+- `/admin/settings` (admin) edits the team phone and WhatsApp; spaces, dashes and brackets
+  are dropped before the E.164 check.
+
 ### V4-8. Closed pilot
 
 **Goal.** A pilot the owner can run on Neon with a handful of invited clients and agents.
