@@ -33,7 +33,9 @@
     "showList": "القائمة",
     "interpreted": "فهمنا من بحثك",
     "removeChip": "إزالة الفلتر",
-    "sheet": "عرض نتائج أكثر أو أقل"
+    "sheet": "عرض نتائج أكثر أو أقل",
+    "listHide": "إخفاء القائمة",
+    "listShow": "إظهار القائمة"
   },
   "filters": {
     "title": "الفلاتر",
@@ -60,7 +62,11 @@
     "ownerKind": "الجهة المالكة",
     "deadline": "موعد التقديم",
     "deadlineSoon": "ينتهي التقديم خلال 30 يوماً",
-    "subtype": "النوع الفرعي"
+    "subtype": "النوع الفرعي",
+    "more": "فلاتر أخرى",
+    "moreCount": "المزيد من الفلاتر ({{value}})",
+    "chip": "{{label}}: {{value}}",
+    "chipMore": "+{{value}}"
   },
   "listing": {
     "back": "رجوع للنتائج",

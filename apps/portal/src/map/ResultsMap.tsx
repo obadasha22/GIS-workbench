@@ -354,10 +354,20 @@ export default function ResultsMap(props: ResultsMapProps) {
     instance.setFilter("shape-active", ["in", ["get", "id"], ["literal", ids]]);
   }, [hovered, selected, ready]);
 
-  // The phone view hides the map pane; it needs a resize when it shows again.
+  // The phone view hides the map pane, and the desktop list can be collapsed: the map follows
+  // its container's width either way.
   useEffect(() => {
     if (visible) map.current?.resize();
   }, [visible]);
+
+  useEffect(() => {
+    const instance = map.current;
+    const node = container.current;
+    if (!ready || !instance || !node) return;
+    const observer = new ResizeObserver(() => instance.resize());
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ready]);
 
   return (
     <div className="absolute inset-0" data-testid="results-map" data-outlines={shapes.length}>

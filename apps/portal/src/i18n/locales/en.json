@@ -33,7 +33,9 @@
     "showList": "List",
     "interpreted": "Understood from search",
     "removeChip": "Remove filter",
-    "sheet": "Show more or fewer results"
+    "sheet": "Show more or fewer results",
+    "listHide": "Hide list",
+    "listShow": "Show list"
   },
   "filters": {
     "title": "Filters",
@@ -60,7 +62,11 @@
     "ownerKind": "Owner",
     "deadline": "Deadline",
     "deadlineSoon": "Closes within 30 days",
-    "subtype": "Property subtype"
+    "subtype": "Property subtype",
+    "more": "More filters",
+    "moreCount": "More filters ({{value}})",
+    "chip": "{{label}}: {{value}}",
+    "chipMore": "+{{value}}"
   },
   "listing": {
     "back": "Back to results",

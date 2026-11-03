@@ -96,8 +96,10 @@ test("a supervisor adds a subtype, sees its history and makes it available to cl
   await client.getByRole("button", { name: "Sample member 1", exact: true }).click();
   await expect(client).toHaveURL(`${portal}/`);
   await expect(client.getByTestId("results-map")).toBeVisible();
-  const filters = client.getByRole("button", { name: /^Filters/ });
-  if (await filters.isVisible()) await filters.click();
+  // On phones the filters open in the sheet; on desktop the subtype sits in the drawer.
+  const more = client.getByRole("button", { name: /^More filters/ });
+  if (await more.isVisible()) await more.click();
+  else await client.getByRole("button", { name: /^Filters/ }).click();
   const option = client
     .getByRole("checkbox", { name: /^Cold store test/ })
     .filter({ visible: true });

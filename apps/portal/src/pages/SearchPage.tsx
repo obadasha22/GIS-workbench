@@ -5,20 +5,41 @@ import {
   type ListingSearchQuery,
 } from "@damascus/shared";
 import { type SheetHeight, Sheet } from "@damascus/ui";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { queryFromSearch, searchFromQuery } from "../data";
 import { useAreaName } from "../lib/areas";
 import { catalogLabel, formatNumber } from "../lib/format";
+import FilterDrawer from "../search/FilterDrawer";
 import Filters from "../search/Filters";
+import QuickFilters from "../search/QuickFilters";
 import ResultCard from "../search/ResultCard";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
 import ResultsMap from "../map/ResultsMap";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
+
+const LIST_HIDDEN_KEY = "gis.portal.listHidden";
+
+/** The session's choice to hide the list; private mode may refuse the storage. */
+function readListHidden(): boolean {
+  try {
+    return sessionStorage.getItem(LIST_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveListHidden(hidden: boolean) {
+  try {
+    sessionStorage.setItem(LIST_HIDDEN_KEY, hidden ? "1" : "0");
+  } catch {
+    // The choice simply does not outlive the page.
+  }
+}
 
 /** How many filters are set, for the phone's filter button. */
 function activeFilters(query: ListingSearchQuery): number {
@@ -48,7 +69,16 @@ export default function SearchPage() {
   // Phones: the map fills the page and the results sit in a sheet with three heights.
   const [sheetHeight, setSheetHeight] = useState<SheetHeight>(selected ? "peek" : "half");
   const [sheet, setSheet] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [listHidden, setListHidden] = useState(readListHidden);
   const [text, setText] = useState(query.q ?? "");
+
+  // The button at the list's edge; the map resizes itself when its pane changes width.
+  const toggleList = () => {
+    const next = !listHidden;
+    setListHidden(next);
+    saveListHidden(next);
+  };
 
   const update = (patch: Partial<ListingSearchQueryInput>) => {
     const next = { ...query, page: 1, ...patch };
@@ -218,28 +248,6 @@ export default function SearchPage() {
           </button>
         </form>
 
-        {chips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>
-            {chips.map((chip) => (
-              <span
-                key={chip.id}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink"
-              >
-                <span>{chip.label}</span>
-                <button
-                  type="button"
-                  onClick={chip.onRemove}
-                  className="rounded-full p-0.5 hover:text-primary"
-                  aria-label={`${t("search.removeChip")} ${chip.label}`}
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
         <div
           className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
           role="tablist"
@@ -278,107 +286,169 @@ export default function SearchPage() {
             );
           })}
         </div>
+
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>
+            {chips.map((chip) => (
+              <span
+                key={chip.id}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="rounded-full p-0.5 hover:text-primary"
+                  aria-label={`${t("search.removeChip")} ${chip.label}`}
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <QuickFilters
+          query={query}
+          facets={facets}
+          update={update}
+          areaName={(code) => areaName(code)}
+          onMore={() =>
+            matchMedia("(min-width: 1024px)").matches ? setDrawer(true) : setSheet(true)
+          }
+        />
       </div>
 
-      <div className="relative min-h-0 flex-1 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)_minmax(0,42%)]">
-        <aside className="hidden min-h-0 overflow-y-auto border-e border-line bg-surface-elevated px-4 lg:block">
-          {filters}
-        </aside>
+      <div
+        className={`relative min-h-0 flex-1 lg:grid ${
+          listHidden ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(22rem,40%)_minmax(0,1fr)]"
+        }`}
+      >
+        <div className={`relative flex min-h-0 flex-col ${listHidden ? "lg:hidden" : ""}`}>
+          <Sheet
+            height={sheetHeight}
+            onHeight={setSheetHeight}
+            handleLabel={t("search.sheet")}
+            className="lg:min-h-0 lg:flex-1"
+          >
+            <div className="flex flex-col py-3 lg:py-3" aria-busy={list.loading}>
+              <div className="mb-3 flex items-center gap-3">
+                <h1 className="font-semibold" aria-live="polite">
+                  {result
+                    ? t("search.results", { value: formatNumber(result.total, language) })
+                    : t("search.loading")}
+                </h1>
+                {filterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate({ search: "" }, { replace: true })}
+                    className="flex items-center gap-1 text-sm text-primary"
+                  >
+                    <X className="size-4" aria-hidden />
+                    {t("filters.clear")}
+                  </button>
+                )}
+                <label className="ms-auto flex items-center gap-2 text-sm text-ink-muted">
+                  {t("search.sort")}
+                  <select
+                    value={query.sort}
+                    onChange={(event) =>
+                      update({ sort: event.target.value as ListingSearchQuery["sort"] })
+                    }
+                    className="rounded-md border border-line bg-surface-elevated px-2 py-1 text-ink"
+                  >
+                    {SORTS.map((sort) => (
+                      <option key={sort} value={sort}>
+                        {t(`search.sorts.${sort}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-        <Sheet
-          height={sheetHeight}
-          onHeight={setSheetHeight}
-          handleLabel={t("search.sheet")}
-          className="lg:min-h-0"
-        >
-          <div className="flex flex-col py-3 lg:py-3" aria-busy={list.loading}>
-            <div className="mb-3 flex items-center gap-3">
-              <h1 className="font-semibold" aria-live="polite">
-                {result
-                  ? t("search.results", { value: formatNumber(result.total, language) })
-                  : t("search.loading")}
-              </h1>
-              {filterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => navigate({ search: "" }, { replace: true })}
-                  className="flex items-center gap-1 text-sm text-primary"
+              {list.failed ? (
+                <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
+              ) : result && result.items.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
+                  {t("search.empty")}
+                </p>
+              ) : (
+                <ul
+                  className={`flex flex-col gap-3 transition-opacity ${list.loading ? "opacity-60" : ""}`}
                 >
-                  <X className="size-4" aria-hidden />
-                  {t("filters.clear")}
-                </button>
-              )}
-              <label className="ms-auto flex items-center gap-2 text-sm text-ink-muted">
-                {t("search.sort")}
-                <select
-                  value={query.sort}
-                  onChange={(event) =>
-                    update({ sort: event.target.value as ListingSearchQuery["sort"] })
-                  }
-                  className="rounded-md border border-line bg-surface-elevated px-2 py-1 text-ink"
-                >
-                  {SORTS.map((sort) => (
-                    <option key={sort} value={sort}>
-                      {t(`search.sorts.${sort}`)}
-                    </option>
+                  {result?.items.map((item) => (
+                    <ResultCard
+                      key={item.id}
+                      item={item}
+                      areaName={areaName(item.adminArea)}
+                      active={item.id === selected || item.id === hovered}
+                      onHover={setHovered}
+                      search={location.search}
+                    />
                   ))}
-                </select>
-              </label>
+                </ul>
+              )}
+
+              {pages > 1 && (
+                <nav
+                  className="mt-4 flex items-center justify-center gap-3 text-sm"
+                  aria-label={t("search.pages")}
+                >
+                  <button
+                    type="button"
+                    disabled={query.page <= 1}
+                    onClick={() => update({ page: query.page - 1 })}
+                    className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+                  >
+                    {t("search.previous")}
+                  </button>
+                  <span className="ltr-nums">
+                    {query.page} / {pages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={query.page >= pages}
+                    onClick={() => update({ page: query.page + 1 })}
+                    className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+                  >
+                    {t("search.next")}
+                  </button>
+                </nav>
+              )}
             </div>
-
-            {list.failed ? (
-              <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
-            ) : result && result.items.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
-                {t("search.empty")}
-              </p>
+          </Sheet>
+          <button
+            type="button"
+            onClick={toggleList}
+            className="absolute top-1/2 -end-3 z-10 hidden -translate-y-1/2 items-center gap-1 rounded-full border border-line bg-surface-elevated px-2 py-1 text-xs text-ink-muted shadow lg:flex"
+            title={t("search.listHide")}
+            aria-label={t("search.listHide")}
+          >
+            {language === "ar" ? (
+              <ChevronRight className="size-3.5" aria-hidden />
             ) : (
-              <ul
-                className={`flex flex-col gap-3 transition-opacity ${list.loading ? "opacity-60" : ""}`}
-              >
-                {result?.items.map((item) => (
-                  <ResultCard
-                    key={item.id}
-                    item={item}
-                    areaName={areaName(item.adminArea)}
-                    active={item.id === selected || item.id === hovered}
-                    onHover={setHovered}
-                    search={location.search}
-                  />
-                ))}
-              </ul>
+              <ChevronLeft className="size-3.5" aria-hidden />
             )}
-
-            {pages > 1 && (
-              <nav
-                className="mt-4 flex items-center justify-center gap-3 text-sm"
-                aria-label={t("search.pages")}
-              >
-                <button
-                  type="button"
-                  disabled={query.page <= 1}
-                  onClick={() => update({ page: query.page - 1 })}
-                  className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
-                >
-                  {t("search.previous")}
-                </button>
-                <span className="ltr-nums">
-                  {query.page} / {pages}
-                </span>
-                <button
-                  type="button"
-                  disabled={query.page >= pages}
-                  onClick={() => update({ page: query.page + 1 })}
-                  className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
-                >
-                  {t("search.next")}
-                </button>
-              </nav>
-            )}
-          </div>
-        </Sheet>
+          </button>
+        </div>
 
         <section className="absolute inset-0 min-h-0 lg:relative lg:order-last">
+          {listHidden && (
+            <button
+              type="button"
+              onClick={toggleList}
+              className="absolute top-3 start-2 z-10 hidden items-center gap-1 rounded-full border border-line bg-surface-elevated px-2.5 py-1.5 text-xs shadow lg:flex"
+              title={t("search.listShow")}
+            >
+              {language === "ar" ? (
+                <ChevronLeft className="size-3.5" aria-hidden />
+              ) : (
+                <ChevronRight className="size-3.5" aria-hidden />
+              )}
+              {t("search.listShow")}
+            </button>
+          )}
           <ResultsMap
             pins={pins.data?.pins ?? []}
             shapes={shapes.data?.shapes ?? []}
@@ -395,6 +465,33 @@ export default function SearchPage() {
           />
         </section>
       </div>
+
+      <FilterDrawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => navigate({ search: "" }, { replace: true })}
+              className="rounded-lg border border-line px-4 py-2.5"
+            >
+              {t("filters.clear")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawer(false)}
+              className="flex-1 rounded-lg bg-primary py-2.5 font-semibold text-white"
+            >
+              {result
+                ? t("filters.show", { value: formatNumber(result.total, language) })
+                : t("search.loading")}
+            </button>
+          </>
+        }
+      >
+        {filters}
+      </FilterDrawer>
 
       {sheet && (
         <div

@@ -66,6 +66,8 @@ test("the client map filters by owner, redraws the outlines and opens a card", a
 
   const phone = (page.viewportSize()?.width ?? 1280) < 1024;
   if (phone) await page.getByRole("button", { name: /^الفلاتر/ }).click();
+  // On desktop the owner filter sits in the chip's popover.
+  else await page.getByRole("button", { name: "الجهة المالكة" }).click();
   const waqf = page.getByRole("checkbox", { name: /وقف/ });
   await waqf.click();
   await expect(waqf).toBeChecked();
