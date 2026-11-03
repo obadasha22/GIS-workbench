@@ -31,6 +31,10 @@ export type ResultsMapProps = {
   selected: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string | null) => void;
+  /** The box of the button after a move the user made; four decimals. */
+  onSearchArea: (bbox: [number, number, number, number]) => void;
+  /** A box from the URL: the map shows it and stops fitting itself to the pins. */
+  searchArea: boolean;
   /** Whether the phone view shows the map (it is resized when shown). */
   visible: boolean;
   /** The phone results sheet's height, so the legend button stays above it. */
@@ -120,6 +124,8 @@ export default function ResultsMap(props: ResultsMapProps) {
     selected,
     onHover,
     onSelect,
+    onSearchArea,
+    searchArea,
     visible,
     sheetHeight,
     search,
@@ -130,10 +136,11 @@ export default function ResultsMap(props: ResultsMapProps) {
   const [ready, setReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [moved, setMoved] = useState(false);
   // A view from the URL wins over the first fit to the pins.
   const keepView = useRef(viewFromHash(location.hash) !== null);
-  const handlers = useRef({ onHover, onSelect });
-  handlers.current = { onHover, onSelect };
+  const handlers = useRef({ onHover, onSelect, onSearchArea });
+  handlers.current = { onHover, onSelect, onSearchArea };
 
   // The map is made once per language (labels and pill prices follow it).
   useEffect(() => {
@@ -243,6 +250,12 @@ export default function ResultsMap(props: ResultsMapProps) {
           const hash = hashFromView(instance!.getZoom(), center.lng, center.lat);
           history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
         });
+        // Only a move the user made offers "Search this area"; fitBounds has no event.
+        instance.on("movestart", (event) => {
+          const cause = "originalEvent" in event ? event.originalEvent : undefined;
+          if (!cause || cause.type === "resize") return;
+          setMoved(true);
+        });
         instance.on("load", () => {
           if (disposed || !instance) return;
           // MapLibre opens the compact credits at add time; the plan wants the "i" alone.
@@ -347,6 +360,8 @@ export default function ResultsMap(props: ResultsMapProps) {
       })),
     });
     if (pins.length === 0) return;
+    // A box in the URL is the area the user chose; the map stays where it is.
+    if (searchArea) return;
     if (keepView.current) {
       keepView.current = false;
       return;
@@ -362,7 +377,7 @@ export default function ResultsMap(props: ResultsMapProps) {
       maxZoom: 15,
       duration: 0,
     });
-  }, [pins, shapes, ready, t, i18n.language]);
+  }, [pins, shapes, ready, t, i18n.language, searchArea]);
 
   // The hovered card and the opened pin are drawn dark above the rest.
   useEffect(() => {
@@ -409,6 +424,27 @@ export default function ResultsMap(props: ResultsMapProps) {
       }
     >
       <div ref={container} className="h-full w-full" />
+      {moved && (
+        <button
+          type="button"
+          onClick={() => {
+            const instance = map.current;
+            if (!instance) return;
+            const box = instance.getBounds();
+            const round = (value: number) => Math.round(value * 10_000) / 10_000;
+            setMoved(false);
+            handlers.current.onSearchArea([
+              round(box.getWest()),
+              round(box.getSouth()),
+              round(box.getEast()),
+              round(box.getNorth()),
+            ]);
+          }}
+          className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-lg rtl:translate-x-1/2"
+        >
+          {t("search.searchArea")}
+        </button>
+      )}
       {(mapFailed || failed) && (
         <p className="absolute inset-x-4 top-4 rounded-lg bg-warn-subtle p-3 text-sm text-warn shadow">
           {t(mapFailed ? "map.failed" : "search.busy")}

@@ -36,7 +36,9 @@
     "removeChip": "Remove filter",
     "sheet": "Show more or fewer results",
     "listHide": "Hide list",
-    "listShow": "Show list"
+    "listShow": "Show list",
+    "searchArea": "Search this area",
+    "mapArea": "Map area"
   },
   "filters": {
     "title": "Filters",

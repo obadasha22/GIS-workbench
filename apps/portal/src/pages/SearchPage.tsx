@@ -177,6 +177,15 @@ export default function SearchPage() {
     }
   }
 
+  // The map's box is a filter too, and its chip removes it.
+  if (query.bbox) {
+    chips.push({
+      id: "bbox",
+      label: t("search.mapArea"),
+      onRemove: () => update({ bbox: undefined, page: 1 }),
+    });
+  }
+
   function removeInterpreted(
     field: "category" | "dealType" | "adminArea" | "price" | "rooms" | "area",
     val?: string,
@@ -291,7 +300,7 @@ export default function SearchPage() {
 
         {chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>
+            {inter && <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>}
             {chips.map((chip) => (
               <span
                 key={chip.id}
@@ -474,6 +483,8 @@ export default function SearchPage() {
               setSelected(id);
               if (id) setSheetHeight("peek");
             }}
+            onSearchArea={(bbox) => update({ bbox, page: 1 })}
+            searchArea={query.bbox !== undefined}
             visible
             sheetHeight={sheetHeight}
             search={location.search}

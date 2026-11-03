@@ -266,6 +266,13 @@ describe("GET /listings/pins", () => {
     expect(truncated).toBe(false);
     expect(short(pins).sort()).toEqual([501, 502]);
   });
+
+  it("honours the map box like the list", async () => {
+    const res = await get("/listings/pins?bbox=36.23,33.49,36.29,33.51");
+    expect(res.status).toBe(200);
+    const { pins } = listingPinsSchema.parse(await res.json());
+    expect(short(pins).sort()).toEqual([501, 504]);
+  });
 });
 
 describe("GET /listings/:id", () => {
