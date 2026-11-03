@@ -1,6 +1,31 @@
 # GIS platform handoff
 
-## Current readiness review — 2026-11-02 (Asia/Damascus)
+## Current state — 2026-11-03 (Asia/Damascus)
+
+Branch: `p3/g1-fixes-qg85x2`. Two agents built V4-7 from V4-6 (`d5569f1`) in parallel. On
+2026-11-03 the owner chose Codex's version: merge `32ed5d1` takes `continuation/v4-readiness`
+(`0138e1c`) file for file, replacing the Claude Code V4-7 (`fe44d2f`, `93120eb`). `main` is
+still at `f56010f` and holds none of v4.
+
+- V4-1 … V4-7 are done and tested locally. V4-8 pilot documents are ready (`docs/PILOT.md`,
+  `docs/PILOT_DATA.md`); every live pilot step waits for the owner's yes.
+- Open: Gate GD (the design boards are not compared yet), live Neon Auth and R2, real iPhone,
+  Android and GPS, Gate G2 and pilot acceptance. V4-9 waits for the pilot and the owner's yes.
+- Two records carry the number 49: `2026-11-01-49-v4-7-categories.md` (the replaced Claude
+  Code V4-7) and `2026-11-02-49-v4-7-and-pilot-preparation.md` (Codex, adopted). Codex's
+  record 49 names its branch `codex/v4-completion`; it reached GitHub as
+  `continuation/v4-readiness`. Records are immutable, so the corrections live here and in
+  record 51.
+
+Latest record:
+[Adopt Codex's V4-7; storage guard in the clients' app](docs/handoffs/2026-11-03-51-adopt-codex-v4-7.md).
+Previous:
+[Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md),
+[V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md),
+[V4-7, replaced: category manager and team settings](docs/handoffs/2026-11-01-49-v4-7-categories.md),
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md).
+
+## Readiness review — 2026-11-02 (historical, record 50)
 
 Branch: `continuation/v4-readiness`, based on `aab2a1f` (completed local V4-7).
 Author/agent: Codex. Code commits `4faeb6c` (auth/database) and `b9f8560` (catalog recovery).
@@ -24,9 +49,6 @@ Nothing pushed, merged to main, deployed or applied to a live database in this c
 - Local Docker uses loopback port 55432 because Windows reserves the default 54329. The
   helper accepts `GIS_TEST_DB_PORT` and refuses an unexpected image/port before any reset.
 
-Latest record:
-[Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md).
-
 ## Prior continuation summary (historical, record 49)
 
 ### State recorded before this readiness review
@@ -48,9 +70,6 @@ The owner's original dirty checkout was preserved; this work uses a separate clo
 - Actual checks: 340 unit tests, types, builds, 174 PGlite/PostGIS database tests, 44 E2E,
   61 basemap tests and 9 handoff tests. The final category spec (including keyboard and drag)
   also passes all six desktop/mobile cases. Docker PostGIS and real-device checks did not run.
-
-Latest record:
-[V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md).
 
 ## Earlier summary (historical, through V4-6)
 
@@ -130,9 +149,8 @@ was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
 and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
 branches, it is now in `main`.
 
-Latest record:
-[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md).
-Previous:
+Records up to V4-6:
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md),
 [V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md),
 [V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
 [G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
