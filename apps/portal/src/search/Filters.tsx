@@ -42,9 +42,7 @@ function Count({ value }: { value: number | undefined }) {
       <span className="ltr-nums">{value ?? 0}</span>
     </span>
   );
-}
-
-/** Checkbox options with their counts; an option with no results stays visible but dim. */
+} /** Checkbox options with their counts; options with no results hide behind "Show all". */
 function Options({
   codes,
   label,
@@ -60,11 +58,19 @@ function Options({
   chosen: readonly string[] | undefined;
   onChange: (next: string[] | undefined) => void;
 }) {
+  const { t } = useTranslation();
+  const [showAll, setShowAll] = useState(false);
+  const countOf = (code: string) => counts?.[code] ?? 0;
+  // Before the first answer no option has a count, so nothing is hidden yet.
+  const hidden = counts
+    ? codes.filter((code) => !chosen?.includes(code) && countOf(code) === 0)
+    : [];
+  const visible = showAll ? codes : codes.filter((code) => !hidden.includes(code));
   return (
     <ul className="flex flex-col gap-1">
-      {codes.map((code) => {
+      {visible.map((code) => {
         const checked = chosen?.includes(code) ?? false;
-        const count = counts?.[code] ?? 0;
+        const count = countOf(code);
         return (
           <li key={code}>
             <label
@@ -96,6 +102,17 @@ function Options({
           </li>
         );
       })}
+      {!showAll && hidden.length > 0 && (
+        <li>
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="min-h-9 px-1 text-sm text-primary"
+          >
+            {t("filters.showAll", { value: hidden.length })}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

@@ -96,6 +96,8 @@ export default function SearchPage() {
   const result = list.data;
   const facets = result?.facets;
   const filterCount = activeFilters(query);
+  // The deal tab and the search text narrow the results too, so the empty state says so.
+  const isFiltering = filterCount > 0 || Boolean(query.dealType?.length) || Boolean(query.q);
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const dealTotal = facets ? Object.values(facets.dealType).reduce((a, b) => a + b, 0) : undefined;
 
@@ -277,7 +279,7 @@ export default function SearchPage() {
                 }`}
               >
                 {deal ? catalogLabel("deal_type", deal, language) : t("filters.allDeals")}
-                {count !== undefined && (
+                {count !== undefined && count > 0 && (
                   <span className="ms-1.5 opacity-70">
                     <span className="ltr-nums">{count}</span>
                   </span>
@@ -370,9 +372,21 @@ export default function SearchPage() {
               {list.failed ? (
                 <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
               ) : result && result.items.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
-                  {t("search.empty")}
-                </p>
+                <div className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
+                  <p>{t(isFiltering ? "search.emptyFiltered" : "search.emptyPlatform")}</p>
+                  {isFiltering && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setText("");
+                        navigate({ search: "" }, { replace: true });
+                      }}
+                      className="mt-3 rounded-lg border border-line px-4 py-2 text-sm text-primary"
+                    >
+                      {t("filters.clear")}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <ul
                   className={`flex flex-col gap-3 transition-opacity ${list.loading ? "opacity-60" : ""}`}

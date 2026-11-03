@@ -25,7 +25,8 @@
       "area_desc": "Area: largest first"
     },
     "busy": "The site is busy right now. Please try again later.",
-    "empty": "No results. Try removing a filter.",
+    "emptyPlatform": "No opportunities are published yet.",
+    "emptyFiltered": "No results match these filters.",
     "pages": "Pages",
     "previous": "Previous",
     "next": "Next",
@@ -65,6 +66,7 @@
     "subtype": "Property subtype",
     "more": "More filters",
     "moreCount": "More filters ({{value}})",
+    "showAll": "Show all ({{value}})",
     "chip": "{{label}}: {{value}}",
     "chipMore": "+{{value}}"
   },
