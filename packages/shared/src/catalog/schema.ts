@@ -163,6 +163,7 @@ export type CatalogItem = z.infer<typeof catalogItemSchema>;
 export const catalogListPageSchema = z
   .object({ list: catalogListSchema, fixed: z.boolean(), items: z.array(catalogItemSchema) })
   .strict();
+export type CatalogListPage = z.infer<typeof catalogListPageSchema>;
 /** POST /manage/catalog/:list: a new entry. */
 export const catalogItemCreateSchema = z
   .object({ code: catalogCodeSchema, ...itemFields })

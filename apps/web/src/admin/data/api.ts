@@ -30,7 +30,23 @@ import type {
   UserRole,
   UserStatus,
 } from "@damascus/shared";
-import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
+import {
+  catalogItemSchema,
+  catalogListPageSchema,
+  catalogSchema,
+  catalogStore,
+  REGION_BBOX,
+  settingSchema,
+  type Catalog,
+  type CatalogItem,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type CatalogList,
+  type CatalogListPage,
+  type Setting,
+  type SettingInput,
+  type SettingKey,
+} from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
@@ -71,6 +87,57 @@ export class ApiBackOffice implements BackOffice {
 
   async catalog(): Promise<Catalog> {
     return catalogSchema.parse(await this.request<unknown>("/catalog"));
+  }
+
+  async catalogList(list: CatalogList): Promise<CatalogListPage> {
+    return catalogListPageSchema.parse(await this.request<unknown>(`/manage/catalog/${list}`));
+  }
+
+  /** After an edit the app reloads the catalog, so forms and labels show it at once. */
+  private refreshCatalog(): void {
+    void this.catalog()
+      .then((catalog) => catalogStore.set(catalog))
+      .catch(() => undefined);
+  }
+
+  async createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem> {
+    const item = catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    );
+    this.refreshCatalog();
+    return item;
+  }
+
+  async updateCatalogItem(
+    list: CatalogList,
+    code: string,
+    body: CatalogItemUpdate,
+  ): Promise<CatalogItem> {
+    const item = catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}/${encodeURIComponent(code)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
+    this.refreshCatalog();
+    return item;
+  }
+
+  async settings(): Promise<Setting[]> {
+    const res = await this.request<{ settings: unknown[] }>("/manage/settings");
+    return settingSchema.array().parse(res.settings);
+  }
+
+  async putSetting(key: SettingKey, body: SettingInput): Promise<Setting> {
+    return settingSchema.parse(
+      await this.request<unknown>(`/manage/settings/${key}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
   }
 
   async me(): Promise<User> {

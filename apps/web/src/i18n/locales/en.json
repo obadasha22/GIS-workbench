@@ -414,7 +414,9 @@
       "review": "Review",
       "requests": "Access requests",
       "invitations": "Invitations",
-      "users": "Users"
+      "users": "Users",
+      "categories": "Categories",
+      "settings": "Settings"
     },
     "roles": {
       "admin": "System administrator",
@@ -782,6 +784,85 @@
       "documentUpload": "Attach the document",
       "documentAdded": "Document attached.",
       "sendHint": "The team reviews the land, the document and the listing before clients see it."
+    },
+    "categories": {
+      "title": "Categories",
+      "lists": {
+        "listing_category": "Listing categories",
+        "listing_subtype": "Listing subtypes",
+        "deal_type": "Deal types",
+        "offer_method": "Offer methods",
+        "availability": "Availability",
+        "owner_kind": "Owner kinds",
+        "investment_form": "Investment forms",
+        "legal_class": "Legal classes",
+        "title_document": "Title documents",
+        "land_use": "Land uses",
+        "zoning": "Zoning",
+        "party_kind": "Party kinds",
+        "state_body": "State bodies",
+        "right_type": "Right types",
+        "amenity": "Amenities"
+      },
+      "list": "List",
+      "fixedNote": "This list's codes drive the platform's rules: its entries can be renamed but not added or hidden.",
+      "readOnly": "You can view the lists; a supervisor or an administrator edits them.",
+      "add": "Add entry",
+      "newEntry": "New entry",
+      "columns": {
+        "order": "Order",
+        "label": "Label",
+        "code": "Code",
+        "parent": "Category",
+        "inFilters": "In filters",
+        "usage": "Used by",
+        "state": "State"
+      },
+      "moveUp": "Move {{label}} up",
+      "moveDown": "Move {{label}} down",
+      "yes": "Yes",
+      "no": "No",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "fields": {
+        "code": "Code",
+        "codeHint": "Lowercase Latin letters, digits and _; it can't be changed later.",
+        "labelAr": "Arabic label",
+        "labelEn": "English label",
+        "parent": "Category",
+        "color": "Colour",
+        "noColor": "No colour",
+        "icon": "Icon code",
+        "ladm": "LADM",
+        "lbcs": "LBCS",
+        "reso": "RESO",
+        "standards": "Standard mappings",
+        "inFilters": "Offer in the clients' filters",
+        "hidden": "Hidden (no longer offered; old records keep the label)"
+      },
+      "hideUsed": "{{count}} records use this code. Hiding it keeps their label but stops new records from using it.",
+      "hideConfirm": "Hide it anyway",
+      "preview": "Preview",
+      "previewLegend": "Map legend",
+      "saved": "Saved.",
+      "added": "Entry added.",
+      "history": "History",
+      "version": "Version {{version}}",
+      "empty": "This list has no entries yet.",
+      "seeded": "Initial list"
+    },
+    "settings": {
+      "title": "Team settings",
+      "hint": "Listings without an agent's number show these on their call and WhatsApp buttons.",
+      "team_phone": "Team phone",
+      "team_whatsapp": "Team WhatsApp",
+      "placeholder": "+963 11 xxx xxxx",
+      "format": "International format, starting with + and the country code.",
+      "save": "Save",
+      "clear": "Clear",
+      "saved": "Saved.",
+      "notSet": "Not set yet.",
+      "updated": "Changed {{when}} by {{name}}"
     }
   }
 }

@@ -11,6 +11,8 @@ import ReviewPage from "./admin/ReviewPage";
 import UsersPage from "./admin/UsersPage";
 import InvitationsPage from "./admin/InvitationsPage";
 import AccessRequestsPage from "./admin/AccessRequestsPage";
+import CategoriesPage from "./admin/CategoriesPage";
+import SettingsPage from "./admin/SettingsPage";
 
 export default function App() {
   return (
@@ -37,6 +39,8 @@ export default function App() {
             <Route path="users" element={<UsersPage />} />
             <Route path="invitations" element={<InvitationsPage />} />
             <Route path="requests" element={<AccessRequestsPage />} />
+            <Route path="categories" element={<CategoriesPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

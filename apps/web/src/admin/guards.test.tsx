@@ -19,7 +19,9 @@ describe("the data layer guards each role as the API does", () => {
       review: [(data) => data.review()],
       requests: [(data) => data.accessRequests()],
       invitations: [(data) => data.invitations()],
+      categories: [(data) => data.catalogList("listing_category")],
       users: [(data) => data.users()],
+      settings: [(data) => data.settings()],
     };
 
   for (const role of ROLES)
@@ -63,7 +65,9 @@ describe("every admin page refuses roles below its menu level", () => {
       review: (await import("./ReviewPage")).default,
       requests: (await import("./AccessRequestsPage")).default,
       invitations: (await import("./InvitationsPage")).default,
+      categories: (await import("./CategoriesPage")).default,
       users: (await import("./UsersPage")).default,
+      settings: (await import("./SettingsPage")).default,
     };
   });
 

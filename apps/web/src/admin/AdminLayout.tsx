@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
   ClipboardCheck,
+  Settings,
+  Tags,
   LayoutDashboard,
   LandPlot,
   LogOut,
@@ -24,7 +26,9 @@ const icons: Record<AdminPage, typeof Megaphone> = {
   review: ClipboardCheck,
   requests: UserCheck,
   invitations: Mail,
+  categories: Tags,
   users: Users,
+  settings: Settings,
 };
 
 export default function AdminLayout() {
