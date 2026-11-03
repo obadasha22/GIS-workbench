@@ -30,3 +30,27 @@
   --color-danger-subtle: var(--gis-danger-subtle);
   --radius-card: var(--gis-radius-lg);
 }
+
+/* The legend button sits above the phone results sheet, whose height the page sets. */
+.gis-map-legend {
+  bottom: calc(var(--sheet-height, 0px) + 0.75rem);
+}
+@media (min-width: 1024px) {
+  .gis-map-legend {
+    bottom: 0.5rem;
+  }
+}
+
+/* On phones the compact credits sit just above the results sheet too. */
+@media (max-width: 1023px) {
+  .gis-results-map .maplibregl-ctrl-bottom-right,
+  .gis-results-map .maplibregl-ctrl-bottom-left {
+    bottom: var(--sheet-height, 0px);
+  }
+}
+
+/* In Arabic the legend takes the inline-start corner, so the credits move to the other one. */
+[dir="rtl"] .gis-results-map .maplibregl-ctrl-bottom-right {
+  right: auto;
+  left: 0;
+}

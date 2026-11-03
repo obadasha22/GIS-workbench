@@ -100,9 +100,12 @@ test("a supervisor adds a subtype, sees its history and makes it available to cl
   const more = client.getByRole("button", { name: /^More filters/ });
   if (await more.isVisible()) await more.click();
   else await client.getByRole("button", { name: /^Filters/ }).click();
-  const option = client
-    .getByRole("checkbox", { name: /^Cold store test/ })
-    .filter({ visible: true });
+  // A new subtype has no listings yet, so it sits behind "Show all" in its section.
+  await client
+    .getByRole("group", { name: "Property subtype" })
+    .getByRole("button", { name: /^Show all/ })
+    .click();
+  const option = client.getByRole("checkbox", { name: /^Cold store test/ });
   await expect(option).toBeVisible();
   await option.click();
   await expect(client).toHaveURL(/subtype=cold_store_test/);

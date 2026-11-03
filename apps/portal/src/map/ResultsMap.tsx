@@ -9,7 +9,7 @@ import {
   NavigationControl,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 import {
@@ -33,6 +33,8 @@ export type ResultsMapProps = {
   onSelect: (id: string | null) => void;
   /** Whether the phone view shows the map (it is resized when shown). */
   visible: boolean;
+  /** The phone results sheet's height, so the legend button stays above it. */
+  sheetHeight: "peek" | "half" | "full";
   search: string;
 };
 
@@ -110,7 +112,18 @@ function priceLayer(
 }
 
 export default function ResultsMap(props: ResultsMapProps) {
-  const { pins, shapes, failed, hovered, selected, onHover, onSelect, visible, search } = props;
+  const {
+    pins,
+    shapes,
+    failed,
+    hovered,
+    selected,
+    onHover,
+    onSelect,
+    visible,
+    sheetHeight,
+    search,
+  } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -232,6 +245,11 @@ export default function ResultsMap(props: ResultsMapProps) {
         });
         instance.on("load", () => {
           if (disposed || !instance) return;
+          // MapLibre opens the compact credits at add time; the plan wants the "i" alone.
+          instance
+            .getContainer()
+            .querySelector(".maplibregl-ctrl-attrib")
+            ?.classList.remove("maplibregl-compact-show");
           const pill = pillImage(PIN_COLOR, "#cbd5e1");
           const active = pillImage(PIN_ACTIVE, PIN_ACTIVE);
           instance.addImage("pill", pill.image, pill.options);
@@ -379,14 +397,24 @@ export default function ResultsMap(props: ResultsMapProps) {
   }, [legendOpen]);
 
   return (
-    <div className="absolute inset-0" data-testid="results-map" data-outlines={shapes.length}>
+    <div
+      className="gis-results-map absolute inset-0"
+      data-testid="results-map"
+      data-outlines={shapes.length}
+      style={
+        {
+          "--sheet-height":
+            sheetHeight === "peek" ? "9rem" : sheetHeight === "half" ? "50svh" : "92svh",
+        } as CSSProperties
+      }
+    >
       <div ref={container} className="h-full w-full" />
       {(mapFailed || failed) && (
         <p className="absolute inset-x-4 top-4 rounded-lg bg-warn-subtle p-3 text-sm text-warn shadow">
           {t(mapFailed ? "map.failed" : "search.busy")}
         </p>
       )}
-      <div className="absolute bottom-[calc(9rem+0.75rem)] start-2 z-[6] lg:bottom-2">
+      <div className="gis-map-legend absolute start-2 z-[6]">
         {legendOpen && (
           <div className="mb-2 rounded-lg border border-line bg-surface-elevated p-2 shadow-lg">
             <Legend

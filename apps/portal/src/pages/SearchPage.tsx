@@ -327,7 +327,7 @@ export default function SearchPage() {
           listHidden ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(22rem,40%)_minmax(0,1fr)]"
         }`}
       >
-        <div className={`relative flex min-h-0 flex-col ${listHidden ? "lg:hidden" : ""}`}>
+        <div className={`relative flex min-h-0 flex-col lg:z-10 ${listHidden ? "lg:hidden" : ""}`}>
           <Sheet
             height={sheetHeight}
             onHeight={setSheetHeight}
@@ -475,6 +475,7 @@ export default function SearchPage() {
               if (id) setSheetHeight("peek");
             }}
             visible
+            sheetHeight={sheetHeight}
             search={location.search}
           />
         </section>

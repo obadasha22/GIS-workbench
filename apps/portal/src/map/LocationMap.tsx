@@ -111,7 +111,15 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
           },
         });
         instance.addControl(new NavigationControl({ showCompass: false }));
-        instance.on("load", () => instance && loadWhenZoomed(instance, deferred));
+        instance.on("load", () => {
+          if (!instance) return;
+          // Compact credits start open in MapLibre 6; fold them to the "i" button.
+          instance
+            .getContainer()
+            .querySelector(".maplibregl-ctrl-attrib")
+            ?.classList.remove("maplibregl-compact-show");
+          loadWhenZoomed(instance, deferred);
+        });
       })
       .catch(() => !disposed && setFailed(true));
     return () => {
