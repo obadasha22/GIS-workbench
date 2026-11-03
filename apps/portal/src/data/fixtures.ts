@@ -399,6 +399,10 @@ export function fixtureData(): PortalData {
   const all = () => (rows ??= buildRows());
   return {
     search: async (query) => searchRows(all(), query),
+    map: async (query) => ({
+      pins: pinRows(all(), query).pins,
+      shapes: shapeRows(all(), query).shapes,
+    }),
     pins: async (query) => pinRows(all(), query),
     shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),

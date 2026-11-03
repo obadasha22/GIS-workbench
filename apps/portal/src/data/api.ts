@@ -1,6 +1,7 @@
 import {
   catalogSchema,
   type Catalog,
+  listingMapSchema,
   listingPinsSchema,
   listingShapesSchema,
   REGION_BBOX,
@@ -9,6 +10,7 @@ import {
   type AccessRequest,
   type AccessRequestInput,
   type InvitationPreview,
+  type ListingMap,
   type ListingPublic,
   type ListingSearchQuery,
   type ListingSearchResult,
@@ -62,6 +64,18 @@ export class ApiPortalData implements PortalData {
       ...parsed,
       interpreted: (raw.interpreted as ListingSearchResult["interpreted"]) ?? parsed.interpreted,
     };
+  }
+
+  async map(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingMap> {
+    const params = listingQueryToParams({ ...query, bbox: query.bbox ?? [...REGION_BBOX] });
+    params.delete("sort");
+    params.delete("page");
+    params.delete("pageSize");
+    return this.request<ListingMap>(
+      `/listings/map?${params.toString()}`,
+      { signal },
+      listingMapSchema,
+    );
   }
 
   async pins(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingPins> {

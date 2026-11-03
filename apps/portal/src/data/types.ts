@@ -1,4 +1,5 @@
 import type {
+  ListingMap,
   ListingPin,
   ListingShape,
   ListingPublic,
@@ -24,6 +25,8 @@ export interface PortalData {
   revealContact(id: string): Promise<ListingContact | null>;
   /** `GET /listings/search`. */
   search(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingSearchResult>;
+  /** `GET /listings/map`: the pins and outlines in one answer, once per filter change. */
+  map(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingMap>;
   /** `GET /listings/pins` (sort and page are ignored). */
   pins(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingPins>;
   /**

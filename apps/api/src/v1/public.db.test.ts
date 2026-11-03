@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  listingMapSchema,
   listingPinsSchema,
   listingShapesSchema,
   listingPublicSchema,
@@ -272,6 +273,25 @@ describe("GET /listings/pins", () => {
     expect(res.status).toBe(200);
     const { pins } = listingPinsSchema.parse(await res.json());
     expect(short(pins).sort()).toEqual([501, 504]);
+  });
+});
+
+describe("GET /listings/map", () => {
+  it("returns the pins and outlines of one box in a single answer", async () => {
+    const res = await get("/listings/map?bbox=35.9,33.2,36.7,33.8");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    const map = listingMapSchema.parse(await res.json());
+    expect(map.pins.length).toBe(6);
+    // Two sample listings sit on published parcels (record V4-4).
+    expect(map.shapes.length).toBe(2);
+  });
+
+  it("keeps the shapes on the region box when the query has none", async () => {
+    const res = await get("/listings/map");
+    expect(res.status).toBe(200);
+    const map = listingMapSchema.parse(await res.json());
+    expect(map.shapes.length).toBe(2);
   });
 });
 

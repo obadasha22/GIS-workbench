@@ -6,6 +6,7 @@ import {
   listingSearchQuerySchema,
   PINS_LIMIT,
   PUBLIC_LISTING_STATUSES,
+  REGION_BBOX,
   SHAPES_LIMIT,
 } from "@damascus/shared";
 import { iso } from "../db";
@@ -129,6 +130,27 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const pins = row?.pins ?? [];
     memberCache(c, 60);
     return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
+  });
+
+  // Pins and outlines in one answer; the two routes above stay until V4-9.
+  app.get("/listings/map", access("member"), canonicalSearch, async (c) => {
+    const parsed = searchQuery(c);
+    if (!parsed.success) return fail(c, "invalid_input", 400);
+    const { query } = await smartQuery(c.env.AI, c.get("db"), parsed.data);
+    // Outlines always take a box; without one in the query they cover the whole region, as
+    // the client's own shapes call does. Pins keep the query's box when it has one.
+    const pinsParams = pinsSql(query);
+    const shapesParams = shapesSql({ ...query, bbox: query.bbox ?? [...REGION_BBOX] });
+    const db = c.get("db");
+    const [[pinRow], [shapeRow]] = await Promise.all([
+      db.query<{ pins: unknown[] }>(pinsParams.text, pinsParams.params),
+      db.query<{ shapes: unknown[] }>(shapesParams.text, shapesParams.params),
+    ]);
+    memberCache(c, 60);
+    return c.json({
+      pins: (pinRow?.pins ?? []).slice(0, PINS_LIMIT),
+      shapes: (shapeRow?.shapes ?? []).slice(0, SHAPES_LIMIT),
+    });
   });
 
   // Outlines for the map: the same filters as the list, inside a required box.

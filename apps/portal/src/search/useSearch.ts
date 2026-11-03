@@ -14,9 +14,9 @@ export const SEARCH_DEBOUNCE_MS = 400;
 type Loaded<T> = { data: T | null; loading: boolean; failed: boolean };
 
 /**
- * The list and the pins for one search. The list waits for typing and clicking to settle;
- * the pins are asked for once per filter change (sort and page do not count), and the map
- * clusters and fits them locally, so panning makes no request.
+ * The list and the map for one search. The list waits for typing and clicking to settle; the
+ * pins and outlines come together from `/listings/map`, once per filter change (sort and page do
+ * not count), and the map clusters and fits them locally, so panning makes no request.
  */
 export function useSearch(query: ListingSearchQuery) {
   const [list, setList] = useState<Loaded<ListingSearchResult>>({
@@ -59,33 +59,30 @@ export function useSearch(query: ListingSearchQuery) {
     };
   }, [listKey]);
 
+  // One request for the map: the pins and the outlines of the same filters.
   useEffect(() => {
     const controller = new AbortController();
     setPins((state) => ({ ...state, loading: true, failed: false }));
-    portalData
-      .pins(current.current, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setPins({ data, loading: false, failed: false });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setPins((state) => ({ ...state, loading: false, failed: true }));
-      });
-    return () => controller.abort();
-  }, [pinsKey]);
-
-  // The outlines follow the pins: once per filter change, for the whole region.
-  useEffect(() => {
-    const controller = new AbortController();
     setShapes((state) => ({ ...state, loading: true, failed: false }));
     portalData
-      .shapes(current.current, controller.signal)
+      .map(current.current, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setShapes({ data, loading: false, failed: false });
+        if (controller.signal.aborted) return;
+        setPins({
+          data: { pins: data.pins, truncated: false },
+          loading: false,
+          failed: false,
+        });
+        setShapes({
+          data: { shapes: data.shapes, truncated: false },
+          loading: false,
+          failed: false,
+        });
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setShapes((state) => ({ ...state, loading: false, failed: true }));
+        if (controller.signal.aborted) return;
+        setPins((state) => ({ ...state, loading: false, failed: true }));
+        setShapes((state) => ({ ...state, loading: false, failed: true }));
       });
     return () => controller.abort();
   }, [pinsKey]);

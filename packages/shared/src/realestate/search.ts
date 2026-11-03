@@ -238,6 +238,15 @@ export const listingShapesSchema = z
   .strict();
 export type ListingShape = z.infer<typeof listingShapeSchema>;
 
+/** Pins and outlines in one answer: `/listings/map` saves a request per filter change. */
+export const listingMapSchema = z
+  .object({
+    pins: z.array(listingPinSchema).max(PINS_LIMIT),
+    shapes: z.array(listingShapeSchema).max(SHAPES_LIMIT),
+  })
+  .strict();
+export type ListingMap = z.infer<typeof listingMapSchema>;
+
 // URL form, used for share links, saved searches and edge-cache keys. Lists are
 // comma-separated, positions "lon,lat", the drawn ring "lon,lat;lon,lat;…". Keys and list
 // items are written in a fixed order so equal queries make equal URLs.
