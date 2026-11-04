@@ -19,6 +19,7 @@ import {
   userSchema,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { packageExists } from "./access-packages";
 import { fail } from "./errors";
 import { caller, RATE_WINDOW, readBody } from "./input";
 import { accessRequestRecord, agencyRecord, invitationRecord, userEventRecord } from "./records";
@@ -412,6 +413,12 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     const input = await readBody(c, accessRequestDecisionSchema);
     if (!input) return fail(c, "invalid_input", 400);
     if (input.agencyId && input.role !== "agent") return fail(c, "invalid_input", 400);
+    // Access packages apply to clients only (migration 011).
+    const clientAccess = input.access ?? null;
+    if (clientAccess && (input.decision !== "approve" || input.role !== "member"))
+      return fail(c, "invalid_input", 400);
+    if (clientAccess?.packageId && !(await packageExists(c.get("db"), clientAccess.packageId)))
+      return fail(c, "not_found", 404);
 
     const [req] = await c.get("db").query<{
       id: string;
@@ -434,12 +441,14 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
         RETURNING *
       ), u AS (
         UPDATE realestate.users
-        SET role = $4::text, agency_id = $5::uuid, status = 'active', updated_at = now(), version = version + 1
+        SET role = $4::text, agency_id = $5::uuid, status = 'active', updated_at = now(), version = version + 1,
+          package_id = $6::uuid, access_overrides = $7::jsonb, access_until = $8::date
         WHERE id = (SELECT user_id FROM req) RETURNING *
       ), evt AS (
         INSERT INTO realestate.user_events
-          (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
-        SELECT req.user_id, 'request_approved', NULL, $4::text, 'pending', 'active', $2::text
+          (user_id, kind, from_role, to_role, from_status, to_status, actor_id, access)
+        SELECT req.user_id, 'request_approved', NULL, $4::text, 'pending', 'active', $2::text,
+          $9::jsonb
         FROM req
       ) SELECT ${accessRequestRecord("req")} AS record FROM req`;
 
@@ -451,6 +460,10 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
           input.version,
           input.role,
           input.agencyId ?? null,
+          clientAccess?.packageId ?? null,
+          clientAccess?.overrides ? JSON.stringify(clientAccess.overrides) : null,
+          clientAccess?.until ?? null,
+          clientAccess ? JSON.stringify(clientAccess) : null,
         ]);
       // Decided by someone else meanwhile, or the person's status changed.
       if (!row) return fail(c, "conflict", 409);

@@ -1,4 +1,5 @@
 import {
+  FULL_ACCESS,
   type Facet,
   type FacetCounts,
   type Listing,
@@ -490,6 +491,8 @@ export function fixtureData(): PortalData {
     listing: async (id) => publicListing(all(), id),
     namedAreas: async () => ({ areas: structuredClone(SAMPLE_NAMED_AREAS) }),
     publishedLayers: async () => ({ layers: structuredClone(SAMPLE_LAYERS) }),
+    // Sample clients see everything, as under the seeded default package.
+    myAccess: async () => ({ restricted: false, rules: FULL_ACCESS, until: null }),
     revealContact: async (id) =>
       all().find((row) => row.listing.id === id)?.listing.contact ?? null,
   };

@@ -7,8 +7,10 @@ import {
 } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
+import { accessWhere, contactShown } from "./client-access";
 import { fail } from "./errors";
 import { caller, RATE_WINDOW, readBody } from "./input";
+import { Params } from "./sql";
 
 const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
 
@@ -36,10 +38,10 @@ const SEND_INQUIRY = `WITH l AS (
   ) SELECT (SELECT ${inquiryJson("i")} FROM i) AS inquiry FROM l`;
 
 // Every reveal is logged. The limit counts different listings over the last day, so showing
-// the same phone again is logged but not counted twice.
-const REVEAL_CONTACT = `WITH l AS (
-    SELECT id, contact_name, contact_phone, contact_whatsapp FROM realestate.listings
-    WHERE id = $1 AND status IN (${PUBLIC_STATUSES})
+// the same phone again is logged but not counted twice. Only for a listing the client may see.
+const revealContact = (allowed: string) => `WITH l AS (
+    SELECT id, contact_name, contact_phone, contact_whatsapp FROM realestate.listings l
+    WHERE id = $1 AND status IN (${PUBLIC_STATUSES}) AND ${allowed}
   ), seen AS (
     SELECT count(DISTINCT listing_id)::int AS n, COALESCE(bool_or(listing_id = $1), false) AS again
     FROM realestate.contact_reveals
@@ -82,12 +84,17 @@ export function contactRoutes(app: Hono<V1Env>, access: Access) {
   app.post("/listings/:id/contact", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
-    const [row] = await c
-      .get("db")
-      .query<{ allowed: boolean; name: string; phone: string; whatsapp: boolean }>(REVEAL_CONTACT, [
-        id.data,
-        caller(c).id,
-      ]);
+    const rules = c.get("clientAccess");
+    if (!contactShown(rules)) return fail(c, "access_denied", 403);
+    const p = new Params();
+    p.add(id.data);
+    p.add(caller(c).id);
+    const [row] = await c.get("db").query<{
+      allowed: boolean;
+      name: string;
+      phone: string;
+      whatsapp: boolean;
+    }>(revealContact(accessWhere(rules, p)), p.values);
     if (!row) return fail(c, "not_found", 404);
     if (!row.allowed) return fail(c, "rate_limited", 429);
     return c.json({ name: row.name, phone: row.phone, whatsapp: row.whatsapp });

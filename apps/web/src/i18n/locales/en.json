@@ -458,7 +458,8 @@
       "users": "Users",
       "categories": "Categories",
       "settings": "Team settings",
-      "clientMap": "Client map"
+      "clientMap": "Client map",
+      "access": "Client access"
     },
     "roles": {
       "admin": "System administrator",
@@ -517,7 +518,10 @@
       "setup_required": "The service is not set up yet.",
       "storage_unavailable": "File storage is unavailable right now.",
       "authority_missing": "Attach the document that authorises you to offer this land before sending it to review.",
-      "parcel_unavailable": "This parcel cannot be used: choose a published parcel or an outline you drew."
+      "parcel_unavailable": "This parcel cannot be used: choose a published parcel or an outline you drew.",
+      "package_in_use": "Clients still follow this package. Move them to another one first.",
+      "default_required": "There is always one default package. Make another package the default instead.",
+      "not_a_client": "Access packages apply to clients only."
     },
     "save": "Save",
     "cancel": "Cancel",
@@ -579,7 +583,9 @@
       "searchPlaceholder": "Search by name or email…",
       "cannotEditSelf": "Cannot modify own access",
       "emailUnverified": "Email not verified",
-      "callFirst": "Call before approving"
+      "callFirst": "Call before approving",
+      "clientAccess": "Client access",
+      "clientAccessTitle": "What {{name}} sees"
     },
     "interested": {
       "subtitle": "Every call or WhatsApp tap, grouped per listing and client",
@@ -960,6 +966,49 @@
       "team_whatsapp": "Team WhatsApp",
       "numberHint": "Use an international number beginning with + (E.164). Leave blank to clear it.",
       "saved": "Saved."
+    },
+    "access": {
+      "subtitle": "Packages decide what each client finds on the map: property types, deals, team layers, prices and contact.",
+      "newPackage": "New package",
+      "editPackage": "Edit package",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "default": "Default package",
+      "defaultHint": "New clients, and clients without a package of their own, follow it.",
+      "defaultUsers": "Every client without a package of their own",
+      "users": "Clients: {{count}}",
+      "empty": "No packages yet.",
+      "delete": "Delete package",
+      "deleteConfirm": "Delete this package? Its history is kept.",
+      "types": "Property types",
+      "typesHint": "A ticked type shows on the client's map, list and counts. Untick to hide it.",
+      "someOf": "{{on}} of {{total}}",
+      "selectAll": "Tick all",
+      "clear": "Untick all",
+      "deals": "Deal types",
+      "layers": "Team map layers",
+      "layersHint": "Of the layers the team shows on the clients' map.",
+      "allLayers": "All shown layers, including new ones",
+      "noLayers": "The team map has no layers yet.",
+      "listingPage": "On the listing",
+      "prices": "Show prices",
+      "contact": "Show phone and WhatsApp",
+      "pricesHint": "Without prices the client sees \"Price on request\" and cannot filter or sort by price.",
+      "allTypes": "All property types",
+      "typesCount": "{{on}} of {{total}} property types",
+      "allDeals": "all deals",
+      "noDeals": "no deals",
+      "pricesHidden": "prices hidden",
+      "contactHidden": "no phone",
+      "package": "Access package",
+      "followDefault": "Default package ({{name}})",
+      "until": "Access ends on (optional)",
+      "untilHint": "After this day the default package applies.",
+      "customize": "Customize for this person",
+      "customizeHint": "Add or remove items for this person only",
+      "changes": "Changes from the package: {{count}}",
+      "noChanges": "Same as the package",
+      "expired": "Ended: the default package applies"
     }
   }
 }

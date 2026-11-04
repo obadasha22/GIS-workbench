@@ -2,7 +2,13 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { hasAccess, type AccessLevel, type Catalog, type User } from "@damascus/shared";
+import {
+  hasAccess,
+  type AccessLevel,
+  type AccessRules,
+  type Catalog,
+  type User,
+} from "@damascus/shared";
 import { verifyToken, type TokenClaims } from "../auth";
 import { neonDb, type Db } from "../db";
 import { fail, stateError, triggerError } from "./errors";
@@ -25,7 +31,9 @@ import { teamMapRoutes } from "./team-map";
 import type { SmartAi } from "./smart";
 import { parcelRoutes } from "./parcels";
 import { settingRoutes } from "./settings";
-import { signedInUser } from "./users";
+import { signedInCaller } from "./users";
+import { accessKey } from "./client-access";
+import { accessPackageRoutes } from "./access-packages";
 
 // The real-estate API (docs/api/realestate.md), mounted at /api/v1 ahead of the map routes so
 // their editor-only middleware never runs here.
@@ -46,6 +54,10 @@ export type V1Env = {
     db: Db;
     user: User | null;
     claims: TokenClaims | null;
+    /** A client's access rules (client-access.ts); null: sees everything. */
+    clientAccess: AccessRules | null;
+    /** A hash of clientAccess for the edge-cache key; null when unrestricted. */
+    accessKey: string | null;
     /** The catalog from realestate.catalog_items, cached per app (catalog.ts). */
     catalog: () => Promise<Catalog>;
   };
@@ -94,10 +106,12 @@ export function createAccess(deps: Pick<V1Deps, "db" | "verify">) {
       c.set("db", deps.db(c.env));
       c.set("user", null);
       c.set("claims", null);
+      c.set("clientAccess", null);
+      c.set("accessKey", null);
       if (level !== "public") {
         const claims = await deps.verify(c.req.header("Authorization"), c.env);
         if (!claims) return fail(c, "access_denied", 403);
-        const user = await signedInUser(c.get("db"), claims);
+        const { user, access } = await signedInCaller(c.get("db"), claims);
         if (level !== "account" && user.status !== "active") {
           return fail(c, "not_approved", 403);
         }
@@ -105,6 +119,10 @@ export function createAccess(deps: Pick<V1Deps, "db" | "verify">) {
           return fail(c, level === "verified" ? "verification_required" : "access_denied", 403);
         c.set("claims", claims);
         c.set("user", user);
+        if (access) {
+          c.set("clientAccess", access);
+          c.set("accessKey", await accessKey(access));
+        }
       }
       await next();
     });
@@ -165,6 +183,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   parcelRoutes(app, access);
   meRoutes(app, access);
   accessRoutes(app, access);
+  accessPackageRoutes(app, access);
   contactRoutes(app, access);
   insightRoutes(app, access);
   manageListingRoutes(app, access);

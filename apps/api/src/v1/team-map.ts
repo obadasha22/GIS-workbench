@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  layerAllowed,
   buildingFloors,
   buildingUse,
   featureInputSchema,
@@ -239,7 +240,10 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
         SELECT 1 FROM gis.features f WHERE f.layer_id = l.id AND f.published
           AND f.deleted_at IS NULL))`,
     );
-    const layers: PublishedLayer[] = (row?.layers ?? []).map((layer) => ({
+    // A client sees only the shown layers their access names (client-access.ts).
+    const rules = c.get("clientAccess");
+    const allowed = (row?.layers ?? []).filter((layer) => !rules || layerAllowed(rules, layer.id));
+    const layers: PublishedLayer[] = allowed.map((layer) => ({
       ...layer,
       features: layer.features.map(({ id, geometry, area, properties }) => ({
         id,

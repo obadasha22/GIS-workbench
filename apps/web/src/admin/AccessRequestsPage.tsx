@@ -7,6 +7,7 @@ import {
   type AccessRequestStatus,
 } from "@damascus/shared";
 import { RequireAccess } from "./AdminLayout";
+import { ClientAccessFields, type ClientAccessValue } from "./AccessEditor";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
@@ -30,8 +31,7 @@ function RequestsList() {
 
   const requests =
     useLoad(
-      (back) =>
-        back.accessRequests((statusFilter || undefined) as AccessRequestStatus | undefined),
+      (back) => back.accessRequests((statusFilter || undefined) as AccessRequestStatus | undefined),
       [statusFilter],
     ).data ?? [];
 
@@ -67,7 +67,9 @@ function RequestsList() {
           <table className="w-full text-start text-xs text-ink">
             <thead className="border-b border-line bg-surface text-ink-muted">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.applicant")}</th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t("admin.requests.applicant")}
+                </th>
                 <th className="px-4 py-3 text-start font-medium">{t("admin.requests.type")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("admin.requests.reason")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("admin.requests.status")}</th>
@@ -128,13 +130,17 @@ function RequestsList() {
                           <>
                             <Button
                               tone="primary"
-                              onClick={() => setDecidingRequest({ request: req, decision: "approve" })}
+                              onClick={() =>
+                                setDecidingRequest({ request: req, decision: "approve" })
+                              }
                             >
                               {t("admin.requests.approve")}
                             </Button>
                             <Button
                               tone="danger"
-                              onClick={() => setDecidingRequest({ request: req, decision: "reject" })}
+                              onClick={() =>
+                                setDecidingRequest({ request: req, decision: "reject" })
+                              }
                             >
                               {t("admin.requests.reject")}
                             </Button>
@@ -190,6 +196,14 @@ function DecisionModal({
   const { data } = useSession();
 
   const [role, setRole] = useState<AccessRequestKind>(request.kind);
+  // A client's access package (migration 011); left as is, they follow the default.
+  const [access, setAccess] = useState<ClientAccessValue>({
+    packageId: null,
+    overrides: null,
+    until: null,
+  });
+  const packages = useLoad((back) => back.accessPackages(), []);
+  const choosingAccess = decision === "approve" && role === "member";
   const [agencyId, setAgencyId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,6 +224,8 @@ function DecisionModal({
         agencyId: decision === "approve" && role === "agent" ? agencyId : null,
         reason: decision === "reject" ? reason.trim() : null,
         version: request.version,
+        access:
+          choosingAccess && (access.packageId || access.overrides || access.until) ? access : null,
       });
       onSuccess();
     } catch (err) {
@@ -221,7 +237,11 @@ function DecisionModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-xl">
+      <div
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-4 shadow-xl sm:p-6 ${
+          choosingAccess ? "max-w-2xl" : "max-w-md"
+        }`}
+      >
         <h2 className="text-base font-bold text-ink">
           {decision === "approve"
             ? t("admin.requests.approveTitle", { name: request.displayName })
@@ -247,6 +267,13 @@ function DecisionModal({
                   <option value="agent">{t("admin.roles.agent")}</option>
                 </select>
               </Field>
+
+              {choosingAccess && packages.data && (
+                <ClientAccessFields value={access} onChange={setAccess} packages={packages.data} />
+              )}
+              {choosingAccess && packages.error && (
+                <FormMessage tone="error">{t(`admin.errors.${packages.error}`)}</FormMessage>
+              )}
 
               {role === "agent" && (
                 <Field label={t("admin.users.agency")}>

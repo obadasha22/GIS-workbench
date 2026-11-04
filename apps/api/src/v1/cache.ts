@@ -18,13 +18,18 @@ const edge = () => (globalThis as { caches?: { default?: EdgeCache } }).caches?.
 
 /**
  * Serves a public GET from the edge cache, or stores its 200 answer there. `key` gives the
- * canonical URL (equal searches written differently share one entry), or null to skip.
+ * canonical URL (equal searches written differently share one entry), or null to skip. A
+ * client with limited access gets entries of their own, shared with clients of equal access.
  */
 export function edgeCache(key: (url: URL) => string | null = (url) => url.href) {
   return createMiddleware<V1Env>(async (c, next) => {
     const cache = edge();
-    const href = cache ? key(new URL(c.req.url)) : null;
-    if (!cache || !href) return next();
+    const canonical = cache ? key(new URL(c.req.url)) : null;
+    if (!cache || !canonical) return next();
+    const scope = c.get("accessKey");
+    const href = scope
+      ? `${canonical}${canonical.includes("?") ? "&" : "?"}_access=${scope}`
+      : canonical;
     const request = new Request(href);
     const hit = await cache.match(request);
     if (hit) {

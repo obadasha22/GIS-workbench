@@ -189,6 +189,7 @@ describe("admin pages by role", () => {
       "interested",
       "requests",
       "invitations",
+      "access",
       "categories",
     ]);
     expect(pagesFor(sampleUser("admin"))).toEqual([
@@ -199,6 +200,7 @@ describe("admin pages by role", () => {
       "interested",
       "requests",
       "invitations",
+      "access",
       "categories",
       "settings",
       "users",

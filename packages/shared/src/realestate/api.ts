@@ -27,6 +27,9 @@ export const API_ERRORS = [
   "bad_parent", // 422: the parent is missing from the parent list, or the list takes none
   "authority_missing", // 400: an agent's listing goes to review without the authority document
   "parcel_unavailable", // 422: an agent's listing names a parcel that is not published or theirs
+  "package_in_use", // 409: an access package still assigned to clients cannot be deleted
+  "default_required", // 409: the default access package cannot be deleted or unmarked
+  "not_a_client", // 409: access packages apply to clients (members) only
   "payload_too_large", // 413
   "rate_limited", // 429
   "setup_required", // 503: database or auth not configured

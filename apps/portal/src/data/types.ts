@@ -1,4 +1,5 @@
 import type {
+  MyAccess,
   ListingMap,
   ListingPin,
   ListingShape,
@@ -42,4 +43,6 @@ export interface PortalData {
   namedAreas(signal?: AbortSignal): Promise<NamedAreas>;
   /** `GET /map-layers`: the team map layers shown to members (buildings, areas, other shapes). */
   publishedLayers(signal?: AbortSignal): Promise<PublishedLayers>;
+  /** `GET /me/access`: what this client may see (migration 011). */
+  myAccess(signal?: AbortSignal): Promise<MyAccess>;
 }

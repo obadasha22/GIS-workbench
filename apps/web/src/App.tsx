@@ -15,6 +15,7 @@ import SettingsPage from "./admin/SettingsPage";
 import UsersPage from "./admin/UsersPage";
 import InvitationsPage from "./admin/InvitationsPage";
 import AccessRequestsPage from "./admin/AccessRequestsPage";
+import AccessPackagesPage from "./admin/AccessPackagesPage";
 import InterestedPage from "./admin/InterestedPage";
 
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="users" element={<UsersPage />} />
             <Route path="invitations" element={<InvitationsPage />} />
             <Route path="requests" element={<AccessRequestsPage />} />
+            <Route path="access" element={<AccessPackagesPage />} />
             <Route path="interested" element={<InterestedPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

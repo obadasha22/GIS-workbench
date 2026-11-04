@@ -39,7 +39,9 @@
     "listShow": "Show list",
     "searchArea": "Search this area",
     "mapArea": "Map area",
-    "drawnArea": "Drawn area"
+    "drawnArea": "Drawn area",
+    "accessNote": "Your account shows a selection of listings chosen for you.",
+    "accessUntil": "Your account shows a selection of listings chosen for you, until {{date}}."
   },
   "filters": {
     "title": "Filters",
@@ -184,7 +186,8 @@
       }
     },
     "distanceM": "{{value}} m",
-    "distanceKm": "{{value}} km"
+    "distanceKm": "{{value}} km",
+    "contactOff": "Phone and WhatsApp for this listing are not part of your access. Ask the team."
   },
   "map": {
     "title": "Property map",

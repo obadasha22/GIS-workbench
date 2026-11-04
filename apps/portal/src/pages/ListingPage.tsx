@@ -23,6 +23,7 @@ import { catalogColor, catalogLabel, formatDate, formatNumber } from "../lib/for
 import { localized } from "../lib/text";
 import LocationMap from "../map/LocationMap";
 import { Price } from "../search/ResultCard";
+import { useClientAccess } from "../lib/access";
 
 type Row = [label: string, value: React.ReactNode];
 
@@ -113,6 +114,7 @@ function Deadline({ listing }: { listing: ListingPublic }) {
  */
 function Contact({ listing }: { listing: ListingPublic }) {
   const { t, i18n } = useTranslation();
+  const { rules } = useClientAccess();
   const [contact, setContact] = useState<ListingContact | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -142,77 +144,85 @@ function Contact({ listing }: { listing: ListingPublic }) {
       {listing.negotiable && (
         <span className="text-sm text-ink-muted">{t("listing.negotiable")}</span>
       )}
-      <div className="border-t border-line pt-3">
-        <p className="text-sm text-ink-muted">{t("listing.advertiser")}</p>
-        <p className="font-semibold">{listing.contactName}</p>
-        {listing.agency && (
-          <p className="flex items-center gap-1 text-sm">
-            {localized(listing.agency.name, i18n.language)}
-            {listing.agency.verified && (
-              <BadgeCheck className="size-4 text-ok" aria-label={t("listing.verifiedAgency")} />
-            )}
-          </p>
-        )}
-        {listing.agentVerified && (
-          <p className="mt-1 flex items-center gap-1 text-sm text-ok">
-            <BadgeCheck className="size-4" aria-hidden />
-            {t("listing.verifiedAgent")}
-          </p>
-        )}
-      </div>
-      {contact ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <a href={`tel:${contact.phone}`} className={`${button} bg-primary text-on-primary`}>
-              <Phone className="size-4" aria-hidden />
-              {t("listing.call")}
-            </a>
-            {contact.whatsapp && (
-              <a
-                href={whatsappUrl(contact.phone)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${button} border border-primary text-primary`}
-              >
-                <MessageCircle className="size-4" aria-hidden />
-                {t("listing.whatsapp")}
-              </a>
-            )}
-          </div>
-          <p dir="ltr" className="text-center font-semibold ltr-nums">
-            {contact.phone}
-          </p>
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void reveal()}
-            className={`${button} bg-primary text-on-primary`}
-          >
-            <Phone className="size-4" aria-hidden />
-            {t("listing.call")}
-          </button>
-          {listing.contactWhatsapp && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void reveal()}
-              className={`${button} border border-primary text-primary`}
-            >
-              <MessageCircle className="size-4" aria-hidden />
-              {t("listing.whatsapp")}
-            </button>
-          )}
-        </div>
-      )}
-      {failure ? (
-        <p role="alert" className="text-sm text-danger">
-          {t(failure)}
+      {!rules.contact ? (
+        <p className="border-t border-line pt-3 text-sm text-ink-muted">
+          {t("listing.contactOff")}
         </p>
       ) : (
-        <p className="text-sm text-ink-muted">{t("listing.contactLogged")}</p>
+        <>
+          <div className="border-t border-line pt-3">
+            <p className="text-sm text-ink-muted">{t("listing.advertiser")}</p>
+            <p className="font-semibold">{listing.contactName}</p>
+            {listing.agency && (
+              <p className="flex items-center gap-1 text-sm">
+                {localized(listing.agency.name, i18n.language)}
+                {listing.agency.verified && (
+                  <BadgeCheck className="size-4 text-ok" aria-label={t("listing.verifiedAgency")} />
+                )}
+              </p>
+            )}
+            {listing.agentVerified && (
+              <p className="mt-1 flex items-center gap-1 text-sm text-ok">
+                <BadgeCheck className="size-4" aria-hidden />
+                {t("listing.verifiedAgent")}
+              </p>
+            )}
+          </div>
+          {contact ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <a href={`tel:${contact.phone}`} className={`${button} bg-primary text-on-primary`}>
+                  <Phone className="size-4" aria-hidden />
+                  {t("listing.call")}
+                </a>
+                {contact.whatsapp && (
+                  <a
+                    href={whatsappUrl(contact.phone)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${button} border border-primary text-primary`}
+                  >
+                    <MessageCircle className="size-4" aria-hidden />
+                    {t("listing.whatsapp")}
+                  </a>
+                )}
+              </div>
+              <p dir="ltr" className="text-center font-semibold ltr-nums">
+                {contact.phone}
+              </p>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void reveal()}
+                className={`${button} bg-primary text-on-primary`}
+              >
+                <Phone className="size-4" aria-hidden />
+                {t("listing.call")}
+              </button>
+              {listing.contactWhatsapp && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void reveal()}
+                  className={`${button} border border-primary text-primary`}
+                >
+                  <MessageCircle className="size-4" aria-hidden />
+                  {t("listing.whatsapp")}
+                </button>
+              )}
+            </div>
+          )}
+          {failure ? (
+            <p role="alert" className="text-sm text-danger">
+              {t(failure)}
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted">{t("listing.contactLogged")}</p>
+          )}
+        </>
       )}
     </section>
   );

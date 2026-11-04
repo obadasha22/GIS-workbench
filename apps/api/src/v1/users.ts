@@ -1,6 +1,7 @@
-import { userSchema, type User } from "@damascus/shared";
+import { userSchema, type AccessRules, type User } from "@damascus/shared";
 import type { TokenClaims } from "../auth";
 import { iso, type Db } from "../db";
+import { CLIENT_ACCESS_SQL, clientAccess } from "./client-access";
 
 // idVerified is derived: an approved ID check that has not expired. The row is named `u`.
 export const USER_COLUMNS = `u.id, u.role, u.status, u.email, u.display_name AS "displayName",
@@ -20,6 +21,14 @@ export function displayNameFrom(claims: TokenClaims): string {
  * token's email. Only an invitation or an approved access request makes it active.
  */
 export async function signedInUser(db: Db, claims: TokenClaims): Promise<User> {
+  return (await signedInCaller(db, claims)).user;
+}
+
+/** The caller's user row and, for a client, what their access allows (client-access.ts). */
+export async function signedInCaller(
+  db: Db,
+  claims: TokenClaims,
+): Promise<{ user: User; access: AccessRules | null }> {
   const email = claims.email?.trim().toLowerCase() ?? null;
   const rows = await db.query(
     `WITH created AS (
@@ -28,11 +37,13 @@ export async function signedInUser(db: Db, claims: TokenClaims): Promise<User> {
       ON CONFLICT (id) DO NOTHING RETURNING *
     ), u AS (
       SELECT * FROM created UNION ALL SELECT * FROM realestate.users WHERE id = $1
-    ) SELECT ${USER_COLUMNS} FROM u LIMIT 1`,
+    ) SELECT ${USER_COLUMNS}, ${CLIENT_ACCESS_SQL} AS "clientAccess" FROM u LIMIT 1`,
     [claims.sub, email, displayNameFrom(claims)],
   );
   if (!rows[0]) throw new Error("user_not_stored");
-  return userSchema.parse(rows[0]);
+  const { clientAccess: raw, ...row } = rows[0] as Record<string, unknown>;
+  const user = userSchema.parse(row);
+  return { user, access: clientAccess(user.role, raw) };
 }
 
 /** Saves the caller's name and phone; null when `version` is not the stored one. */

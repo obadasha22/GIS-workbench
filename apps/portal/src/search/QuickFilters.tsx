@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { catalogLabel, formatMoney, formatNumber } from "../lib/format";
+import { useClientAccess } from "../lib/access";
 import {
   AreaSection,
   CategorySection,
@@ -143,6 +144,7 @@ export default function QuickFilters({
   const [open, setOpen] = useState<ChipKey | null>(null);
   const anchors = useRef<Partial<Record<ChipKey, HTMLButtonElement | null>>>({});
   const more = moreFilterCount(query);
+  const { rules } = useClientAccess();
 
   const ownerLabels = (query.ownerKind ?? []).map((code) =>
     catalogLabel("owner_kind", code, language),
@@ -191,18 +193,20 @@ export default function QuickFilters({
       role="group"
       aria-label={t("filters.title")}
     >
-      {(Object.keys(sections) as ChipKey[]).map((key) => (
-        <ChipButton
-          key={key}
-          label={sections[key].label}
-          value={sections[key].value}
-          pressed={open === key}
-          buttonRef={(node) => {
-            anchors.current[key] = node;
-          }}
-          onClick={() => setOpen(open === key ? null : key)}
-        />
-      ))}
+      {(Object.keys(sections) as ChipKey[])
+        .filter((key) => key !== "price" || rules.prices)
+        .map((key) => (
+          <ChipButton
+            key={key}
+            label={sections[key].label}
+            value={sections[key].value}
+            pressed={open === key}
+            buttonRef={(node) => {
+              anchors.current[key] = node;
+            }}
+            onClick={() => setOpen(open === key ? null : key)}
+          />
+        ))}
       <button
         type="button"
         onClick={onMore}

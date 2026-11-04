@@ -54,6 +54,14 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Client access packages](docs/handoffs/2026-11-05-73-client-access.md). Branch
+`obada/client-access`, not pushed. Admins and supervisors build access packages (property
+types, deal types, team layers, prices, contact), give each client one with a personal tweak
+and an end date, on approval or on the users page. The API enforces them. Migration 011 is
+**not** applied: apply it on `pilot-v1` before deploying this Worker, or every signed-in
+request fails.
+
+Record 72:
 [Show one shape on the clients' map, live and in main](docs/handoffs/2026-11-04-72-shape-publish-live.md).
 On the owner's "Yes, all three": migration 010 is applied on `pilot-v1`, the preview Worker
 runs `661fbaf4`, built from `be12eb7`, and `main` holds records 71–72.

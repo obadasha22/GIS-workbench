@@ -9,6 +9,7 @@ import {
   recordMeta,
   userIdSchema,
 } from "./common";
+import { userAccessInputSchema } from "./access-package";
 import { partyKindSchema, rightTypeSchema, SHARES_TOTAL } from "./parcel";
 import { listingSearchQuerySchema } from "./search";
 
@@ -149,9 +150,7 @@ export const invitationCreatedSchema = invitationFields
 export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
 
 /** The approve and reject bodies: the invitation version the admin saw. */
-export const invitationDecisionSchema = z
-  .object({ version: z.number().int().min(1) })
-  .strict();
+export const invitationDecisionSchema = z.object({ version: z.number().int().min(1) }).strict();
 export type InvitationDecision = z.infer<typeof invitationDecisionSchema>;
 
 export const invitationPreviewSchema = z
@@ -221,6 +220,8 @@ export const accessRequestDecisionSchema = z
     agencyId: orNull(idSchema),
     reason: orNull(z.string().trim().min(1).max(500)),
     version: z.number().int().min(1),
+    /** A client's access (migration 011); left out or null: the default package. */
+    access: userAccessInputSchema.omit({ version: true }).nullish(),
   })
   .strict()
   .superRefine((data, ctx) => {

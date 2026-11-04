@@ -21,6 +21,7 @@ export const HISTORY_ENTITIES = [
   "setting",
   "catalog_item",
   "named_area",
+  "access_package",
 ] as const;
 export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 

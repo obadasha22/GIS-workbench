@@ -9,6 +9,7 @@ export const ADMIN_PAGES = [
   { path: "interested", level: "staff_read" },
   { path: "requests", level: "supervisor" },
   { path: "invitations", level: "supervisor" },
+  { path: "access", level: "supervisor" },
   { path: "categories", level: "staff_read" },
   { path: "settings", level: "admin" },
   { path: "users", level: "admin" },

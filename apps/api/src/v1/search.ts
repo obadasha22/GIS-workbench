@@ -1,4 +1,5 @@
 import {
+  type AccessRules,
   foldName,
   PINS_LIMIT,
   SHAPES_LIMIT,
@@ -8,6 +9,7 @@ import {
   type ListingSearchQuery,
 } from "@damascus/shared";
 import { iso } from "../db";
+import { accessWhere, pricesShown } from "./client-access";
 import { foldSql, localized, money, Params, point, position, shownLocation } from "./sql";
 
 // The listing search (docs/api/realestate.md, "Search rules") as one SQL statement, so a
@@ -49,8 +51,9 @@ const SORTS: Record<ListingSearchQuery["sort"], string> = {
   distance: "distance_m ASC, published_at DESC, id",
 };
 
-function candidates(query: ListingSearchQuery, p: Params) {
-  const where = ["l.status IN ('active','under_offer')"];
+function candidates(query: ListingSearchQuery, p: Params, access: AccessRules | null = null) {
+  // A client sees only what their access allows (client-access.ts), counts included.
+  const where = ["l.status IN ('active','under_offer')", accessWhere(access, p)];
   if (query.areaMin !== undefined) where.push(`l.area_m2 >= ${p.add(query.areaMin)}`);
   if (query.areaMax !== undefined) where.push(`l.area_m2 <= ${p.add(query.areaMax)}`);
   if (query.bbox) {
@@ -153,13 +156,15 @@ export function newMatchesSql(query: ListingSearchQuery, p: Params, since: strin
     FROM c WHERE ${matching()} AND published_at > ${since} AND published_at <= ${until}`;
 }
 
-/** A result card (`listingCardSchema`) from a row of `c`. */
-const CARD = `json_build_object('id', id, 'category', category, 'subtype', subtype,
+/** A result card (`listingCardSchema`) from a row of `c`; no price without price access. */
+const card = (
+  prices: boolean,
+) => `json_build_object('id', id, 'category', category, 'subtype', subtype,
   'dealType', deal_type, 'status', status, 'offerMethod', offer_method,
   'offerDeadline', ${iso("offer_deadline")}, 'availability', availability,
   'ownerKind', owner_kind, 'title', ${localized("title")},
-  'price', ${money("price_amount", "price_currency")}, 'sharesOffered', shares_offered,
-  'rentPeriod', rent_period,
+  'price', ${prices ? money("price_amount", "price_currency") : "NULL"},
+  'sharesOffered', shares_offered, 'rentPeriod', rent_period,
   'areaM2', area_m2, 'rooms', rooms, 'location', ${point("shown")},
   'locationPrecision', location_precision, 'legalClass', legal_class, 'adminArea', admin_area,
   'coverKey', (SELECT m.key FROM realestate.media m WHERE m.owner_type = 'listing'
@@ -187,9 +192,9 @@ const FACET_KEYS: Record<Exclude<Facet, "price">, { from: string; key: string; w
   },
 };
 
-export function searchSql(query: ListingSearchQuery) {
+export function searchSql(query: ListingSearchQuery, access: AccessRules | null = null) {
   const p = new Params();
-  const { sql, matching, currency } = candidates(query, p);
+  const { sql, matching, currency } = candidates(query, p, access);
   const offset = (query.page - 1) * query.pageSize;
   const facets = Object.entries(FACET_KEYS).map(([facet, f]) => {
     const where = [matching(facet as Facet), ...(f.where ? [f.where] : [])].join(" AND ");
@@ -209,7 +214,7 @@ export function searchSql(query: ListingSearchQuery) {
     )
     SELECT (SELECT count(*)::int FROM c WHERE ${matching()}) AS total,
       COALESCE((SELECT json_agg(card ORDER BY ord) FROM (
-        SELECT ${CARD} AS card, row_number() OVER (ORDER BY ${SORTS[query.sort]}) AS ord
+        SELECT ${card(pricesShown(access))} AS card, row_number() OVER (ORDER BY ${SORTS[query.sort]}) AS ord
         FROM c WHERE ${matching()} ORDER BY ${SORTS[query.sort]}
         LIMIT ${p.add(query.pageSize)} OFFSET ${p.add(offset)}
       ) i), '[]'::json) AS items,
@@ -242,14 +247,15 @@ export function priceBuckets(edges: number[] | null, counts: Record<string, numb
   });
 }
 
-export function pinsSql(query: ListingSearchQuery) {
+export function pinsSql(query: ListingSearchQuery, access: AccessRules | null = null) {
   const p = new Params();
-  const { sql, matching } = candidates(query, p);
+  const { sql, matching } = candidates(query, p, access);
+  const price = pricesShown(access) ? money("price_amount", "price_currency") : "NULL";
   // One more than the limit tells the portal the answer was cut.
   const text = `${sql}
     SELECT COALESCE(json_agg(json_build_object('id', id, 'position', ${position("shown")},
       'category', category, 'dealType', deal_type, 'offerMethod', offer_method,
-      'ownerKind', owner_kind, 'price', ${money("price_amount", "price_currency")},
+      'ownerKind', owner_kind, 'price', ${price},
       'parcelId', shape_id) ORDER BY published_at DESC, id), '[]'::json) AS pins
     FROM (SELECT * FROM c WHERE ${matching()} ORDER BY published_at DESC, id
       LIMIT ${p.add(PINS_LIMIT + 1)}) x`;
@@ -257,9 +263,9 @@ export function pinsSql(query: ListingSearchQuery) {
 }
 
 /** Outlines of the matching listings' published parcels (`listingShapesSchema`). */
-export function shapesSql(query: ListingSearchQuery) {
+export function shapesSql(query: ListingSearchQuery, access: AccessRules | null = null) {
   const p = new Params();
-  const { sql, matching } = candidates(query, p);
+  const { sql, matching } = candidates(query, p, access);
   const tolerance = p.add(SHAPES_TOLERANCE_DEG);
   const text = `${sql}
     SELECT COALESCE(json_agg(json_build_object('listingId', x.id, 'parcelId', x.shape_id,

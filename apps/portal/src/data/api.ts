@@ -19,6 +19,8 @@ import {
   type NamedAreas,
   type PublishedLayers,
   publishedLayersSchema,
+  myAccessSchema,
+  type MyAccess,
   type User,
 } from "@damascus/shared";
 import type { ListingContact, ListingPins, ListingShapes, PortalData } from "./types";
@@ -133,6 +135,11 @@ export class ApiPortalData implements PortalData {
   /** `GET /map-layers`; never cached, so a layer the team shows appears on the next read. */
   async publishedLayers(signal?: AbortSignal): Promise<PublishedLayers> {
     return this.request("/map-layers", { signal, cache: "no-store" }, publishedLayersSchema);
+  }
+
+  /** `GET /me/access`; never cached, so a change the team makes shows on the next visit. */
+  async myAccess(signal?: AbortSignal): Promise<MyAccess> {
+    return this.request("/me/access", { signal, cache: "no-store" }, myAccessSchema);
   }
 
   /** `GET /catalog`. */

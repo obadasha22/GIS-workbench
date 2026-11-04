@@ -19,6 +19,9 @@ import {
   type SettingInput,
 } from "@damascus/shared";
 import type {
+  AccessPackage,
+  AccessPackageInput,
+  UserAccessInput,
   AgentParcelInput,
   SelectableParcel,
   AccessRequest,
@@ -54,6 +57,7 @@ import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
+  type ClientAccess,
   type EntityType,
   type ErrorCode,
   type MediaUpdate,
@@ -414,5 +418,37 @@ export class ApiBackOffice implements BackOffice {
   async agencies(): Promise<Agency[]> {
     const res = await this.request<{ agencies: Agency[] } | Agency[]>("/manage/agencies");
     return Array.isArray(res) ? res : (res?.agencies ?? []);
+  }
+
+  async accessPackages(): Promise<AccessPackage[]> {
+    const res = await this.request<{ packages: AccessPackage[] }>("/manage/access-packages");
+    return res?.packages ?? [];
+  }
+
+  async saveAccessPackage(id: string | null, body: AccessPackageInput): Promise<AccessPackage> {
+    const path =
+      id === null ? "/manage/access-packages" : `/manage/access-packages/${encodeURIComponent(id)}`;
+    return this.request<AccessPackage>(path, {
+      method: id === null ? "POST" : "PUT",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deleteAccessPackage(id: string, version: number): Promise<void> {
+    await this.request<void>(
+      `/manage/access-packages/${encodeURIComponent(id)}?version=${version}`,
+      { method: "DELETE" },
+    );
+  }
+
+  async clientAccess(userId: string): Promise<ClientAccess> {
+    return this.request<ClientAccess>(`/manage/users/${encodeURIComponent(userId)}/client-access`);
+  }
+
+  async setClientAccess(userId: string, body: UserAccessInput): Promise<ClientAccess> {
+    return this.request<ClientAccess>(`/manage/users/${encodeURIComponent(userId)}/client-access`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
   }
 }

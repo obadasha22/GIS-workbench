@@ -9,6 +9,7 @@ import {
   type UserStatus,
 } from "@damascus/shared";
 import { RequireAccess } from "./AdminLayout";
+import { AccessSummary, ClientAccessFields, type ClientAccessValue } from "./AccessEditor";
 import { errorCode, useLoad, useSession } from "./session";
 import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
@@ -30,6 +31,7 @@ function UsersList() {
   const [search, setSearch] = useState<string>("");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [eventsUser, setEventsUser] = useState<User | null>(null);
+  const [clientUser, setClientUser] = useState<User | null>(null);
   const [events, setEvents] = useState<UserEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
 
@@ -170,6 +172,11 @@ function UsersList() {
                           {t("admin.users.editAccess")}
                         </Button>
                       )}
+                      {user.role === "member" && user.id !== currentUser?.id && (
+                        <Button onClick={() => setClientUser(user)}>
+                          {t("admin.users.clientAccess")}
+                        </Button>
+                      )}
                       <Button onClick={() => openHistory(user)}>{t("admin.users.history")}</Button>
                     </div>
                   </td>
@@ -194,6 +201,17 @@ function UsersList() {
           onClose={() => setSelectedUser(null)}
           onSuccess={() => {
             setSelectedUser(null);
+            changed();
+          }}
+        />
+      )}
+
+      {clientUser && (
+        <ClientAccessModal
+          user={clientUser}
+          onClose={() => setClientUser(null)}
+          onSuccess={() => {
+            setClientUser(null);
             changed();
           }}
         />
@@ -417,6 +435,88 @@ function HistoryModal({
           <Button onClick={onClose}>{t("admin.close")}</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A client's access package, personal tweak and end date (migration 011). */
+function ClientAccessModal({
+  user,
+  onClose,
+  onSuccess,
+}: {
+  user: User;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useSession();
+  const packages = useLoad((back) => back.accessPackages(), []);
+  const stored = useLoad((back) => back.clientAccess(user.id), [user.id]);
+  const [value, setValue] = useState<ClientAccessValue | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current =
+    value ??
+    (stored.data
+      ? {
+          packageId: stored.data.packageId,
+          overrides: stored.data.overrides,
+          until: stored.data.until,
+        }
+      : null);
+  const loadError = packages.error ?? stored.error;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!current || !stored.data) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await data.setClientAccess(user.id, { ...current, version: stored.data.version });
+      onSuccess();
+    } catch (err) {
+      setError(t(`admin.errors.${errorCode(err)}`));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
+      <form
+        onSubmit={save}
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-elevated shadow-xl sm:rounded-2xl"
+      >
+        <div className="border-b border-line px-4 py-3 sm:px-6">
+          <h2 className="text-base font-bold text-ink">
+            {t("admin.users.clientAccessTitle", { name: user.displayName })}
+          </h2>
+          {stored.data && (
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {stored.data.expired ? `${t("admin.access.expired")} · ` : ""}
+              <AccessSummary rules={stored.data.effective} />
+            </p>
+          )}
+        </div>
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+          {(error || loadError) && (
+            <FormMessage tone="error">{error ?? t(`admin.errors.${loadError}`)}</FormMessage>
+          )}
+          {!current && !loadError && <p className="text-sm text-ink-muted">{t("admin.loading")}</p>}
+          {current && packages.data && (
+            <ClientAccessFields value={current} onChange={setValue} packages={packages.data} />
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-line px-4 py-3 sm:px-6">
+          <Button onClick={onClose} disabled={busy}>
+            {t("admin.cancel")}
+          </Button>
+          <Button type="submit" tone="primary" disabled={busy || !current}>
+            {busy ? t("admin.saving") : t("admin.save")}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

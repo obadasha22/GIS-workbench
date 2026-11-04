@@ -128,12 +128,47 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
   keeps data in memory for up to five minutes, and refreshes when the map regains focus or
   becomes visible after a dashboard edit. It does not poll in the background.
 
-| Method | Path                       | Access     | Request                                   | Response                                                                                              |
-| ------ | -------------------------- | ---------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| GET    | `/named-areas`             | member     | none                                      | `namedAreasSchema`: visible areas, outlines simplified to about 2 m, label point and bounding box     |
-| GET    | `/manage/named-areas`      | staff_read | none                                      | `namedAreaListSchema`: every area, hidden ones included, newest edit first                            |
-| POST   | `/manage/named-areas`      | editor     | `namedAreaCreateSchema` (client-made `id`) | 201 `namedAreaSchema`; `conflict` for a taken id, `outside_region`                                    |
-| PUT    | `/manage/named-areas/:id`  | editor     | `namedAreaUpdateSchema` (with `version`)  | `namedAreaSchema`; `conflict` for a stale version, `access_denied` if `hidden` changes below supervisor |
+| Method | Path                      | Access     | Request                                    | Response                                                                                                |
+| ------ | ------------------------- | ---------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| GET    | `/named-areas`            | member     | none                                       | `namedAreasSchema`: visible areas, outlines simplified to about 2 m, label point and bounding box       |
+| GET    | `/manage/named-areas`     | staff_read | none                                       | `namedAreaListSchema`: every area, hidden ones included, newest edit first                              |
+| POST   | `/manage/named-areas`     | editor     | `namedAreaCreateSchema` (client-made `id`) | 201 `namedAreaSchema`; `conflict` for a taken id, `outside_region`                                      |
+| PUT    | `/manage/named-areas/:id` | editor     | `namedAreaUpdateSchema` (with `version`)   | `namedAreaSchema`; `conflict` for a stale version, `access_denied` if `hidden` changes below supervisor |
+
+## Client access packages (migration `011_access_packages.sql`)
+
+Plan: `docs/plans/client-access-plan.md`. Contract: `packages/shared/src/realestate/access-package.ts`.
+
+- `realestate.access_packages` holds named packages of `accessRulesSchema` rules: categories,
+  types added by name, types removed, deal types, shown team layers, contact and prices. One
+  package is the default (a partial unique index); the migration seeds "Everything" as the
+  default, so clients keep seeing what they saw. Every version goes to `realestate.history` as
+  `access_package`; a deleted package's last version is kept with `deleted: true`.
+- `realestate.users` gains `package_id` (null: the default), `access_overrides` (each field
+  replaces the package's) and `access_until` (after that day in Damascus, the default applies
+  without overrides). `realestate.user_events.access` keeps each change.
+- Only role `member` is limited. The rules load with the caller's user row (no extra query) and
+  apply in SQL to `/listings/search` (items and facet counts), `/listings/pins`, `/listings/map`,
+  `/listings/shapes`, `/listings/:id`, `/projects/:id` (404 when hidden) and
+  `/listings/:id/contact` (404 when hidden, 403 `access_denied` without contact access).
+  Without price access, prices are `null` everywhere, the price facet is empty, and price filters
+  and sorts (also those read from `q`) are dropped. `/map-layers` returns only the allowed layers.
+- Edge cache: a limited client's entries are keyed with a hash of their rules, so clients with
+  equal rules share entries and no client gets another's. Browsers keep member answers for up to
+  five minutes, so a change can take that long to show for a client already browsing.
+
+| Method | Path                                   | Access     | Request                                     | Response                                                                        |
+| ------ | -------------------------------------- | ---------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | `/me/access`                           | member     | none                                        | `myAccessSchema`: `restricted`, the rules (full for staff and agents), `until`  |
+| GET    | `/manage/access-packages`              | supervisor | none                                        | `{ packages: accessPackageSchema[] }`, the default first, with assigned clients |
+| POST   | `/manage/access-packages`              | supervisor | `accessPackageInputSchema` (`version` 0)    | 201 `accessPackageSchema`; `isDefault` moves the default mark here              |
+| PUT    | `/manage/access-packages/:id`          | supervisor | `accessPackageInputSchema` (with `version`) | `accessPackageSchema`; `default_required` when unmarking the default            |
+| DELETE | `/manage/access-packages/:id?version=` | supervisor | none                                        | 204; `default_required`, `package_in_use`, `conflict`                           |
+| GET    | `/manage/users/:id/client-access`      | supervisor | none                                        | `userAccessSchema` and the user's `version`; `not_a_client` for other roles     |
+| PUT    | `/manage/users/:id/client-access`      | supervisor | `userAccessInputSchema` (user `version`)    | the same; `self_review`, `not_a_client`, `not_found` for an unknown package     |
+
+`POST /manage/access-requests/:id/decision` also takes `access` (`packageId`, `overrides`,
+`until`) when approving a client; left out, the client follows the default.
 
 ## Listing and parcel routes (`member`)
 
@@ -293,28 +328,28 @@ agent_trace`, `approximate = true`, `confidence = low` and status `draft`; a tak
 
 ### Access routes
 
-| Method | Path                                    | Access           | Request                       | Response                                                                |
-| ------ | --------------------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| GET    | `/invitations/:token`                   | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
-| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; a staff role waits as `pending` for an admin, else active |
-| GET    | `/me/invitation`                        | account          | none                          | `invitationSchema` or `null`; the latest for this email                 |
-| POST   | `/access-requests`                      | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
-| GET    | `/me/access-request`                    | account          | none                          | `accessRequestSchema` or `null`                                         |
-| DELETE | `/me/access-request`                    | account          | none                          | 204 (withdraws a pending request)                                       |
-| GET    | `/manage/invitations?status=&page=`     | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
-| POST   | `/manage/invitations`                   | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
-| POST   | `/manage/invitations/:id/revoke`        | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
-| POST   | `/invitations/:id/approve`              | admin            | `invitationDecisionSchema`    | `userSchema`; activates `pending` with the invitation's role; 409 twice |
-| POST   | `/invitations/:id/reject`               | admin            | `invitationDecisionSchema`    | `invitationSchema`; revoked, the account stays pending                   |
-| GET    | `/manage/access-requests?status=&page=` | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
-| POST   | `/manage/access-requests/:id/decision`  | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
-| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read    | none                          | `contactRevealsPageSchema`; one row per listing and client              |
-| POST   | `/contact-reveals/follow-up`            | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless              |
-| GET    | `/dashboard`                            | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings      |
-| GET    | `/manage/users/:id/events`              | admin            | none                          | `{ events: userEventSchema[] }`                                         |
-| GET    | `/manage/agencies`                      | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
-| GET    | `/manage/projects?page=`                | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |
-| GET    | `/manage/projects/:id`                  | back_office_read | none                          | `projectSchema` + `{ units: projectUnitSchema[] }`                      |
+| Method | Path                                       | Access           | Request                       | Response                                                                |
+| ------ | ------------------------------------------ | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| GET    | `/invitations/:token`                      | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
+| POST   | `/invitations/:token/accept`               | account          | none                          | `userSchema`; a staff role waits as `pending` for an admin, else active |
+| GET    | `/me/invitation`                           | account          | none                          | `invitationSchema` or `null`; the latest for this email                 |
+| POST   | `/access-requests`                         | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
+| GET    | `/me/access-request`                       | account          | none                          | `accessRequestSchema` or `null`                                         |
+| DELETE | `/me/access-request`                       | account          | none                          | 204 (withdraws a pending request)                                       |
+| GET    | `/manage/invitations?status=&page=`        | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
+| POST   | `/manage/invitations`                      | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
+| POST   | `/manage/invitations/:id/revoke`           | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
+| POST   | `/invitations/:id/approve`                 | admin            | `invitationDecisionSchema`    | `userSchema`; activates `pending` with the invitation's role; 409 twice |
+| POST   | `/invitations/:id/reject`                  | admin            | `invitationDecisionSchema`    | `invitationSchema`; revoked, the account stays pending                  |
+| GET    | `/manage/access-requests?status=&page=`    | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
+| POST   | `/manage/access-requests/:id/decision`     | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
+| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read       | none                          | `contactRevealsPageSchema`; one row per listing and client              |
+| POST   | `/contact-reveals/follow-up`               | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless              |
+| GET    | `/dashboard`                               | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings      |
+| GET    | `/manage/users/:id/events`                 | admin            | none                          | `{ events: userEventSchema[] }`                                         |
+| GET    | `/manage/agencies`                         | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
+| GET    | `/manage/projects?page=`                   | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |
+| GET    | `/manage/projects/:id`                     | back_office_read | none                          | `projectSchema` + `{ units: projectUnitSchema[] }`                      |
 
 Back-office rules:
 

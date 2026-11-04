@@ -1,4 +1,7 @@
 import {
+  categoryShown,
+  subtypesOf,
+  typeAllowed,
   type CatalogList,
   type FacetCounts,
   type ListingSearchQuery,
@@ -8,6 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCatalog } from "../lib/catalog";
+import { useClientAccess } from "../lib/access";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 
 type Patch = Partial<ListingSearchQueryInput>;
@@ -258,12 +262,16 @@ export function LegalClassSection({ query, facets, update }: SectionProps) {
 
 export function CategorySection({ query, facets, update }: SectionProps) {
   const { t } = useTranslation();
-  const { catalog } = useCatalogLabels();
+  const { catalog, currentCatalog } = useCatalogLabels();
+  const { rules } = useClientAccess();
   return (
     <Section title={t("filters.category")}>
       <Options
         codes={[
-          ...catalogCodes("listing_category"),
+          // Only the categories this client's access shows (lib/access.ts).
+          ...catalogCodes("listing_category").filter((code) =>
+            categoryShown(rules, code, subtypesOf(currentCatalog, code)),
+          ),
           // A chosen code stays listed even once hidden.
           ...(query.category ?? []).filter((c) => !catalogCodes("listing_category").includes(c)),
         ]}
@@ -279,17 +287,21 @@ export function CategorySection({ query, facets, update }: SectionProps) {
 export function SubtypeSection({ query, facets, update }: SectionProps) {
   const { t } = useTranslation();
   const { currentCatalog, catalog } = useCatalogLabels();
+  const { rules } = useClientAccess();
+  const parentOf = (code: string) =>
+    currentCatalog.lists.listing_subtype.find((entry) => entry.code === code)?.parent ?? "";
   return (
     <Section title={t("filters.subtype")}>
       <Options
         codes={[
           ...catalogCodes("listing_subtype").filter(
             (code) =>
-              !query.category?.length ||
-              currentCatalog.lists.listing_subtype.some(
-                (entry) =>
-                  entry.code === code && entry.parent && query.category?.includes(entry.parent),
-              ),
+              typeAllowed(rules, parentOf(code), code) &&
+              (!query.category?.length ||
+                currentCatalog.lists.listing_subtype.some(
+                  (entry) =>
+                    entry.code === code && entry.parent && query.category?.includes(entry.parent),
+                )),
           ),
           ...(query.subtype ?? []).filter(
             (code) => !catalogCodes("listing_subtype").includes(code),
@@ -326,6 +338,8 @@ export function AreaSection({ query, facets, update, areaName }: SectionProps) {
 
 export function PriceSection({ query, facets, update }: SectionProps) {
   const { t, i18n } = useTranslation();
+  // Without price access the API ignores price filters; the section would lead nowhere.
+  if (!useClientAccess().rules.prices) return null;
   const language = i18n.language;
   const money = (amount: number) =>
     formatMoney({ amount: Math.max(amount, 1), currency: query.currency }, t, language, true);

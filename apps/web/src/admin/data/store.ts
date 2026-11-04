@@ -29,6 +29,15 @@ import listingsFile from "@damascus/shared/fixtures/listings.json";
 import projectsFile from "@damascus/shared/fixtures/projects.json";
 import peopleFile from "@damascus/shared/fixtures/people.json";
 import {
+  accessPackageInputSchema,
+  effectiveAccess,
+  FULL_ACCESS,
+  normalizeAccess,
+  userAccessInputSchema,
+  type AccessPackage,
+  type AccessPackageInput,
+  type UserAccess,
+  type UserAccessInput,
   accessRequestDecisionSchema,
   accessRequestSchema,
   agencySchema,
@@ -136,7 +145,27 @@ export type Tables = {
   settings: Setting[];
   /** None are seeded: the team draws them (map plan UX-20). */
   namedAreas: NamedArea[];
+  /** Client access packages (migration 011); "Everything" is the seeded default. */
+  accessPackages: Omit<AccessPackage, "users">[];
+  /** Each client's package, overrides and end date, by user id. */
+  clientAccess: Record<string, Omit<UserAccessInput, "version">>;
 };
+
+/** The default package migration 011 seeds, so every client sees everything. */
+const EVERYTHING: Omit<AccessPackage, "users"> = {
+  id: "00000000-0000-4000-8000-000000000a01",
+  name: { ar: "كل شيء", en: "Everything" },
+  rules: FULL_ACCESS,
+  isDefault: true,
+  version: 1,
+  createdAt: "2026-11-04T00:00:00Z",
+  updatedAt: "2026-11-04T00:00:00Z",
+  createdBy: "system",
+  updatedBy: "system",
+};
+
+/** A client's access answer, with the user's version as the routes give it. */
+export type ClientAccess = UserAccess & { version: number };
 
 /** The sample users, one per role. */
 export const sampleUsers: User[] = userSchema.array().parse(peopleFile.users);
@@ -151,6 +180,8 @@ export function sampleTables(): Tables {
     catalogItems: sampleCatalogItems(),
     settings: [],
     namedAreas: [],
+    accessPackages: [EVERYTHING],
+    clientAccess: {},
     history: [],
     events: [],
     users: userSchema.array().parse(peopleFile.users),
@@ -230,6 +261,14 @@ export interface BackOffice {
   accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]>;
   decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest>;
   agencies(): Promise<Agency[]>;
+  /** `GET /manage/access-packages`: the default first. */
+  accessPackages(): Promise<AccessPackage[]>;
+  /** Creates (`id` null, version 0) or changes a package. */
+  saveAccessPackage(id: string | null, body: AccessPackageInput): Promise<AccessPackage>;
+  deleteAccessPackage(id: string, version: number): Promise<void>;
+  /** `GET /manage/users/:id/client-access`: clients (members) only. */
+  clientAccess(userId: string): Promise<ClientAccess>;
+  setClientAccess(userId: string, body: UserAccessInput): Promise<ClientAccess>;
 
   reset?(): void;
 }
@@ -1211,6 +1250,9 @@ export class SampleBackOffice implements BackOffice {
       req.version += 1;
       req.updatedAt = now;
 
+      if (input.access && input.role !== "member") throw new BackOfficeError("invalid_input");
+      if (input.access?.packageId) this.found(this.tables.accessPackages, input.access.packageId);
+      if (input.access) this.tables.clientAccess[req.userId] = input.access;
       // Update or activate user
       const existing = this.tables.users.find((u) => u.id === req.userId);
       if (existing) {
@@ -1262,6 +1304,112 @@ export class SampleBackOffice implements BackOffice {
   async agencies(): Promise<Agency[]> {
     this.require("staff_read");
     return this.tables.agencies;
+  }
+
+  private packageWithUsers(p: Omit<AccessPackage, "users">): AccessPackage {
+    const users = Object.values(this.tables.clientAccess).filter((a) => a.packageId === p.id);
+    return { ...p, users: users.length };
+  }
+
+  async accessPackages(): Promise<AccessPackage[]> {
+    this.require("supervisor");
+    return [...this.tables.accessPackages]
+      .sort(
+        (a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.ar.localeCompare(b.name.ar),
+      )
+      .map((p) => this.packageWithUsers(p));
+  }
+
+  async saveAccessPackage(id: string | null, body: AccessPackageInput): Promise<AccessPackage> {
+    const caller = this.require("supervisor");
+    const input = parse(accessPackageInputSchema, body);
+    const now = this.now();
+    const rows = this.tables.accessPackages;
+    let saved: Omit<AccessPackage, "users">;
+    if (id === null) {
+      if (input.version !== 0) throw new BackOfficeError("invalid_input");
+      saved = {
+        id: crypto.randomUUID(),
+        name: input.name,
+        rules: normalizeAccess(input.rules),
+        isDefault: false,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: caller.id,
+        updatedBy: caller.id,
+      };
+      rows.push(saved);
+    } else {
+      const current = this.found(rows, id);
+      if (current.isDefault && !input.isDefault) throw new BackOfficeError("default_required");
+      if (current.version !== input.version) throw new BackOfficeError("conflict");
+      Object.assign(current, {
+        name: input.name,
+        rules: normalizeAccess(input.rules),
+        version: current.version + 1,
+        updatedAt: now,
+        updatedBy: caller.id,
+      });
+      saved = current;
+    }
+    if (input.isDefault && !saved.isDefault) {
+      for (const p of rows)
+        if (p.isDefault) Object.assign(p, { isDefault: false, version: p.version + 1 });
+      saved.isDefault = true;
+    }
+    this.persist();
+    return this.packageWithUsers(saved);
+  }
+
+  async deleteAccessPackage(id: string, version: number): Promise<void> {
+    this.require("supervisor");
+    const current = this.found(this.tables.accessPackages, id);
+    if (current.isDefault) throw new BackOfficeError("default_required");
+    if (this.packageWithUsers(current).users > 0) throw new BackOfficeError("package_in_use");
+    if (current.version !== version) throw new BackOfficeError("conflict");
+    this.tables.accessPackages = this.tables.accessPackages.filter((p) => p.id !== id);
+    this.persist();
+  }
+
+  async clientAccess(userId: string): Promise<ClientAccess> {
+    this.require("supervisor");
+    const user = this.found(this.tables.users, userId);
+    if (user.role !== "member") throw new BackOfficeError("not_a_client");
+    const stored = this.tables.clientAccess[userId] ?? {
+      packageId: null,
+      overrides: null,
+      until: null,
+    };
+    const pkg = this.tables.accessPackages.find((p) => p.id === stored.packageId);
+    const fallback = this.tables.accessPackages.find((p) => p.isDefault);
+    const today = this.today();
+    return {
+      ...stored,
+      expired: stored.until !== null && stored.until < today,
+      effective: effectiveAccess(
+        { packageRules: pkg?.rules ?? null, overrides: stored.overrides, until: stored.until },
+        fallback?.rules ?? null,
+        today,
+      ),
+      version: user.version,
+    };
+  }
+
+  async setClientAccess(userId: string, body: UserAccessInput): Promise<ClientAccess> {
+    const caller = this.require("supervisor");
+    const input = parse(userAccessInputSchema, body);
+    if (userId === caller.id) throw new BackOfficeError("self_review");
+    const user = this.found(this.tables.users, userId);
+    if (user.role !== "member") throw new BackOfficeError("not_a_client");
+    if (input.packageId) this.found(this.tables.accessPackages, input.packageId);
+    if (user.version !== input.version) throw new BackOfficeError("conflict");
+    const { version: _version, ...access } = input;
+    this.tables.clientAccess[userId] = access;
+    user.version += 1;
+    user.updatedAt = this.now();
+    this.persist();
+    return this.clientAccess(userId);
   }
 }
 

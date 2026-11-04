@@ -1,5 +1,6 @@
 import {
   DEAL_TYPES,
+  dealAllowed,
   placeZoom,
   type ListingSearchQueryInput,
   SORT_OPTIONS,
@@ -14,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { queryFromSearch, searchFromQuery } from "../data";
 import { useAreaName } from "../lib/areas";
+import { useClientAccess } from "../lib/access";
 import { catalogLabel, formatNumber } from "../lib/format";
 import FilterDrawer from "../search/FilterDrawer";
 import Filters from "../search/Filters";
@@ -60,6 +62,8 @@ function activeFilters(query: ListingSearchQuery): number {
 
 export default function SearchPage() {
   const { t, i18n } = useTranslation();
+  const access = useClientAccess();
+  const { rules } = access;
   const language = i18n.language;
   const location = useLocation();
   const navigate = useNavigate();
@@ -334,12 +338,24 @@ export default function SearchPage() {
           </button>
         </form>
 
+        {access.restricted && (
+          <p className="text-xs text-ink-muted">
+            {access.until
+              ? t("search.accessUntil", {
+                  date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(
+                    new Date(`${access.until}T12:00:00`),
+                  ),
+                })
+              : t("search.accessNote")}
+          </p>
+        )}
+
         <div
           className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
           role="tablist"
           aria-label={t("filters.dealType")}
         >
-          {[undefined, ...DEAL_TYPES].map((deal) => {
+          {[undefined, ...DEAL_TYPES.filter((deal) => dealAllowed(rules, deal))].map((deal) => {
             const chosen =
               deal === undefined
                 ? !query.dealType
@@ -444,11 +460,13 @@ export default function SearchPage() {
                     }
                     className="rounded-md border border-line bg-surface-elevated px-2 py-1 text-ink"
                   >
-                    {SORTS.map((sort) => (
-                      <option key={sort} value={sort}>
-                        {t(`search.sorts.${sort}`)}
-                      </option>
-                    ))}
+                    {SORTS.filter((sort) => rules.prices || !sort.startsWith("price")).map(
+                      (sort) => (
+                        <option key={sort} value={sort}>
+                          {t(`search.sorts.${sort}`)}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </label>
               </div>

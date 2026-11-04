@@ -15,6 +15,7 @@ import {
   Megaphone,
   PhoneCall,
   RotateCcw,
+  ShieldCheck,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const icons: Record<AdminPage, typeof Megaphone> = {
   interested: PhoneCall,
   requests: UserCheck,
   invitations: Mail,
+  access: ShieldCheck,
   users: Users,
   categories: Tags,
   settings: Settings,
