@@ -84,9 +84,10 @@ export default function SearchPage() {
     saveListHidden(next);
   };
 
-  const update = (patch: Partial<ListingSearchQueryInput>) => {
+  // Filters replace the history entry; a drawn area adds one, so Back removes it.
+  const update = (patch: Partial<ListingSearchQueryInput>, { push = false } = {}) => {
     const next = { ...query, page: 1, ...patch };
-    navigate({ search: searchFromQuery(next) }, { replace: true });
+    navigate({ search: searchFromQuery(next) }, { replace: !push });
   };
   // The text box joins the search once typing pauses, so pins are not asked for per letter.
   useEffect(() => setText(query.q ?? ""), [query.q]);
@@ -103,10 +104,10 @@ export default function SearchPage() {
     setText("");
     const key = Date.now();
     if (place.pcode && place.bbox) {
-      update({ q: undefined, adminArea: [place.pcode], bbox: undefined });
+      update({ q: undefined, adminArea: [place.pcode], bbox: undefined, polygon: undefined });
       setFocus({ key, point: place.point, bbox: place.bbox, searchArea: false });
     } else {
-      update({ q: undefined, adminArea: undefined, bbox: undefined });
+      update({ q: undefined, adminArea: undefined, bbox: undefined, polygon: undefined });
       setFocus({ key, point: place.point, zoom: placeZoom(place.kind), searchArea: true });
     }
   };
@@ -215,12 +216,19 @@ export default function SearchPage() {
     });
   }
 
-  // The map's box is a filter too, and its chip removes it.
+  // The map's box and a drawn area are filters too, and their chips remove them.
   if (query.bbox) {
     chips.push({
       id: "bbox",
       label: t("search.mapArea"),
       onRemove: () => update({ bbox: undefined, page: 1 }),
+    });
+  }
+  if (query.polygon) {
+    chips.push({
+      id: "polygon",
+      label: t("search.drawnArea"),
+      onRemove: () => update({ polygon: undefined, page: 1 }),
     });
   }
 
@@ -532,8 +540,11 @@ export default function SearchPage() {
               setSelected(id);
               if (id) setSheetHeight("peek");
             }}
-            onSearchArea={(bbox) => update({ bbox, page: 1 })}
-            searchArea={query.bbox !== undefined}
+            onSearchArea={(bbox) => update({ bbox, polygon: undefined, page: 1 })}
+            searchArea={query.bbox !== undefined || query.polygon !== undefined}
+            polygon={query.polygon as [number, number][] | undefined}
+            onPolygon={(polygon) => update({ polygon, bbox: undefined }, { push: true })}
+            onDrawStart={() => setSheetHeight("peek")}
             visible
             sheetHeight={sheetHeight}
             search={location.search}

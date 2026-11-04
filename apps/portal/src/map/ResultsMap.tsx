@@ -1,4 +1,9 @@
-import type { ListingCard, ListingPin, ListingShape } from "@damascus/shared";
+import {
+  REGION_BBOX as SEARCH_BBOX,
+  type ListingCard,
+  type ListingPin,
+  type ListingShape,
+} from "@damascus/shared";
 import { Legend } from "@damascus/ui";
 import type { FeatureCollection, Geometry, Point } from "geojson";
 import {
@@ -11,6 +16,7 @@ import {
   NavigationControl,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
+import { Check, PenLine, X } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
@@ -49,6 +55,23 @@ export type ResultsMapProps = {
   focus?: PlaceFocus | null;
   /** The list page's cards: a hovered pin among them needs no request for its hover card. */
   cards?: ListingCard[];
+  /** The drawn search area from the URL (a closed ring), shown dashed. */
+  polygon?: [number, number][];
+  /** A finished drawing: a closed ring inside the search region. */
+  onPolygon?: (ring: [number, number][]) => void;
+  /** Drawing starts: on phones the page lowers the results sheet so the map is free. */
+  onDrawStart?: () => void;
+};
+
+/** The API takes a ring of at most 100 positions, the first repeated last. */
+const DRAW_MAX_POINTS = 99;
+/** A click this close to the first point (in pixels) closes the shape. */
+const CLOSE_PX = 12;
+const roundPosition = ([lon, lat]: [number, number]): [number, number] => {
+  const [west, south, east, north] = SEARCH_BBOX;
+  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+  const five = (value: number) => Math.round(value * 100_000) / 100_000;
+  return [five(clamp(lon, west, east)), five(clamp(lat, south, north))];
 };
 
 /** How long the pointer rests on a tag, dot or outline before its card shows. */
@@ -190,6 +213,9 @@ export default function ResultsMap(props: ResultsMapProps) {
     search,
     focus,
     cards = [],
+    polygon,
+    onPolygon,
+    onDrawStart,
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -207,8 +233,17 @@ export default function ResultsMap(props: ResultsMapProps) {
   const [hoverAt, setHoverAt] = useState<{ id: string; x: number; y: number } | null>(null);
   const hoverListing = useHoverListing(hoverAt?.id ?? null, cards);
   const areaName = useAreaName(i18n.language);
-  const handlers = useRef({ onHover, onSelect, onSearchArea });
-  handlers.current = { onHover, onSelect, onSearchArea };
+  // Draw to search: the points so far, and where the pointer is for the next edge.
+  const [drawing, setDrawing] = useState(false);
+  const [draft, setDraft] = useState<[number, number][]>([]);
+  const [cursor, setCursor] = useState<[number, number] | null>(null);
+  const drawingRef = useRef(false);
+  drawingRef.current = drawing;
+  // The points as clicked, ahead of the next render (two quick clicks both count).
+  const draftRef = useRef<[number, number][]>([]);
+  const handlers = useRef({ onHover, onSelect, onSearchArea, onPolygon });
+  handlers.current = { onHover, onSelect, onSearchArea, onPolygon };
+  const finishRef = useRef<() => void>(() => undefined);
 
   // The map is made once per language (labels and pill prices follow it).
   useEffect(() => {
@@ -230,7 +265,22 @@ export default function ResultsMap(props: ResultsMapProps) {
         };
         style.sources.shapes = { type: "geojson", data: NO_SHAPES };
         style.sources.dots = { type: "geojson", data: EMPTY };
+        style.sources.area = { type: "geojson", data: NO_SHAPES };
+        style.sources.draft = { type: "geojson", data: NO_SHAPES };
         style.layers.push(
+          // The drawn search area, under the listings.
+          {
+            id: "area-fill",
+            type: "fill",
+            source: "area",
+            paint: { "fill-color": GOLD, "fill-opacity": 0.08 },
+          },
+          {
+            id: "area-line",
+            type: "line",
+            source: "area",
+            paint: { "line-color": INK, "line-width": 2, "line-dasharray": [2, 1.5] },
+          },
           {
             id: "shape-fill",
             type: "fill",
@@ -296,6 +346,26 @@ export default function ResultsMap(props: ResultsMapProps) {
           },
           priceLayer("pin-prices", ["!", ["has", "point_count"]], ["get", "tag"], TAG_TEXT),
           priceLayer("pin-prices-active", ACTIVE_NONE, "tag-active", INK),
+          // The shape being drawn: its edges, the next edge to the pointer, and its points.
+          {
+            id: "draft-line",
+            type: "line",
+            source: "draft",
+            filter: ["==", ["geometry-type"], "LineString"],
+            paint: { "line-color": INK, "line-width": 2, "line-dasharray": [2, 1.5] },
+          },
+          {
+            id: "draft-points",
+            type: "circle",
+            source: "draft",
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: {
+              "circle-color": ["case", ["get", "first"], GOLD, "#ffffff"],
+              "circle-radius": ["case", ["get", "first"], 7, 5],
+              "circle-stroke-color": INK,
+              "circle-stroke-width": 2,
+            },
+          },
         );
         instance = new MapLibreMap({
           container: container.current,
@@ -359,7 +429,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         for (const layer of SELECTABLE) {
           instance.on("click", layer, (event) => {
             const id = event.features?.[0]?.properties?.id as string | undefined;
-            if (id) handlers.current.onSelect(id);
+            if (id && !drawingRef.current) handlers.current.onSelect(id);
           });
           instance.on("mouseenter", layer, (event) => {
             instance!.getCanvas().style.cursor = "pointer";
@@ -372,13 +442,14 @@ export default function ResultsMap(props: ResultsMapProps) {
           });
           instance.on("mousemove", layer, (event) => {
             const id = event.features?.[0]?.properties?.id as string | undefined;
-            if (!fine || !id || resting?.id === id) return;
+            if (!fine || !id || resting?.id === id || drawingRef.current) return;
             stopHover();
             const { x, y } = event.point;
             resting = { id, timer: setTimeout(() => setHoverAt({ id, x, y }), HOVER_DELAY_MS) };
           });
         }
         instance.on("click", "pin-clusters", async (event) => {
+          if (drawingRef.current) return;
           const feature = event.features?.[0];
           const source = instance!.getSource<GeoJSONSource>("pins");
           if (!feature || !source || feature.geometry.type !== "Point") return;
@@ -395,10 +466,36 @@ export default function ResultsMap(props: ResultsMapProps) {
         instance.on("mouseleave", "pin-clusters", () => (instance!.getCanvas().style.cursor = ""));
         // A click on the map away from any pin closes the mini card.
         instance.on("click", (event) => {
+          if (drawingRef.current) {
+            const points = draftRef.current;
+            const near = (position: [number, number] | undefined, px: number) => {
+              if (!position) return false;
+              const screen = instance!.project(position);
+              return Math.hypot(screen.x - event.point.x, screen.y - event.point.y) <= px;
+            };
+            // A click on the first point closes the shape; a second click on the last point
+            // (half of a double-click) adds nothing.
+            if (points.length >= 3 && near(points[0], CLOSE_PX)) finishRef.current();
+            else if (!near(points[points.length - 1], 6)) {
+              const next = [...points, roundPosition([event.lngLat.lng, event.lngLat.lat])];
+              draftRef.current = next;
+              setDraft(next);
+              if (next.length >= DRAW_MAX_POINTS) finishRef.current();
+            }
+            return;
+          }
           const hits = instance!.queryRenderedFeatures(event.point, {
             layers: [...SELECTABLE, "pin-clusters"],
           });
           if (hits.length === 0) handlers.current.onSelect(null);
+        });
+        instance.on("dblclick", (event) => {
+          if (!drawingRef.current) return;
+          event.preventDefault();
+          finishRef.current();
+        });
+        instance.on("mousemove", (event) => {
+          if (drawingRef.current) setCursor([event.lngLat.lng, event.lngLat.lat]);
         });
       })
       .catch(() => {
@@ -518,6 +615,84 @@ export default function ResultsMap(props: ResultsMapProps) {
     };
   }, [focus, ready]);
 
+  // Drawing: a crosshair, no double-click zoom (a double-click closes the shape), and Escape
+  // stops it. The finished ring goes to the page, which puts it in the URL.
+  const cancelDrawing = () => {
+    draftRef.current = [];
+    setDrawing(false);
+    setDraft([]);
+    setCursor(null);
+  };
+  finishRef.current = () => {
+    const points = draftRef.current;
+    cancelDrawing();
+    if (points.length >= 3) handlers.current.onPolygon?.([...points, points[0]!]);
+  };
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance || !drawing) return;
+    instance.doubleClickZoom.disable();
+    instance.getCanvas().style.cursor = "crosshair";
+    setMoved(false);
+    setHoverAt(null);
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      draftRef.current = [];
+      setDrawing(false);
+      setDraft([]);
+      setCursor(null);
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      instance.doubleClickZoom.enable();
+      instance.getCanvas().style.cursor = "";
+    };
+  }, [drawing, ready]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const edges = cursor && draft.length > 0 ? [...draft, cursor] : draft;
+    instance.getSource<GeoJSONSource>("draft")?.setData({
+      type: "FeatureCollection",
+      features: [
+        ...(edges.length >= 2
+          ? [
+              {
+                type: "Feature" as const,
+                geometry: { type: "LineString" as const, coordinates: edges },
+                properties: {},
+              },
+            ]
+          : []),
+        ...draft.map((position, i) => ({
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: position },
+          properties: { first: i === 0 },
+        })),
+      ],
+    });
+  }, [draft, cursor, ready]);
+
+  // The drawn area from the URL, dashed under the listings.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    instance.getSource<GeoJSONSource>("area")?.setData({
+      type: "FeatureCollection",
+      features: polygon
+        ? [
+            {
+              type: "Feature",
+              geometry: { type: "Polygon", coordinates: [polygon] },
+              properties: {},
+            },
+          ]
+        : [],
+    });
+  }, [polygon, ready]);
+
   // The phone view hides the map pane, and the desktop list can be collapsed: the map follows
   // its container's width either way.
   useEffect(() => {
@@ -554,7 +729,58 @@ export default function ResultsMap(props: ResultsMapProps) {
       }
     >
       <div ref={container} className="h-full w-full" />
-      {moved && (
+      {/* Map tools: under the zoom buttons on desktop; on phones in the top corner opposite
+          them, where the results sheet never reaches. */}
+      <div
+        className={`absolute start-2.5 top-2.5 z-[6] flex-col items-start gap-2 lg:start-auto lg:end-2.5 lg:top-20 lg:flex lg:items-end ${
+          drawing ? "hidden" : "flex"
+        }`}
+      >
+        <button
+          type="button"
+          aria-pressed={drawing}
+          onClick={() => {
+            if (drawing) return cancelDrawing();
+            setDrawing(true);
+            onDrawStart?.();
+          }}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow ${
+            drawing
+              ? "border-ink bg-ink text-white"
+              : "border-line bg-surface-elevated text-ink hover:bg-surface"
+          }`}
+        >
+          <PenLine className="size-4" aria-hidden />
+          {t("map.draw")}
+        </button>
+      </div>
+      {drawing && (
+        <div
+          role="status"
+          className="absolute start-1/2 top-3 z-[7] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1.5 ps-3.5 pe-1.5 text-xs text-white shadow-lg rtl:translate-x-1/2"
+        >
+          <span>{t("map.drawHint")}</span>
+          <button
+            type="button"
+            onClick={() => finishRef.current()}
+            disabled={draft.length < 3}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-gold px-2.5 py-1 font-semibold text-gold-ink disabled:opacity-50"
+          >
+            <Check className="size-3.5" aria-hidden />
+            {t("map.drawDone")}
+          </button>
+          <button
+            type="button"
+            onClick={cancelDrawing}
+            className="shrink-0 rounded-full p-1 hover:bg-white/15"
+            aria-label={t("map.drawCancel")}
+            title={t("map.drawCancel")}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+      {moved && !drawing && (
         <button
           type="button"
           onClick={() => {

@@ -38,7 +38,8 @@
     "listHide": "Hide list",
     "listShow": "Show list",
     "searchArea": "Search this area",
-    "mapArea": "Map area"
+    "mapArea": "Map area",
+    "drawnArea": "Drawn area"
   },
   "filters": {
     "title": "Filters",
@@ -192,7 +193,11 @@
     "gestureDesktop": "Use Ctrl + scroll to zoom the map",
     "gestureMac": "Use ⌘ + scroll to zoom the map",
     "gesturePhone": "Use two fingers to move the map",
-    "legend": "Owner"
+    "legend": "Owner",
+    "draw": "Draw an area",
+    "drawHint": "Click the map to add points, then Done",
+    "drawDone": "Done",
+    "drawCancel": "Cancel drawing"
   },
   "landing": {
     "title": "GIS",

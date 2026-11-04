@@ -181,3 +181,56 @@ test.describe("hover card", () => {
     await expect(card).toHaveCount(0);
   });
 });
+
+// UX-23: draw to search.
+test.describe("draw to search", () => {
+  const polygonParam = (page: import("@playwright/test").Page) =>
+    new URL(page.url()).searchParams.get("polygon");
+
+  async function drawSquare(page: import("@playwright/test").Page) {
+    const box = (await page.getByTestId("results-map").boundingBox())!;
+    // The upper part of the map: on phones the results sheet covers the lower half.
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 4 + 20;
+    await page.getByRole("button", { name: "ارسم منطقة" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "انقر على الخريطة" })).toBeVisible();
+    for (const [dx, dy] of [
+      [-50, -30],
+      [50, -30],
+      [50, 40],
+      [-50, 40],
+    ] as const)
+      await page.mouse.click(x + dx, y + dy);
+    await page.getByRole("button", { name: "تم", exact: true }).click();
+  }
+
+  test("a drawn area goes into the URL, replaces the map box, and Back removes it", async ({
+    page,
+  }) => {
+    await signIn(page, "?bbox=36.1,33.38,36.55,33.65");
+    await drawSquare(page);
+    await expect.poll(() => polygonParam(page)).not.toBeNull();
+    const ring = polygonParam(page)!.split(";");
+    expect(ring).toHaveLength(5);
+    expect(ring[0]).toBe(ring[4]);
+    expect(new URL(page.url()).searchParams.get("bbox")).toBeNull();
+    await expect(page.getByRole("button", { name: /منطقة مرسومة/ })).toBeVisible();
+    await page.goBack();
+    await expect.poll(() => polygonParam(page)).toBeNull();
+    await expect(page.getByRole("button", { name: /منطقة مرسومة/ })).toHaveCount(0);
+  });
+
+  test("the drawn area's chip clears it, and Escape stops a drawing", async ({ page }) => {
+    await signIn(page);
+    await drawSquare(page);
+    await expect.poll(() => polygonParam(page)).not.toBeNull();
+    await page.getByRole("button", { name: /منطقة مرسومة/ }).click();
+    await expect.poll(() => polygonParam(page)).toBeNull();
+    await page.getByRole("button", { name: "ارسم منطقة" }).click();
+    const hint = page.getByRole("status").filter({ hasText: "انقر على الخريطة" });
+    await expect(hint).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hint).toHaveCount(0);
+    expect(polygonParam(page)).toBeNull();
+  });
+});
