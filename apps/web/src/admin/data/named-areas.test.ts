@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { NamedAreaCreate } from "@damascus/shared";
 import { testBackOffice } from "./testing";
 
 // The sample data layer keeps the API's named area rules (docs/api/realestate.md, UX-20).
 const ID = "20000000-0000-4000-8000-000000000001";
 // A made-up test zone in western Damascus (not a real development).
-const area = {
+const area: NamedAreaCreate = {
   id: ID,
   name: { ar: "منطقة اختبار", en: "Test zone" },
-  kind: "zone" as const,
+  kind: "zone",
   geometry: {
-    type: "Polygon" as const,
+    type: "Polygon",
     coordinates: [
       [
         [36.25, 33.5],
