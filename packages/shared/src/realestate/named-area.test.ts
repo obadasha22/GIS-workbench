@@ -7,7 +7,13 @@ import {
 } from "./named-area";
 
 describe("named area styles (migration 008)", () => {
-  const style = { color: "#be123c", fill: 0.3, outline: "dotted" as const, width: 2.5, label: false };
+  const style = {
+    color: "#be123c",
+    fill: 0.3,
+    outline: "dotted" as const,
+    width: 2.5,
+    label: false,
+  };
 
   it("accepts a full style and refuses one out of range", () => {
     expect(namedAreaStyleSchema.parse(style)).toEqual(style);
@@ -23,6 +29,11 @@ describe("named area styles (migration 008)", () => {
     expect(namedAreaStyle({ kind: "zone", style })).toBe(style);
     for (const kind of Object.values(NAMED_AREA_KIND_STYLES))
       expect(namedAreaStyleSchema.safeParse(kind).success).toBe(true);
+  });
+
+  it("draws an area without its own style by name only, as a normal map does", () => {
+    for (const kind of Object.values(NAMED_AREA_KIND_STYLES))
+      expect(kind).toMatchObject({ fill: 0, outline: "none", label: true });
   });
 
   it("lets an update leave the style out", () => {

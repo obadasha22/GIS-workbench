@@ -3,8 +3,8 @@ import { areaGeometrySchema, dateTimeSchema, idSchema, positionSchema } from "./
 import { bboxSchema } from "./search";
 
 // Named areas (map plan UX-20, migration 007): developments such as Marota City, zones and
-// landmarks that the team draws in the back office. The members map shows them as labelled
-// outlines and lists them first in its place search. None are seeded.
+// landmarks that the team draws in the back office. The members map shows them by name, as a
+// normal map shows a place, and lists them first in its place search. None are seeded.
 
 export const NAMED_AREA_KINDS = ["development", "zone", "landmark"] as const;
 export const namedAreaKindSchema = z.enum(NAMED_AREA_KINDS);
@@ -33,11 +33,24 @@ export const namedAreaStyleSchema = z
   .strict();
 export type NamedAreaStyle = z.infer<typeof namedAreaStyleSchema>;
 
-/** Each kind's style, for areas without their own. */
+/** The basemap's own place-name colour, so a plain area reads as part of the map. */
+export const NAMED_AREA_PLAIN_COLOR = "#475569";
+const plain: NamedAreaStyle = {
+  color: NAMED_AREA_PLAIN_COLOR,
+  fill: 0,
+  outline: "none",
+  width: 2,
+  label: true,
+};
+/**
+ * Each kind's style, for areas without their own. By the owner's choice, an area is drawn as a
+ * normal map draws a place: its name only, with no fill or outline. A colour, fill or outline is
+ * set per area at `/admin/areas`.
+ */
 export const NAMED_AREA_KIND_STYLES: Record<NamedAreaKind, NamedAreaStyle> = {
-  development: { color: "#7c3aed", fill: 0.15, outline: "solid", width: 2, label: true },
-  zone: { color: "#0e7490", fill: 0.1, outline: "solid", width: 2, label: true },
-  landmark: { color: "#b45309", fill: 0.15, outline: "solid", width: 2, label: true },
+  development: plain,
+  zone: plain,
+  landmark: plain,
 };
 
 /** The style an area is drawn with: its own, or its kind's. */
