@@ -5,6 +5,7 @@ import AdminLayout, { RequireLevel } from "./admin/AdminLayout";
 import Dashboard from "./admin/Dashboard";
 import ParcelsPage from "./admin/ParcelsPage";
 import NamedAreasPage from "./admin/NamedAreasPage";
+import TeamMapPage from "./admin/TeamMapPage";
 import ListingsPage from "./admin/ListingsPage";
 import ListingEditorPage from "./admin/ListingEditor";
 import ReviewPage from "./admin/ReviewPage";
@@ -29,7 +30,7 @@ export default function App() {
               path="map"
               element={
                 <RequireLevel level="staff_read">
-                  <HomePage />
+                  <TeamMapPage />
                 </RequireLevel>
               }
             />

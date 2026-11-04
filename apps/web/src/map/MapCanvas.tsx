@@ -138,8 +138,19 @@ export interface MapHandle {
   clearPlace(): void;
 }
 
+/** A read-only outline with its name, such as a named area the team drew. */
+export type ReferenceArea = {
+  id: string;
+  name: string;
+  geometry: GeoJSONGeometry;
+  /** Drawn fainter, such as an area hidden from members. */
+  muted?: boolean;
+};
+
 type Props = {
   features: MapFeature[];
+  /** Outlines drawn under your own features; they are never selected or edited. */
+  reference?: ReferenceArea[];
   layers: Layer[];
   selected: string | null;
   editing: string | null;
@@ -291,6 +302,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const [print, setPrint] = useState<Printed | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
+  const referenceId = "reference-areas";
   function showSketch(geometry: GeoJSONGeometry | undefined | null) {
     cancelAnimationFrame(sketchFrame.current);
     sketchFrame.current = requestAnimationFrame(() => setSketch(measurable(geometry)));
@@ -765,6 +777,22 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             unit: i18n.t("map.basemapLayers.metres"),
             locale: i18n.language,
           }));
+          // Reference outlines first, so your own features draw over them. They stay out of the
+          // click query below, so a click on one never selects it.
+          instance.addSource(referenceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "reference-line",
+            type: "line",
+            source: referenceId,
+            paint: {
+              "line-color": ["case", ["get", "muted"], "#94a3b8", "#475569"],
+              "line-width": 1.5,
+              "line-dasharray": [3, 2],
+            },
+          });
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -811,6 +839,17 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             "text-halo-color": "#ffffff",
             "text-halo-width": 1.6,
           };
+          // Under your own labels, so theirs win where the two meet.
+          instance.addLayer({
+            id: "reference-labels",
+            type: "symbol",
+            source: referenceId,
+            layout: featureLabel,
+            paint: {
+              ...featureLabelPaint,
+              "text-color": ["case", ["get", "muted"], "#64748b", "#475569"],
+            },
+          });
           instance.addLayer({
             id: "area-labels",
             type: "symbol",
@@ -1029,6 +1068,19 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         })),
     });
   }, [props.features, props.layers, props.selected, props.editing, ready]);
+  useEffect(() => {
+    const data = map.current?.getSource<GeoJSONSource>(referenceId);
+    if (!ready || !data) return;
+    data.setData({
+      type: "FeatureCollection",
+      features: (props.reference ?? []).map((area) => ({
+        type: "Feature",
+        id: area.id,
+        geometry: area.geometry,
+        properties: { id: area.id, name: area.name, muted: Boolean(area.muted) },
+      })),
+    });
+  }, [props.reference, ready]);
   useEffect(() => {
     const feature = current.current.features.find((f) => f.id === props.selected);
     if (!feature || !ready) return;

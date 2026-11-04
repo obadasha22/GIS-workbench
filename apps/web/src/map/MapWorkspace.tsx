@@ -26,6 +26,7 @@ import MapCanvas, {
   type MapHandle,
   type DrawKind,
   type PlaceView,
+  type ReferenceArea,
 } from "./MapCanvas";
 import ActionDock from "../components/ActionDock";
 import MapControls from "../components/MapControls";
@@ -63,7 +64,8 @@ type Draft = {
   properties: MapFeature["properties"];
 };
 
-export default function MapWorkspace() {
+/** `reference`: read-only outlines under your drawings, such as the team's named areas. */
+export default function MapWorkspace({ reference }: { reference?: ReferenceArea[] }) {
   const { t, i18n } = useTranslation();
   const canvas = useRef<MapHandle>(null);
   const [data, setData] = useState<MapData | null>(null);
@@ -534,6 +536,7 @@ export default function MapWorkspace() {
         <MapCanvas
           ref={canvas}
           features={visible}
+          reference={reference}
           layers={layers}
           selected={selected}
           editing={draft?.version ? draft.id : null}
