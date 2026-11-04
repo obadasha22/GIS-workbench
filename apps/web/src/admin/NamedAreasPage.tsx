@@ -23,7 +23,7 @@ import { errorCode, useCan, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass } from "./ui";
 
 // Named areas (map plan UX-20): developments, zones and landmarks the team draws. The clients'
-// map shows the visible ones as labelled outlines and lists them first in its place search.
+// map uses their saved style and lists them first in its place search.
 
 export default function NamedAreasPage() {
   return (
@@ -466,6 +466,13 @@ function StyleEditor({
   const { t, i18n } = useTranslation();
   const current = namedAreaStyle({ kind, style });
   const set = (change: Partial<NamedAreaStyle>) => onChange({ ...current, ...change });
+  const display = !current.label
+    ? "custom"
+    : current.outline !== "none"
+      ? "boundary"
+      : current.fill === 0
+        ? "name"
+        : "custom";
   const percent = new Intl.NumberFormat(i18n.language, { style: "percent" });
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
   return (
@@ -479,6 +486,31 @@ function StyleEditor({
         {t("admin.areas.style.title")}
       </legend>
       <p className="text-xs text-ink-muted">{t("admin.areas.style.hint")}</p>
+      <Field label={t("admin.areas.style.display")}>
+        <select
+          className={inputClass}
+          value={display}
+          onChange={(e) => {
+            if (e.target.value === "name") {
+              set({ fill: 0, outline: "none", label: true });
+            } else if (e.target.value === "boundary") {
+              set({
+                fill: current.fill || 0.15,
+                outline: current.outline === "none" ? "solid" : current.outline,
+                label: true,
+              });
+            }
+          }}
+        >
+          <option value="name">{t("admin.areas.style.nameOnly")}</option>
+          <option value="boundary">{t("admin.areas.style.boundaryAndName")}</option>
+          {display === "custom" && (
+            <option value="custom" disabled>
+              {t("admin.areas.style.custom")}
+            </option>
+          )}
+        </select>
+      </Field>
       <div>
         <span className="mb-1 block text-xs font-medium text-ink-muted">
           {t("admin.areas.style.color")}

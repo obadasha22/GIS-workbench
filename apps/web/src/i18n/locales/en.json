@@ -705,6 +705,10 @@
       "style": {
         "title": "Map style",
         "hint": "The area is drawn this way on the team map and the clients' map.",
+        "display": "Display on the map",
+        "nameOnly": "Name only",
+        "boundaryAndName": "Boundary and name",
+        "custom": "Custom style",
         "color": "Colour",
         "preset": "Colour {{color}}",
         "fill": "Fill",

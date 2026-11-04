@@ -48,6 +48,12 @@ Named areas are now drawn plain by default, by the owner's choice: the name only
 no fill or outline (record 63, same branch, not deployed).
 
 Latest record:
+[Admin choice of named-area display](docs/handoffs/2026-11-04-64-area-display-choice.md).
+On `codex/named-area-display`, `/admin/areas` now offers an explicit "Name only" or
+"Boundary and name" choice per area, using the existing saved style on both maps. No migration
+or deployment is needed for the data model; this branch has not been pushed or deployed.
+
+Record 63:
 [Named areas drawn plain](docs/handoffs/2026-11-04-63-plain-named-areas.md).
 Record 62:
 [CI fix for the named area style test](docs/handoffs/2026-11-04-62-ci-typecheck-fix.md).
