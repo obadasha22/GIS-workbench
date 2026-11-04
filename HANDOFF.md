@@ -35,7 +35,7 @@ Next:
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
 3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
-4. Apply migration 010, deploy and push `obada/shape-publish` (record 71), with the owner's yes.
+4. Signed in, show one shape to clients and check it on `/` (record 72).
 5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
@@ -54,10 +54,14 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Show one shape on the clients' map, live and in main](docs/handoffs/2026-11-04-72-shape-publish-live.md).
+On the owner's "Yes, all three": migration 010 is applied on `pilot-v1`, the preview Worker
+runs `661fbaf4`, built from `be12eb7`, and `main` holds records 71–72.
+
+Record 71:
 [Show one shape on the clients' map](docs/handoffs/2026-11-04-71-shape-publish.md).
-On `obada/shape-publish` (not pushed, not deployed): the shape form has a "Show on the clients'
-map" checkbox, a supervisor's or admin's call, so one shape can be shown without its whole layer.
-Migration 010 must be applied to `pilot-v1` before deploying; each step needs the owner's yes.
+On `obada/shape-publish`: the shape form has a "Show on the clients' map" checkbox, a
+supervisor's or admin's call, so one shape can be shown without its whole layer.
 
 Record 70:
 [SAAE map styling live on the pilot preview and in main](docs/handoffs/2026-11-04-70-saae-map-live.md).
