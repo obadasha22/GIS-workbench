@@ -2,9 +2,9 @@
 
 ## Current state — 2026-11-04 (Asia/Damascus)
 
-Branch: `obada/ux-production`. The owner merged PR #13 into `main` on 2026-11-04 (up to
-`2da1225`, record 54). Record 55 is on GitHub on this branch. Records 56–57 and the map plan are
-local commits, not pushed.
+Branch: `main`. On 2026-11-04 the owner merged PR #13 (up to record 54). Later that day, on the
+owner's "push to main", `obada/ux-production` (`e015db7`, records 55–57) was merged into `main`
+with record 58. `main` now holds everything below. New work branches from `main`.
 
 The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is **live on the pilot preview** since
 2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The preview Worker runs
@@ -25,9 +25,11 @@ Next:
    on the live site.
 3. Enter real listings.
 
-Pushing and merging need the owner's yes.
+Pushing to `main`, deploying and live SQL each need the owner's yes.
 
 Latest record:
+[The map plan merged into main](docs/handoffs/2026-11-04-58-ux-map-main.md).
+Record 57:
 [The map plan is live on the pilot preview](docs/handoffs/2026-11-04-57-ux-map-live.md).
 Record 56:
 [Map plan UX-19 … UX-25](docs/handoffs/2026-11-04-56-ux-map.md).
