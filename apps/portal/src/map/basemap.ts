@@ -133,3 +133,19 @@ export function loadWhenZoomed(
   map.on("zoomend", check);
   check();
 }
+
+/** The platform's own credit, first in the map credits; the licensed sources follow it. */
+export const ownerCredit = (text: string) =>
+  `<a href="https://aisyria.org" target="_blank" rel="noopener">${text}</a>`;
+
+/** A paint value of one of the basemap's own layers, so added shapes can match it. */
+export function basemapPaint(
+  style: StyleSpecification,
+  layerId: string,
+  property: string,
+  fallback: string,
+): string | ExpressionSpecification {
+  const layer = style.layers.find((l) => l.id === layerId);
+  const paint = layer && "paint" in layer ? (layer.paint as Record<string, unknown>) : undefined;
+  return (paint?.[property] as string | ExpressionSpecification | undefined) ?? fallback;
+}

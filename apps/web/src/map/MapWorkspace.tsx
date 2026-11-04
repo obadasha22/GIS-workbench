@@ -207,7 +207,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       details: [
         place.otherName,
         [t(`search.kinds.${place.kind}`), place.context].filter(Boolean).join(" · "),
-        t(`search.sources.${place.source}`),
+        place.source !== "osm" && t(`search.sources.${place.source}`),
       ].filter((line): line is string => Boolean(line)),
     };
   }

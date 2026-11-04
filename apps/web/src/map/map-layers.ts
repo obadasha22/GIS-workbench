@@ -1,7 +1,6 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
-export type MapLayerId =
-  "drone" | "terrain" | "landcover" | "contours" | "buildings3d";
+export type MapLayerId = "drone" | "terrain" | "landcover" | "contours" | "buildings3d";
 export type MapLayerState = Record<MapLayerId, boolean>;
 
 export const MAP_LAYER_IDS: readonly MapLayerId[] = [
@@ -107,6 +106,8 @@ function applyMapLayer(
       break;
     case "buildings3d":
       setVisibility(map, "building-3d", visible);
+      // The team's buildings (MapCanvas) rise with the basemap's.
+      setVisibility(map, "buildings", visible);
       if (previous !== visible) applyPitch(map, visible, animate);
       break;
   }

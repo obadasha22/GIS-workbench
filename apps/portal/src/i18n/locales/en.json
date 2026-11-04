@@ -216,7 +216,8 @@
         "industrial": "Industrial",
         "other": "Other"
       }
-    }
+    },
+    "owner": "© SAAE"
   },
   "landing": {
     "title": "GIS",

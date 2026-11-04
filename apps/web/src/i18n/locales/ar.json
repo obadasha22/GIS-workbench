@@ -2,7 +2,7 @@
   "appName": "GIS",
   "shortName": "GIS",
   "workspaceTitle": "الخريطة — GIS",
-  "tagline": "مساحة خرائط دمشق وريفها · بيانات OpenStreetMap",
+  "tagline": "مساحة خرائط دمشق وريفها · SAAE",
   "login": {
     "title": "تسجيل الدخول",
     "signUpTitle": "إنشاء حساب جديد",
@@ -168,7 +168,8 @@
     },
     "browserDrawings": "رُسم {{count}} من الأشكال في هذا المتصفح فقط، قبل مشاركة الخريطة. هل تنقلها إلى خريطة الفريق؟",
     "moveBrowserDrawings": "نقلها إلى خريطة الفريق",
-    "keepBrowserDrawings": "إخفاء"
+    "keepBrowserDrawings": "إخفاء",
+    "owner": "© SAAE"
   },
   "setup": {
     "title": "المشروع يحتاج إعداداً",
@@ -252,10 +253,9 @@
     "coordinates": "إحداثيات · WGS84",
     "pin": "نتيجة البحث",
     "sources": {
-      "ocha": "المصدر: OCHA COD-AB · حدود إنسانية وليست قانونية",
-      "osm": "المصدر: OpenStreetMap",
-      "geonames": "المصدر: GeoNames · الموقع تقريبي",
-      "overture": "المصدر: Overture Maps (صفحات Meta) · قد يكون قديماً، والموقع تقريبي"
+      "ocha": "حدود إنسانية وليست قانونية",
+      "geonames": "الموقع تقريبي",
+      "overture": "قد يكون قديماً، والموقع تقريبي"
     },
     "kinds": {
       "governorate": "محافظة",
@@ -304,12 +304,11 @@
   },
   "identify": {
     "sources": {
-      "osm": "المصدر: OpenStreetMap",
-      "ai": "المصدر: بصمة مكتشفة بالذكاء الاصطناعي (Microsoft عبر Overture Maps) · غير متحقق منها",
-      "geonames": "المصدر: GeoNames · موقع تقريبي",
-      "ocha": "المصدر: OCHA COD-AB · حدود إنسانية وليست قانونية",
-      "worldcover": "المصدر: ESA WorldCover 2021 · دقة نحو ١٠٠ م",
-      "overture": "المصدر: Overture Maps (صفحات Meta) · قد يكون قديماً، والموقع تقريبي"
+      "ai": "بصمة مكتشفة بالذكاء الاصطناعي · غير متحقق منها",
+      "geonames": "الموقع تقريبي",
+      "ocha": "حدود إنسانية وليست قانونية",
+      "worldcover": "غطاء الأرض · دقة نحو ١٠٠ م",
+      "overture": "قد يكون قديماً، والموقع تقريبي"
     },
     "kinds": {
       "building": "مبنى",

@@ -54,9 +54,11 @@ describe("locales", () => {
     const defined = new Set(leafKeys(en));
     const keys = [
       ...PLACE_KINDS.map((kind) => `search.kinds.${kind}`),
-      ...["ocha", "osm", "geonames", "overture"].map((source) => `search.sources.${source}`),
+      ...["ocha", "geonames", "overture"].map((source) => `search.sources.${source}`),
     ];
     expect(keys.filter((key) => !defined.has(key))).toEqual([]);
+    // OpenStreetMap is named in the map credits, not on each card.
+    expect(defined.has("search.sources.osm")).toBe(false);
     expect(Object.keys(en.search.kinds)).toHaveLength(PLACE_KINDS.length);
   });
 });

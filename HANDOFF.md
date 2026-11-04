@@ -35,8 +35,8 @@ Next:
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
 3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
-4. Check the shared layers signed in on the preview (record 68), then push
-   `obada/shared-layers` and merge it into `main`, with the owner's yes.
+4. Deploy `obada/saae-map` (record 69) to the preview and push it to `main`, with the owner's
+   yes.
 5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
@@ -51,11 +51,19 @@ no fill or outline (record 63, same branch, not deployed).
 On the owner's "push and merge", `main` was fast-forwarded to `63a0f59`: records 62–66 are in
 `main`.
 
+On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 67–68); CI passed.
+The owner drew a building on the live preview signed in.
+
 Latest record:
+[Team buildings drawn like the map's own, SAAE first in the credits](docs/handoffs/2026-11-04-69-saae-map.md).
+On `obada/saae-map` (not pushed, not deployed): team buildings use the basemap's building style
+on both maps; "© SAAE" leads the credits, which fold into the "i" button; cards no longer show
+"Source: OpenStreetMap". The licensed credits stay, as the licences require.
+
+Record 68:
 [Shared layers live on the pilot preview](docs/handoffs/2026-11-04-68-shared-layers-live.md).
 On the owner's yes, migration 009 is applied on `pilot-v1` and the preview Worker runs
-`5c53b15b`, built from `e51eaee`. Signed-in use on the live preview is not yet checked. The
-branch is not pushed.
+`5c53b15b`, built from `e51eaee`.
 
 Record 67:
 [Shared team-map layers with buildings and areas](docs/handoffs/2026-11-04-67-shared-layers.md).

@@ -3,7 +3,13 @@ import type { Feature, Polygon } from "geojson";
 import { LngLatBounds, Map as MapLibreMap, NavigationControl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadBasemapStyle, loadWhenZoomed, REGION_BBOX, registerBasemapProtocol } from "./basemap";
+import {
+  loadBasemapStyle,
+  loadWhenZoomed,
+  ownerCredit,
+  REGION_BBOX,
+  registerBasemapProtocol,
+} from "./basemap";
 
 const COLOR = "#1C6B4C";
 /** Radius of the circle drawn for an approximate listing (the grid is about 300 m). */
@@ -98,8 +104,8 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
           bounds,
           fitBoundsOptions: { padding: 48, maxZoom: 16 },
           maxBounds: REGION_BBOX,
-          // The credits fold into MapLibre's "i" button at every width.
-          attributionControl: { compact: true },
+          // SAAE first; the credits fold into MapLibre's "i" button at every width.
+          attributionControl: { compact: true, customAttribution: ownerCredit(t("map.owner")) },
           dragRotate: false,
           pitchWithRotate: false,
           cooperativeGestures: true,

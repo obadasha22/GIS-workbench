@@ -30,8 +30,10 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 import {
+  basemapPaint,
   loadWhenZoomed,
   loadBasemapStyle,
+  ownerCredit,
   REGION_BBOX,
   registerBasemapProtocol,
   START_BBOX,
@@ -414,21 +416,43 @@ export default function ResultsMap(props: ResultsMapProps) {
             type: "line",
             source: "team",
             minzoom: NAMED_MIN_ZOOM,
-            filter: ["!=", ["geometry-type"], "Point"],
+            filter: ["all", ["!=", ["geometry-type"], "Point"], ["!", ["has", "height"]]],
             paint: { "line-color": ["get", "color"], "line-width": 1.5 },
           },
+          // The team's buildings look like the basemap's own: its shadow, fill and outline.
           {
-            id: "team-buildings",
-            type: "fill-extrusion",
+            id: "team-buildings-shadow",
+            type: "fill",
             source: "team",
             minzoom: TEAM_BUILDINGS_MIN_ZOOM,
             filter: ["has", "height"],
             paint: {
-              "fill-extrusion-color": ["get", "color"],
-              "fill-extrusion-height": ["get", "height"],
-              "fill-extrusion-opacity": 0.8,
+              "fill-color": basemapPaint(
+                style,
+                "building-shadow",
+                "fill-color",
+                "rgba(90,80,65,0.18)",
+              ),
+              "fill-translate": [1.5, 1.5],
+              "fill-translate-anchor": "map",
             },
-          },
+          } as LayerSpecification,
+          {
+            id: "team-buildings",
+            type: "fill",
+            source: "team",
+            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            filter: ["has", "height"],
+            paint: {
+              "fill-color": basemapPaint(style, "building", "fill-color", "#ddd7cd"),
+              "fill-outline-color": basemapPaint(
+                style,
+                "building",
+                "fill-outline-color",
+                "#c5beb2",
+              ),
+            },
+          } as LayerSpecification,
           {
             id: "team-points",
             type: "circle",
@@ -565,8 +589,8 @@ export default function ResultsMap(props: ResultsMapProps) {
           ...(viewFromHash(location.hash) ?? { bounds: START_BBOX }),
           maxBounds: REGION_BBOX,
           maxZoom: 19,
-          // The credits fold into MapLibre's "i" button at every width.
-          attributionControl: { compact: true },
+          // SAAE first; the credits fold into MapLibre's "i" button at every width.
+          attributionControl: { compact: true, customAttribution: ownerCredit(t("map.owner")) },
           dragRotate: false,
           pitchWithRotate: false,
           renderWorldCopies: false,

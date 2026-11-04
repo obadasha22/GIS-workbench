@@ -16,6 +16,7 @@ import {
   setWorkerUrl,
   type FilterSpecification,
   type GeoJSONSource,
+  type LayerSpecification,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -114,6 +115,9 @@ const boundaryAttribution =
   '<a href="https://data.humdata.org/dataset/cod-ab-syr" target="_blank" rel="noopener">OCHA COD-AB</a> (CC BY-IGO 3.0)';
 const styleAttribution =
   '<a href="https://github.com/hyperknot/openfreemap-styles" target="_blank" rel="noopener">Liberty</a>';
+/** The platform's own credit, first in the map credits. */
+const ownerCredit = (text: string) =>
+  `<a href="https://aisyria.org" target="_blank" rel="noopener">${text}</a>`;
 export type DrawKind = Geometry["type"] | "Rectangle" | "Circle" | "Freehand";
 /** A search result to show: a pin at `point`, or the outline of an administrative area. */
 export type PlaceView = {
@@ -269,9 +273,10 @@ function identifyCard(found: Identified, point: [number, number], i18n: I18n) {
     title: found.name ?? kind,
     details: [
       [found.name && kind, found.ref].filter(Boolean).join(" · "),
-      i18n.t(`identify.sources.${found.source}`),
+      // The map credits name OpenStreetMap; its features need no source line of their own.
+      found.source !== "osm" && i18n.t(`identify.sources.${found.source}`),
       `${format.format(point[1])}${separator}${format.format(point[0])}`,
-    ].filter(Boolean),
+    ].filter((line): line is string => Boolean(line)),
   };
 }
 
@@ -719,11 +724,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           container.current.clientHeight,
           regionPadding,
         );
-        // A phone, or a small map such as the back office's parcel and listing maps.
-        const compact =
-          !matchMedia("(min-width: 768px)").matches ||
-          container.current.clientWidth < 768 ||
-          container.current.clientHeight < 560;
         instance = new Map({
           container: container.current,
           style,
@@ -731,10 +731,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           fitBoundsOptions: { padding: regionPadding },
           ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
           maxZoom: 20,
-          // Large maps keep the credits expanded: OpenStreetMap and the other sources stay
-          // visible. Compact maps use MapLibre's own compact control, which shows them on load
-          // and folds them on the first move; the timer below folds a map nobody moved.
-          attributionControl: { compact, customAttribution: styleAttribution },
+          // SAAE first, then the sources the licences require. MapLibre's compact control shows
+          // them on load and folds them into its "i" button on the first move; the timer below
+          // folds a map nobody moved.
+          attributionControl: {
+            compact: true,
+            customAttribution: [ownerCredit(t("map.owner")), styleAttribution],
+          },
           locale: {
             "Map.Title": t("map.canvas"),
             "AttributionControl.ToggleAttribution": t("map.credits"),
@@ -781,9 +784,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           );
           credits.observe(corner);
         }
-        attribution = compact
-          ? instance.getContainer().querySelector(".maplibregl-ctrl-attrib")
-          : null;
+        attribution = instance.getContainer().querySelector(".maplibregl-ctrl-attrib");
         if (attribution) {
           stopCreditsTimer = runWhenVisible(
             () => attribution?.classList.remove("maplibregl-compact-show"),
@@ -863,23 +864,67 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
             paint: { "fill-color": ["get", "color"], "fill-opacity": 0.25 },
           });
-          // Buildings: a block as tall as its floors; tilt the map to see them in 3D.
+          // Buildings look like the basemap's own: the same shadow, fill and outline, and with
+          // "3D buildings" on, a block as tall as their floors in the basemap's 3D colour.
+          const isBuilding: FilterSpecification = [
+            "all",
+            ["==", ["geometry-type"], "Polygon"],
+            ["has", "height"],
+          ];
+          const basemap = (
+            id: string,
+            property: Parameters<Map["getPaintProperty"]>[1],
+            fallback: unknown,
+          ) => (instance?.getLayer(id) && instance.getPaintProperty(id, property)) ?? fallback;
+          instance.addLayer({
+            id: "buildings-shadow",
+            type: "fill",
+            source: sourceId,
+            filter: isBuilding,
+            paint: {
+              "fill-color": basemap("building-shadow", "fill-color", "rgba(90,80,65,0.18)"),
+              "fill-translate": [1.5, 1.5],
+              "fill-translate-anchor": "map",
+            },
+          } as LayerSpecification);
+          instance.addLayer({
+            id: "buildings-flat",
+            type: "fill",
+            source: sourceId,
+            filter: isBuilding,
+            paint: {
+              "fill-color": basemap("building", "fill-color", "#ddd7cd"),
+              "fill-outline-color": basemap("building", "fill-outline-color", "#c5beb2"),
+            },
+          } as LayerSpecification);
           instance.addLayer({
             id: "buildings",
             type: "fill-extrusion",
             source: sourceId,
-            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["has", "height"]],
-            paint: {
-              "fill-extrusion-color": ["get", "color"],
-              "fill-extrusion-height": ["get", "height"],
-              "fill-extrusion-opacity": 0.8,
+            filter: isBuilding,
+            layout: {
+              visibility:
+                instance.getLayer("building-3d") &&
+                instance.getLayoutProperty("building-3d", "visibility") === "visible"
+                  ? "visible"
+                  : "none",
             },
-          });
+            paint: {
+              "fill-extrusion-color": basemap("building-3d", "fill-extrusion-color", "#ddd7cd"),
+              "fill-extrusion-height": ["get", "height"],
+              "fill-extrusion-opacity": 0.85,
+            },
+          } as LayerSpecification);
           instance.addLayer({
             id: "lines",
             type: "line",
             source: sourceId,
-            filter: ["!=", ["geometry-type"], "Point"],
+            // A building keeps the basemap's outline, unless it is selected.
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
+            ],
             paint: {
               "line-color": ["get", "color"],
               "line-width": ["case", ["get", "selected"], 5, 2],
@@ -1029,7 +1074,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.on("click", (event) => {
             if (drawing.current || draftId.current !== null || !instance) return;
             const item = instance.queryRenderedFeatures(event.point, {
-              layers: ["points", "lines", "areas", "buildings"],
+              layers: ["points", "lines", "areas", "buildings-flat", "buildings"],
             })[0];
             if (typeof item?.properties.id === "string") {
               clearIdentified();

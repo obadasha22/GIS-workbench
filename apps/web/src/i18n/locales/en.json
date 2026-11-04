@@ -2,7 +2,7 @@
   "appName": "GIS",
   "shortName": "GIS",
   "workspaceTitle": "Map — GIS",
-  "tagline": "Damascus and Rif Dimashq map workspace · OpenStreetMap data",
+  "tagline": "Damascus and Rif Dimashq map workspace · SAAE",
   "login": {
     "title": "Sign in",
     "signUpTitle": "Create account",
@@ -168,7 +168,8 @@
     },
     "browserDrawings": "{{count}} shapes were drawn in this browser only, before the map was shared. Move them to the team map?",
     "moveBrowserDrawings": "Move to the team map",
-    "keepBrowserDrawings": "Dismiss"
+    "keepBrowserDrawings": "Dismiss",
+    "owner": "© SAAE"
   },
   "setup": {
     "title": "Project setup needed",
@@ -252,10 +253,9 @@
     "coordinates": "Coordinates · WGS84",
     "pin": "Search result",
     "sources": {
-      "ocha": "Source: OCHA COD-AB · humanitarian, not legal boundaries",
-      "osm": "Source: OpenStreetMap",
-      "geonames": "Source: GeoNames · approximate position",
-      "overture": "Source: Overture Maps (Meta pages) · may be out of date; approximate position"
+      "ocha": "Humanitarian boundaries, not legal ones",
+      "geonames": "Approximate position",
+      "overture": "May be out of date; approximate position"
     },
     "kinds": {
       "governorate": "Governorate",
@@ -304,12 +304,11 @@
   },
   "identify": {
     "sources": {
-      "osm": "Source: OpenStreetMap",
-      "ai": "Source: AI-detected footprint (Microsoft, via Overture Maps) · unverified",
-      "geonames": "Source: GeoNames · approximate position",
-      "ocha": "Source: OCHA COD-AB · humanitarian, not legal boundaries",
-      "worldcover": "Source: ESA WorldCover 2021 · about 100 m detail",
-      "overture": "Source: Overture Maps (Meta pages) · may be out of date; approximate position"
+      "ai": "AI-detected footprint · unverified",
+      "geonames": "Approximate position",
+      "ocha": "Humanitarian boundaries, not legal ones",
+      "worldcover": "Land cover · about 100 m detail",
+      "overture": "May be out of date; approximate position"
     },
     "kinds": {
       "building": "Building",
