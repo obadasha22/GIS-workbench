@@ -17,6 +17,8 @@ export function moreFilterCount(query: ListingSearchQuery): number {
   let count = 0;
   if (query.offerMethod?.length) count++;
   if (query.subtype?.length) count++;
+  if (query.availability?.length) count++;
+  if (query.legalClass?.length) count++;
   if (query.deadlineBefore !== undefined) count++;
   if (query.roomsMin !== undefined || query.roomsMax !== undefined) count++;
   if (query.areaMin !== undefined || query.areaMax !== undefined) count++;

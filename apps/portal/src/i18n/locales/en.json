@@ -66,6 +66,8 @@
     "deadline": "Deadline",
     "deadlineSoon": "Closes within 30 days",
     "subtype": "Property subtype",
+    "availability": "Availability",
+    "legalClass": "Legal class",
     "more": "More filters",
     "moreCount": "More filters ({{value}})",
     "showAll": "Show all ({{value}})",

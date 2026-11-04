@@ -219,6 +219,43 @@ export function OfferMethodSection({ query, facets, update }: SectionProps) {
   );
 }
 
+export function AvailabilitySection({ query, facets, update }: SectionProps) {
+  const { t } = useTranslation();
+  const { catalog } = useCatalogLabels();
+  return (
+    <Section title={t("filters.availability")}>
+      <Options
+        codes={catalogCodes("availability")}
+        label={catalog("availability")}
+        counts={facets?.availability}
+        chosen={query.availability}
+        onChange={(availability) =>
+          update({ availability: availability as ListingSearchQuery["availability"] })
+        }
+      />
+    </Section>
+  );
+}
+
+/** The legal class of the parcel under the listing (مُلك, أميرية, وقف…). */
+export function LegalClassSection({ query, facets, update }: SectionProps) {
+  const { t } = useTranslation();
+  const { catalog } = useCatalogLabels();
+  return (
+    <Section title={t("filters.legalClass")}>
+      <Options
+        codes={catalogCodes("legal_class")}
+        label={catalog("legal_class")}
+        counts={facets?.legalClass}
+        chosen={query.legalClass}
+        onChange={(legalClass) =>
+          update({ legalClass: legalClass as ListingSearchQuery["legalClass"] })
+        }
+      />
+    </Section>
+  );
+}
+
 export function CategorySection({ query, facets, update }: SectionProps) {
   const { t } = useTranslation();
   const { catalog } = useCatalogLabels();
@@ -426,6 +463,15 @@ export function SizeSection({ query, update }: SectionProps) {
   );
 }
 
+/**
+ * Rooms belong to homes, not to land: the section shows for a chosen residential category, or
+ * with no category chosen while some result still has rooms.
+ */
+export function showsRooms(query: ListingSearchQuery, facets: FacetCounts | undefined) {
+  if (query.category?.length) return query.category.includes("residential");
+  return Object.values(facets?.rooms ?? {}).some((count) => count > 0);
+}
+
 /** The full stack, for the drawer and the phone sheet. */
 export default function Filters(props: SectionProps) {
   return (
@@ -434,9 +480,11 @@ export default function Filters(props: SectionProps) {
       <OfferMethodSection {...props} />
       <CategorySection {...props} />
       <SubtypeSection {...props} />
+      <AvailabilitySection {...props} />
+      <LegalClassSection {...props} />
       <AreaSection {...props} />
       <PriceSection {...props} />
-      <RoomsSection {...props} />
+      {showsRooms(props.query, props.facets) && <RoomsSection {...props} />}
       <SizeSection {...props} />
     </div>
   );

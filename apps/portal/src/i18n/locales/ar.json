@@ -66,6 +66,8 @@
     "deadline": "موعد التقديم",
     "deadlineSoon": "ينتهي التقديم خلال 30 يوماً",
     "subtype": "النوع الفرعي",
+    "availability": "الإتاحة",
+    "legalClass": "الصفة القانونية",
     "more": "فلاتر أخرى",
     "moreCount": "المزيد من الفلاتر ({{value}})",
     "showAll": "عرض الكل ({{value}})",
