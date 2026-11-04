@@ -124,7 +124,8 @@ export class ApiPortalData implements PortalData {
 
   /** `GET /named-areas`. */
   async namedAreas(signal?: AbortSignal): Promise<NamedAreas> {
-    return this.request("/named-areas", { signal }, namedAreasSchema);
+    // Also bypass responses cached by earlier versions of the API.
+    return this.request("/named-areas", { signal, cache: "no-store" }, namedAreasSchema);
   }
 
   /** `GET /catalog`. */

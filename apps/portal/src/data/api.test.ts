@@ -3,6 +3,17 @@ import { listingSearchQuerySchema } from "@damascus/shared";
 import { ApiPortalData } from "./api";
 
 describe("ApiPortalData", () => {
+  it("bypasses previously cached area styles while keeping the member token", async () => {
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ areas: [] }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const api = new ApiPortalData("/api/v1", () => "member-token");
+    await expect(api.namedAreas()).resolves.toEqual({ areas: [] });
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe("/api/v1/named-areas");
+    expect(init?.cache).toBe("no-store");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer member-token");
+  });
+
   it("passes Bearer token and parses search result", async () => {
     const mockResult = {
       total: 1,

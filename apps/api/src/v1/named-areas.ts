@@ -8,7 +8,6 @@ import {
 } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
-import { edgeCache } from "./cache";
 import { fail } from "./errors";
 import { caller, readBody } from "./input";
 import { geometry, withHistory } from "./records";
@@ -17,9 +16,6 @@ import { Params } from "./sql";
 // Named areas (migration 007, map plan UX-20): developments, zones and landmarks the team
 // draws. Members read the visible ones, simplified for the map; editors draw and edit them;
 // hiding or showing one takes a supervisor. Every version goes to the shared history.
-
-/** How long members' browsers and the edge keep `GET /named-areas`. */
-export const NAMED_AREAS_TTL_SECONDS = 300;
 
 /** `namedAreaSchema`, as the manage routes answer and the history stores it. */
 export function namedAreaRecord(a: string): string {
@@ -62,9 +58,10 @@ function fieldValues(p: Params, input: Omit<NamedAreaCreate, "id">) {
 }
 
 export function namedAreaRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/named-areas", access("member"), edgeCache(), async (c) => {
+  app.get("/named-areas", access("member"), async (c) => {
     const [row] = await c.get("db").query<{ areas: unknown[] }>(PUBLIC_AREAS);
-    c.header("Cache-Control", `private, max-age=${NAMED_AREAS_TTL_SECONDS}`);
+    // An administrator's style/visibility edit must be visible on the next map read.
+    c.header("Cache-Control", "private, no-store");
     return c.json({ areas: row?.areas ?? [] });
   });
 

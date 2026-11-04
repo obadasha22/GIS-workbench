@@ -123,8 +123,10 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
 - The members map draws the visible ones as dashed outlines with a label from about zoom 12,
   under the listing outlines, and lists them first in its place search. Choosing one searches
   its bounding box.
-- `GET /named-areas` is the same for every member: `Cache-Control: private, max-age=300`, kept
-  at the edge after the sign-in check, so a team edit reaches members within five minutes.
+- `GET /named-areas` requires membership and returns `Cache-Control: private, no-store`.
+  Area styles and visibility bypass edge/browser caches. The portal shares concurrent reads,
+  keeps data in memory for up to five minutes, and refreshes when the map regains focus or
+  becomes visible after a dashboard edit. It does not poll in the background.
 
 | Method | Path                       | Access     | Request                                   | Response                                                                                              |
 | ------ | -------------------------- | ---------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |

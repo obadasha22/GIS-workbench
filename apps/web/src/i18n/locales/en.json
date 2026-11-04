@@ -684,7 +684,7 @@
     },
     "areas": {
       "new": "New area",
-      "intro": "Areas drawn here show on the clients' map with their name and come first in place search. Changes reach clients within five minutes.",
+      "intro": "Areas drawn here show on the clients' map with their name and come first in place search. Saved changes appear when clients open or return to the map.",
       "empty": "No named areas yet. Draw the first one, such as a development, to show it on the clients' map and in search.",
       "drawHint": "Draw the area's outline on the map: click at each corner, then click the first point to close the shape.",
       "reshape": "Edit outline",

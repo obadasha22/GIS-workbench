@@ -48,6 +48,12 @@ Named areas are now drawn plain by default, by the owner's choice: the name only
 no fill or outline (record 63, same branch, not deployed).
 
 Latest record:
+[Refresh saved named-area styles on the client map](docs/handoffs/2026-11-04-65-area-style-refresh.md).
+On `codex/named-area-display`, the client map now refreshes named areas when it regains focus
+or becomes visible. The API's area response bypasses browser/edge caches; concurrent client
+reads are still shared. The preview distribution is built locally, awaiting deployment approval.
+
+Record 64:
 [Admin choice of named-area display](docs/handoffs/2026-11-04-64-area-display-choice.md).
 On `codex/named-area-display`, `/admin/areas` now offers an explicit "Name only" or
 "Boundary and name" choice per area, using the existing saved style on both maps. No migration

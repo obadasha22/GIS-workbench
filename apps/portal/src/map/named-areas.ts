@@ -6,11 +6,21 @@ import { portalData } from "../data";
 // landmarks. The map outlines them and the search box lists them before other places.
 
 let loading: Promise<NamedAreaPublic[]> | null = null;
+let cached: NamedAreaPublic[] | null = null;
+let loadedAt = 0;
+const MAX_AGE_MS = 5 * 60_000;
 
-/** The visible areas, read once per visit (the API keeps them five minutes); retried after a failure. */
-export function loadNamedAreas(): Promise<NamedAreaPublic[]> {
+/** Share concurrent reads, expire old data, and refresh after returning from the dashboard. */
+export function loadNamedAreas(refresh = false): Promise<NamedAreaPublic[]> {
+  if (loading) return loading;
+  if (!refresh && cached && Date.now() - loadedAt < MAX_AGE_MS) return Promise.resolve(cached);
   loading ??= portalData.namedAreas().then(
-    (answer) => answer.areas,
+    (answer) => {
+      cached = answer.areas;
+      loadedAt = Date.now();
+      loading = null;
+      return cached;
+    },
     (error: unknown) => {
       loading = null;
       throw error;
@@ -26,12 +36,22 @@ export function useNamedAreas(): NamedAreaPublic[] {
   const [areas, setAreas] = useState(NONE);
   useEffect(() => {
     let live = true;
-    loadNamedAreas().then(
-      (loaded) => live && setAreas(loaded),
-      () => undefined,
-    );
+    const read = (refresh = false) => {
+      void loadNamedAreas(refresh).then(
+        (loaded) => live && setAreas(loaded),
+        () => undefined,
+      );
+    };
+    const refresh = () => {
+      if (document.visibilityState === "visible") read(true);
+    };
+    read();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       live = false;
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
   return areas;

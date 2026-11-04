@@ -71,6 +71,23 @@ afterEach(() => {
 });
 
 describe("edge cache", () => {
+  it("reads updated named areas without reusing an old edge or browser response", async () => {
+    const rows = [{ areas: [{ id: ID, style: { outline: "solid" } }] }];
+    const { stored, get } = setup(rows);
+    stored.set(
+      "https://api.example.test/named-areas",
+      new Response(JSON.stringify({ areas: [{ id: "stale" }] })),
+    );
+    const first = await get("/named-areas");
+    expect(first.status).toBe(200);
+    expect(first.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await first.json()).toEqual({ areas: rows[0]!.areas });
+    rows[0]!.areas[0]!.style.outline = "none";
+    const next = await get("/named-areas");
+    expect(await next.json()).toEqual({ areas: rows[0]!.areas });
+    expect((await get("/named-areas", { Authorization: "" })).status).toBe(403);
+  });
+
   it("answers a repeated listing page from the cache", async () => {
     const { stored, query, get } = setup([{ listing: { id: ID } }]);
     const first = await get(`/listings/${ID}`);
