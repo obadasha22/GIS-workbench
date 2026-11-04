@@ -80,7 +80,7 @@ export default function FeatureInspector({
   return (
     <aside
       aria-label={t("tools.selected")}
-      className="glass-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl transition-all"
+      className="solid-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">

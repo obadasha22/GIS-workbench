@@ -9,8 +9,8 @@
   background: var(--gis-page);
 }
 
-/* Fill the space under the header; 100vh pushed the map's bottom edge, with the scale
-   bar and credits, below the screen. */
+/* Fill the space under the header, or the back office's column beside its menu; 100vh pushed
+   the map's bottom edge, with the scale bar and credits, below the screen. */
 @media (min-width: 768px) {
   .gis-workspace {
     position: absolute;
@@ -364,7 +364,18 @@
     min-height: 0;
   }
 
-  .gis-sheet {
+  /* The back office's map page: under the header, its menu bar and then the workspace, which
+     takes the height the bar leaves, so the map's bottom edge stays on the screen. */
+  .gis-map-frame {
+    height: calc(100vh - 3rem);
+    height: calc(100svh - 3rem);
+  }
+
+  .gis-map-frame .gis-workspace {
+    height: 100%;
+  }
+
+  .gis-tools-sheet {
     position: fixed;
     inset-inline: 0;
     bottom: 0;
@@ -376,27 +387,27 @@
   }
 
   /* A drag follows the finger exactly; only a released sheet settles. */
-  .gis-sheet[data-dragging="true"] {
+  .gis-tools-sheet[data-dragging="true"] {
     transition: none;
   }
 
   /* The safe-area padding is inside the height, so the peek adds it to stay a full row. */
-  .gis-sheet[data-sheet="peek"] {
+  .gis-tools-sheet[data-sheet="peek"] {
     height: calc(4.5rem + env(safe-area-inset-bottom));
   }
 
-  .gis-sheet[data-sheet="half"] {
+  .gis-tools-sheet[data-sheet="half"] {
     height: 50vh;
     height: 50svh;
   }
 
-  .gis-sheet[data-sheet="full"] {
+  .gis-tools-sheet[data-sheet="full"] {
     height: calc(100vh - 4rem);
     height: calc(100svh - 3rem - 1rem);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .gis-sheet {
+    .gis-tools-sheet {
       transition: none;
     }
   }

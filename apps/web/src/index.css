@@ -61,6 +61,14 @@ body {
   box-shadow: var(--glass-shadow);
 }
 
+/* Large panels over the map: an opaque surface without the blur, which would be redone over
+   the WebGL map on every frame it moves. */
+.solid-panel {
+  background: var(--gis-surface-elevated);
+  border: 1px solid var(--color-line-subtle);
+  box-shadow: var(--glass-shadow);
+}
+
 .glass-pill {
   background: var(--color-surface-card);
   backdrop-filter: blur(16px) saturate(190%);

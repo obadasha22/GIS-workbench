@@ -193,7 +193,7 @@ export default function WorkspacePanel({
 
   /** Dragging the handle moves the sheet; on release it snaps to the nearest height. */
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
-    const element = event.currentTarget.closest(".gis-sheet");
+    const element = event.currentTarget.closest(".gis-tools-sheet");
     if (!(element instanceof HTMLElement)) return;
     const { peek, half, full } = sheetHeights();
     const startY = event.clientY;
@@ -318,9 +318,11 @@ export default function WorkspacePanel({
     <aside
       ref={ref}
       aria-label={t("map.tools")}
-      /* Phones: a bottom sheet over the map, at one of three heights (see workspace.css). */
+      /* Phones: a bottom sheet over the map, at one of three heights (see workspace.css).
+         Not `gis-sheet`: packages/ui styles that class for the members app and makes it static
+         on wide screens, which left this panel unpositioned and under the map. */
       data-sheet={sheet}
-      className={`gis-sheet gis-no-print glass-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:fixed md:start-4 md:top-15 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl shadow-lg md:shadow-2xl transition-all duration-300 ${
+      className={`gis-tools-sheet gis-no-print solid-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:absolute md:start-4 md:top-3 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl shadow-lg md:shadow-2xl transition-[width] duration-300 ${
         collapsed ? "md:w-16" : "md:w-80 md:sm:w-96"
       }`}
     >

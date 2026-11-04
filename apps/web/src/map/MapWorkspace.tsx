@@ -686,7 +686,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           It sits below the drawing toolbar, which can reach this corner, and on wider screens
           beside the map controls rather than over them. */}
       {selectedFeature && !draft && !layerForm && (
-        <div className="gis-no-print hidden md:block fixed md:top-32 md:end-4 lg:end-20 md:w-96 z-40">
+        <div className="gis-no-print hidden md:block absolute md:top-20 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
             layerName={selectedLayer && layerName(selectedLayer.name, t)}

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
@@ -57,16 +57,34 @@ function AdminFrame() {
       document.title = t("admin.title");
     }
   }, [location.pathname, t]);
+
+  // Every page opens at its top: the content column keeps its scroll between pages. On phones
+  // the menu is a row that scrolls sideways, so the current page's entry is brought into view.
+  const nav = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [location.pathname]);
+
+  // The team map fills the column beside the menu instead of scrolling with the page.
+  const mapPage = location.pathname === "/admin/map";
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? "bg-primary-subtle text-primary" : "text-ink-muted hover:bg-surface hover:text-ink"
     }`;
 
   return (
-    <div className="flex min-h-full flex-col md:h-full md:flex-row">
+    <div
+      className={`flex min-h-full flex-col md:h-full md:flex-row ${mapPage ? "gis-map-frame" : ""}`}
+    >
       <nav
+        ref={nav}
         aria-label={t("admin.title")}
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface-elevated p-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-e"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface-elevated p-2 md:w-56 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-e"
       >
         <span className="hidden px-3 pb-2 pt-1 text-xs font-bold text-ink-faint md:block">
           {t("admin.title")}
@@ -74,7 +92,7 @@ function AdminFrame() {
         {user && (
           <span
             data-testid="signed-in-as"
-            className="hidden truncate px-3 pb-2 text-xs text-ink-muted md:block"
+            className="hidden shrink-0 truncate px-3 pb-2 text-xs text-ink-muted md:block"
           >
             {t("admin.signedInAs", {
               name: user.displayName,
@@ -122,7 +140,10 @@ function AdminFrame() {
         )}
         {import.meta.env.DEV && <DevRoleSwitcher />}
       </nav>
-      <div className="min-w-0 flex-1 md:overflow-y-auto">
+      <div
+        ref={content}
+        className={`relative min-w-0 flex-1 ${mapPage ? "min-h-0 overflow-hidden" : "md:overflow-y-auto"}`}
+      >
         {loading ? null : user?.status === "active" && user.role !== "member" ? (
           <Outlet />
         ) : user?.status === "active" ? (
