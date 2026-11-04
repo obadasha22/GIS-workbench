@@ -192,4 +192,43 @@ describe("team map", () => {
       "layer3",
     ]);
   });
+
+  it("one shape can be shown on its own (migration 010), by a supervisor only", async () => {
+    const OTHER = "30000000-0000-4000-8000-000000000003";
+    await call(EDITOR, "PUT", `/manage/map/layers/${LAYER}`, layer(0));
+    await call(EDITOR, "PUT", `/manage/map/features/${SHAPE}`, shape(0));
+    await call(EDITOR, "PUT", `/manage/map/features/${OTHER}`, shape(0, { name: "Block B" }));
+
+    // An editor may not show it; a supervisor may.
+    const editor = await call(EDITOR, "PUT", `/manage/map/features/${SHAPE}`, {
+      ...shape(1),
+      published: true,
+    });
+    expect(editor).toMatchObject({ status: 403, body: { error: "access_denied" } });
+    const shown = await call(SUPERVISOR, "PUT", `/manage/map/features/${SHAPE}`, {
+      ...shape(1),
+      published: true,
+    });
+    expect(shown.status).toBe(200);
+    expect(featureSchema.parse(shown.body)).toMatchObject({ published: true, version: 2 });
+
+    // Members get the layer with that shape only.
+    const members = publishedLayersSchema.parse((await call(MEMBER, "GET", "/map-layers")).body);
+    expect(members.layers.map((l) => l.features.map((f) => f.name))).toEqual([["Block A"]]);
+
+    // Left out, the editor's rename keeps it shown; deleting it, or its layer, takes a supervisor.
+    const renamed = await call(EDITOR, "PUT", `/manage/map/features/${SHAPE}`, shape(2));
+    expect(renamed.body).toMatchObject({ published: true, version: 3 });
+    expect((await call(EDITOR, "DELETE", `/manage/map/features/${SHAPE}?version=3`)).status).toBe(
+      403,
+    );
+    expect((await call(EDITOR, "DELETE", `/manage/map/layers/${LAYER}?version=1`)).status).toBe(
+      403,
+    );
+    expect(
+      (await call(SUPERVISOR, "DELETE", `/manage/map/features/${SHAPE}?version=3`)).status,
+    ).toBe(204);
+    const after = publishedLayersSchema.parse((await call(MEMBER, "GET", "/map-layers")).body);
+    expect(after.layers).toEqual([]);
+  });
 });

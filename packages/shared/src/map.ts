@@ -86,6 +86,11 @@ export const featureInputSchema = z
     layerId: z.uuid(),
     geometry: geometrySchema,
     properties,
+    /**
+     * Shown on the members' map on its own (migration 010); switching it takes a supervisor.
+     * Left out, a saved shape keeps its state and a new one is not shown.
+     */
+    published: z.boolean().optional(),
     version: z.number().int().min(0),
   })
   .strict();

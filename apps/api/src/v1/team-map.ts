@@ -27,7 +27,7 @@ const layerRecord = (a: string) => `json_build_object('id', ${a}.id, 'name', ${a
   'updatedAt', ${iso(`${a}.updated_at`)})`;
 const featureRecord = (a: string) => `json_build_object('id', ${a}.id, 'layerId', ${a}.layer_id,
   'geometry', ST_AsGeoJSON(${a}.geometry, 7)::json, 'properties', ${a}.properties,
-  'version', ${a}.version, 'updatedAt', ${iso(`${a}.updated_at`)})`;
+  'published', ${a}.published, 'version', ${a}.version, 'updatedAt', ${iso(`${a}.updated_at`)})`;
 
 /** The history row for each row a CTE wrote; a deleted one is marked in its snapshot. */
 const historyRows = (entity: "layer" | "feature", cte: string, actor: string) =>
@@ -127,10 +127,15 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     const input = await readBody(c, featureInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
     const db = c.get("db");
-    const [current] = await db.query<{ deleted: boolean }>(
-      `SELECT deleted_at IS NOT NULL AS deleted FROM gis.features WHERE id = $1`,
+    const [current] = await db.query<{ published: boolean; deleted: boolean }>(
+      `SELECT published, deleted_at IS NOT NULL AS deleted FROM gis.features WHERE id = $1`,
       [id.data],
     );
+    // Like a layer: showing a shape to members, or hiding it, is a supervisor's call. Left out,
+    // a live shape keeps its state.
+    const shown = current && !current.deleted ? current.published : false;
+    const published = input.published ?? shown;
+    if (published !== shown && !hasAccess(user, "supervisor")) return fail(c, "access_denied", 403);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const layer = `${p.add(input.layerId)}::uuid`;
@@ -138,6 +143,7 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
       layer_id: layer,
       geometry: `ST_SetSRID(ST_GeomFromGeoJSON(${p.add(JSON.stringify(input.geometry))}::text), 4326)`,
       properties: `${p.add(JSON.stringify(input.properties))}::jsonb`,
+      published: `${p.add(published)}::boolean`,
     };
     const key = `${p.add(id.data)}::uuid`;
     const write = !current
@@ -164,7 +170,13 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     const id = mapIdSchema.safeParse(c.req.param("id"));
     const version = versionQuery(c.req.query("version"));
     if (!id.success || version === null) return fail(c, "invalid_input", 400);
-    const [row] = await c.get("db").query<{ record: unknown }>(
+    const db = c.get("db");
+    const [current] = await db.query<{ published: boolean }>(
+      `SELECT published FROM gis.features WHERE id = $1 AND deleted_at IS NULL`,
+      [id.data],
+    );
+    if (current?.published && !hasAccess(user, "supervisor")) return fail(c, "access_denied", 403);
+    const [row] = await db.query<{ record: unknown }>(
       written(
         "feature",
         `UPDATE gis.features SET deleted_at = now(), version = version + 1, updated_at = now(),
@@ -184,11 +196,14 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     const version = versionQuery(c.req.query("version"));
     if (!id.success || version === null) return fail(c, "invalid_input", 400);
     const db = c.get("db");
-    const [current] = await db.query<{ published: boolean }>(
-      `SELECT published FROM gis.layers WHERE id = $1 AND deleted_at IS NULL`,
+    // A layer shown to members, or holding a shape shown on its own, takes a supervisor.
+    const [current] = await db.query<{ shown: boolean }>(
+      `SELECT l.published OR EXISTS (SELECT 1 FROM gis.features f WHERE f.layer_id = l.id
+          AND f.published AND f.deleted_at IS NULL) AS shown
+        FROM gis.layers l WHERE l.id = $1 AND l.deleted_at IS NULL`,
       [id.data],
     );
-    if (current?.published && !hasAccess(user, "supervisor")) return fail(c, "access_denied", 403);
+    if (current?.shown && !hasAccess(user, "supervisor")) return fail(c, "access_denied", 403);
     const [row] = await db.query<{ deleted: number }>(
       `WITH w AS (UPDATE gis.layers SET deleted_at = now(), version = version + 1,
           updated_at = now(), updated_by = $1
@@ -217,9 +232,12 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
                 THEN round(ST_Area(f.geometry::geography)) END,
               'properties', jsonb_build_object('name', f.properties->'name',
                 'floors', f.properties->'floors', 'use', f.properties->'use')) ORDER BY f.id), '[]')
-            FROM gis.features f WHERE f.layer_id = l.id AND f.deleted_at IS NULL))
+            FROM gis.features f WHERE f.layer_id = l.id AND f.deleted_at IS NULL
+              AND (l.published OR f.published)))
         ORDER BY l.name, l.id), '[]') AS layers
-      FROM gis.layers l WHERE l.published AND l.deleted_at IS NULL`,
+      FROM gis.layers l WHERE l.deleted_at IS NULL AND (l.published OR EXISTS (
+        SELECT 1 FROM gis.features f WHERE f.layer_id = l.id AND f.published
+          AND f.deleted_at IS NULL))`,
     );
     const layers: PublishedLayer[] = (row?.layers ?? []).map((layer) => ({
       ...layer,

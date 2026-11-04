@@ -96,12 +96,15 @@ interface WorkspacePanelProps {
   onOpenTable: () => void;
   onEditLayer: (layer: Layer) => void;
   onStartNewLayer: () => void;
+  /** The shared map only: whether this user may show a shape on the clients' map. */
+  canPublish?: boolean;
   draft?: {
     id: string;
     version: number;
     layerId: string;
     geometry: Geometry | null;
     properties: MapFeature["properties"];
+    published?: boolean;
   } | null;
   /** The tool that made the draft, for its drawing hint. */
   drawingKind?: DrawKind;
@@ -119,6 +122,7 @@ interface WorkspacePanelProps {
     layerId: string;
     geometry: Geometry | null;
     properties: MapFeature["properties"];
+    published?: boolean;
   }) => void;
   fields?: string;
   onChangeFields?: (fields: string) => void;
@@ -154,6 +158,7 @@ export default function WorkspacePanel({
   onOpenTable,
   onEditLayer,
   onStartNewLayer,
+  canPublish = false,
   draft,
   drawingKind,
   measuring,
@@ -589,6 +594,36 @@ export default function WorkspacePanel({
               />
             </div>
 
+            {/* Shown to clients on its own, or with its whole layer; a supervisor's call. */}
+            {store.shared &&
+              (() => {
+                const layerShown = Boolean(layers.find((l) => l.id === draft.layerId)?.published);
+                return (
+                  <label className="flex items-start gap-2 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      data-testid="feature-published"
+                      checked={layerShown || Boolean(draft.published)}
+                      onChange={(e) => onChangeDraft?.({ ...draft, published: e.target.checked })}
+                      disabled={saving || layerShown || !canPublish}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <span>
+                      <span className="font-semibold">{t("map.published")}</span>
+                      <span className="block text-[11px] text-ink-muted">
+                        {t(
+                          layerShown
+                            ? "map.layerShown"
+                            : canPublish
+                              ? "map.shapePublishedHint"
+                              : "map.publishNeedsSupervisor",
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })()}
+
             <details className="rounded-xl border border-line/60 bg-surface/30 p-2 text-xs">
               <summary className="cursor-pointer font-medium text-ink-muted">
                 {t("tools.properties")} (JSON)
@@ -928,6 +963,16 @@ export default function WorkspacePanel({
                       <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded border border-line/40 shrink-0">
                         {t(`map.kinds.${f.geometry.type}`)}
                       </span>
+                      {f.published && (
+                        <span
+                          className="shrink-0 text-primary"
+                          title={t("map.published")}
+                          data-testid="feature-published-badge"
+                        >
+                          <Users className="size-3.5" aria-hidden="true" />
+                          <span className="sr-only">{t("map.published")}</span>
+                        </span>
+                      )}
                     </div>
                   );
                 })}

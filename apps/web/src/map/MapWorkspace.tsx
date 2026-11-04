@@ -68,6 +68,8 @@ type Draft = {
   layerId: string;
   geometry: Geometry | null;
   properties: MapFeature["properties"];
+  /** Shown on the clients' map on its own (shared map only). */
+  published?: boolean;
 };
 
 /** How the reference layer shows in this browser. */
@@ -419,6 +421,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           notes: draft.properties.notes ?? "",
           ...building,
         },
+        ...(draft.published !== undefined && { published: draft.published }),
         version: draft.version,
       });
       if (!String(draft.properties.name ?? "").trim()) {
@@ -774,6 +777,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           onSaveDraft={saveFeature}
           onCancelDraft={cancel}
           onChangeDraft={setDraft}
+          canPublish={Boolean(data?.canPublish)}
           fields={fields}
           onChangeFields={setFields}
           selectedFeature={selectedFeature}

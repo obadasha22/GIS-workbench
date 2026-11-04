@@ -169,7 +169,9 @@
     "browserDrawings": "{{count}} shapes were drawn in this browser only, before the map was shared. Move them to the team map?",
     "moveBrowserDrawings": "Move to the team map",
     "keepBrowserDrawings": "Dismiss",
-    "owner": "© SAAE"
+    "owner": "© SAAE",
+    "shapePublishedHint": "Clients see this shape on its own: its name and size, and a building's floors and use.",
+    "layerShown": "Its whole layer is shown to clients."
   },
   "setup": {
     "title": "Project setup needed",
