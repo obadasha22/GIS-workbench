@@ -4,6 +4,7 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 export const ADMIN_PAGES = [
   { path: "listings", level: "back_office_read" },
   { path: "parcels", level: "staff_read" },
+  { path: "areas", level: "staff_read" },
   { path: "review", level: "supervisor" },
   { path: "interested", level: "staff_read" },
   { path: "requests", level: "supervisor" },

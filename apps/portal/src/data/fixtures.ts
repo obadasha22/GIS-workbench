@@ -6,6 +6,7 @@ import {
   type ListingPublic,
   type ListingSearchQuery,
   type ListingSearchResult,
+  type NamedAreaPublic,
   type Parcel,
   PINS_LIMIT,
   SHAPES_LIMIT,
@@ -394,6 +395,34 @@ export function publicListing(rows: Row[], id: string): ListingPublic | null {
   });
 }
 
+/**
+ * One made-up named area for sample mode, around two sample listings in western Damascus. Real
+ * areas (developments such as Marota City) are drawn by the team in the back office.
+ */
+export const SAMPLE_NAMED_AREAS: NamedAreaPublic[] = [
+  {
+    id: "30000000-0000-4000-8000-000000000001",
+    name: { ar: "منطقة مسماة تجريبية", en: "Sample named area" },
+    kind: "development",
+    geometry: {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [36.244, 33.4975],
+            [36.25, 33.4975],
+            [36.25, 33.5025],
+            [36.244, 33.5025],
+            [36.244, 33.4975],
+          ],
+        ],
+      ],
+    },
+    label: [36.247, 33.5],
+    bbox: [36.244, 33.4975, 36.25, 33.5025],
+  },
+];
+
 export function fixtureData(): PortalData {
   let rows: Row[] | undefined;
   const all = () => (rows ??= buildRows());
@@ -406,6 +435,7 @@ export function fixtureData(): PortalData {
     pins: async (query) => pinRows(all(), query),
     shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),
+    namedAreas: async () => ({ areas: structuredClone(SAMPLE_NAMED_AREAS) }),
     revealContact: async (id) =>
       all().find((row) => row.listing.id === id)?.listing.contact ?? null,
   };

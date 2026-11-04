@@ -1,7 +1,14 @@
-import { loadPlaceIndex, searchPlaces, type Place, type PlaceIndex } from "@damascus/shared";
-import { MapPin, Search } from "lucide-react";
+import {
+  loadPlaceIndex,
+  searchPlaces,
+  type NamedAreaPublic,
+  type Place,
+  type PlaceIndex,
+} from "@damascus/shared";
+import { LandPlot, MapPin, Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { matchNamedAreas } from "../map/named-areas";
 
 /** The members map's index: places only, no businesses (scripts/basemap/places-index.mjs). */
 export const PLACES_INDEX_URL = "/data/places-index.json";
@@ -16,13 +23,26 @@ type Props = {
   /** Today's listing search with the box's text (the first row, or Enter with no row chosen). */
   onSearch: () => void;
   onPlace: (place: Place) => void;
+  /** The named areas the team drew; listed before the other places. */
+  areas?: NamedAreaPublic[];
+  onArea?: (area: NamedAreaPublic) => void;
 };
+
+const NO_AREAS: NamedAreaPublic[] = [];
 
 /**
  * The search box with place suggestions (an ARIA combobox). The first row always searches the
- * opportunities by text; the places below it move the map. The index loads on the first focus.
+ * opportunities by text; the named areas and places below it move the map. The place index
+ * loads on the first focus.
  */
-export default function SearchBox({ text, onText, onSearch, onPlace }: Props) {
+export default function SearchBox({
+  text,
+  onText,
+  onSearch,
+  onPlace,
+  areas = NO_AREAS,
+  onArea,
+}: Props) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const [index, setIndex] = useState<PlaceIndex | null>(null);
@@ -50,16 +70,26 @@ export default function SearchBox({ text, onText, onSearch, onPlace }: Props) {
         : [],
     [index, query, i18n.language],
   );
+  const matches = useMemo(
+    () => (query.length >= MIN_LENGTH ? matchNamedAreas(areas, query) : NO_AREAS),
+    [areas, query],
+  );
   useEffect(() => setActive(-1), [query]);
 
   const shown = open && query.length >= MIN_LENGTH;
-  const rows = 1 + places.length;
+  const rows = 1 + matches.length + places.length;
+  const en = i18n.language.startsWith("en");
   const optionId = (row: number) => `${id}-option-${row}`;
 
   const choose = (place: Place) => {
     setOpen(false);
     setActive(-1);
     onPlace(place);
+  };
+  const chooseArea = (area: NamedAreaPublic) => {
+    setOpen(false);
+    setActive(-1);
+    onArea?.(area);
   };
   const searchText = () => {
     setOpen(false);
@@ -85,7 +115,8 @@ export default function SearchBox({ text, onText, onSearch, onPlace }: Props) {
       setActive(-1);
     } else if (event.key === "Enter" && active > 0) {
       event.preventDefault();
-      choose(places[active - 1]!);
+      if (active <= matches.length) chooseArea(matches[active - 1]!);
+      else choose(places[active - 1 - matches.length]!);
     } else if (event.key === "Enter") {
       // No place chosen: the form submits today's listing search.
       setOpen(false);
@@ -144,15 +175,45 @@ export default function SearchBox({ text, onText, onSearch, onPlace }: Props) {
             <Search className="size-4 shrink-0 text-primary" aria-hidden />
             <span className="truncate font-medium">{t("places.opportunities", { q: query })}</span>
           </li>
+          {matches.map((area, i) => {
+            const n = i + 1;
+            const [name, otherName] = en
+              ? [area.name.en, area.name.ar]
+              : [area.name.ar, area.name.en];
+            return (
+              <li
+                key={`area:${area.id}`}
+                id={optionId(n)}
+                role="option"
+                aria-selected={active === n}
+                onClick={() => chooseArea(area)}
+                onMouseMove={() => setActive(n)}
+                className={row(active === n)}
+              >
+                <LandPlot className="size-4 shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {name}
+                    {otherName !== name && (
+                      <span className="text-xs font-normal text-ink-muted"> {otherName}</span>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-ink-muted">
+                    {t(`places.kinds.${area.kind}`)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
           {places.map((place, i) => (
             <li
               key={`${place.source}:${place.origin.entry.id ?? place.pcode ?? place.point.join()}`}
-              id={optionId(i + 1)}
+              id={optionId(matches.length + i + 1)}
               role="option"
-              aria-selected={active === i + 1}
+              aria-selected={active === matches.length + i + 1}
               onClick={() => choose(place)}
-              onMouseMove={() => setActive(i + 1)}
-              className={row(active === i + 1)}
+              onMouseMove={() => setActive(matches.length + i + 1)}
+              className={row(active === matches.length + i + 1)}
             >
               <MapPin className="size-4 shrink-0 text-ink-muted" aria-hidden />
               <span className="min-w-0 flex-1">
@@ -173,7 +234,7 @@ export default function SearchBox({ text, onText, onSearch, onPlace }: Props) {
               {t(status === "loading" ? "places.loading" : "places.failed")}
             </li>
           )}
-          {index && places.length === 0 && (
+          {index && places.length === 0 && matches.length === 0 && (
             <li role="presentation" className="px-3 py-2 text-xs text-ink-muted">
               {t("places.none")}
             </li>

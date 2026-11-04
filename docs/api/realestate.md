@@ -113,6 +113,26 @@ invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8
 | PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema`                                             | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
 | POST   | `/manage/catalog/:list/order` | supervisor | `catalogOrderSchema` (complete `{ items: [{ code, version }] }` list) | 204; `conflict` if any entry/version is missing or stale; duplicate codes are invalid      |
 
+## Named areas (map plan UX-20, migration `007_named_areas.sql`)
+
+- `realestate.named_areas`: developments (such as Marota City), zones and landmarks the team
+  draws in the back office, with Arabic and English names, a kind, a MultiPolygon outline, a
+  hidden flag and a version. A trigger refuses an outline outside the Damascus + Rif Dimashq
+  union (`422 outside_region`, as for parcels) and keeps a label point inside the outline.
+  Every version goes to `realestate.history` as `named_area`. None are seeded.
+- The members map draws the visible ones as dashed outlines with a label from about zoom 12,
+  under the listing outlines, and lists them first in its place search. Choosing one searches
+  its bounding box.
+- `GET /named-areas` is the same for every member: `Cache-Control: private, max-age=300`, kept
+  at the edge after the sign-in check, so a team edit reaches members within five minutes.
+
+| Method | Path                       | Access     | Request                                   | Response                                                                                              |
+| ------ | -------------------------- | ---------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| GET    | `/named-areas`             | member     | none                                      | `namedAreasSchema`: visible areas, outlines simplified to about 2 m, label point and bounding box     |
+| GET    | `/manage/named-areas`      | staff_read | none                                      | `namedAreaListSchema`: every area, hidden ones included, newest edit first                            |
+| POST   | `/manage/named-areas`      | editor     | `namedAreaCreateSchema` (client-made `id`) | 201 `namedAreaSchema`; `conflict` for a taken id, `outside_region`                                    |
+| PUT    | `/manage/named-areas/:id`  | editor     | `namedAreaUpdateSchema` (with `version`)  | `namedAreaSchema`; `conflict` for a stale version, `access_denied` if `hidden` changes below supervisor |
+
 ## Listing and parcel routes (`member`)
 
 Answers are the same for every member, cached after the sign-in check, `Cache-Control: private`.

@@ -20,6 +20,7 @@ import { manageReviewRoutes } from "./manage-review";
 import { manageRightRoutes } from "./manage-rights";
 import { mediaRoutes, UPLOAD_LIMITS, type Bucket } from "./media";
 import { meRoutes } from "./me";
+import { namedAreaRoutes } from "./named-areas";
 import type { SmartAi } from "./smart";
 import { parcelRoutes } from "./parcels";
 import { settingRoutes } from "./settings";
@@ -170,6 +171,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   manageParcelRoutes(app, access);
   manageRightRoutes(app, access);
   manageHistoryRoutes(app, access);
+  namedAreaRoutes(app, access);
   manageReviewRoutes(app, access);
   manageAdminRoutes(app, access);
   mediaRoutes(app, access);

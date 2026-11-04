@@ -2,6 +2,8 @@ import {
   apiErrorSchema,
   catalogItemSchema,
   catalogListPageSchema,
+  namedAreaListSchema,
+  namedAreaSchema,
   settingSchema,
   type CatalogOrder,
   type CatalogList,
@@ -11,6 +13,8 @@ import {
   type Dashboard,
   type CatalogItemCreate,
   type CatalogItemUpdate,
+  type NamedAreaCreate,
+  type NamedAreaUpdate,
   type SettingKey,
   type SettingInput,
 } from "@damascus/shared";
@@ -124,6 +128,26 @@ export class ApiBackOffice implements BackOffice {
   async putSetting(key: SettingKey, body: SettingInput) {
     return settingSchema.parse(
       await this.request<unknown>(`/manage/settings/${key}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  async namedAreas() {
+    return namedAreaListSchema.parse(await this.request<unknown>("/manage/named-areas")).areas;
+  }
+  async createNamedArea(body: NamedAreaCreate) {
+    return namedAreaSchema.parse(
+      await this.request<unknown>("/manage/named-areas", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  async updateNamedArea(id: string, body: NamedAreaUpdate) {
+    return namedAreaSchema.parse(
+      await this.request<unknown>(`/manage/named-areas/${encodeURIComponent(id)}`, {
         method: "PUT",
         body: JSON.stringify(body),
       }),

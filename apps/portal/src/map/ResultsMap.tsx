@@ -3,6 +3,7 @@ import {
   type ListingCard,
   type ListingPin,
   type ListingShape,
+  type NamedAreaPublic,
 } from "@damascus/shared";
 import { Legend } from "@damascus/ui";
 import type { FeatureCollection, Geometry, Point } from "geojson";
@@ -61,6 +62,8 @@ export type ResultsMapProps = {
   onPolygon?: (ring: [number, number][]) => void;
   /** Drawing starts: on phones the page lowers the results sheet so the map is free. */
   onDrawStart?: () => void;
+  /** The named areas the team drew: a thin dashed outline and their name, not clickable. */
+  namedAreas?: NamedAreaPublic[];
 };
 
 /** The API takes a ring of at most 100 positions, the first repeated last. */
@@ -111,6 +114,10 @@ const OTHER_OWNER = "#78827D";
 const DOT_MAX_ZOOM = 13;
 const ownerColor = (kind: string) => catalogColor("owner_kind", kind) ?? OTHER_OWNER;
 const SELECTABLE = ["pin-prices", "pin-prices-active", "shape-fill", "shape-dots"];
+/** Named areas show from this zoom, where a development's outline is big enough to read. */
+const NAMED_MIN_ZOOM = 12;
+const NAMED_COLOR = "#475569";
+const NO_AREAS: NamedAreaPublic[] = [];
 
 /**
  * A price tag: a rounded pill with a small tail whose tip marks the exact spot. It is drawn
@@ -216,6 +223,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     polygon,
     onPolygon,
     onDrawStart,
+    namedAreas = NO_AREAS,
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -271,7 +279,39 @@ export default function ResultsMap(props: ResultsMapProps) {
         style.sources.dots = { type: "geojson", data: EMPTY };
         style.sources.area = { type: "geojson", data: NO_SHAPES };
         style.sources.draft = { type: "geojson", data: NO_SHAPES };
+        style.sources.named = { type: "geojson", data: NO_SHAPES };
+        style.sources["named-labels"] = { type: "geojson", data: EMPTY };
         style.layers.push(
+          // Named areas, under everything else; pins win over their names where they meet.
+          {
+            id: "named-line",
+            type: "line",
+            source: "named",
+            minzoom: NAMED_MIN_ZOOM,
+            paint: {
+              "line-color": NAMED_COLOR,
+              "line-width": 1.5,
+              "line-dasharray": [3, 2],
+              "line-opacity": 0.9,
+            },
+          },
+          {
+            id: "named-label",
+            type: "symbol",
+            source: "named-labels",
+            minzoom: NAMED_MIN_ZOOM,
+            layout: {
+              "text-field": ["get", "name"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 12,
+              "text-max-width": 8,
+            },
+            paint: {
+              "text-color": NAMED_COLOR,
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 1.5,
+            },
+          },
           // The drawn search area, under the listings.
           {
             id: "area-fill",
@@ -678,6 +718,29 @@ export default function ResultsMap(props: ResultsMapProps) {
       ],
     });
   }, [draft, cursor, ready]);
+
+  // The named areas, labelled in the interface language.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const en = i18n.language.startsWith("en");
+    instance.getSource<GeoJSONSource>("named")?.setData({
+      type: "FeatureCollection",
+      features: namedAreas.map((area) => ({
+        type: "Feature",
+        geometry: area.geometry,
+        properties: { id: area.id },
+      })),
+    });
+    instance.getSource<GeoJSONSource>("named-labels")?.setData({
+      type: "FeatureCollection",
+      features: namedAreas.map((area) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: area.label },
+        properties: { id: area.id, name: en ? area.name.en : area.name.ar },
+      })),
+    });
+  }, [namedAreas, ready, i18n.language]);
 
   // The drawn area from the URL, dashed under the listings.
   useEffect(() => {

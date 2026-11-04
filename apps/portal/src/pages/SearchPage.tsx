@@ -4,6 +4,7 @@ import {
   type ListingSearchQueryInput,
   SORT_OPTIONS,
   type ListingSearchQuery,
+  type NamedAreaPublic,
   type Place,
 } from "@damascus/shared";
 import { type SheetHeight, Sheet } from "@damascus/ui";
@@ -21,6 +22,7 @@ import ResultCard from "../search/ResultCard";
 import SearchBox from "../search/SearchBox";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
 import ResultsMap, { type PlaceFocus } from "../map/ResultsMap";
+import { areaBox, useNamedAreas } from "../map/named-areas";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
@@ -76,6 +78,9 @@ export default function SearchPage() {
   const [listHidden, setListHidden] = useState(readListHidden);
   const [text, setText] = useState(query.q ?? "");
   const [focus, setFocus] = useState<PlaceFocus | null>(null);
+  const namedAreas = useNamedAreas();
+  // The named area last chosen, so the map box's chip can carry its name.
+  const [chosenArea, setChosenArea] = useState<{ box: string; area: NamedAreaPublic } | null>(null);
 
   // The button at the list's edge; the map resizes itself when its pane changes width.
   const toggleList = () => {
@@ -90,11 +95,24 @@ export default function SearchPage() {
     navigate({ search: searchFromQuery(next) }, { replace: !push });
   };
   // The text box joins the search once typing pauses, so pins are not asked for per letter.
-  useEffect(() => setText(query.q ?? ""), [query.q]);
+  // Only typing does: a chosen place or a cleared chip empties the box itself, and a late
+  // "no text" search would undo its filter while the URL is still catching up.
+  const typed = useRef(false);
+  const type = (value: string) => {
+    typed.current = true;
+    setText(value);
+  };
+  useEffect(() => {
+    typed.current = false;
+    setText(query.q ?? "");
+  }, [query.q]);
   useEffect(() => {
     const q = text.trim() || undefined;
-    if (q === query.q) return;
-    const timer = setTimeout(() => update({ q }), SEARCH_DEBOUNCE_MS);
+    if (!typed.current || q === query.q) return;
+    const timer = setTimeout(() => {
+      typed.current = false;
+      update({ q });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   });
 
@@ -110,6 +128,15 @@ export default function SearchPage() {
       update({ q: undefined, adminArea: undefined, bbox: undefined, polygon: undefined });
       setFocus({ key, point: place.point, zoom: placeZoom(place.kind), searchArea: true });
     }
+  };
+
+  // A named area becomes the map box around it; the map frames the whole area.
+  const chooseArea = (area: NamedAreaPublic) => {
+    setText("");
+    const bbox = areaBox(area.bbox);
+    setChosenArea({ box: bbox.join(), area });
+    update({ q: undefined, adminArea: undefined, polygon: undefined, bbox });
+    setFocus({ key: Date.now(), point: area.label, bbox: area.bbox, searchArea: false });
   };
 
   const result = list.data;
@@ -218,9 +245,14 @@ export default function SearchPage() {
 
   // The map's box and a drawn area are filters too, and their chips remove them.
   if (query.bbox) {
+    const named = chosenArea?.box === query.bbox.join() ? chosenArea.area : null;
     chips.push({
       id: "bbox",
-      label: t("search.mapArea"),
+      label: named
+        ? language.startsWith("en")
+          ? named.name.en
+          : named.name.ar
+        : t("search.mapArea"),
       onRemove: () => update({ bbox: undefined, page: 1 }),
     });
   }
@@ -280,9 +312,11 @@ export default function SearchPage() {
         >
           <SearchBox
             text={text}
-            onText={setText}
+            onText={type}
             onSearch={() => update({ q: text.trim() || undefined })}
             onPlace={choosePlace}
+            areas={namedAreas}
+            onArea={chooseArea}
           />
           <button
             type="button"
@@ -550,6 +584,7 @@ export default function SearchPage() {
             search={location.search}
             focus={focus}
             cards={result?.items}
+            namedAreas={namedAreas}
           />
         </section>
       </div>

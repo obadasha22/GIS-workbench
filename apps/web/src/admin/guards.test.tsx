@@ -16,6 +16,7 @@ describe("the data layer guards each role as the API does", () => {
     {
       listings: [(data) => data.listings()],
       parcels: [(data) => data.parcels()],
+      areas: [(data) => data.namedAreas()],
       review: [(data) => data.review()],
       interested: [(data) => data.contactReveals()],
       requests: [(data) => data.accessRequests()],
@@ -63,6 +64,7 @@ describe("every admin page refuses roles below its menu level", () => {
       listings: (await import("./ListingsPage")).default,
       listingEditor: (await import("./ListingEditor")).default,
       parcels: (await import("./ParcelsPage")).default,
+      areas: (await import("./NamedAreasPage")).default,
       review: (await import("./ReviewPage")).default,
       interested: (await import("./InterestedPage")).default,
       requests: (await import("./AccessRequestsPage")).default,
@@ -84,11 +86,12 @@ describe("every admin page refuses roles below its menu level", () => {
     );
   };
 
-  // The parcel editor draws its map at once, which needs a browser: only refusals render here.
+  // The parcel and named area editors draw their map at once, which needs a browser: only refusals render here.
   const guarded: [keyof typeof pages, AdminPage, { refusalsOnly?: true }][] = [
     ["listings", "listings", {}],
     ["listingEditor", "listings", {}],
     ["parcels", "parcels", { refusalsOnly: true }],
+    ["areas", "areas", { refusalsOnly: true }],
     ["review", "review", {}],
     ["interested", "interested", {}],
     ["requests", "requests", {}],

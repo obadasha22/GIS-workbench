@@ -170,18 +170,21 @@ describe("admin pages by role", () => {
     expect(pagesFor(sampleUser("observer"))).toEqual([
       "listings",
       "parcels",
+      "areas",
       "interested",
       "categories",
     ]);
     expect(pagesFor(sampleUser("editor"))).toEqual([
       "listings",
       "parcels",
+      "areas",
       "interested",
       "categories",
     ]);
     expect(pagesFor(sampleUser("supervisor"))).toEqual([
       "listings",
       "parcels",
+      "areas",
       "review",
       "interested",
       "requests",
@@ -191,6 +194,7 @@ describe("admin pages by role", () => {
     expect(pagesFor(sampleUser("admin"))).toEqual([
       "listings",
       "parcels",
+      "areas",
       "review",
       "interested",
       "requests",

@@ -4,6 +4,7 @@ import {
   listingMapSchema,
   listingPinsSchema,
   listingShapesSchema,
+  namedAreasSchema,
   REGION_BBOX,
   listingQueryToParams,
   listingSearchResultSchema,
@@ -15,6 +16,7 @@ import {
   type ListingPublic,
   type ListingSearchQuery,
   type ListingSearchResult,
+  type NamedAreas,
   type User,
 } from "@damascus/shared";
 import type { ListingContact, ListingPins, ListingShapes, PortalData } from "./types";
@@ -118,6 +120,11 @@ export class ApiPortalData implements PortalData {
       if ((err as Error).message === "not_found") return null;
       throw err;
     }
+  }
+
+  /** `GET /named-areas`. */
+  async namedAreas(signal?: AbortSignal): Promise<NamedAreas> {
+    return this.request("/named-areas", { signal }, namedAreasSchema);
   }
 
   /** `GET /catalog`. */

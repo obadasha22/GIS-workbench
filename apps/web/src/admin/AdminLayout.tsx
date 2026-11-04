@@ -11,6 +11,7 @@ import {
   LogOut,
   Mail,
   Map,
+  MapPinned,
   Megaphone,
   PhoneCall,
   RotateCcw,
@@ -25,6 +26,7 @@ import { API_MODE } from "../lib/auth";
 const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
   parcels: LandPlot,
+  areas: MapPinned,
   review: ClipboardCheck,
   interested: PhoneCall,
   requests: UserCheck,

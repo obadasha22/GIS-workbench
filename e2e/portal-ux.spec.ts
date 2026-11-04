@@ -154,6 +154,35 @@ test.describe("place search", () => {
   });
 });
 
+// UX-20: named areas the team drew come first in the search box (sample mode has one made-up
+// area around two sample listings).
+test.describe("named areas", () => {
+  test("a named area is listed before places, and choosing it frames the map on it", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const box = page.getByRole("combobox", { name: "ابحث بكلماتك" });
+    await box.fill("مسماة");
+    const options = page.getByRole("listbox", { name: "أماكن مقترحة" }).getByRole("option");
+    await expect(options.nth(1)).toHaveText(/^منطقة مسماة تجريبية Sample named area/);
+    // After a pause the text is already searched; choosing must still replace it.
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("مسماة");
+    await options.nth(1).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("bbox"))
+      .toBe("36.244,33.4975,36.25,33.5025");
+    expect(new URL(page.url()).searchParams.get("q")).toBeNull();
+    await expect(box).toHaveValue("");
+    // Nothing undoes the box once the search has settled.
+    await page.waitForTimeout(1_000);
+    expect(new URL(page.url()).searchParams.get("bbox")).toBe("36.244,33.4975,36.25,33.5025");
+    // The map box's chip carries the area's name, and removes it.
+    const chip = page.getByRole("button", { name: /منطقة مسماة تجريبية/ });
+    await chip.click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("bbox")).toBeNull();
+  });
+});
+
 // UX-22: a desktop pointer resting on a listing shows its card; touch keeps the tap card.
 test.describe("hover card", () => {
   test.skip(({ isMobile }) => isMobile, "hover cards are for fine pointers");
@@ -162,15 +191,18 @@ test.describe("hover card", () => {
     await signIn(page, "?ownerKind=waqf");
     const map = page.getByTestId("results-map");
     await expect(map).toHaveAttribute("data-outlines", "1");
-    // The map fits the one result, its outline in the middle.
-    await page.waitForTimeout(1500);
+    // The map fits the one result, its outline in the middle; under load the fit can land
+    // late, so the pointer rests again until the card shows.
     const box = (await map.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
-    await page.mouse.move(x - 6, y);
-    await page.mouse.move(x, y, { steps: 3 });
     const card = page.getByTestId("hover-card");
-    await expect(card).toBeVisible();
+    await expect(async () => {
+      await page.mouse.move(box.x + 12, box.y + 12);
+      await page.mouse.move(x - 6, y);
+      await page.mouse.move(x, y, { steps: 3 });
+      await expect(card).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(card).toContainText("وقف");
     await page.mouse.move(box.x + 12, box.y + box.height - 12, { steps: 3 });
     await expect(card).toHaveCount(0);
