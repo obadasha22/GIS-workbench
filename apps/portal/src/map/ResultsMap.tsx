@@ -2,6 +2,7 @@ import type { ListingPin, ListingShape } from "@damascus/shared";
 import { Legend } from "@damascus/ui";
 import type { FeatureCollection, Geometry, Point } from "geojson";
 import {
+  type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
   LngLatBounds,
@@ -21,6 +22,7 @@ import {
   START_BBOX,
 } from "./basemap";
 import MiniCard from "./MiniCard";
+import { tagFill } from "./tag-color";
 import { hashFromView, viewFromHash } from "./view-hash";
 
 export type ResultsMapProps = {
@@ -66,8 +68,9 @@ function viewBox(instance: MapLibreMap): [number, number, number, number] {
 const sheetCover = (instance: MapLibreMap) =>
   matchMedia("(max-width: 1023px)").matches ? instance.getContainer().clientHeight / 2 : 0;
 
-const PIN_COLOR = "#ffffff";
-const PIN_ACTIVE = "#0f172a";
+/** Text on the tags: white on the owner colours, ink on the gold of the active tag. */
+const TAG_TEXT = "#ffffff";
+const INK = "#0f172a";
 const CLUSTER_COLOR = "#1C6B4C";
 const EMPTY: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 const NO_SHAPES: FeatureCollection<Geometry> = { type: "FeatureCollection", features: [] };
@@ -79,46 +82,69 @@ const DOT_MAX_ZOOM = 13;
 const ownerColor = (kind: string) => catalogColor("owner_kind", kind) ?? OTHER_OWNER;
 const SELECTABLE = ["pin-prices", "pin-prices-active", "shape-fill", "shape-dots"];
 
-/** A rounded pill drawn once and stretched around each price (MapLibre's icon-text-fit). */
-function pillImage(fill: string, stroke: string) {
+/**
+ * A price tag: a rounded pill with a small tail whose tip marks the exact spot. It is drawn
+ * once per fill colour and stretched around each price (MapLibre's icon-text-fit); the two
+ * stretch zones beside the tail keep it centred and unstretched.
+ */
+const TAG = { width: 40, height: 30, bottom: 23, radius: 9, tail: 5, tip: 29 } as const;
+/** The tail below the text box, in ems of the 13 px price, so the tip sits on the point. */
+const TAG_LIFT = -(TAG.tip - (TAG.bottom - 4)) / 13;
+function tagImage(fill: string) {
   const ratio = 2;
-  const size = 24 * ratio;
-  const radius = 10 * ratio;
+  const { width, height, bottom, radius: r, tail, tip } = TAG;
+  const middle = width / 2;
   const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
   const context = canvas.getContext("2d")!;
-  context.fillStyle = fill;
-  context.strokeStyle = stroke;
-  context.lineWidth = ratio;
+  context.scale(ratio, ratio);
   context.beginPath();
-  context.roundRect(ratio, ratio, size - 2 * ratio, size - 2 * ratio, radius - ratio);
+  context.moveTo(r + 1, 1);
+  context.arcTo(width - 1, 1, width - 1, bottom, r);
+  context.arcTo(width - 1, bottom, 1, bottom, r);
+  context.lineTo(middle + tail, bottom);
+  context.lineTo(middle, tip);
+  context.lineTo(middle - tail, bottom);
+  context.arcTo(1, bottom, 1, 1, r);
+  context.arcTo(1, 1, width - 1, 1, r);
+  context.closePath();
+  context.fillStyle = fill;
   context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = "#ffffff";
   context.stroke();
+  const px = (value: number) => value * ratio;
   return {
-    image: context.getImageData(0, 0, size, size),
+    image: context.getImageData(0, 0, canvas.width, canvas.height),
     options: {
       pixelRatio: ratio,
-      stretchX: [[radius, size - radius]] as [number, number][],
-      stretchY: [[radius, size - radius]] as [number, number][],
-      // The text sits inside this box; the corners stay round outside the stretched middle.
-      content: [6 * ratio, 4 * ratio, size - 6 * ratio, size - 4 * ratio] as [
-        number,
-        number,
-        number,
-        number,
-      ],
+      stretchX: [
+        [px(r + 1), px(middle - tail - 1)],
+        [px(middle + tail + 1), px(width - r - 1)],
+      ] as [number, number][],
+      stretchY: [[px(r + 1), px(bottom - r)]] as [number, number][],
+      // The text sits inside this box; the corners and the tail stay outside it.
+      content: [px(7), px(4), px(width - 7), px(bottom - 4)] as [number, number, number, number],
     },
   };
 }
+const TAG_PREFIX = "tag:";
+const tagId = (ownerKind: string) => `${TAG_PREFIX}${tagFill(ownerColor(ownerKind))}`;
+/** One tag image per owner colour, drawn the first time a pin needs it. */
+function addTag(instance: MapLibreMap, id: string) {
+  if (instance.hasImage(id)) return;
+  const tag = tagImage(id.slice(TAG_PREFIX.length));
+  instance.addImage(id, tag.image, tag.options);
+}
 
-// The opened and hovered pins, drawn dark above the rest; the filter is set as they change.
+// The opened and hovered tags, drawn gold above the rest; the filter is set as they change.
 const ACTIVE_NONE: FilterSpecification = ["in", ["get", "id"], ["literal", []]];
 
 function priceLayer(
   id: string,
   filter: FilterSpecification,
-  image: string,
+  image: string | ExpressionSpecification,
   color: string,
 ): SymbolLayerSpecification {
   return {
@@ -130,6 +156,8 @@ function priceLayer(
       "text-field": ["get", "label"],
       "text-font": ["Noto Sans Bold"],
       "text-size": 13,
+      "text-anchor": "bottom",
+      "text-offset": [0, TAG_LIFT],
       "icon-image": image,
       "icon-text-fit": "both",
       "icon-allow-overlap": true,
@@ -201,14 +229,21 @@ export default function ResultsMap(props: ResultsMapProps) {
             id: "shape-line",
             type: "line",
             source: "shapes",
-            paint: { "line-color": ["get", "color"], "line-width": 2 },
+            // Thicker from zoom 14, where a plot's edge is what people look at.
+            paint: {
+              "line-color": ["get", "color"],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2, 14, 3, 17, 4],
+            },
           },
           {
             id: "shape-active",
             type: "line",
             source: "shapes",
             filter: ["in", ["get", "id"], ["literal", []]],
-            paint: { "line-color": GOLD, "line-width": 4 },
+            paint: {
+              "line-color": GOLD,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 13, 4, 14, 5, 17, 6],
+            },
           },
           {
             id: "shape-dots",
@@ -217,7 +252,7 @@ export default function ResultsMap(props: ResultsMapProps) {
             maxzoom: DOT_MAX_ZOOM,
             paint: {
               "circle-color": ["get", "color"],
-              "circle-radius": 7,
+              "circle-radius": 8,
               "circle-stroke-color": "#ffffff",
               "circle-stroke-width": 2,
             },
@@ -229,9 +264,9 @@ export default function ResultsMap(props: ResultsMapProps) {
             filter: ["has", "point_count"],
             paint: {
               "circle-color": CLUSTER_COLOR,
-              "circle-radius": ["step", ["get", "point_count"], 16, 10, 20, 50, 26],
+              "circle-radius": ["step", ["get", "point_count"], 18, 10, 22, 50, 28],
               "circle-stroke-color": "#ffffff",
-              "circle-stroke-width": 2,
+              "circle-stroke-width": 3,
             },
           },
           {
@@ -247,8 +282,8 @@ export default function ResultsMap(props: ResultsMapProps) {
             },
             paint: { "text-color": "#ffffff" },
           },
-          priceLayer("pin-prices", ["!", ["has", "point_count"]], "pill", PIN_ACTIVE),
-          priceLayer("pin-prices-active", ACTIVE_NONE, "pill-active", PIN_COLOR),
+          priceLayer("pin-prices", ["!", ["has", "point_count"]], ["get", "tag"], TAG_TEXT),
+          priceLayer("pin-prices-active", ACTIVE_NONE, "tag-active", INK),
         );
         instance = new MapLibreMap({
           container: container.current,
@@ -291,10 +326,8 @@ export default function ResultsMap(props: ResultsMapProps) {
             .getContainer()
             .querySelector(".maplibregl-ctrl-attrib")
             ?.classList.remove("maplibregl-compact-show");
-          const pill = pillImage(PIN_COLOR, "#cbd5e1");
-          const active = pillImage(PIN_ACTIVE, PIN_ACTIVE);
-          instance.addImage("pill", pill.image, pill.options);
-          instance.addImage("pill-active", active.image, active.options);
+          const active = tagImage(GOLD);
+          instance.addImage("tag-active", active.image, active.options);
 
           loadWhenZoomed(instance, deferred);
           setReady(true);
@@ -356,6 +389,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     const instance = map.current;
     if (!ready || !instance) return;
     const outlined = new Set(shapes.map((shape) => shape.listingId));
+    for (const pin of pins) addTag(instance, tagId(pin.ownerKind));
     const point = (pin: ListingPin, properties: Record<string, string>) => ({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: pin.position },
@@ -367,6 +401,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         .filter((pin) => !outlined.has(pin.id))
         .map((pin) =>
           point(pin, {
+            tag: tagId(pin.ownerKind),
             label: pin.price
               ? formatMoney(pin.price, t, i18n.language, true)
               : t(pin.offerMethod === "direct" ? "map.onRequest" : "listing.byBid"),
@@ -408,7 +443,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     });
   }, [pins, shapes, ready, t, i18n.language, searchArea]);
 
-  // The hovered card and the opened pin are drawn dark above the rest.
+  // The hovered card and the opened pin are drawn gold above the rest.
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
