@@ -41,7 +41,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { PlaceKind } from "@damascus/shared";
 import {
   inLanguage,
   loadPlaceIndex,
@@ -49,7 +48,8 @@ import {
   searchPlaces,
   type Place,
   type PlaceIndex,
-} from "../map/place-search";
+  type PlaceKind,
+} from "@damascus/shared";
 
 const ICONS: Record<PlaceKind, LucideIcon> = {
   governorate: MapIcon,

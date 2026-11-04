@@ -411,6 +411,7 @@
       "map": "Map",
       "listings": "Listings",
       "parcels": "Parcels",
+      "areas": "Named areas",
       "review": "Review",
       "interested": "Interested clients",
       "requests": "Access requests",
@@ -674,6 +675,27 @@
         "medium": "Medium",
         "high": "High"
       }
+    },
+    "areas": {
+      "new": "New area",
+      "intro": "Areas drawn here show on the clients' map with their name and come first in place search. Changes reach clients within five minutes.",
+      "empty": "No named areas yet. Draw the first one, such as a development, to show it on the clients' map and in search.",
+      "drawHint": "Draw the area's outline on the map: click at each corner, then click the first point to close the shape.",
+      "reshape": "Edit outline",
+      "reshapeHint": "Drag the corners on the map to change the outline, then save.",
+      "multiShape": "This area has several parts or a hole; its outline cannot be edited here yet.",
+      "nameAr": "Arabic name",
+      "nameEn": "English name",
+      "kind": "Kind",
+      "kinds": {
+        "development": "Development",
+        "zone": "Zone",
+        "landmark": "Landmark"
+      },
+      "hidden": "Hidden from clients",
+      "hiddenHint": "Only a supervisor hides or shows an area.",
+      "hiddenBadge": "Hidden",
+      "saved": "Area saved."
     },
     "choose": "Choose…",
     "rights": {

@@ -1,9 +1,14 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PLACE_KINDS } from "@damascus/shared";
+import {
+  inLanguage,
+  parseCoordinates,
+  PLACE_KINDS,
+  preparePlaceIndex,
+  searchPlaces,
+} from "@damascus/shared";
 import { REGION_BBOX } from "./spatial";
-import { inLanguage, parseCoordinates, preparePlaceIndex, searchPlaces } from "./place-search";
 
 const file = JSON.parse(
   readFileSync(new URL("../../public/data/search-index.json", import.meta.url), "utf8"),

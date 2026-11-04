@@ -10,7 +10,15 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
-import { featureInputSchema, type Geometry, type MapData, type MapFeature } from "@damascus/shared";
+import {
+  featureInputSchema,
+  inLanguage,
+  placeZoom,
+  type Geometry,
+  type MapData,
+  type MapFeature,
+  type Place,
+} from "@damascus/shared";
 import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
 import { copyName, layerName } from "../lib/names";
 import MapCanvas, {
@@ -27,7 +35,6 @@ import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
 import { requireRegion, type Padding } from "./spatial";
-import { inLanguage, placeZoom, type Place } from "./place-search";
 import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);

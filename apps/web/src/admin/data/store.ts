@@ -6,7 +6,13 @@ import {
   SAMPLE_CATALOG_KEY,
   settingInputSchema,
   catalogOrderSchema,
+  namedAreaCreateSchema,
+  namedAreaUpdateSchema,
+  type AreaGeometry,
   type CatalogOrder,
+  type NamedArea,
+  type NamedAreaCreate,
+  type NamedAreaUpdate,
   type CatalogItem,
   type CatalogItemCreate,
   type CatalogItemUpdate,
@@ -109,7 +115,8 @@ export class BackOfficeError extends Error {
   }
 }
 
-export type EntityType = "listing" | "parcel" | "right" | "party" | "media" | "catalog_item";
+export type EntityType =
+  "listing" | "parcel" | "right" | "party" | "media" | "catalog_item" | "named_area";
 type HistoryRow = HistoryEntry & { entityType: EntityType; entityId: string };
 
 export type Tables = {
@@ -127,6 +134,8 @@ export type Tables = {
   agencies: Agency[];
   catalogItems: CatalogItem[];
   settings: Setting[];
+  /** None are seeded: the team draws them (map plan UX-20). */
+  namedAreas: NamedArea[];
 };
 
 /** The sample users, one per role. */
@@ -141,6 +150,7 @@ export function sampleTables(): Tables {
     projects: projectSchema.array().parse(projectsFile.projects),
     catalogItems: sampleCatalogItems(),
     settings: [],
+    namedAreas: [],
     history: [],
     events: [],
     users: userSchema.array().parse(peopleFile.users),
@@ -163,6 +173,11 @@ export interface BackOffice {
   orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void>;
   settings(): Promise<Setting[]>;
   putSetting(key: SettingKey, body: SettingInput): Promise<Setting>;
+  /** `GET /manage/named-areas`: hidden ones included, last changed first. */
+  namedAreas(): Promise<NamedArea[]>;
+  createNamedArea(body: NamedAreaCreate): Promise<NamedArea>;
+  /** Changing `hidden` takes a supervisor. */
+  updateNamedArea(id: string, body: NamedAreaUpdate): Promise<NamedArea>;
   listings(status?: ListingStatus): Promise<Listing[]>;
   parcels(): Promise<Parcel[]>;
   parcel(id: string): Promise<Parcel>;
@@ -240,6 +255,13 @@ function parse<T>(
  * gallery order and caption of an uploaded item.
  */
 export type MediaUpdate = Pick<Media, "position" | "caption" | "version">;
+
+/** A polygon as a one-part multipolygon, as the API stores named areas. */
+function asMulti(geometry: AreaGeometry): NamedArea["geometry"] {
+  return geometry.type === "Polygon"
+    ? { type: "MultiPolygon", coordinates: [geometry.coordinates] }
+    : geometry;
+}
 
 /** Server-owned fields of a stored record. */
 export type Meta = {
@@ -548,6 +570,41 @@ export class SampleBackOffice implements BackOffice {
     this.tables.settings = [...this.tables.settings.filter((x) => x.key !== key), record];
     this.persist();
     return structuredClone(record);
+  }
+
+  async namedAreas(): Promise<NamedArea[]> {
+    this.require("staff_read");
+    return structuredClone(this.tables.namedAreas).sort(
+      (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
+    );
+  }
+
+  async createNamedArea(body: NamedAreaCreate): Promise<NamedArea> {
+    const user = this.require("editor");
+    const { id, ...input } = parse(namedAreaCreateSchema, body);
+    const area = this.write(this.tables.namedAreas, "named_area", id, 0, user, (meta) => ({
+      ...input,
+      ...meta,
+      geometry: asMulti(input.geometry),
+      hidden: false,
+    }));
+    this.persist();
+    return structuredClone(area);
+  }
+
+  async updateNamedArea(id: string, body: NamedAreaUpdate): Promise<NamedArea> {
+    const user = this.require("editor");
+    const { version, ...input } = parse(namedAreaUpdateSchema, body);
+    const current = this.found(this.tables.namedAreas, id);
+    if (input.hidden !== current.hidden && !hasAccess(user, "supervisor"))
+      throw new BackOfficeError("access_denied");
+    const area = this.write(this.tables.namedAreas, "named_area", id, version, user, (meta) => ({
+      ...input,
+      ...meta,
+      geometry: asMulti(input.geometry),
+    }));
+    this.persist();
+    return structuredClone(area);
   }
 
   async me(): Promise<User> {

@@ -81,7 +81,11 @@ export default function ResultCard({
           active ? "border-primary ring-2 ring-primary/30" : "border-line"
         }`}
       >
-        <Photo category={item.category} className="h-28 w-28 shrink-0 rounded-lg sm:h-32 sm:w-36" />
+        <Photo
+          category={item.category}
+          coverKey={item.coverKey}
+          className="h-28 w-28 shrink-0 rounded-lg sm:h-32 sm:w-36"
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap gap-1.5 text-xs">
             <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-primary-strong">

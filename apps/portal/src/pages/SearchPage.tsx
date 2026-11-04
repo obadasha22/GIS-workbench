@@ -1,11 +1,14 @@
 import {
   DEAL_TYPES,
+  placeZoom,
   type ListingSearchQueryInput,
   SORT_OPTIONS,
   type ListingSearchQuery,
+  type NamedAreaPublic,
+  type Place,
 } from "@damascus/shared";
 import { type SheetHeight, Sheet } from "@damascus/ui";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -16,8 +19,10 @@ import FilterDrawer from "../search/FilterDrawer";
 import Filters from "../search/Filters";
 import QuickFilters from "../search/QuickFilters";
 import ResultCard from "../search/ResultCard";
+import SearchBox from "../search/SearchBox";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
-import ResultsMap from "../map/ResultsMap";
+import ResultsMap, { type PlaceFocus } from "../map/ResultsMap";
+import { areaBox, useNamedAreas } from "../map/named-areas";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
@@ -72,6 +77,10 @@ export default function SearchPage() {
   const [drawer, setDrawer] = useState(false);
   const [listHidden, setListHidden] = useState(readListHidden);
   const [text, setText] = useState(query.q ?? "");
+  const [focus, setFocus] = useState<PlaceFocus | null>(null);
+  const namedAreas = useNamedAreas();
+  // The named area last chosen, so the map box's chip can carry its name.
+  const [chosenArea, setChosenArea] = useState<{ box: string; area: NamedAreaPublic } | null>(null);
 
   // The button at the list's edge; the map resizes itself when its pane changes width.
   const toggleList = () => {
@@ -80,18 +89,55 @@ export default function SearchPage() {
     saveListHidden(next);
   };
 
-  const update = (patch: Partial<ListingSearchQueryInput>) => {
+  // Filters replace the history entry; a drawn area adds one, so Back removes it.
+  const update = (patch: Partial<ListingSearchQueryInput>, { push = false } = {}) => {
     const next = { ...query, page: 1, ...patch };
-    navigate({ search: searchFromQuery(next) }, { replace: true });
+    navigate({ search: searchFromQuery(next) }, { replace: !push });
   };
   // The text box joins the search once typing pauses, so pins are not asked for per letter.
-  useEffect(() => setText(query.q ?? ""), [query.q]);
+  // Only typing does: a chosen place or a cleared chip empties the box itself, and a late
+  // "no text" search would undo its filter while the URL is still catching up.
+  const typed = useRef(false);
+  const type = (value: string) => {
+    typed.current = true;
+    setText(value);
+  };
+  useEffect(() => {
+    typed.current = false;
+    setText(query.q ?? "");
+  }, [query.q]);
   useEffect(() => {
     const q = text.trim() || undefined;
-    if (q === query.q) return;
-    const timer = setTimeout(() => update({ q }), SEARCH_DEBOUNCE_MS);
+    if (!typed.current || q === query.q) return;
+    const timer = setTimeout(() => {
+      typed.current = false;
+      update({ q });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   });
+
+  // A place from the search box replaces the text and any earlier area. An OCHA area (with a
+  // pcode) becomes the area filter; any other place searches the map around it.
+  const choosePlace = (place: Place) => {
+    setText("");
+    const key = Date.now();
+    if (place.pcode && place.bbox) {
+      update({ q: undefined, adminArea: [place.pcode], bbox: undefined, polygon: undefined });
+      setFocus({ key, point: place.point, bbox: place.bbox, searchArea: false });
+    } else {
+      update({ q: undefined, adminArea: undefined, bbox: undefined, polygon: undefined });
+      setFocus({ key, point: place.point, zoom: placeZoom(place.kind), searchArea: true });
+    }
+  };
+
+  // A named area becomes the map box around it; the map frames the whole area.
+  const chooseArea = (area: NamedAreaPublic) => {
+    setText("");
+    const bbox = areaBox(area.bbox);
+    setChosenArea({ box: bbox.join(), area });
+    update({ q: undefined, adminArea: undefined, polygon: undefined, bbox });
+    setFocus({ key: Date.now(), point: area.label, bbox: area.bbox, searchArea: false });
+  };
 
   const result = list.data;
   const facets = result?.facets;
@@ -197,12 +243,24 @@ export default function SearchPage() {
     });
   }
 
-  // The map's box is a filter too, and its chip removes it.
+  // The map's box and a drawn area are filters too, and their chips remove them.
   if (query.bbox) {
+    const named = chosenArea?.box === query.bbox.join() ? chosenArea.area : null;
     chips.push({
       id: "bbox",
-      label: t("search.mapArea"),
+      label: named
+        ? language.startsWith("en")
+          ? named.name.en
+          : named.name.ar
+        : t("search.mapArea"),
       onRemove: () => update({ bbox: undefined, page: 1 }),
+    });
+  }
+  if (query.polygon) {
+    chips.push({
+      id: "polygon",
+      label: t("search.drawnArea"),
+      onRemove: () => update({ polygon: undefined, page: 1 }),
     });
   }
 
@@ -252,18 +310,14 @@ export default function SearchPage() {
             update({ q: text.trim() || undefined });
           }}
         >
-          <label className="flex flex-1 items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 focus-within:border-primary">
-            <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
-            <span className="sr-only">{t("search.box")}</span>
-            <input
-              type="search"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder={t("search.placeholder")}
-              maxLength={200}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-faint"
-            />
-          </label>
+          <SearchBox
+            text={text}
+            onText={type}
+            onSearch={() => update({ q: text.trim() || undefined })}
+            onPlace={choosePlace}
+            areas={namedAreas}
+            onArea={chooseArea}
+          />
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -520,11 +574,17 @@ export default function SearchPage() {
               setSelected(id);
               if (id) setSheetHeight("peek");
             }}
-            onSearchArea={(bbox) => update({ bbox, page: 1 })}
-            searchArea={query.bbox !== undefined}
+            onSearchArea={(bbox) => update({ bbox, polygon: undefined, page: 1 })}
+            searchArea={query.bbox !== undefined || query.polygon !== undefined}
+            polygon={query.polygon as [number, number][] | undefined}
+            onPolygon={(polygon) => update({ polygon, bbox: undefined }, { push: true })}
+            onDrawStart={() => setSheetHeight("peek")}
             visible
             sheetHeight={sheetHeight}
             search={location.search}
+            focus={focus}
+            cards={result?.items}
+            namedAreas={namedAreas}
           />
         </section>
       </div>

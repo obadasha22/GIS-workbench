@@ -2,14 +2,49 @@
 
 ## Current state — 2026-11-04 (Asia/Damascus)
 
-Branch: `obada/ux-production` (from `p3/g1-fixes-qg85x2`). Not pushed, deployed or migrated.
-The UX production plan is done: UX-1 … UX-17, built by Freebuff (record 53) and reviewed and
-fixed by Claude Code (record 54). UX-13 (Turnstile) works once the owner sets
-`TURNSTILE_SECRET` and `VITE_TURNSTILE_SITE_KEY`; UX-16 (backup) once the GitHub secrets
-exist. UX-18 stays the owner's list. Migration 006 passed the database suite on PGlite +
-PostGIS but is not applied to any Neon branch.
+Branch: `obada/ux-production`. The owner merged PR #13 into `main` on 2026-11-04 (up to
+`2da1225`, record 54). Record 55 is on GitHub on this branch. Records 56–57 and the map plan are
+local commits, not pushed.
+
+The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is **live on the pilot preview** since
+2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The preview Worker runs
+version `01c2a3dd`, built from `7620fa2`. The plan's local checks are in record 56. It adds:
+
+- place search in the search box;
+- named areas: migration 007, an API, a back office page `/admin/areas`, and outlines and
+  search on the members map;
+- price tags in the owner colours;
+- a hover card with the cover photo;
+- draw to search;
+- full screen.
+
+Next:
+
+1. The team draws Marota City and the other developments at `/admin/areas`.
+2. Check the new map signed in, on a desktop and a real iPhone. Signed-in pages were not checked
+   on the live site.
+3. Enter real listings.
+
+Pushing and merging need the owner's yes.
 
 Latest record:
+[The map plan is live on the pilot preview](docs/handoffs/2026-11-04-57-ux-map-live.md).
+Record 56:
+[Map plan UX-19 … UX-25](docs/handoffs/2026-11-04-56-ux-map.md).
+Record 55:
+[The UX production work is live on the pilot preview](docs/handoffs/2026-11-04-55-ux-live-preview.md).
+
+## UX production live — 2026-11-04 (historical, record 55)
+
+Branch: `obada/ux-production` (from `p3/g1-fixes-qg85x2`), pushed; `main` untouched.
+The UX production plan is done: UX-1 … UX-17, built by Freebuff (record 53) and reviewed and
+fixed by Claude Code (record 54). It is **live on the pilot preview** since 2026-11-04:
+migration 006 is applied to Neon `pilot-v1` and the preview Worker runs version `b02a873b`
+(record 55). UX-13 (Turnstile) works once the owner sets `TURNSTILE_SECRET` and
+`VITE_TURNSTILE_SITE_KEY`; UX-16 (backup) once the GitHub secrets exist. UX-18 stays the
+owner's list.
+
+Record 54:
 [Review of the UX production packets: fixes and UX-17](docs/handoffs/2026-11-04-54-ux-review.md).
 Record 53:
 [UX production packets on `obada/ux-production`](docs/handoffs/2026-11-04-53-ux-production.md).

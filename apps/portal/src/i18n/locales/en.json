@@ -38,7 +38,8 @@
     "listHide": "Hide list",
     "listShow": "Show list",
     "searchArea": "Search this area",
-    "mapArea": "Map area"
+    "mapArea": "Map area",
+    "drawnArea": "Drawn area"
   },
   "filters": {
     "title": "Filters",
@@ -192,7 +193,13 @@
     "gestureDesktop": "Use Ctrl + scroll to zoom the map",
     "gestureMac": "Use ⌘ + scroll to zoom the map",
     "gesturePhone": "Use two fingers to move the map",
-    "legend": "Owner"
+    "legend": "Owner",
+    "draw": "Draw an area",
+    "drawHint": "Click the map to add points, then Done",
+    "drawDone": "Done",
+    "drawCancel": "Cancel drawing",
+    "full": "Full screen",
+    "fullExit": "Exit full screen"
   },
   "landing": {
     "title": "GIS",
@@ -332,5 +339,39 @@
   "areas": {
     "SY01": "Damascus",
     "SY03": "Rural Damascus"
+  },
+  "places": {
+    "label": "Suggested places",
+    "opportunities": "Search opportunities: “{{q}}”",
+    "loading": "Loading places…",
+    "failed": "Places could not load. Search by text or try again.",
+    "none": "No places with this name.",
+    "kinds": {
+      "governorate": "Governorate",
+      "city": "City",
+      "district": "District",
+      "town": "Town",
+      "subdistrict": "Sub-district",
+      "neighbourhood": "Neighbourhood",
+      "village": "Village",
+      "hamlet": "Hamlet",
+      "mountain": "Mountain or hill",
+      "valley": "Valley",
+      "heritage": "Heritage site",
+      "museum": "Museum",
+      "airport": "Airport",
+      "university": "University or college",
+      "hospital": "Hospital",
+      "spring": "Spring",
+      "water": "Water",
+      "park": "Park",
+      "area": "Named land or site",
+      "farm": "Farm",
+      "well": "Well",
+      "terrain": "Terrain",
+      "development": "Development",
+      "zone": "Zone",
+      "landmark": "Landmark"
+    }
   }
 }

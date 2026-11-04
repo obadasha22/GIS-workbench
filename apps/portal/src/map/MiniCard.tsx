@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import Photo from "../components/Photo";
 import { portalData } from "../data";
 import { catalogLabel, formatDate, formatNumber } from "../lib/format";
+import { galleryMedia } from "../lib/media";
 import { localized } from "../lib/text";
 import { OwnerTag, Price } from "../search/ResultCard";
 
@@ -40,7 +41,11 @@ export default function MiniCard({
         data-testid="mini-card"
         className="relative flex gap-3 rounded-xl border border-line bg-surface-elevated p-2.5 shadow-xl"
       >
-        <Photo category={listing.category} className="h-20 w-20 shrink-0 rounded-lg" />
+        <Photo
+          category={listing.category}
+          coverKey={galleryMedia(listing.media)[0]?.key}
+          className="h-20 w-20 shrink-0 rounded-lg"
+        />
         <Link
           to={`/listings/${listing.id}`}
           state={{ search }}

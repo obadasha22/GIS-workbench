@@ -4,6 +4,7 @@ export * from "./api";
 export * from "./common";
 export * from "./insights";
 export * from "./listing";
+export * from "./named-area";
 export * from "./parcel";
 export * from "./people";
 export * from "./search";

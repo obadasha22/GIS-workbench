@@ -4,6 +4,7 @@ import HomePage from "./pages/HomePage";
 import AdminLayout, { RequireLevel } from "./admin/AdminLayout";
 import Dashboard from "./admin/Dashboard";
 import ParcelsPage from "./admin/ParcelsPage";
+import NamedAreasPage from "./admin/NamedAreasPage";
 import ListingsPage from "./admin/ListingsPage";
 import ListingEditorPage from "./admin/ListingEditor";
 import ReviewPage from "./admin/ReviewPage";
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:id" element={<ListingEditorPage />} />
             <Route path="parcels" element={<ParcelsPage />} />
+            <Route path="areas" element={<NamedAreasPage />} />
             <Route path="review" element={<ReviewPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="settings" element={<SettingsPage />} />

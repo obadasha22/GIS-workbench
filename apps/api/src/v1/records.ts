@@ -20,6 +20,7 @@ export const HISTORY_ENTITIES = [
   "agency",
   "setting",
   "catalog_item",
+  "named_area",
 ] as const;
 export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 

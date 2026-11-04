@@ -5,6 +5,7 @@ import type {
   ListingPublic,
   ListingSearchQuery,
   ListingSearchResult,
+  NamedAreas,
 } from "@damascus/shared";
 
 /** The answer of `GET /listings/pins` (`listingPinsSchema`). */
@@ -36,4 +37,6 @@ export interface PortalData {
   shapes(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingShapes>;
   /** `GET /listings/:id`; null for 404. */
   listing(id: string, signal?: AbortSignal): Promise<ListingPublic | null>;
+  /** `GET /named-areas`: the developments, zones and landmarks the team drew. */
+  namedAreas(signal?: AbortSignal): Promise<NamedAreas>;
 }

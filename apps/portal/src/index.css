@@ -54,3 +54,29 @@
   right: auto;
   left: 0;
 }
+
+/* The place chosen in the search box: a ring that fades after a moment. */
+.gis-place-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 3px solid var(--gis-gold);
+  background: color-mix(in srgb, var(--gis-gold) 25%, transparent);
+  box-shadow: 0 0 0 2px #ffffff;
+  pointer-events: none;
+  animation: gis-place-mark 4s ease-out forwards;
+}
+@keyframes gis-place-mark {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gis-place-mark {
+    animation: none;
+  }
+}
