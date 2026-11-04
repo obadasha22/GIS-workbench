@@ -35,8 +35,8 @@ Next:
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
 3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
-4. Apply migration 009 to `pilot-v1`, deploy the preview, and push `obada/shared-layers`, each
-   with the owner's yes (record 67).
+4. Check the shared layers signed in on the preview (record 68), then push
+   `obada/shared-layers` and merge it into `main`, with the owner's yes.
 5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
@@ -52,11 +52,16 @@ On the owner's "push and merge", `main` was fast-forwarded to `63a0f59`: records
 `main`.
 
 Latest record:
+[Shared layers live on the pilot preview](docs/handoffs/2026-11-04-68-shared-layers-live.md).
+On the owner's yes, migration 009 is applied on `pilot-v1` and the preview Worker runs
+`5c53b15b`, built from `e51eaee`. Signed-in use on the live preview is not yet checked. The
+branch is not pushed.
+
+Record 67:
 [Shared team-map layers with buildings and areas](docs/handoffs/2026-11-04-67-shared-layers.md).
-On `obada/shared-layers` (not pushed): the `/admin/map` layers are shared on the server for the
-whole team. A layer is General, Buildings (floors and use, a 3D block) or Areas. A supervisor can
-show a layer on the clients' map; members see names, sizes, floors and use only. Migration 009
-must be applied to `pilot-v1` before deploying; both need the owner's yes.
+On `obada/shared-layers`: the `/admin/map` layers are shared on the server for the whole team. A
+layer is General, Buildings (floors and use, a 3D block) or Areas. A supervisor can show a layer
+on the clients' map; members see names, sizes, floors and use only.
 
 Record 66:
 [Named-area display and refresh deployed to SAAE preview](docs/handoffs/2026-11-04-66-area-display-deployed.md).
