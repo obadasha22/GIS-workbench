@@ -32,6 +32,8 @@ import {
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import area from "@turf/area";
 import {
+  FLOOR_HEIGHT_METRES,
+  buildingFloors,
   geometrySchema,
   type Geometry,
   type MapFeature,
@@ -858,8 +860,20 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "areas",
             type: "fill",
             source: sourceId,
-            filter: ["==", ["geometry-type"], "Polygon"],
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
             paint: { "fill-color": ["get", "color"], "fill-opacity": 0.25 },
+          });
+          // Buildings: a block as tall as its floors; tilt the map to see them in 3D.
+          instance.addLayer({
+            id: "buildings",
+            type: "fill-extrusion",
+            source: sourceId,
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["has", "height"]],
+            paint: {
+              "fill-extrusion-color": ["get", "color"],
+              "fill-extrusion-height": ["get", "height"],
+              "fill-extrusion-opacity": 0.8,
+            },
           });
           instance.addLayer({
             id: "lines",
@@ -1015,7 +1029,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.on("click", (event) => {
             if (drawing.current || draftId.current !== null || !instance) return;
             const item = instance.queryRenderedFeatures(event.point, {
-              layers: ["points", "lines", "areas"],
+              layers: ["points", "lines", "areas", "buildings"],
             })[0];
             if (typeof item?.properties.id === "string") {
               clearIdentified();
@@ -1125,17 +1139,24 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       type: "FeatureCollection",
       features: props.features
         .filter((f) => f.id !== props.editing)
-        .map((f) => ({
-          type: "Feature",
-          id: f.id,
-          geometry: f.geometry,
-          properties: {
+        .map((f) => {
+          const layer = props.layers.find((l) => l.id === f.layerId);
+          const building = layer?.kind === "buildings" && f.geometry.type === "Polygon";
+          return {
+            type: "Feature",
             id: f.id,
-            name: String(f.properties.name ?? ""),
-            color: props.layers.find((l) => l.id === f.layerId)?.color ?? "#33512e",
-            selected: props.selected === f.id,
-          },
-        })),
+            geometry: f.geometry,
+            properties: {
+              id: f.id,
+              name: String(f.properties.name ?? ""),
+              color: layer?.color ?? "#33512e",
+              selected: props.selected === f.id,
+              ...(building && {
+                height: (buildingFloors(f.properties) ?? 1) * FLOOR_HEIGHT_METRES,
+              }),
+            },
+          };
+        }),
     });
   }, [props.features, props.layers, props.selected, props.editing, ready]);
   useEffect(() => {

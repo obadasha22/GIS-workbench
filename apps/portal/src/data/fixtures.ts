@@ -7,6 +7,7 @@ import {
   type ListingSearchQuery,
   type ListingSearchResult,
   type NamedAreaPublic,
+  type PublishedLayer,
   type Parcel,
   PINS_LIMIT,
   SHAPES_LIMIT,
@@ -425,6 +426,56 @@ export const SAMPLE_NAMED_AREAS: NamedAreaPublic[] = [
   },
 ];
 
+/** Two made-up buildings inside the sample named area, as a team buildings layer shown to members. */
+export const SAMPLE_LAYERS: PublishedLayer[] = [
+  {
+    id: "30000000-0000-4000-8000-000000000101",
+    name: "Sample buildings",
+    color: "#b45309",
+    kind: "buildings",
+    features: [
+      {
+        id: "30000000-0000-4000-8000-000000000102",
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [36.2455, 33.4995],
+              [36.2462, 33.4995],
+              [36.2462, 33.5],
+              [36.2455, 33.5],
+              [36.2455, 33.4995],
+            ],
+          ],
+        },
+        name: "Sample tower A",
+        floors: 12,
+        use: "residential",
+        area: 4300,
+      },
+      {
+        id: "30000000-0000-4000-8000-000000000103",
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [36.2468, 33.4992],
+              [36.2478, 33.4992],
+              [36.2478, 33.4998],
+              [36.2468, 33.4998],
+              [36.2468, 33.4992],
+            ],
+          ],
+        },
+        name: "Sample block B",
+        floors: 4,
+        use: "commercial",
+        area: 6200,
+      },
+    ],
+  },
+];
+
 export function fixtureData(): PortalData {
   let rows: Row[] | undefined;
   const all = () => (rows ??= buildRows());
@@ -438,6 +489,7 @@ export function fixtureData(): PortalData {
     shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),
     namedAreas: async () => ({ areas: structuredClone(SAMPLE_NAMED_AREAS) }),
+    publishedLayers: async () => ({ layers: structuredClone(SAMPLE_LAYERS) }),
     revealContact: async (id) =>
       all().find((row) => row.listing.id === id)?.listing.contact ?? null,
   };

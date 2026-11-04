@@ -182,9 +182,14 @@ export default function FeatureInspector({
               <div key={key} className="flex items-center justify-between p-2.5 group">
                 <div className="truncate mr-2">
                   <span className="font-semibold text-ink-muted block text-[11px]">
-                    {key === "name" ? t("map.name") : key === "notes" ? t("map.notes") : key}
+                    {["name", "notes", "floors", "use"].includes(key) ? t(`map.${key}`) : key}
                   </span>
-                  <span className="text-ink font-medium break-all">{String(val ?? "")}</span>
+                  <span className="text-ink font-medium break-all">
+                    {/* A building's use, in the interface language; other values as saved. */}
+                    {key === "use" && typeof val === "string"
+                      ? t(`map.uses.${val}`, { defaultValue: val })
+                      : String(val ?? "")}
+                  </span>
                 </div>
                 {canEdit && key !== "name" && (
                   <button

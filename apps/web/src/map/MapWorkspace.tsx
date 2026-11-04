@@ -11,15 +11,21 @@ import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
+  MAP_LAYER_KINDS,
+  buildingFloors,
+  buildingUse,
   featureInputSchema,
   inLanguage,
   placeZoom,
   type Geometry,
+  type Layer,
   type MapData,
   type MapFeature,
+  type MapLayerKind,
   type Place,
 } from "@damascus/shared";
-import { localMap as mapApi, localMapError as mapError } from "../lib/local-map";
+import { localMapError as mapError } from "../lib/local-map";
+import { useMapStore } from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
 import MapCanvas, {
   type AreaLevel,
@@ -97,6 +103,8 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     }
   }
   const { t, i18n } = useTranslation();
+  const mapApi = useMapStore();
+  const savedText = t(mapApi.shared ? "map.savedShared" : "map.saved");
   const canvas = useRef<MapHandle>(null);
   const [data, setData] = useState<MapData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +127,8 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     id: string;
     name: string;
     color: string;
+    kind: MapLayerKind;
+    published: boolean;
     version: number;
   } | null>(null);
 
@@ -278,11 +288,31 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     } finally {
       setLoading(false);
     }
-  }, [activeLayer, t]);
+  }, [activeLayer, t, mapApi]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The shared map: a teammate's changes show when you come back to this tab, unless you are
+  // in the middle of your own.
+  const idle = !dirty && !saving;
+  useEffect(() => {
+    if (!mapApi.shared || !idle) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void mapApi.load().then(setData, () => undefined);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [mapApi, idle]);
+
+  /** A failed write; on the shared map a conflict means a teammate changed it, so read again. */
+  function failed(code: string) {
+    setError(code);
+    addToast("error", errorText(code));
+    if (code === "conflict" && mapApi.shared) void mapApi.load().then(setData, () => undefined);
+  }
 
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
@@ -323,7 +353,14 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       canvas.current?.begin(kind, existing);
       setMeasuring(measure);
       setDrawingKind(kind);
-      const { name: _name, notes: _notes, ...attributes } = existing?.properties ?? {};
+      // Name, notes and a building's floors and use have their own fields; the rest is JSON.
+      const {
+        name: _name,
+        notes: _notes,
+        floors: _floors,
+        use: _use,
+        ...attributes
+      } = existing?.properties ?? {};
       setFields(JSON.stringify(attributes, null, 2));
       setHidden((ids) => ids.filter((id) => id !== layerId));
       setDraft(
@@ -365,6 +402,14 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       const attributes: unknown = JSON.parse(fields);
       if (!attributes || typeof attributes !== "object" || Array.isArray(attributes))
         throw new Error("invalid_input");
+      // A building keeps its floors and use; in another layer they are left out.
+      const building =
+        layers.find((l) => l.id === draft.layerId)?.kind === "buildings"
+          ? {
+              floors: buildingFloors(draft.properties) ?? 1,
+              use: buildingUse(draft.properties),
+            }
+          : {};
       const input = featureInputSchema.parse({
         layerId: draft.layerId,
         geometry,
@@ -372,6 +417,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           ...attributes,
           name: draft.properties.name ?? "",
           notes: draft.properties.notes ?? "",
+          ...building,
         },
         version: draft.version,
       });
@@ -389,7 +435,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       canvas.current?.cancel();
       setDraft(null);
       setSelected(saved.id);
-      addToast("success", t("map.saved"));
+      addToast("success", savedText);
     } catch (e) {
       const errCode =
         e instanceof Error && e.message === "finish_drawing"
@@ -402,8 +448,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
               : e instanceof SyntaxError
                 ? "invalid_input"
                 : mapError(e);
-      setError(errCode);
-      addToast("error", errorText(errCode));
+      failed(errCode);
     } finally {
       setSaving(false);
     }
@@ -418,6 +463,8 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       const saved = await mapApi.saveLayer(layerForm.id, {
         name: layerForm.name,
         color: layerForm.color,
+        kind: layerForm.kind,
+        published: layerForm.published,
         version: layerForm.version,
       });
       setData((current) =>
@@ -427,11 +474,32 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       );
       setActiveLayer(saved.id);
       setLayerForm(null);
-      addToast("success", t("map.saved"));
+      addToast("success", savedText);
     } catch (e) {
-      const msg = mapError(e);
-      setError(msg);
-      addToast("error", errorText(msg));
+      failed(mapError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // A layer goes with its shapes; undo brings both back.
+  async function deleteLayer() {
+    if (!layerForm || !data || !canEdit) return;
+    const count = data.features.filter((f) => f.layerId === layerForm.id).length;
+    if (!window.confirm(t("map.deleteLayerConfirm", { count }))) return;
+    setSaving(true);
+    try {
+      const updated = await mapApi.replace({
+        layers: data.layers.filter((l) => l.id !== layerForm.id),
+        features: data.features.filter((f) => f.layerId !== layerForm.id),
+      });
+      setData(updated);
+      setLayerForm(null);
+      if (activeLayer === layerForm.id) setActiveLayer(updated.layers[0]?.id ?? "");
+      if (!updated.features.some((f) => f.id === selected)) setSelected(null);
+      addToast("info", t("map.deleted"));
+    } catch (e) {
+      failed(mapError(e));
     } finally {
       setSaving(false);
     }
@@ -467,7 +535,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       const updated = await mapApi.load();
       setData(updated);
       setSelected(id);
-      addToast("success", t("map.saved"));
+      addToast("success", savedText);
     } catch (e) {
       const errCode = e instanceof Error ? e.message : "invalid_geometry";
       addToast("error", errorText(errCode));
@@ -485,8 +553,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       setSelected(null);
       addToast("info", t("map.deleted"));
     } catch (e) {
-      const msg = mapError(e);
-      addToast("error", errorText(msg));
+      failed(mapError(e));
     }
   }
 
@@ -504,7 +571,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
           : current,
       );
-      addToast("success", t("map.saved"));
+      addToast("success", savedText);
     });
   }
 
@@ -673,16 +740,27 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           onChangeActiveLayer={setActiveLayer}
           onUpdateData={(next) => {
             setData(next);
-            addToast("success", t("map.saved"));
+            addToast("success", savedText);
             if (!next.features.some((f) => f.id === selected)) setSelected(null);
           }}
           onOpenTable={() => setTableOpen(true)}
-          onEditLayer={(l) => setLayerForm({ ...l, name: layerName(l.name, t) })}
+          onEditLayer={(l: Layer) =>
+            setLayerForm({
+              id: l.id,
+              name: layerName(l.name, t),
+              color: l.color,
+              kind: l.kind,
+              published: l.published,
+              version: l.version,
+            })
+          }
           onStartNewLayer={() =>
             setLayerForm({
               id: crypto.randomUUID(),
               name: "",
               color: "#1C6B4C",
+              kind: "general",
+              published: false,
               version: 0,
             })
           }
@@ -787,7 +865,66 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
                 </div>
               </div>
 
+              <div>
+                <label
+                  htmlFor="layer-kind"
+                  className="block text-xs font-semibold text-ink-muted mb-1"
+                >
+                  {t("map.layerKind.label")}
+                </label>
+                <select
+                  id="layer-kind"
+                  data-testid="layer-kind"
+                  value={layerForm.kind}
+                  onChange={(e) =>
+                    setLayerForm({ ...layerForm, kind: e.target.value as MapLayerKind })
+                  }
+                  disabled={saving}
+                  className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  {MAP_LAYER_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t(`map.layerKind.${kind}`)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  {t(`map.layerKind.hint.${layerForm.kind}`)}
+                </p>
+              </div>
+
+              {/* Only the shared map reaches the clients' map; switching it is a supervisor's call. */}
+              {mapApi.shared && (
+                <label className="flex items-start gap-2 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    data-testid="layer-published"
+                    checked={layerForm.published}
+                    onChange={(e) => setLayerForm({ ...layerForm, published: e.target.checked })}
+                    disabled={saving || !data?.canPublish}
+                    className="mt-0.5 accent-primary"
+                  />
+                  <span>
+                    <span className="font-semibold">{t("map.published")}</span>
+                    <span className="block text-[11px] text-ink-muted">
+                      {t(data?.canPublish ? "map.publishedHint" : "map.publishNeedsSupervisor")}
+                    </span>
+                  </span>
+                </label>
+              )}
+
               <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
+                {layerForm.version > 0 && (
+                  <button
+                    type="button"
+                    data-testid="delete-layer"
+                    onClick={() => void deleteLayer()}
+                    disabled={saving || (layerForm.published && !data?.canPublish)}
+                    className="me-auto rounded-xl px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10 disabled:opacity-40"
+                  >
+                    {t("map.deleteLayer")}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={cancel}

@@ -22,7 +22,7 @@ import ResultCard from "../search/ResultCard";
 import SearchBox from "../search/SearchBox";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
 import ResultsMap, { type PlaceFocus } from "../map/ResultsMap";
-import { areaBox, useNamedAreas } from "../map/named-areas";
+import { areaBox, useNamedAreas, useTeamLayers } from "../map/named-areas";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
@@ -79,6 +79,7 @@ export default function SearchPage() {
   const [text, setText] = useState(query.q ?? "");
   const [focus, setFocus] = useState<PlaceFocus | null>(null);
   const namedAreas = useNamedAreas();
+  const teamLayers = useTeamLayers();
   // The named area last chosen, so the map box's chip can carry its name.
   const [chosenArea, setChosenArea] = useState<{ box: string; area: NamedAreaPublic } | null>(null);
 
@@ -585,6 +586,7 @@ export default function SearchPage() {
             focus={focus}
             cards={result?.items}
             namedAreas={namedAreas}
+            teamLayers={teamLayers}
           />
         </section>
       </div>

@@ -129,11 +129,14 @@ async function locked<T>(action: () => T): Promise<T> {
   return navigator.locks ? navigator.locks.request(key, action) : action();
 }
 export const localMap = {
+  shared: false,
   async load() {
     return locked(() =>
       getStore().seed(crypto.randomUUID(), {
         name: i18n.t("tools.defaultLayer"),
         color: "#27645a",
+        kind: "general",
+        published: false,
         version: 0,
       }),
     );
@@ -157,6 +160,33 @@ export const localMap = {
     return getStore().canRedo;
   },
 };
+const movedKey = `${key}-moved`;
+
+/**
+ * Shapes drawn in this browser before the team map was shared, to move into it once. Null when
+ * there are none, they were moved, or storage cannot be read.
+ */
+export function browserDrawings(): Snapshot | null {
+  try {
+    if (localStorage.getItem(movedKey)) return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const { layers, features } = mapSchema.parse(JSON.parse(raw));
+    return features.length > 0 ? { layers, features } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The browser's shapes are in the shared map now; they stay here as a copy. */
+export function markBrowserDrawingsMoved() {
+  try {
+    localStorage.setItem(movedKey, new Date().toISOString());
+  } catch {
+    // The offer comes back next visit; moving again only adds what is missing.
+  }
+}
+
 export function localMapError(error: unknown) {
   return error instanceof LocalMapError ? error.message : "storage_unavailable";
 }

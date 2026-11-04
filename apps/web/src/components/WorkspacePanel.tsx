@@ -24,15 +24,22 @@ import {
   Printer,
   X,
   MapPinned,
+  Building2,
+  Shapes,
+  Users,
 } from "lucide-react";
 import {
+  BUILDING_MAX_FLOORS,
+  BUILDING_USES,
+  buildingFloors,
   foldName,
   type Layer,
   type MapData,
   type MapFeature,
   type Geometry,
 } from "@damascus/shared";
-import { localMap } from "../lib/local-map";
+import { browserDrawings, markBrowserDrawingsMoved } from "../lib/local-map";
+import { useMapStore } from "../lib/map-store";
 import { layerName } from "../lib/names";
 import {
   ImportError,
@@ -87,7 +94,7 @@ interface WorkspacePanelProps {
   onChangeActiveLayer: (layerId: string) => void;
   onUpdateData: (data: MapData) => void;
   onOpenTable: () => void;
-  onEditLayer: (layer: { id: string; name: string; color: string; version: number }) => void;
+  onEditLayer: (layer: Layer) => void;
   onStartNewLayer: () => void;
   draft?: {
     id: string;
@@ -171,6 +178,11 @@ export default function WorkspacePanel({
   onSheetChange,
 }: WorkspacePanelProps) {
   const { t, i18n } = useTranslation();
+  const store = useMapStore();
+  // Shapes from before the map was shared, still only in this browser: offered once to move.
+  const [browserOnly, setBrowserOnly] = useState(() =>
+    store.shared && canEdit ? browserDrawings() : null,
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
@@ -497,6 +509,67 @@ export default function WorkspacePanel({
               </select>
             </div>
 
+            {/* A building: its floors set its 3D height on the map, and its use. */}
+            {layers.find((l) => l.id === draft.layerId)?.kind === "buildings" && (
+              <div className="grid grid-cols-2 gap-2" data-testid="building-fields">
+                <div>
+                  <label
+                    htmlFor="building-floors"
+                    className="block text-xs font-semibold text-ink-muted mb-1"
+                  >
+                    {t("map.floors")}
+                  </label>
+                  <input
+                    id="building-floors"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={BUILDING_MAX_FLOORS}
+                    step={1}
+                    value={buildingFloors(draft.properties) ?? ""}
+                    onChange={(e) =>
+                      onChangeDraft?.({
+                        ...draft,
+                        properties: {
+                          ...draft.properties,
+                          floors: e.target.value === "" ? null : Number(e.target.value),
+                        },
+                      })
+                    }
+                    disabled={saving}
+                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="building-use"
+                    className="block text-xs font-semibold text-ink-muted mb-1"
+                  >
+                    {t("map.use")}
+                  </label>
+                  <select
+                    id="building-use"
+                    value={String(draft.properties.use ?? "")}
+                    onChange={(e) =>
+                      onChangeDraft?.({
+                        ...draft,
+                        properties: { ...draft.properties, use: e.target.value || null },
+                      })
+                    }
+                    disabled={saving}
+                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="">{t("map.useUnset")}</option>
+                    {BUILDING_USES.map((use) => (
+                      <option key={use} value={use}>
+                        {t(`map.uses.${use}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-ink-muted mb-1">
                 {t("map.notes")}
@@ -577,6 +650,56 @@ export default function WorkspacePanel({
 
               {!layers.length && <p className="text-xs text-ink-muted">{t("map.emptyLayers")}</p>}
 
+              {browserOnly && (
+                <div
+                  data-testid="browser-drawings"
+                  className="rounded-xl border border-primary/30 bg-primary/10 p-3 space-y-2 text-xs"
+                >
+                  <p className="text-ink">
+                    {t("map.browserDrawings", { count: browserOnly.features.length })}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        void perform(async () => {
+                          // Only what the shared map lacks; moving twice adds nothing.
+                          const layerIds = new Set(data.layers.map((l) => l.id));
+                          const featureIds = new Set(data.features.map((f) => f.id));
+                          const moved = await store.replace({
+                            layers: [
+                              ...data.layers,
+                              ...browserOnly.layers.filter((l) => !layerIds.has(l.id)),
+                            ],
+                            features: [
+                              ...data.features,
+                              ...browserOnly.features.filter((f) => !featureIds.has(f.id)),
+                            ],
+                          });
+                          markBrowserDrawingsMoved();
+                          setBrowserOnly(null);
+                          return moved;
+                        })
+                      }
+                      className="flex-1 rounded-lg bg-primary py-1.5 font-medium text-white hover:bg-primary-strong disabled:opacity-40"
+                    >
+                      {t("map.moveBrowserDrawings")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markBrowserDrawingsMoved();
+                        setBrowserOnly(null);
+                      }}
+                      className="px-2 text-ink-muted hover:text-ink"
+                    >
+                      {t("map.keepBrowserDrawings")}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Layer list */}
               <div className="space-y-1.5">
                 {layers.map((l: Layer) => {
@@ -606,11 +729,26 @@ export default function WorkspacePanel({
                             <Eye className="size-3.5 text-primary" />
                           )}
                         </button>
-                        <span
-                          className="size-3 shrink-0 rounded-full shadow-sm"
-                          style={{ background: l.color }}
-                          aria-hidden="true"
-                        />
+                        {l.kind === "general" ? (
+                          <span
+                            className="size-3 shrink-0 rounded-full shadow-sm"
+                            style={{ background: l.color }}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span
+                            className="shrink-0"
+                            style={{ color: l.color }}
+                            title={t(`map.layerKind.${l.kind}`)}
+                          >
+                            {l.kind === "buildings" ? (
+                              <Building2 className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <Shapes className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span className="sr-only">{t(`map.layerKind.${l.kind}`)}</span>
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => onChangeActiveLayer(l.id)}
@@ -621,6 +759,16 @@ export default function WorkspacePanel({
                         <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-full border border-line/40">
                           {count}
                         </span>
+                        {l.published && (
+                          <span
+                            className="shrink-0 text-primary"
+                            title={t("map.published")}
+                            data-testid="layer-published-badge"
+                          >
+                            <Users className="size-3.5" aria-hidden="true" />
+                            <span className="sr-only">{t("map.published")}</span>
+                          </span>
+                        )}
                       </div>
 
                       {canEdit && (
@@ -837,8 +985,8 @@ export default function WorkspacePanel({
 
                 <button
                   type="button"
-                  disabled={disabled || !localMap.canUndo}
-                  onClick={() => void perform(() => localMap.history("undo"))}
+                  disabled={disabled || !store.canUndo}
+                  onClick={() => void perform(() => store.history("undo"))}
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
                   <Undo2 className="size-3.5 text-ink-muted rtl:scale-x-[-1]" />
@@ -847,8 +995,8 @@ export default function WorkspacePanel({
 
                 <button
                   type="button"
-                  disabled={disabled || !localMap.canRedo}
-                  onClick={() => void perform(() => localMap.history("redo"))}
+                  disabled={disabled || !store.canRedo}
+                  onClick={() => void perform(() => store.history("redo"))}
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
                   <Redo2 className="size-3.5 text-ink-muted rtl:scale-x-[-1]" />
@@ -1055,7 +1203,7 @@ export default function WorkspacePanel({
                           void perform(async () => {
                             if (JSON.stringify(data) !== pendingImport.base)
                               throw new Error("conflict");
-                            const res = await localMap.replace(pendingImport.data);
+                            const res = await store.replace(pendingImport.data);
                             setPendingImport(null);
                             return res;
                           })

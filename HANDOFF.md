@@ -35,7 +35,8 @@ Next:
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
 3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
-4. Push `obada/area-style` and merge it into `main`, with the owner's yes.
+4. Apply migration 009 to `pilot-v1`, deploy the preview, and push `obada/shared-layers`, each
+   with the owner's yes (record 67).
 5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
@@ -47,7 +48,17 @@ to reach `main`.
 Named areas are now drawn plain by default, by the owner's choice: the name only, in grey, with
 no fill or outline (record 63, same branch, not deployed).
 
+On the owner's "push and merge", `main` was fast-forwarded to `63a0f59`: records 62–66 are in
+`main`.
+
 Latest record:
+[Shared team-map layers with buildings and areas](docs/handoffs/2026-11-04-67-shared-layers.md).
+On `obada/shared-layers` (not pushed): the `/admin/map` layers are shared on the server for the
+whole team. A layer is General, Buildings (floors and use, a 3D block) or Areas. A supervisor can
+show a layer on the clients' map; members see names, sizes, floors and use only. Migration 009
+must be applied to `pilot-v1` before deploying; both need the owner's yes.
+
+Record 66:
 [Named-area display and refresh deployed to SAAE preview](docs/handoffs/2026-11-04-66-area-display-deployed.md).
 The owner approved deploying records 64–65 to the SAAE preview. Worker version
 `dcdb64d9-913f-4f07-808a-cfd6cf73b0c6` serves `7bef447`, tagged `git-7bef447`, at

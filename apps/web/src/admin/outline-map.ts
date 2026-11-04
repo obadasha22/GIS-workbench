@@ -6,6 +6,8 @@ const layer = (id: string, color: string): Layer => ({
   id,
   name: id,
   color,
+  kind: "general",
+  published: false,
   version: 1,
   updatedAt: "2026-11-01T00:00:00Z",
 });

@@ -299,7 +299,15 @@ export async function parseImport(
     if (!layer) {
       if (next.layers.length >= 100 || !layerName.trim() || layerName.length > 100)
         throw new Error("map_limit");
-      layer = { id: crypto.randomUUID(), name: layerName, color, version: 1, updatedAt: now };
+      layer = {
+        id: crypto.randomUUID(),
+        name: layerName,
+        color,
+        kind: "general",
+        published: false,
+        version: 1,
+        updatedAt: now,
+      };
       next.layers.push(layer);
     }
     const clean = featureInputSchema.safeParse({

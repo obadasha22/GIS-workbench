@@ -204,6 +204,18 @@
       "dunums": "دونم",
       "squareMeters": "م²",
       "close": "إغلاق"
+    },
+    "teamLayer": {
+      "floors": "عدد الطوابق: {{count}}",
+      "uses": {
+        "residential": "سكني",
+        "commercial": "تجاري",
+        "mixed": "متعدد الاستخدام",
+        "office": "مكاتب",
+        "public": "مبنى عام",
+        "industrial": "صناعي",
+        "other": "أخرى"
+      }
     }
   },
   "landing": {

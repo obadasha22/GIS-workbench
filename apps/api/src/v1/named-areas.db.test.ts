@@ -74,7 +74,8 @@ describe("named areas", () => {
 
     const read = await call(MEMBER, "GET", "/named-areas");
     expect(read.status).toBe(200);
-    expect(read.headers.get("Cache-Control")).toBe("private, max-age=300");
+    // Never kept (record 65): a style change shows on the next map read.
+    expect(read.headers.get("Cache-Control")).toBe("private, no-store");
     const { areas } = namedAreasSchema.parse(read.body);
     expect(areas).toHaveLength(1);
     const [west, south, east, north] = areas[0]!.bbox;

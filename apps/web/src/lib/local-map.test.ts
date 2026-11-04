@@ -14,7 +14,13 @@ function setup() {
 }
 const layerId = "00000000-0000-4000-8000-000000000001";
 const featureId = "00000000-0000-4000-8000-000000000002";
-const input = { name: "Survey", color: "#27645a", version: 0 };
+const input = {
+  name: "Survey",
+  color: "#27645a",
+  kind: "general" as const,
+  published: false,
+  version: 0,
+};
 describe("browser workspace integrity", () => {
   it("persists layers and features and restores after reload", () => {
     const { storage, store } = setup();

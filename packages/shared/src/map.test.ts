@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { featureInputSchema, geometrySchema } from "./map";
+import {
+  buildingFloors,
+  buildingUse,
+  featureInputSchema,
+  geometrySchema,
+  layerInputSchema,
+} from "./map";
 
 describe("shared map geometry and attributes", () => {
   it("accepts points, lines and a closed non-intersecting polygon", () => {
@@ -70,5 +76,30 @@ describe("shared map geometry and attributes", () => {
       featureInputSchema.safeParse({ ...input, properties: { nested: { bad: true } } }).success,
     ).toBe(false);
     expect(featureInputSchema.safeParse({ ...input, version: -1 }).success).toBe(false);
+  });
+});
+
+describe("team map layers (migration 009)", () => {
+  it("reads a layer saved before its type and members' switch as general and hidden", () => {
+    expect(layerInputSchema.parse({ name: "Survey", color: "#27645a", version: 1 })).toEqual({
+      name: "Survey",
+      color: "#27645a",
+      kind: "general",
+      published: false,
+      version: 1,
+    });
+    expect(
+      layerInputSchema.safeParse({ name: "B", color: "#27645a", kind: "roads", version: 0 })
+        .success,
+    ).toBe(false);
+  });
+
+  it("takes a building's floors and use only when they make sense", () => {
+    expect(buildingFloors({ floors: 7 })).toBe(7);
+    expect(buildingFloors({ floors: "7" })).toBe(7);
+    for (const floors of [0, 2.5, 101, "many", null, undefined])
+      expect(buildingFloors({ floors })).toBeNull();
+    expect(buildingUse({ use: "commercial" })).toBe("commercial");
+    expect(buildingUse({ use: "castle" })).toBeNull();
   });
 });

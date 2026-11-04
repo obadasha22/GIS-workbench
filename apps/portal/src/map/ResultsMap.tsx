@@ -1,4 +1,5 @@
 import {
+  FLOOR_HEIGHT_METRES,
   REGION_BBOX as SEARCH_BBOX,
   type ListingCard,
   type ListingPin,
@@ -6,6 +7,8 @@ import {
   namedAreaStyle,
   type NamedAreaOutline,
   type NamedAreaPublic,
+  type PublishedFeature,
+  type PublishedLayer,
 } from "@damascus/shared";
 import type { i18n as I18n } from "i18next";
 import { Legend } from "@damascus/ui";
@@ -69,6 +72,11 @@ export type ResultsMapProps = {
   onDrawStart?: () => void;
   /** The named areas the team drew, in the style the team chose; a click shows their card. */
   namedAreas?: NamedAreaPublic[];
+  /**
+   * The team map layers shown to members: buildings as blocks as tall as their floors, areas and
+   * other shapes flat; a click shows a shape's card.
+   */
+  teamLayers?: PublishedLayer[];
 };
 
 /** The API takes a ring of at most 100 positions, the first repeated last. */
@@ -129,9 +137,45 @@ const NAMED_OUTLINES: [NamedAreaOutline, number[] | null][] = [
 ];
 const NAMED_LAYERS = ["named-fill", ...NAMED_OUTLINES.map(([outline]) => `named-${outline}`)];
 
+const TEAM_LAYERS = ["team-fill", "team-buildings", "team-lines", "team-points"];
+/** Buildings rise from a street's zoom; until then their outline shows. */
+const TEAM_BUILDINGS_MIN_ZOOM = 14;
+
+/** A size line: square metres and dunums. */
+function sizeText(squareMetres: number, i18n: I18n) {
+  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format;
+  return [
+    `${format(squareMetres)} ${i18n.t("map.namedArea.squareMeters")}`,
+    `${format(squareMetres / 1000)} ${i18n.t("map.namedArea.dunums")}`,
+  ].join(" · ");
+}
+
+/** A team shape's card: its name, its layer, a building's floors and use, and its size. */
+function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18n) {
+  const card = document.createElement("div");
+  card.className = "named-area-card";
+  const building = [
+    shape.floors === null ? null : i18n.t("map.teamLayer.floors", { count: shape.floors }),
+    shape.use === null ? null : i18n.t(`map.teamLayer.uses.${shape.use}`),
+  ].filter(Boolean);
+  const lines = [
+    shape.name || layer.name,
+    shape.name ? layer.name : null,
+    building.length ? building.join(" · ") : null,
+    shape.area === null ? null : sizeText(shape.area, i18n),
+  ];
+  lines.forEach((text, index) => {
+    if (!text) return;
+    const line = document.createElement(index === 0 ? "strong" : "span");
+    line.textContent = text;
+    line.setAttribute("dir", "auto");
+    card.append(line);
+  });
+  return card;
+}
+
 /** A named area's card: its name, what it is and its size; text only. */
 function namedAreaCard(area: NamedAreaPublic, name: string, i18n: I18n) {
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format;
   const card = document.createElement("div");
   card.className = "named-area-card";
   const title = document.createElement("strong");
@@ -139,15 +183,13 @@ function namedAreaCard(area: NamedAreaPublic, name: string, i18n: I18n) {
   const kind = document.createElement("span");
   kind.textContent = i18n.t(`places.kinds.${area.kind}`);
   const size = document.createElement("span");
-  size.textContent = [
-    `${format(area.area)} ${i18n.t("map.namedArea.squareMeters")}`,
-    `${format(area.area / 1000)} ${i18n.t("map.namedArea.dunums")}`,
-  ].join(" · ");
+  size.textContent = sizeText(area.area, i18n);
   card.append(title, kind, size);
   for (const child of card.children) child.setAttribute("dir", "auto");
   return card;
 }
 const NO_AREAS: NamedAreaPublic[] = [];
+const NO_LAYERS: PublishedLayer[] = [];
 
 /**
  * A price tag: a rounded pill with a small tail whose tip marks the exact spot. It is drawn
@@ -254,6 +296,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     onPolygon,
     onDrawStart,
     namedAreas = NO_AREAS,
+    teamLayers = NO_LAYERS,
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -281,6 +324,8 @@ export default function ResultsMap(props: ResultsMapProps) {
   const draftRef = useRef<[number, number][]>([]);
   const namedRef = useRef(namedAreas);
   namedRef.current = namedAreas;
+  const teamRef = useRef(teamLayers);
+  teamRef.current = teamLayers;
   const areaCard = useRef<Popup | null>(null);
   const handlers = useRef({ onHover, onSelect, onSearchArea, onPolygon });
   handlers.current = { onHover, onSelect, onSearchArea, onPolygon };
@@ -314,6 +359,7 @@ export default function ResultsMap(props: ResultsMapProps) {
         style.sources.draft = { type: "geojson", data: NO_SHAPES };
         style.sources.named = { type: "geojson", data: NO_SHAPES };
         style.sources["named-labels"] = { type: "geojson", data: EMPTY };
+        style.sources.team = { type: "geojson", data: NO_SHAPES };
         style.layers.push(
           // Named areas, under everything else; pins win over their names where they meet.
           {
@@ -350,6 +396,66 @@ export default function ResultsMap(props: ResultsMapProps) {
             filter: ["get", "label"],
             paint: {
               "text-color": ["get", "color"],
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 1.5,
+            },
+          },
+          // The team's layers shown to members, over the named areas and under the listings.
+          {
+            id: "team-fill",
+            type: "fill",
+            source: "team",
+            minzoom: NAMED_MIN_ZOOM,
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
+            paint: { "fill-color": ["get", "color"], "fill-opacity": 0.2 },
+          },
+          {
+            id: "team-lines",
+            type: "line",
+            source: "team",
+            minzoom: NAMED_MIN_ZOOM,
+            filter: ["!=", ["geometry-type"], "Point"],
+            paint: { "line-color": ["get", "color"], "line-width": 1.5 },
+          },
+          {
+            id: "team-buildings",
+            type: "fill-extrusion",
+            source: "team",
+            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            filter: ["has", "height"],
+            paint: {
+              "fill-extrusion-color": ["get", "color"],
+              "fill-extrusion-height": ["get", "height"],
+              "fill-extrusion-opacity": 0.8,
+            },
+          },
+          {
+            id: "team-points",
+            type: "circle",
+            source: "team",
+            minzoom: NAMED_MIN_ZOOM,
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: {
+              "circle-color": ["get", "color"],
+              "circle-radius": 5,
+              "circle-stroke-color": "#ffffff",
+              "circle-stroke-width": 1.5,
+            },
+          },
+          {
+            id: "team-label",
+            type: "symbol",
+            source: "team",
+            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            filter: ["!=", ["get", "name"], ""],
+            layout: {
+              "text-field": ["get", "name"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 11,
+              "text-max-width": 8,
+            },
+            paint: {
+              "text-color": "#1e293b",
               "text-halo-color": "#ffffff",
               "text-halo-width": 1.5,
             },
@@ -575,19 +681,31 @@ export default function ResultsMap(props: ResultsMapProps) {
           });
           if (hits.length > 0) return;
           handlers.current.onSelect(null);
-          // Away from the pins, a named area shows its card.
+          // Away from the pins, a team shape or else a named area shows its card.
           areaCard.current?.remove();
+          const shapeId = instance!.queryRenderedFeatures(event.point, { layers: TEAM_LAYERS })[0]
+            ?.properties.id;
+          const layer = teamRef.current.find((l) => l.features.some((f) => f.id === shapeId));
+          const shape = layer?.features.find((f) => f.id === shapeId);
           const hit = instance!.queryRenderedFeatures(event.point, { layers: NAMED_LAYERS })[0];
           const area = namedRef.current.find((a) => a.id === hit?.properties.id);
-          if (!area) return;
-          const name = i18n.language.startsWith("en") ? area.name.en : area.name.ar;
+          const content =
+            layer && shape
+              ? teamShapeCard(layer, shape, i18n)
+              : area &&
+                namedAreaCard(
+                  area,
+                  i18n.language.startsWith("en") ? area.name.en : area.name.ar,
+                  i18n,
+                );
+          if (!content) return;
           const popup = new Popup({
             maxWidth: "260px",
             focusAfterOpen: false,
             className: "named-area-popup",
           })
             .setLngLat(event.lngLat)
-            .setDOMContent(namedAreaCard(area, name, i18n))
+            .setDOMContent(content)
             .addTo(instance!);
           popup
             .getElement()
@@ -595,12 +713,14 @@ export default function ResultsMap(props: ResultsMapProps) {
             ?.setAttribute("aria-label", i18n.t("map.namedArea.close"));
           areaCard.current = popup;
         });
-        instance.on("mouseenter", "named-fill", () => {
-          if (!drawingRef.current) instance!.getCanvas().style.cursor = "pointer";
-        });
-        instance.on("mouseleave", "named-fill", () => {
-          if (!drawingRef.current) instance!.getCanvas().style.cursor = "";
-        });
+        for (const id of ["named-fill", "team-fill", "team-buildings", "team-points"]) {
+          instance.on("mouseenter", id, () => {
+            if (!drawingRef.current) instance!.getCanvas().style.cursor = "pointer";
+          });
+          instance.on("mouseleave", id, () => {
+            if (!drawingRef.current) instance!.getCanvas().style.cursor = "";
+          });
+        }
         instance.on("dblclick", (event) => {
           if (!drawingRef.current) return;
           event.preventDefault();
@@ -823,6 +943,30 @@ export default function ResultsMap(props: ResultsMapProps) {
       })),
     });
   }, [namedAreas, ready, i18n.language]);
+
+  // The team's layers shown to members; a building is as tall as its floors.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    instance.getSource<GeoJSONSource>("team")?.setData({
+      type: "FeatureCollection",
+      features: teamLayers.flatMap((layer) =>
+        layer.features.map((shape) => ({
+          type: "Feature" as const,
+          geometry: shape.geometry,
+          properties: {
+            id: shape.id,
+            name: shape.name,
+            color: layer.color,
+            ...(layer.kind === "buildings" &&
+              shape.geometry.type === "Polygon" && {
+                height: (shape.floors ?? 1) * FLOOR_HEIGHT_METRES,
+              }),
+          },
+        })),
+      ),
+    });
+  }, [teamLayers, ready]);
 
   // The drawn area from the URL, dashed under the listings.
   useEffect(() => {

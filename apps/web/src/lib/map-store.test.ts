@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Layer, MapData, MapFeature } from "@damascus/shared";
+vi.mock("../i18n", () => ({ default: { t: () => "Working layer" } }));
+import { createSharedMap, planChanges } from "./map-store";
+
+const LAYER = "30000000-0000-4000-8000-000000000001";
+const OTHER = "30000000-0000-4000-8000-000000000002";
+const SHAPE = "30000000-0000-4000-8000-000000000003";
+const layer = (id: string, version = 1, changes: Partial<Layer> = {}): Layer => ({
+  id,
+  name: "Buildings",
+  color: "#7c3aed",
+  kind: "buildings",
+  published: false,
+  version,
+  updatedAt: "2026-11-04T00:00:00.000Z",
+  ...changes,
+});
+const shape = (layerId: string, version = 1, floors = 3): MapFeature => ({
+  id: SHAPE,
+  layerId,
+  geometry: { type: "Point", coordinates: [36.25, 33.5] },
+  properties: { name: "Block A", floors },
+  version,
+  updatedAt: "2026-11-04T00:00:00.000Z",
+});
+
+const input = { name: "Buildings", color: "#7c3aed", kind: "buildings" as const, published: false };
+
+describe("planning the writes for a shared map change", () => {
+  it("writes only what changed, as version 0 when it is new or was deleted", () => {
+    const current = { layers: [layer(LAYER, 2)], features: [shape(LAYER, 4)] };
+    expect(planChanges(current, current)).toEqual([]);
+    expect(
+      planChanges(current, { layers: [layer(LAYER, 1)], features: [shape(LAYER, 1, 5)] }),
+    ).toEqual([
+      {
+        type: "saveFeature",
+        id: SHAPE,
+        input: expect.objectContaining({ properties: { name: "Block A", floors: 5 }, version: 4 }),
+      },
+    ]);
+    // Undoing a delete: the shape comes back as version 0.
+    expect(planChanges({ ...current, features: [] }, current)).toEqual([
+      { type: "saveFeature", id: SHAPE, input: expect.objectContaining({ version: 0 }) },
+    ]);
+  });
+
+  it("removes a layer after moving out what stays, and not its shapes one by one", () => {
+    const current = { layers: [layer(LAYER, 2), layer(OTHER, 1)], features: [shape(LAYER, 4)] };
+    expect(planChanges(current, { layers: [layer(OTHER)], features: [] })).toEqual([
+      { type: "deleteLayer", id: LAYER, version: 2 },
+    ]);
+    expect(
+      planChanges(current, { layers: [layer(OTHER)], features: [shape(OTHER, 4)] }).map(
+        (change) => change.type,
+      ),
+    ).toEqual(["saveFeature", "deleteLayer"]);
+  });
+});
+
+describe("the shared map store", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("undoes a new layer by deleting it on the server", async () => {
+    const saved = layer(LAYER, 1);
+    const data: MapData = { role: "editor", canPublish: false, layers: [], features: [] };
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (init?.method === "PUT") {
+          data.layers = [saved];
+          return Response.json(saved);
+        }
+        if (init?.method === "DELETE") {
+          data.layers = [];
+          return new Response(null, { status: 204 });
+        }
+        return Response.json(data);
+      }),
+    );
+    const store = createSharedMap("/api/v1", () => "token");
+    await store.load();
+    await store.saveLayer(LAYER, { ...input, version: 0 });
+    expect(store.canUndo).toBe(true);
+    expect((await store.history("undo")).layers).toEqual([]);
+    expect(store.canRedo).toBe(true);
+    expect(calls).toEqual([
+      "GET /api/v1/manage/map",
+      `PUT /api/v1/manage/map/layers/${LAYER}`,
+      `DELETE /api/v1/manage/map/layers/${LAYER}?version=1`,
+      "GET /api/v1/manage/map",
+    ]);
+  });
+
+  it("shows a refused write by its code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "access_denied" }, { status: 403 })),
+    );
+    const store = createSharedMap("/api/v1", () => "token");
+    await expect(store.saveLayer(LAYER, { ...input, version: 0 })).rejects.toThrow("access_denied");
+  });
+});

@@ -45,12 +45,12 @@ const signedIn = { headers: { Authorization: "Bearer alice" } };
 afterEach(() => vi.restoreAllMocks());
 
 describe("/api/v1 mounting", () => {
-  it("answers its own paths and leaves the map routes as they were", async () => {
+  it("answers its own paths, the team map among them (migration 009)", async () => {
     const missing = await app.request("/api/v1/nothing-here");
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: "not_found" });
     expect(missing.headers.get("Cache-Control")).toBe("private, no-store");
-    const map = await app.request("/api/map", {}, {});
+    const map = await app.request("/api/v1/manage/map", {}, {});
     expect(map.status).toBe(503);
     expect(await map.json()).toEqual({ error: "setup_required" });
   });

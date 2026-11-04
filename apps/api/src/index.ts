@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_LOCALE } from "@damascus/shared";
-import { mapRoutes } from "./map";
 import type { MapBindings } from "./auth";
 import { v1Routes } from "./v1/app";
 import { neonDb } from "./db";
@@ -133,9 +132,8 @@ app.all("/api/auth/*", async (c) => {
   return response;
 });
 
-// Before the map routes: their middleware covers every path under /api.
+// The team map is under /api/v1/manage/map (migration 009); the earlier /api/map is gone.
 app.route("/api/v1", v1Routes());
-app.route("/api", mapRoutes);
 
 app.get("/healthz", (c) =>
   c.json({

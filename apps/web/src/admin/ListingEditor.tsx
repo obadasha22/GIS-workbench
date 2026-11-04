@@ -62,6 +62,8 @@ const LOCATION_LAYER: Layer = {
   id: "00000000-0000-4000-8000-00000000b001",
   name: "listing",
   color: "#1C6B4C",
+  kind: "general",
+  published: false,
   version: 1,
   updatedAt: "2026-10-29T00:00:00Z",
 };

@@ -16,7 +16,15 @@ const STATUS_LAYERS: Record<ParcelStatus, Layer> = {
   retired: layer("00000000-0000-4000-8000-00000000a004", "#94a3b8"),
 };
 function layer(id: string, color: string): Layer {
-  return { id, name: id, color, version: 1, updatedAt: "2026-10-29T00:00:00Z" };
+  return {
+    id,
+    name: id,
+    color,
+    kind: "general",
+    published: false,
+    version: 1,
+    updatedAt: "2026-10-29T00:00:00Z",
+  };
 }
 export const parcelLayers = Object.values(STATUS_LAYERS);
 

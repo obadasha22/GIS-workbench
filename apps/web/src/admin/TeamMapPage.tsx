@@ -1,20 +1,29 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import HomePage from "../pages/HomePage";
+import { API_BASE, API_MODE, authToken } from "../lib/auth";
+import { localMap } from "../lib/local-map";
+import { createSharedMap, MapStoreContext } from "../lib/map-store";
 import { referenceAreas } from "./reference-areas";
 import { useLoad } from "./session";
 
 /**
- * The team map: the browser workspace, with the named areas from /admin/areas drawn under it in
- * their own style (hidden ones grey). They are a read-only layer here, edited on their own page.
+ * The team map: layers the whole team draws in, shared through the API (in sample mode, kept in
+ * this browser), with the named areas from /admin/areas drawn under them in their own style
+ * (hidden ones grey). Those are a read-only layer here, edited on their own page.
  */
 export default function TeamMapPage() {
   const { t, i18n } = useTranslation();
+  const store = useMemo(() => (API_MODE ? createSharedMap(API_BASE, authToken) : localMap), []);
   // A failed read leaves the map without them; the areas page shows the error.
   const loaded = useLoad((back) => back.namedAreas(), []);
   const reference = useMemo(
     () => referenceAreas(loaded.data ?? [], i18n.language, t),
     [loaded.data, i18n.language, t],
   );
-  return <HomePage reference={reference} />;
+  return (
+    <MapStoreContext.Provider value={store}>
+      <HomePage reference={reference} />
+    </MapStoreContext.Provider>
+  );
 }

@@ -1,0 +1,207 @@
+import { createContext, useContext } from "react";
+import {
+  featureSchema,
+  layerSchema,
+  mapSchema,
+  type FeatureInput,
+  type Layer,
+  type LayerInput,
+  type MapData,
+  type MapFeature,
+} from "@damascus/shared";
+import { LocalMapError, localMap } from "./local-map";
+
+export type Snapshot = Pick<MapData, "layers" | "features">;
+
+/**
+ * Where the team map keeps its layers: this browser (sample mode, and the earlier open editor),
+ * or the team map shared by all staff through the API (migration 009).
+ */
+export interface MapStore {
+  load(): Promise<MapData>;
+  saveLayer(id: string, input: LayerInput): Promise<Layer>;
+  saveFeature(id: string, input: FeatureInput): Promise<MapFeature>;
+  replace(data: Snapshot): Promise<MapData>;
+  history(direction: "undo" | "redo"): Promise<MapData>;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  /** Shared with the team, rather than kept in this browser. */
+  readonly shared: boolean;
+}
+
+export const MapStoreContext = createContext<MapStore>(localMap);
+export const useMapStore = () => useContext(MapStoreContext);
+
+export type Change =
+  | { type: "deleteFeature"; id: string; version: number }
+  | { type: "deleteLayer"; id: string; version: number }
+  | { type: "saveLayer"; id: string; input: LayerInput }
+  | { type: "saveFeature"; id: string; input: FeatureInput };
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The writes that turn `current` into `next`, in a safe order: shapes that go, then layers and
+ * shapes that are new or changed, then layers that go (their remaining shapes go with them). A
+ * row missing from `current` is written as version 0, which also brings a deleted one back.
+ */
+export function planChanges(current: Snapshot, next: Snapshot): Change[] {
+  const layers = new Map(current.layers.map((l) => [l.id, l]));
+  const features = new Map(current.features.map((f) => [f.id, f]));
+  const kept = new Set(next.layers.map((l) => l.id));
+  const wanted = new Set(next.features.map((f) => f.id));
+  const changes: Change[] = [];
+  for (const f of current.features)
+    if (!wanted.has(f.id) && kept.has(f.layerId))
+      changes.push({ type: "deleteFeature", id: f.id, version: f.version });
+  for (const l of next.layers) {
+    const old = layers.get(l.id);
+    const fields = { name: l.name, color: l.color, kind: l.kind, published: l.published };
+    if (
+      !old ||
+      !same(fields, { name: old.name, color: old.color, kind: old.kind, published: old.published })
+    )
+      changes.push({
+        type: "saveLayer",
+        id: l.id,
+        input: { ...fields, version: old?.version ?? 0 },
+      });
+  }
+  for (const f of next.features) {
+    const old = features.get(f.id);
+    const fields = { layerId: f.layerId, geometry: f.geometry, properties: f.properties };
+    if (
+      !old ||
+      !same(fields, { layerId: old.layerId, geometry: old.geometry, properties: old.properties })
+    )
+      changes.push({
+        type: "saveFeature",
+        id: f.id,
+        input: { ...fields, version: old?.version ?? 0 },
+      });
+  }
+  for (const l of current.layers)
+    if (!kept.has(l.id)) changes.push({ type: "deleteLayer", id: l.id, version: l.version });
+  return changes;
+}
+
+/** API error codes the map shows as they are; any other is "storage_unavailable". */
+const SHOWN_ERRORS = new Set([
+  "access_denied",
+  "read_only",
+  "conflict",
+  "invalid_input",
+  "payload_too_large",
+  "setup_required",
+]);
+
+/** The shared team map, through the API at `base` (`/api/v1`). */
+export function createSharedMap(
+  base: string,
+  getToken: () => string | null | Promise<string | null>,
+): MapStore {
+  let data: MapData | null = null;
+  const past: Snapshot[] = [];
+  const future: Snapshot[] = [];
+
+  async function request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const token = await getToken();
+    const headers = new Headers(init.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (init.body) headers.set("Content-Type", "application/json");
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}`, { ...init, headers, cache: "no-store" });
+    } catch {
+      throw new LocalMapError("connection_failed");
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const code = typeof body?.error === "string" ? body.error : "";
+      throw new LocalMapError(SHOWN_ERRORS.has(code) ? code : "storage_unavailable");
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  const snapshot = (): Snapshot => ({ layers: data?.layers ?? [], features: data?.features ?? [] });
+  const remember = (before: Snapshot) => {
+    past.push(before);
+    if (past.length > 20) past.shift();
+    future.length = 0;
+  };
+
+  async function load() {
+    data = mapSchema.parse(await request("/manage/map"));
+    return data;
+  }
+  const putLayer = async (id: string, input: LayerInput) =>
+    layerSchema.parse(
+      await request(`/manage/map/layers/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+    );
+  const putFeature = async (id: string, input: FeatureInput) =>
+    featureSchema.parse(
+      await request(`/manage/map/features/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+    );
+
+  /** Writes `next` over what the server last sent, then reads the result back. */
+  async function apply(next: Snapshot) {
+    const current = data ?? (await load());
+    try {
+      for (const change of planChanges(current, next)) {
+        if (change.type === "saveLayer") await putLayer(change.id, change.input);
+        else if (change.type === "saveFeature") await putFeature(change.id, change.input);
+        else
+          await request(
+            `/manage/map/${change.type === "deleteLayer" ? "layers" : "features"}/${change.id}?version=${change.version}`,
+            { method: "DELETE" },
+          );
+      }
+    } finally {
+      // Half a change, or a teammate's edit in between: show what the server now holds.
+      await load().catch(() => undefined);
+    }
+    return data!;
+  }
+
+  return {
+    shared: true,
+    load,
+    async saveLayer(id, input) {
+      const before = snapshot();
+      const saved = await putLayer(id, input);
+      if (data) data = { ...data, layers: [...data.layers.filter((l) => l.id !== id), saved] };
+      remember(before);
+      return saved;
+    },
+    async saveFeature(id, input) {
+      const before = snapshot();
+      const saved = await putFeature(id, input);
+      if (data) data = { ...data, features: [...data.features.filter((f) => f.id !== id), saved] };
+      remember(before);
+      return saved;
+    },
+    async replace(next) {
+      const before = snapshot();
+      const result = await apply(next);
+      remember(before);
+      return result;
+    },
+    async history(direction) {
+      const from = direction === "undo" ? past : future;
+      const to = direction === "undo" ? future : past;
+      const target = from.at(-1);
+      if (!target) return data ?? load();
+      const before = snapshot();
+      const result = await apply(target);
+      from.pop();
+      to.push(before);
+      return result;
+    },
+    get canUndo() {
+      return past.length > 0;
+    },
+    get canRedo() {
+      return future.length > 0;
+    },
+  };
+}

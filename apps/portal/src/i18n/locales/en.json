@@ -204,6 +204,18 @@
       "dunums": "dunums",
       "squareMeters": "m²",
       "close": "Close"
+    },
+    "teamLayer": {
+      "floors": "Floors: {{count}}",
+      "uses": {
+        "residential": "Residential",
+        "commercial": "Commercial",
+        "mixed": "Mixed use",
+        "office": "Offices",
+        "public": "Public building",
+        "industrial": "Industrial",
+        "other": "Other"
+      }
     }
   },
   "landing": {

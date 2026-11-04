@@ -50,6 +50,7 @@
     "save": "Save",
     "saving": "Saving…",
     "saved": "Saved in this browser.",
+    "savedShared": "Saved to the team map.",
     "cancel": "Cancel",
     "discard": "Discard your unsaved changes?",
     "layers": "Layers",
@@ -136,7 +137,38 @@
       "readOnly": "View only",
       "opacity": "Opacity",
       "dunums": "dunums"
-    }
+    },
+    "layerKind": {
+      "label": "Layer type",
+      "general": "General",
+      "buildings": "Buildings",
+      "areas": "Areas",
+      "hint": {
+        "general": "Points, lines and shapes of any kind.",
+        "buildings": "Draw each building with the rectangle or polygon tool and enter its floors: it shows as a block that tall. Turn on “3D buildings” in the map layers menu to see it in 3D.",
+        "areas": "Shapes shown as coloured areas, such as plots, blocks or zones."
+      }
+    },
+    "published": "Show on the clients' map",
+    "publishedHint": "Clients see each shape's name, and a building's floors and use. Notes stay with the team.",
+    "publishNeedsSupervisor": "Only a supervisor or an admin can change this.",
+    "deleteLayer": "Delete layer",
+    "deleteLayerConfirm": "Delete this layer and its {{count}} shapes? You can undo this.",
+    "floors": "Floors",
+    "use": "Use",
+    "useUnset": "Not set",
+    "uses": {
+      "residential": "Residential",
+      "commercial": "Commercial",
+      "mixed": "Mixed use",
+      "office": "Offices",
+      "public": "Public building",
+      "industrial": "Industrial",
+      "other": "Other"
+    },
+    "browserDrawings": "{{count}} shapes were drawn in this browser only, before the map was shared. Move them to the team map?",
+    "moveBrowserDrawings": "Move to the team map",
+    "keepBrowserDrawings": "Dismiss"
   },
   "setup": {
     "title": "Project setup needed",

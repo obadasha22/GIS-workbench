@@ -1,60 +1,32 @@
-import { foldName, type NamedAreaPublic } from "@damascus/shared";
-import { useEffect, useState } from "react";
+import { foldName, type NamedAreaPublic, type PublishedLayer } from "@damascus/shared";
 import { portalData } from "../data";
+import { liveRead, useLiveRead } from "./live-read";
 
 // Named areas the team draws in the back office (map plan UX-20): developments, zones and
-// landmarks. The map outlines them and the search box lists them before other places.
-
-let loading: Promise<NamedAreaPublic[]> | null = null;
-let cached: NamedAreaPublic[] | null = null;
-let loadedAt = 0;
-const MAX_AGE_MS = 5 * 60_000;
+// landmarks. The map outlines them and the search box lists them before other places. Also the
+// team map layers shown to members (migration 009): buildings, areas and other shapes.
 
 /** Share concurrent reads, expire old data, and refresh after returning from the dashboard. */
-export function loadNamedAreas(refresh = false): Promise<NamedAreaPublic[]> {
-  if (loading) return loading;
-  if (!refresh && cached && Date.now() - loadedAt < MAX_AGE_MS) return Promise.resolve(cached);
-  loading ??= portalData.namedAreas().then(
-    (answer) => {
-      cached = answer.areas;
-      loadedAt = Date.now();
-      loading = null;
-      return cached;
-    },
-    (error: unknown) => {
-      loading = null;
-      throw error;
-    },
-  );
-  return loading;
-}
+export const loadNamedAreas = liveRead(() =>
+  portalData.namedAreas().then((answer) => answer.areas),
+);
 
 const NONE: NamedAreaPublic[] = [];
 
 /** The areas once loaded; none while loading or when the read fails (the map works without them). */
 export function useNamedAreas(): NamedAreaPublic[] {
-  const [areas, setAreas] = useState(NONE);
-  useEffect(() => {
-    let live = true;
-    const read = (refresh = false) => {
-      void loadNamedAreas(refresh).then(
-        (loaded) => live && setAreas(loaded),
-        () => undefined,
-      );
-    };
-    const refresh = () => {
-      if (document.visibilityState === "visible") read(true);
-    };
-    read();
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      live = false;
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
-  return areas;
+  return useLiveRead(loadNamedAreas, NONE);
+}
+
+export const loadTeamLayers = liveRead(() =>
+  portalData.publishedLayers().then((answer) => answer.layers),
+);
+
+const NO_LAYERS: PublishedLayer[] = [];
+
+/** The team's layers shown to members, as for the named areas. */
+export function useTeamLayers(): PublishedLayer[] {
+  return useLiveRead(loadTeamLayers, NO_LAYERS);
 }
 
 /**
