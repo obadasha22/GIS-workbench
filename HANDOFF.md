@@ -48,6 +48,13 @@ Named areas are now drawn plain by default, by the owner's choice: the name only
 no fill or outline (record 63, same branch, not deployed).
 
 Latest record:
+[Named-area display and refresh deployed to SAAE preview](docs/handoffs/2026-11-04-66-area-display-deployed.md).
+The owner approved deploying records 64–65 to the SAAE preview. Worker version
+`dcdb64d9-913f-4f07-808a-cfd6cf73b0c6` serves `7bef447`, tagged `git-7bef447`, at
+`https://damascus-gis-preview.saae-syria.workers.dev`. Both served entry bundles match the
+local preview build. No main push or live SQL was performed.
+
+Record 65:
 [Refresh saved named-area styles on the client map](docs/handoffs/2026-11-04-65-area-style-refresh.md).
 On `codex/named-area-display`, the client map now refreshes named areas when it regains focus
 or becomes visible. The API's area response bypasses browser/edge caches; concurrent client
