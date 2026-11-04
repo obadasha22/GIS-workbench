@@ -6,9 +6,13 @@ Branch: `main`. On 2026-11-04 the owner merged PR #13 (up to record 54). Later t
 owner's "push to main", `obada/ux-production` (`e015db7`, records 55–57) was merged into `main`
 with record 58. `main` now holds everything below. New work branches from `main`.
 
+Branch `obada/admin-ux` (record 59, not in `main`) adds the named areas to the team map
+`/admin/map` as read-only dashed outlines. The preview Worker runs version `c3cadfcd`, built from
+it (`e76cc34`). Marota City is drawn in `pilot-v1`.
+
 The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is **live on the pilot preview** since
-2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The preview Worker runs
-version `01c2a3dd`, built from `7620fa2`. The plan's local checks are in record 56. It adds:
+2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The plan's local checks are
+in record 56. It adds:
 
 - place search in the search box;
 - named areas: migration 007, an API, a back office page `/admin/areas`, and outlines and
@@ -20,14 +24,17 @@ version `01c2a3dd`, built from `7620fa2`. The plan's local checks are in record 
 
 Next:
 
-1. The team draws Marota City and the other developments at `/admin/areas`.
-2. Check the new map signed in, on a desktop and a real iPhone. Signed-in pages were not checked
-   on the live site.
-3. Enter real listings.
+1. The team draws the other developments at `/admin/areas`.
+2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
+   `/admin/map`. Signed-in pages were not checked on the live site.
+3. Merge `obada/admin-ux` into `main` when the owner says so.
+4. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
 
 Latest record:
+[Named areas on the team map](docs/handoffs/2026-11-04-59-team-map-areas.md).
+Record 58:
 [The map plan merged into main](docs/handoffs/2026-11-04-58-ux-map-main.md).
 Record 57:
 [The map plan is live on the pilot preview](docs/handoffs/2026-11-04-57-ux-map-live.md).
