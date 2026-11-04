@@ -1,6 +1,19 @@
 # GIS platform handoff
 
-## Current state — 2026-11-03 (Asia/Damascus)
+## Current state — 2026-11-04 (Asia/Damascus)
+
+Branch: `obada/ux-production` (from `p3/g1-fixes-qg85x2`). Not pushed, deployed or migrated.
+The UX production plan is implemented packet by packet: UX-1 … UX-12 and UX-14 … UX-16 are done,
+and UX-13 (Turnstile) works as soon as the owner sets `TURNSTILE_SECRET` and
+`VITE_TURNSTILE_SITE_KEY`; without them the sign-up check is off. UX-17 is incomplete — the E2E
+additions and the 375/390/430/1280 px screenshots still need a browser session — and UX-18 stays
+the owner's list. Migration 006 was written and reviewed but is unexecuted: Docker is down, so
+the database suite (including `insights.db.test.ts`) did not run here.
+
+Latest record:
+[UX production packets on `obada/ux-production`](docs/handoffs/2026-11-04-53-ux-production.md).
+
+## Pilot preview state — 2026-11-03 (historical, record 52)
 
 Branch: `p3/g1-fixes-qg85x2`. Two agents built V4-7 from V4-6 (`d5569f1`) in parallel. On
 2026-11-03 the owner chose Codex's version: merge `32ed5d1` takes `continuation/v4-readiness`
@@ -21,9 +34,9 @@ still at `f56010f` and holds none of v4.
   `continuation/v4-readiness`. Records are immutable, so the corrections live here and in
   record 51.
 
-Latest record:
+Record 52:
 [Live pilot preview on the SAAE account; sign-in fixed, admin approval](docs/handoffs/2026-11-03-52-live-pilot-preview.md).
-Previous:
+Earlier:
 [Adopt Codex's V4-7; storage guard in the clients' app](docs/handoffs/2026-11-03-51-adopt-codex-v4-7.md),
 [Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md),
 [V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md),

@@ -88,11 +88,15 @@ export async function signUp(
   email: string,
   password: string,
   name: string,
+  turnstileToken: string | null = null,
 ): Promise<string | null> {
   cached = null;
   const auth = await authClient();
+  // The Worker checks `cf-turnstile-response` on sign-up when it has the secret (UX-13).
+  const headers = turnstileToken ? { "cf-turnstile-response": turnstileToken } : undefined;
   // The API turns the token's name into the user row's display name on the first /me call.
-  return (await attempt(() => auth.signUp.email({ email, password, name: name.trim() }))).error;
+  const call = () => auth.signUp.email({ email, password, name: name.trim() }, { headers });
+  return (await attempt(call)).error;
 }
 
 export async function sendResetCode(email: string): Promise<string | null> {

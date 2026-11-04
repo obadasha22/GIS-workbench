@@ -400,6 +400,20 @@ export default function SearchPage() {
 
               {list.failed ? (
                 <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
+              ) : !result && list.loading ? (
+                // Skeleton cards: the first answer after Neon wakes can take a few seconds.
+                <ul className="flex flex-col gap-3" aria-hidden>
+                  {[0, 1, 2, 3].map((key) => (
+                    <li
+                      key={key}
+                      className="rounded-xl border border-line bg-surface-elevated p-3 motion-safe:animate-pulse"
+                    >
+                      <div className="h-32 rounded-lg bg-surface" />
+                      <div className="mt-3 h-4 w-2/3 rounded bg-surface" />
+                      <div className="mt-2 h-3 w-1/2 rounded bg-surface" />
+                    </li>
+                  ))}
+                </ul>
               ) : result && result.items.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
                   <p>{t(isFiltering ? "search.emptyFiltered" : "search.emptyPlatform")}</p>

@@ -238,6 +238,7 @@
     "backToSignIn": "Back to sign in",
     "errors": {
       "failed": "That didn't work. Please try again.",
+      "turnstile_failed": "The bot check didn't pass. Try again.",
       "invalid_credentials": "Wrong email or password.",
       "user_already_exists": "This email already has an account. Sign in.",
       "invalid_otp": "That code is wrong.",

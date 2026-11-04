@@ -387,3 +387,31 @@ The catalog manager reports a successful save/reorder separately from a failed c
 refresh. It retains the saved result, refreshes the table and shows a localized warning;
 users are not prompted to repeat a committed write as though it failed. Network/malformed
 service errors in the back-office client use the existing service-unavailable error.
+
+## 7. Nightly backup and restore (UX-16)
+
+`.github/workflows/backup.yml` runs at 02:00 UTC: it dumps the pilot database in pg_dump's
+custom format, encrypts the dump with the passphrase, and keeps it as a 30-day GitHub Actions
+artifact. Nothing is stored on Cloudflare or Neon.
+
+Owner setup (these are secrets, so only the owner adds them):
+
+1. GitHub → repository → Settings → Secrets and variables → Actions:
+   `BACKUP_DATABASE_URL` = the Neon connection string (the direct host, not the pooler; pg_dump
+   needs a session), `BACKUP_PASSPHRASE` = a long random passphrase kept somewhere safe.
+2. Run the workflow once with **Run workflow**, then download the artifact and check it decrypts.
+   An untested backup is not a backup.
+
+Restore into a fresh Neon branch or a local database; never over the live one without the owner:
+
+```bash
+gpg --decrypt damascus-YYYY-MM-DD.sql.gpg > damascus.sql
+psql "postgres://…" -c 'create schema if not exists public'
+pg_restore --no-owner --no-privileges --dbname "postgres://…" damascus.sql
+```
+
+After a restore, confirm `select count(*) from users` and `select count(*) from parcels` match the
+time of the dump, then run `pnpm --filter @damascus/api test:db` against the restored copy before
+pointing anyone at it. The dump holds personal data (names, phones, requests): delete local copies
+after a drill. A backup is a copy, not a retention policy — the owner decides how long to keep each
+artifact before the 30-day expiry.

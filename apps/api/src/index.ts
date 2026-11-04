@@ -11,7 +11,13 @@ import type { Bucket } from "./v1/media";
 import { withObjectStorage, type S3Settings } from "./v1/s3-bucket";
 
 type Bindings = MapBindings &
-  S3Settings & { ASSETS?: Fetcher; MEDIA?: Bucket; PRIVATE_MEDIA?: Bucket };
+  S3Settings & {
+    ASSETS?: Fetcher;
+    MEDIA?: Bucket;
+    PRIVATE_MEDIA?: Bucket;
+    /** Cloudflare Turnstile secret for sign-up (UX-13); unset turns the check off. */
+    TURNSTILE_SECRET?: string;
+  };
 
 /** Tells Neon Auth a request came through a trusted proxy (the SDK sends the same). */
 const NEON_AUTH_PROXY_HEADER = "x-neon-auth-middleware";
@@ -27,6 +33,36 @@ const AUTH_HEADERS = [
   "content-type",
   "x-neon-client-info",
 ];
+
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+/**
+ * Checks a Turnstile token when the owner set TURNSTILE_SECRET (UX-13). Answers null when
+ * Cloudflare can't be reached: an unverified sign-up must never be let through.
+ */
+async function turnstilePasses(
+  token: string | null,
+  secret: string,
+  ip: string | undefined,
+): Promise<boolean | null> {
+  if (!token) return false;
+  const form = new FormData();
+  form.append("secret", secret);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  try {
+    const answer = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(10_000),
+    });
+    const { success } = (await answer.json()) as { success?: boolean };
+    return success === true;
+  } catch {
+    console.error(JSON.stringify({ event: "turnstile_unavailable" }));
+    return null;
+  }
+}
 app.use(
   "/api/auth/*",
   bodyLimit({
@@ -50,6 +86,28 @@ app.all("/api/auth/*", async (c) => {
   if (cookies.length) headers.set("Cookie", cookies.join("; "));
   const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
   const body = hasBody ? await c.req.text() : undefined;
+  // Sign-up carries a Turnstile token when the owner configured a secret (UX-13). The token is
+  // read here and never forwarded to Neon Auth.
+  let forwardedBody = body;
+  const turnstileSecret = c.env.TURNSTILE_SECRET;
+  if (turnstileSecret && c.req.method === "POST" && url.pathname.endsWith("/sign-up/email")) {
+    let token = c.req.header("cf-turnstile-response") ?? null;
+    if (body) {
+      try {
+        const parsed = JSON.parse(body) as Record<string, unknown>;
+        if (!token && typeof parsed.turnstileToken === "string") token = parsed.turnstileToken;
+        if ("turnstileToken" in parsed) {
+          delete parsed.turnstileToken;
+          forwardedBody = JSON.stringify(parsed);
+        }
+      } catch {
+        // Not JSON: Neon Auth answers that on its own.
+      }
+    }
+    const passed = await turnstilePasses(token, turnstileSecret, c.req.header("cf-connecting-ip"));
+    if (passed === null) return c.json({ error: "storage_unavailable" }, 503);
+    if (!passed) return c.json({ error: "turnstile_failed" }, 403);
+  }
   let upstream: Response;
   try {
     upstream = await fetch(
@@ -57,7 +115,7 @@ app.all("/api/auth/*", async (c) => {
       {
         method: c.req.method,
         headers,
-        body,
+        body: forwardedBody,
         redirect: "manual",
         signal: AbortSignal.timeout(10_000),
       },

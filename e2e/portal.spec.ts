@@ -72,7 +72,10 @@ test("the client map filters by owner, redraws the outlines and opens a card", a
       .getByRole("group", { name: "الفلاتر" })
       .getByRole("button", { name: "الجهة المالكة" })
       .click();
-  const waqf = page.getByRole("checkbox", { name: /وقف/ });
+  // Scoped to the owner section: legal class has its own waqf checkbox (UX-8).
+  const waqf = page
+    .getByRole("group", { name: "الجهة المالكة" })
+    .getByRole("checkbox", { name: /وقف/ });
   await waqf.click();
   await expect(waqf).toBeChecked();
   await expect(map).toHaveAttribute("data-outlines", "1");

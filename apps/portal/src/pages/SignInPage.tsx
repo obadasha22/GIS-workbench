@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import Turnstile, { TURNSTILE_ENABLED } from "../components/Turnstile";
 import { sampleUsers, usePortalSession } from "../data/session";
 import { API_MODE, resetPassword, safeNext, sendResetCode, signIn, signUp } from "../lib/auth";
 
@@ -27,6 +28,9 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // A Turnstile token works once, so a retry remounts the widget (UX-13).
+  const [challenge, setChallenge] = useState(0);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -66,7 +70,13 @@ export default function SignInPage() {
 
   const submitSignIn = () => step(async () => enter(await signIn(email, password)));
   // New accounts start pending; the effect above sends them to /pending until approved.
-  const submitSignUp = () => step(async () => enter(await signUp(email, password, name.trim())));
+  const submitSignUp = () =>
+    step(async () => {
+      const failed = await signUp(email, password, name.trim(), turnstileToken);
+      setTurnstileToken(null);
+      setChallenge((count) => count + 1);
+      await enter(failed);
+    });
 
   const submitForgot = () =>
     step(async () => {
@@ -97,6 +107,7 @@ export default function SignInPage() {
   const ready =
     email.trim() !== "" &&
     (!needsPassword || password.length >= (mode === "signIn" ? 1 : PASSWORD_MIN)) &&
+    (mode !== "signUp" || !API_MODE || !TURNSTILE_ENABLED || turnstileToken !== null) &&
     (!needsCode || code.trim() !== "") &&
     (mode !== "signUp" || name.trim() !== "");
 
@@ -215,6 +226,10 @@ export default function SignInPage() {
               </span>
             )}
           </label>
+        )}
+
+        {mode === "signUp" && API_MODE && (
+          <Turnstile key={challenge} onToken={setTurnstileToken} />
         )}
 
         <button type="submit" disabled={busy || !ready} className={primary}>

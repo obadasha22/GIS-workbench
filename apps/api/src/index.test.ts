@@ -231,3 +231,101 @@ describe("asset serving and SPA fallback", () => {
     expect(asked).toEqual([]);
   });
 });
+
+describe("Turnstile on sign-up (UX-13)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const base = { NEON_AUTH_URL: "https://auth.example/neondb/auth" };
+  const guarded = { ...base, TURNSTILE_SECRET: "test-secret" } as never;
+  const signUp = (
+    env: never,
+    headers: Record<string, string> = {},
+    body: Record<string, unknown> = { email: "a@b.co", password: "longenough" },
+  ) =>
+    app.request(
+      "https://atlas.example/api/auth/sign-up/email",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+
+  /** Answers siteverify with `passed` and every forwarded call with a plain 200. */
+  function stubFetch(passed = true) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        if (url.includes("siteverify")) return new Response(JSON.stringify({ success: passed }));
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    return calls;
+  }
+
+  it("checks the token and never forwards it to Neon Auth", async () => {
+    const calls = stubFetch();
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" }, {
+      email: "a@b.co",
+      password: "longenough",
+      turnstileToken: "token",
+    });
+    expect(res.status).toBe(200);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      "https://auth.example/neondb/auth/sign-up/email",
+    ]);
+    expect(String(calls[1]!.init.body)).not.toContain("turnstileToken");
+    expect(new Headers(calls[1]!.init.headers).get("cf-turnstile-response")).toBeNull();
+  });
+
+  it("refuses a sign-up with no token and calls nothing", async () => {
+    const calls = stubFetch();
+    const res = await signUp(guarded);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "turnstile_failed" });
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a sign-up Cloudflare rejects", async () => {
+    const calls = stubFetch(false);
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" });
+    expect(res.status).toBe(403);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    ]);
+  });
+
+  it("answers 503, not 403, when Cloudflare cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        throw new Error("network");
+      }),
+    );
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("checks nothing when no secret is configured", async () => {
+    const calls = stubFetch();
+    const res = await signUp(base as never);
+    expect(res.status).toBe(200);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://auth.example/neondb/auth/sign-up/email",
+    ]);
+  });
+});
