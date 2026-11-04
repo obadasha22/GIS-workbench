@@ -6,10 +6,17 @@ import {
   prepareName,
   type PlaceKind,
   type PreparedName,
-} from "@damascus/shared";
-import { REGION_BBOX } from "./spatial";
+} from "../search";
 
-/** One entry of search-index.json, written by scripts/basemap/build-search.mjs. */
+/** Bounding box [west, south, east, north] of the Damascus + Rif Dimashq union (COD-AB). */
+export const UNION_BBOX: [number, number, number, number] = [
+  35.81552861000006, 32.66404023200005, 39.12533184800003, 34.241510392000066,
+];
+
+/**
+ * One entry of search-index.json (the back office) or places-index.json (the members map,
+ * without businesses), written by scripts/basemap/build-search.mjs.
+ */
 export type IndexedPlace = {
   k: PlaceKind;
   ar?: string;
@@ -22,7 +29,7 @@ export type IndexedPlace = {
   s: "ocha" | "osm" | "geonames" | "overture";
 };
 type Context = { ar: string; en: string };
-type IndexFile = {
+export type IndexFile = {
   version: number;
   contexts: Context[];
   places: IndexedPlace[];
@@ -63,18 +70,23 @@ export function preparePlaceIndex(file: IndexFile): PlaceIndex {
   };
 }
 
-let loading: Promise<PlaceIndex> | undefined;
+const loading = new Map<string, Promise<PlaceIndex>>();
 /** The index is fetched on first use, not at start-up; a failure can be retried. */
-export function loadPlaceIndex(): Promise<PlaceIndex> {
-  return (loading ??= fetch("/data/search-index.json", { signal: AbortSignal.timeout(20000) })
-    .then(async (response) => {
-      if (!response.ok) throw new Error("search_index_failed");
-      return preparePlaceIndex((await response.json()) as IndexFile);
-    })
-    .catch((error: unknown) => {
-      loading = undefined;
-      throw error;
-    }));
+export function loadPlaceIndex(url = "/data/search-index.json"): Promise<PlaceIndex> {
+  let index = loading.get(url);
+  if (!index) {
+    index = fetch(url, { signal: AbortSignal.timeout(20000) })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("search_index_failed");
+        return preparePlaceIndex((await response.json()) as IndexFile);
+      })
+      .catch((error: unknown) => {
+        loading.delete(url);
+        throw error;
+      });
+    loading.set(url, index);
+  }
+  return index;
 }
 
 const kindOrder = new Map<PlaceKind, number>(PLACE_KINDS.map((kind, i) => [kind, i]));
@@ -176,7 +188,7 @@ export function parseCoordinates(text: string): [number, number] | null {
     .split(/\s+/);
   if (numbers.length !== 2 || !numbers.every((n) => /^-?\d+(\.\d+)?$/.test(n))) return null;
   const [a, b] = numbers.map(Number) as [number, number];
-  const [west, south, east, north] = REGION_BBOX;
+  const [west, south, east, north] = UNION_BBOX;
   const isLat = (n: number) => n >= south - 0.1 && n <= north + 0.1;
   const isLon = (n: number) => n >= west - 0.1 && n <= east + 0.1;
   if (isLat(a) && isLon(b)) return [b, a];

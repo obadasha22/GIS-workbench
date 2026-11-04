@@ -332,5 +332,39 @@
   "areas": {
     "SY01": "دمشق",
     "SY03": "ريف دمشق"
+  },
+  "places": {
+    "label": "أماكن مقترحة",
+    "opportunities": "ابحث عن فرص: «{{q}}»",
+    "loading": "جارٍ تحميل الأماكن…",
+    "failed": "تعذّر تحميل الأماكن. ابحث بالنص أو أعد المحاولة.",
+    "none": "لا أماكن بهذا الاسم.",
+    "kinds": {
+      "governorate": "محافظة",
+      "city": "مدينة",
+      "district": "منطقة",
+      "town": "بلدة",
+      "subdistrict": "ناحية",
+      "neighbourhood": "حي",
+      "village": "قرية",
+      "hamlet": "تجمّع سكني صغير",
+      "mountain": "جبل أو تل",
+      "valley": "وادٍ",
+      "heritage": "موقع أثري",
+      "museum": "متحف",
+      "airport": "مطار",
+      "university": "جامعة أو كلية",
+      "hospital": "مشفى",
+      "spring": "نبع",
+      "water": "ماء أو مجرى مائي",
+      "park": "حديقة",
+      "area": "أرض أو موقع مسمّى",
+      "farm": "مزرعة",
+      "well": "بئر",
+      "terrain": "تضاريس",
+      "development": "مشروع عمراني",
+      "zone": "منطقة",
+      "landmark": "معلم"
+    }
   }
 }

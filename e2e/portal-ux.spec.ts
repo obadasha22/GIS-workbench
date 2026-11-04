@@ -86,3 +86,70 @@ test.describe("desktop", () => {
     await expect.poll(() => new URL(page.url()).searchParams.get("bbox")).toBeNull();
   });
 });
+
+// UX-19 (docs/plans/ux-map-plan.md): places in the search box move the map.
+test.describe("place search", () => {
+  const placesIndex = /\/data\/places-index\.json$/;
+
+  test("the place index loads only once the box is focused", async ({ page }) => {
+    const loads: string[] = [];
+    page.on("request", (request) => {
+      if (placesIndex.test(request.url())) loads.push(request.url());
+    });
+    await signIn(page);
+    expect(loads).toHaveLength(0);
+    await page.getByRole("combobox", { name: "ابحث بكلماتك" }).focus();
+    await expect.poll(() => loads.length).toBe(1);
+  });
+
+  test("typing جرمانا offers the area, and choosing it sets the area filter", async ({ page }) => {
+    await signIn(page);
+    const box = page.getByRole("combobox", { name: "ابحث بكلماتك" });
+    await box.fill("جرمانا");
+    const list = page.getByRole("listbox", { name: "أماكن مقترحة" });
+    await expect(list.getByRole("option").first()).toHaveText("ابحث عن فرص: «جرمانا»");
+    await list.getByRole("option", { name: /^ناحية جرمانا/ }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("adminArea")).toBe("SY030103");
+    expect(new URL(page.url()).searchParams.get("q")).toBeNull();
+    await expect(box).toHaveValue("");
+    await expect(list).toHaveCount(0);
+  });
+
+  test("a town flies the map there and searches the area in view", async ({ page }) => {
+    await signIn(page);
+    const box = page.getByRole("combobox", { name: "ابحث بكلماتك" });
+    await box.fill("Jaramana");
+    // The keyboard: the first arrow reaches the text search, the second the first place.
+    // The Arabic interface names the place in Arabic, with the English name beside it.
+    await expect(page.getByRole("option", { name: /^جرمانا Jaramana مدينة/ })).toBeVisible();
+    await box.press("ArrowDown");
+    await box.press("ArrowDown");
+    await expect(box).toHaveAttribute("aria-activedescendant", /option-1$/);
+    await box.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("bbox"), { timeout: 10_000 })
+      .toMatch(/^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/);
+    const [west, south, east, north] = new URL(page.url()).searchParams
+      .get("bbox")!
+      .split(",")
+      .map(Number);
+    // Jaramana's centre (about 36.35, 33.49) is in the box.
+    expect(west! < 36.35 && east! > 36.35 && south! < 33.49 && north! > 33.49).toBe(true);
+    await expect(page.getByRole("button", { name: /منطقة الخريطة/ })).toBeVisible();
+  });
+
+  test("Enter with no place chosen keeps the text search, and Escape closes the list", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const box = page.getByRole("combobox", { name: "ابحث بكلماتك" });
+    await box.fill("المزة");
+    const list = page.getByRole("listbox", { name: "أماكن مقترحة" });
+    await expect(list).toBeVisible();
+    await box.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(box).toHaveValue("المزة");
+    await box.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("المزة");
+  });
+});

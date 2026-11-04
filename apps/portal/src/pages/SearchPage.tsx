@@ -1,11 +1,13 @@
 import {
   DEAL_TYPES,
+  placeZoom,
   type ListingSearchQueryInput,
   SORT_OPTIONS,
   type ListingSearchQuery,
+  type Place,
 } from "@damascus/shared";
 import { type SheetHeight, Sheet } from "@damascus/ui";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -16,8 +18,9 @@ import FilterDrawer from "../search/FilterDrawer";
 import Filters from "../search/Filters";
 import QuickFilters from "../search/QuickFilters";
 import ResultCard from "../search/ResultCard";
+import SearchBox from "../search/SearchBox";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
-import ResultsMap from "../map/ResultsMap";
+import ResultsMap, { type PlaceFocus } from "../map/ResultsMap";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
@@ -72,6 +75,7 @@ export default function SearchPage() {
   const [drawer, setDrawer] = useState(false);
   const [listHidden, setListHidden] = useState(readListHidden);
   const [text, setText] = useState(query.q ?? "");
+  const [focus, setFocus] = useState<PlaceFocus | null>(null);
 
   // The button at the list's edge; the map resizes itself when its pane changes width.
   const toggleList = () => {
@@ -92,6 +96,20 @@ export default function SearchPage() {
     const timer = setTimeout(() => update({ q }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   });
+
+  // A place from the search box replaces the text and any earlier area. An OCHA area (with a
+  // pcode) becomes the area filter; any other place searches the map around it.
+  const choosePlace = (place: Place) => {
+    setText("");
+    const key = Date.now();
+    if (place.pcode && place.bbox) {
+      update({ q: undefined, adminArea: [place.pcode], bbox: undefined });
+      setFocus({ key, point: place.point, bbox: place.bbox, searchArea: false });
+    } else {
+      update({ q: undefined, adminArea: undefined, bbox: undefined });
+      setFocus({ key, point: place.point, zoom: placeZoom(place.kind), searchArea: true });
+    }
+  };
 
   const result = list.data;
   const facets = result?.facets;
@@ -252,18 +270,12 @@ export default function SearchPage() {
             update({ q: text.trim() || undefined });
           }}
         >
-          <label className="flex flex-1 items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 focus-within:border-primary">
-            <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
-            <span className="sr-only">{t("search.box")}</span>
-            <input
-              type="search"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder={t("search.placeholder")}
-              maxLength={200}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-faint"
-            />
-          </label>
+          <SearchBox
+            text={text}
+            onText={setText}
+            onSearch={() => update({ q: text.trim() || undefined })}
+            onPlace={choosePlace}
+          />
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -525,6 +537,7 @@ export default function SearchPage() {
             visible
             sheetHeight={sheetHeight}
             search={location.search}
+            focus={focus}
           />
         </section>
       </div>

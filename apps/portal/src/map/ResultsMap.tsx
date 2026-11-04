@@ -6,6 +6,7 @@ import {
   type GeoJSONSource,
   LngLatBounds,
   Map as MapLibreMap,
+  Marker,
   NavigationControl,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
@@ -40,7 +41,30 @@ export type ResultsMapProps = {
   /** The phone results sheet's height, so the legend button stays above it. */
   sheetHeight: "peek" | "half" | "full";
   search: string;
+  /** A place chosen in the search box: the map flies there and marks it for a moment. */
+  focus?: PlaceFocus | null;
 };
+
+export type PlaceFocus = {
+  /** A new key for each choice, so choosing the same place again flies again. */
+  key: number;
+  point: [number, number];
+  /** An area's frame; without it the map centres on the point at `zoom`. */
+  bbox?: [number, number, number, number];
+  zoom?: number;
+  /** After the flight, search the visible map exactly like "Search this area". */
+  searchArea: boolean;
+};
+
+const round = (value: number) => Math.round(value * 10_000) / 10_000;
+/** The visible map as a search box, four decimals. */
+function viewBox(instance: MapLibreMap): [number, number, number, number] {
+  const box = instance.getBounds();
+  return [round(box.getWest()), round(box.getSouth()), round(box.getEast()), round(box.getNorth())];
+}
+/** On phones the results sheet covers the lower half of the map. */
+const sheetCover = (instance: MapLibreMap) =>
+  matchMedia("(max-width: 1023px)").matches ? instance.getContainer().clientHeight / 2 : 0;
 
 const PIN_COLOR = "#ffffff";
 const PIN_ACTIVE = "#0f172a";
@@ -129,6 +153,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     visible,
     sheetHeight,
     search,
+    focus,
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -139,6 +164,9 @@ export default function ResultsMap(props: ResultsMapProps) {
   const [moved, setMoved] = useState(false);
   // A view from the URL wins over the first fit to the pins.
   const keepView = useRef(viewFromHash(location.hash) !== null);
+  // After flying to a chosen area, the next pins do not move the map when they lie inside it
+  // (even while the flight is still on its way).
+  const focusedArea = useRef<LngLatBounds | null>(null);
   const handlers = useRef({ onHover, onSelect, onSearchArea });
   handlers.current = { onHover, onSelect, onSearchArea };
 
@@ -366,12 +394,13 @@ export default function ResultsMap(props: ResultsMapProps) {
       keepView.current = false;
       return;
     }
+    const area = focusedArea.current;
+    focusedArea.current = null;
+    if (area && pins.every((pin) => area.contains(pin.position))) return;
     const bounds = new LngLatBounds();
     for (const pin of pins) bounds.extend(pin.position);
     // On phones the results sheet covers the lower half: fit the pins above it.
-    const sheet = matchMedia("(max-width: 1023px)").matches
-      ? instance.getContainer().clientHeight / 2
-      : 0;
+    const sheet = sheetCover(instance);
     instance.fitBounds(bounds, {
       padding: { top: 60, left: 60, right: 60, bottom: 60 + sheet },
       maxZoom: 15,
@@ -387,6 +416,43 @@ export default function ResultsMap(props: ResultsMapProps) {
     instance.setFilter("pin-prices-active", ["in", ["get", "id"], ["literal", ids]]);
     instance.setFilter("shape-active", ["in", ["get", "id"], ["literal", ids]]);
   }, [hovered, selected, ready]);
+
+  // A chosen place: fly there, mark it, and for a point search the area now in view.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance || !focus) return;
+    setMoved(false);
+    focusedArea.current = focus.bbox ? LngLatBounds.convert(focus.bbox) : null;
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900;
+    const sheet = sheetCover(instance);
+    const arrived = () => {
+      if (focus.searchArea) handlers.current.onSearchArea(viewBox(instance));
+    };
+    instance.once("moveend", arrived);
+    if (focus.bbox)
+      instance.fitBounds(focus.bbox, {
+        padding: { top: 40, left: 40, right: 40, bottom: 40 + sheet },
+        maxZoom: 16,
+        duration,
+      });
+    else
+      instance.flyTo({
+        center: focus.point,
+        zoom: focus.zoom ?? 15,
+        offset: [0, -sheet / 2],
+        duration,
+      });
+    const element = document.createElement("div");
+    element.className = "gis-place-mark";
+    element.setAttribute("aria-hidden", "true");
+    const marker = new Marker({ element }).setLngLat(focus.point).addTo(instance);
+    const timer = setTimeout(() => marker.remove(), 4000);
+    return () => {
+      instance.off("moveend", arrived);
+      clearTimeout(timer);
+      marker.remove();
+    };
+  }, [focus, ready]);
 
   // The phone view hides the map pane, and the desktop list can be collapsed: the map follows
   // its container's width either way.
@@ -430,15 +496,8 @@ export default function ResultsMap(props: ResultsMapProps) {
           onClick={() => {
             const instance = map.current;
             if (!instance) return;
-            const box = instance.getBounds();
-            const round = (value: number) => Math.round(value * 10_000) / 10_000;
             setMoved(false);
-            handlers.current.onSearchArea([
-              round(box.getWest()),
-              round(box.getSouth()),
-              round(box.getEast()),
-              round(box.getNorth()),
-            ]);
+            handlers.current.onSearchArea(viewBox(instance));
           }}
           className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-lg rtl:translate-x-1/2"
         >

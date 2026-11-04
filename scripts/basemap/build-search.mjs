@@ -10,6 +10,7 @@ import { FACILITY_KINDS, PLACE_KINDS } from "../../packages/shared/src/search.ts
 import { bbox, dataDir, hashFile, log, root } from "./lib.mjs";
 import { extract } from "./overture-places.mjs";
 import { interiorPoint } from "./places.mjs";
+import { writePlacesIndex } from "./places-index.mjs";
 import { geonamesKind, mergePlaces, osmPlaces, unglue, withoutAreaPages } from "./search-index.mjs";
 import { archive, eachTile } from "./tiles.mjs";
 
@@ -190,26 +191,25 @@ const { kept, merged } = mergePlaces(candidates);
 const count = (key, values) =>
   Object.fromEntries(values.map((value) => [value, kept.filter((p) => p[key] === value).length]));
 const output = join(dataDir, "search-index.json");
-writeFileSync(
-  output,
-  `${JSON.stringify({
-    version: 1,
-    notice:
-      "Place names for search and orientation. GeoNames points are gazetteer positions, not surveyed; OCHA boundaries are humanitarian, not legal; Overture business listings may be out of date.",
-    generatedBy: "scripts/basemap/build-search.mjs",
-    osmArchiveSha256: await hashFile(archive),
-    overtureExtractSha256: await hashFile(extract),
-    counts: {
-      places: kept.length,
-      merged,
-      bySource: count("s", ["ocha", "osm", "geonames", "overture"]),
-      byKind: count("k", PLACE_KINDS),
-    },
-    contexts,
-    places: kept,
-  })}\n`,
-);
+const index = {
+  version: 1,
+  notice:
+    "Place names for search and orientation. GeoNames points are gazetteer positions, not surveyed; OCHA boundaries are humanitarian, not legal; Overture business listings may be out of date.",
+  generatedBy: "scripts/basemap/build-search.mjs",
+  osmArchiveSha256: await hashFile(archive),
+  overtureExtractSha256: await hashFile(extract),
+  counts: {
+    places: kept.length,
+    merged,
+    bySource: count("s", ["ocha", "osm", "geonames", "overture"]),
+    byKind: count("k", PLACE_KINDS),
+  },
+  contexts,
+  places: kept,
+};
+writeFileSync(output, `${JSON.stringify(index)}\n`);
 log(`${kept.length} places (${merged} duplicates merged) -> ${relative(root, output)}`);
+writePlacesIndex(index);
 
 // Overture places that no OCHA, OSM or GeoNames entry already names, for the map's business
 // layers (addBusinesses in style-quality.mjs). On the map a wrong position is worse than a

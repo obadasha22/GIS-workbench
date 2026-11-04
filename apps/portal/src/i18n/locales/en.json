@@ -332,5 +332,39 @@
   "areas": {
     "SY01": "Damascus",
     "SY03": "Rural Damascus"
+  },
+  "places": {
+    "label": "Suggested places",
+    "opportunities": "Search opportunities: “{{q}}”",
+    "loading": "Loading places…",
+    "failed": "Places could not load. Search by text or try again.",
+    "none": "No places with this name.",
+    "kinds": {
+      "governorate": "Governorate",
+      "city": "City",
+      "district": "District",
+      "town": "Town",
+      "subdistrict": "Sub-district",
+      "neighbourhood": "Neighbourhood",
+      "village": "Village",
+      "hamlet": "Hamlet",
+      "mountain": "Mountain or hill",
+      "valley": "Valley",
+      "heritage": "Heritage site",
+      "museum": "Museum",
+      "airport": "Airport",
+      "university": "University or college",
+      "hospital": "Hospital",
+      "spring": "Spring",
+      "water": "Water",
+      "park": "Park",
+      "area": "Named land or site",
+      "farm": "Farm",
+      "well": "Well",
+      "terrain": "Terrain",
+      "development": "Development",
+      "zone": "Zone",
+      "landmark": "Landmark"
+    }
   }
 }

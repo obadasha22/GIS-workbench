@@ -5,6 +5,7 @@ import {
   geometrySchema,
   featureInputSchema,
   layerInputSchema,
+  UNION_BBOX,
   type Geometry,
   type MapData,
 } from "@damascus/shared";
@@ -44,9 +45,7 @@ export function normalizeDrawing(geometry: GeoJSONGeometry | undefined) {
 }
 
 /** Bounding box [west, south, east, north] of the Damascus + Rif Dimashq union (COD-AB). */
-export const REGION_BBOX: [number, number, number, number] = [
-  35.81552861000006, 32.66404023200005, 39.12533184800003, 34.241510392000066,
-];
+export const REGION_BBOX: [number, number, number, number] = UNION_BBOX;
 /** Damascus with the Ghouta and the western suburbs: the view the map opens on. */
 export const START_BBOX: [number, number, number, number] = [36.1, 33.38, 36.55, 33.65];
 export type Governorate = {
