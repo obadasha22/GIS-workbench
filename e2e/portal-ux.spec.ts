@@ -234,3 +234,35 @@ test.describe("draw to search", () => {
     expect(polygonParam(page)).toBeNull();
   });
 });
+
+// UX-24: the full-screen map.
+test("full screen covers the header and list, and the button or Escape brings them back", async ({
+  page,
+}) => {
+  await signIn(page);
+  const map = page.getByTestId("results-map");
+  const enter = page.getByRole("button", { name: "ملء الشاشة", exact: true });
+  await enter.click();
+  await expect(map).toHaveAttribute("data-full", "true");
+  const viewport = page.viewportSize()!;
+  await expect
+    .poll(async () => {
+      const box = (await map.boundingBox())!;
+      return [Math.round(box.y), Math.round(box.height)];
+    })
+    .toEqual([0, viewport.height]);
+  // The header is under the map now.
+  const header = (await page.getByRole("banner").boundingBox())!;
+  const covered = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid="results-map"]') !== null,
+    { x: header.x + header.width / 2, y: header.y + header.height / 2 },
+  );
+  expect(covered).toBe(true);
+  await page.getByRole("button", { name: "الخروج من ملء الشاشة" }).click();
+  await expect(map).toHaveAttribute("data-full", "false");
+  await expect.poll(async () => Math.round((await map.boundingBox())!.y)).toBeGreaterThan(0);
+  await enter.click();
+  await expect(map).toHaveAttribute("data-full", "true");
+  await page.keyboard.press("Escape");
+  await expect(map).toHaveAttribute("data-full", "false");
+});

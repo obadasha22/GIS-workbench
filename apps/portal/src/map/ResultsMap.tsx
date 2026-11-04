@@ -16,7 +16,7 @@ import {
   NavigationControl,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
-import { Check, PenLine, X } from "lucide-react";
+import { Check, Maximize2, Minimize2, PenLine, X } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
@@ -244,6 +244,10 @@ export default function ResultsMap(props: ResultsMapProps) {
   const handlers = useRef({ onHover, onSelect, onSearchArea, onPolygon });
   handlers.current = { onHover, onSelect, onSearchArea, onPolygon };
   const finishRef = useRef<() => void>(() => undefined);
+  // Full screen: the map covers the header, search rows and list (CSS alone, as on iPhone
+  // Safari), and also uses the browser's Fullscreen API where it exists.
+  const [full, setFull] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
 
   // The map is made once per language (labels and pill prices follow it).
   useEffect(() => {
@@ -708,6 +712,30 @@ export default function ResultsMap(props: ResultsMapProps) {
     return () => observer.disconnect();
   }, [ready]);
 
+  const enterFull = () => {
+    setFull(true);
+    root.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  const exitFull = () => {
+    setFull(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+  };
+  // Escape leaves full screen unless it is closing the legend or a drawing first; the
+  // browser's own exit (its Escape, or a gesture) ends the CSS cover too.
+  useEffect(() => {
+    if (!full) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !legendOpen && !drawingRef.current) exitFull();
+    };
+    const change = () => !document.fullscreenElement && setFull(false);
+    window.addEventListener("keydown", key);
+    document.addEventListener("fullscreenchange", change);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.removeEventListener("fullscreenchange", change);
+    };
+  }, [full, legendOpen]);
+
   // The legend is a small button now, so Escape closes it as well as a second click.
   useEffect(() => {
     if (!legendOpen) return;
@@ -718,13 +746,20 @@ export default function ResultsMap(props: ResultsMapProps) {
 
   return (
     <div
-      className="gis-results-map absolute inset-0"
+      ref={root}
+      className={`gis-results-map ${full ? "fixed inset-0 z-50 bg-surface" : "absolute inset-0"}`}
       data-testid="results-map"
       data-outlines={shapes.length}
+      data-full={full}
       style={
         {
-          "--sheet-height":
-            sheetHeight === "peek" ? "9rem" : sheetHeight === "half" ? "50svh" : "92svh",
+          "--sheet-height": full
+            ? "0px"
+            : sheetHeight === "peek"
+              ? "9rem"
+              : sheetHeight === "half"
+                ? "50svh"
+                : "92svh",
         } as CSSProperties
       }
     >
@@ -752,6 +787,19 @@ export default function ResultsMap(props: ResultsMapProps) {
         >
           <PenLine className="size-4" aria-hidden />
           {t("map.draw")}
+        </button>
+        <button
+          type="button"
+          aria-pressed={full}
+          onClick={() => (full ? exitFull() : enterFull())}
+          className="flex items-center gap-1.5 rounded-full border border-line bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink shadow hover:bg-surface"
+        >
+          {full ? (
+            <Minimize2 className="size-4" aria-hidden />
+          ) : (
+            <Maximize2 className="size-4" aria-hidden />
+          )}
+          {t(full ? "map.fullExit" : "map.full")}
         </button>
       </div>
       {drawing && (

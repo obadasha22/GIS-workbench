@@ -197,7 +197,9 @@
     "draw": "Draw an area",
     "drawHint": "Click the map to add points, then Done",
     "drawDone": "Done",
-    "drawCancel": "Cancel drawing"
+    "drawCancel": "Cancel drawing",
+    "full": "Full screen",
+    "fullExit": "Exit full screen"
   },
   "landing": {
     "title": "GIS",
