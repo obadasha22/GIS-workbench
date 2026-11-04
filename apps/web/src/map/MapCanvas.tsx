@@ -1152,6 +1152,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                 ? { ...reference.style, color: "#94a3b8", outline: "dashed" }
                 : reference.style;
               const chosen = reference.id === props.referenceSelected;
+              // A chosen area always shows its edge, even when its style draws none.
+              const outline = chosen && style.outline === "none" ? "solid" : style.outline;
               return {
                 type: "Feature",
                 geometry: reference.geometry,
@@ -1160,7 +1162,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                   name: reference.name,
                   color: style.color,
                   fill: style.fill * opacity,
-                  outline: style.outline,
+                  outline,
                   width: style.width + (chosen ? 2 : 0),
                   opacity,
                   label: style.label,

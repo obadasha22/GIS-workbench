@@ -44,7 +44,12 @@ CI fix: `main` at `cca1187` failed `pnpm typecheck` (a test literal in
 `named-area.test.ts`). Branch `p3/g1-fixes-yg2cmy` fixes it (record 62); it needs the owner's yes
 to reach `main`.
 
+Named areas are now drawn plain by default, by the owner's choice: the name only, in grey, with
+no fill or outline (record 63, same branch, not deployed).
+
 Latest record:
+[Named areas drawn plain](docs/handoffs/2026-11-04-63-plain-named-areas.md).
+Record 62:
 [CI fix for the named area style test](docs/handoffs/2026-11-04-62-ci-typecheck-fix.md).
 Record 61:
 [Named areas as a styled GIS layer](docs/handoffs/2026-11-04-61-area-styles.md).
