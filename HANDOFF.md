@@ -54,6 +54,12 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Client access packages, live and in main](docs/handoffs/2026-11-05-74-client-access-live.md).
+On the owner's "Yes, all three": migration 011 is applied on `pilot-v1`, the preview Worker
+runs `388abc2e`, built from `01d5ee9`, and `main` holds records 73–74. Next: as the admin,
+build a package at `/admin/access`, give it to a test client and check `/` as that client.
+
+Record 73:
 [Client access packages](docs/handoffs/2026-11-05-73-client-access.md). Branch
 `obada/client-access`, not pushed. Admins and supervisors build access packages (property
 types, deal types, team layers, prices, contact), give each client one with a personal tweak
