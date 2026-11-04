@@ -40,7 +40,13 @@ Next:
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
 
+CI fix: `main` at `cca1187` failed `pnpm typecheck` (a test literal in
+`named-area.test.ts`). Branch `p3/g1-fixes-yg2cmy` fixes it (record 62); it needs the owner's yes
+to reach `main`.
+
 Latest record:
+[CI fix for the named area style test](docs/handoffs/2026-11-04-62-ci-typecheck-fix.md).
+Record 61:
 [Named areas as a styled GIS layer](docs/handoffs/2026-11-04-61-area-styles.md).
 Record 60:
 [The team map fixes in main](docs/handoffs/2026-11-04-60-team-map-main.md).

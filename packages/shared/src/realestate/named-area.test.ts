@@ -7,7 +7,7 @@ import {
 } from "./named-area";
 
 describe("named area styles (migration 008)", () => {
-  const style = { color: "#be123c", fill: 0.3, outline: "dotted", width: 2.5, label: false };
+  const style = { color: "#be123c", fill: 0.3, outline: "dotted" as const, width: 2.5, label: false };
 
   it("accepts a full style and refuses one out of range", () => {
     expect(namedAreaStyleSchema.parse(style)).toEqual(style);
