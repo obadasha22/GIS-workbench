@@ -6,7 +6,7 @@ import {
 } from "@damascus/shared";
 import { type SheetHeight, Sheet } from "@damascus/ui";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { queryFromSearch, searchFromQuery } from "../data";
@@ -106,6 +106,15 @@ export default function SearchPage() {
   );
 
   const inter = result?.interpreted;
+  // A cadastral reference with exactly one match: open its card on the map.
+  const openedParcel = useRef<string | null>(null);
+  useEffect(() => {
+    const only = result?.items.length === 1 ? result.items[0]! : null;
+    if (!inter?.parcelNumber || !only || openedParcel.current === only.id) return;
+    openedParcel.current = only.id;
+    setSelected(only.id);
+    setSheetHeight("peek");
+  }, [inter, result]);
   const chips: { id: string; label: string; onRemove: () => void }[] = [];
   if (inter) {
     if (inter.category) {
@@ -175,6 +184,17 @@ export default function SearchPage() {
         onRemove: () => removeInterpreted("area"),
       });
     }
+  }
+
+  if (inter?.parcelNumber && inter.cadastralZone) {
+    chips.push({
+      id: `parcel-${inter.parcelNumber}`,
+      label: `${inter.cadastralZone} ${inter.parcelNumber}`,
+      onRemove: () => {
+        setText("");
+        update({ q: undefined, parcelNumber: undefined, cadastralZone: undefined });
+      },
+    });
   }
 
   // The map's box is a filter too, and its chip removes it.

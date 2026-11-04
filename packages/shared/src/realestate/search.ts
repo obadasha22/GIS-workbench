@@ -26,7 +26,7 @@ import {
   ownerKindSchema,
   RENT_PERIODS,
 } from "./listing";
-import { legalClassSchema } from "./parcel";
+import { legalClassSchema, parcelNumberSchema } from "./parcel";
 
 // The portal's listing search, after Booking.com's map view: filters with a count next to
 // every option, sort, map bounds, a drawn area, distance from a point, and a free-text box
@@ -101,6 +101,10 @@ const listingSearchFields = z
     roomsMax: z.number().int().min(0).max(50).optional(),
     bbox: bboxSchema.optional(),
     polygon: searchPolygonSchema.optional(),
+    // A cadastral reference typed into the search box ("المزة 9101"): the zone's words and the
+    // parcel number, each folded before it is compared.
+    parcelNumber: parcelNumberSchema.optional(),
+    cadastralZone: z.string().trim().min(1).max(100).optional(),
     near: positionSchema.optional(),
     // Required with `near`: 100 m to 50 km.
     radiusM: z.number().int().min(100).max(50_000).optional(),
@@ -287,6 +291,8 @@ export function listingQueryToParams(query: ListingSearchQueryInput): URLSearchP
   add("currency", query.currency);
   add("sort", query.sort);
   add("bbox", query.bbox?.join(","));
+  add("parcelNumber", query.parcelNumber);
+  add("cadastralZone", query.cadastralZone);
   add("near", query.near?.join(","));
   add("polygon", query.polygon?.map((p) => p.join(",")).join(";"));
   entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

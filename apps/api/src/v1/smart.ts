@@ -8,7 +8,7 @@ import {
   type ListingSearchQuery,
 } from "@damascus/shared";
 import type { Db } from "../db";
-import { foldSql } from "./manage-rights";
+import { foldSql } from "./sql";
 
 // The smart search: Workers AI reads filters from the free text (Arabic first), and the API
 // keeps only what the catalog and the query schema accept. The place is matched against the
@@ -190,15 +190,53 @@ async function withPlace(db: Db, filters: Interpreted, place: unknown) {
   return Object.keys(filters).length ? filters : null;
 }
 
+/** The zone words and the parcel number at the end of `q`; null without both. */
+export function parcelReference(q: string): { zone: string; number: string } | null {
+  const match =
+    /^(.*\S)\s+([0-9\u0660-\u0669\u06f0-\u06f9]{1,7}(?:[/-][0-9\u0660-\u0669\u06f0-\u06f9]{1,5}){0,2})$/.exec(
+      q.trim(),
+    );
+  if (!match) return null;
+  return { zone: match[1]!.trim(), number: foldName(match[2]!) };
+}
+
+// A published parcel with that number in that zone and at least one searchable listing.
+const PARCEL_MATCH = `SELECT 1 FROM realestate.listings l
+  LEFT JOIN realestate.building_units u ON u.id = l.unit_id AND u.deleted_at IS NULL
+  JOIN realestate.parcels pa ON pa.id = COALESCE(l.parcel_id, u.parcel_id)
+    AND pa.status = 'published'
+  WHERE l.status IN ('active', 'under_offer')
+    AND pa.parcel_number = $1 AND ${foldSql("pa.cadastral_zone")} = $2
+  LIMIT 1`;
+
+async function parcelListingExists(
+  db: Db,
+  reference: { zone: string; number: string },
+): Promise<boolean> {
+  const rows = await db.query(PARCEL_MATCH, [reference.number, foldName(reference.zone)]);
+  return rows.length > 0;
+}
+
 /**
  * The search the API runs for `query`: filters read from `q` fill the fields the query leaves
  * out (the URL's own filters win) and replace the text match. `interpreted` is what was used.
+ * A cadastral reference ("المزة 9101") is read before the model, and the model is skipped when
+ * a published listing matches it.
  */
 export async function smartQuery(
   ai: SmartAi | undefined,
   db: Db,
   query: ListingSearchQuery,
 ): Promise<{ query: ListingSearchQuery; interpreted: Interpreted | null }> {
+  const reference = query.q ? parcelReference(query.q) : null;
+  if (reference && (await parcelListingExists(db, reference))) {
+    const applied: Interpreted = {
+      cadastralZone: reference.zone,
+      parcelNumber: reference.number,
+    };
+    const { q: _q, ...rest } = query;
+    return { query: { ...rest, ...applied }, interpreted: applied };
+  }
   const found = query.q ? await interpret(ai, db, query.q) : null;
   if (!found) return { query, interpreted: null };
   const applied: Interpreted = {};

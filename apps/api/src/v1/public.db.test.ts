@@ -143,6 +143,22 @@ describe("GET /listings/search", () => {
     expect((await search({ q: "غير موجود" })).total).toBe(0);
   });
 
+  it("reads a cadastral reference before the smart search", async () => {
+    const result = await search({ q: "الزبداني 9105" });
+    expect(short(result.items)).toEqual([506]);
+    expect(result.interpreted).toMatchObject({
+      cadastralZone: "الزبداني",
+      parcelNumber: "9105",
+    });
+  });
+
+  it("matches Arabic spelling variants and keeps draft parcels out", async () => {
+    // Alef maqsura for the final ي of the zone name.
+    expect(short((await search({ q: "الزبدانى 9105" })).items)).toEqual([506]);
+    // Zone 104 is in review, so no published listing can be found through it.
+    expect((await search({ q: "داريا 9104" })).total).toBe(0);
+  });
+
   it("searches the map bounds, a drawn area and a distance", async () => {
     // A box over Mezzeh and Kafr Sousa.
     const box = await search({ bbox: [36.23, 33.49, 36.29, 33.51] });

@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listingSearchQuerySchema, listingSearchResultSchema } from "@damascus/shared";
 import type { Db } from "../db";
 import { v1Routes } from "./app";
-import { interpret, resetSmartSearch, sanitize, smartQuery, SMART_SEARCH_MODEL } from "./smart";
+import {
+  interpret,
+  parcelReference,
+  resetSmartSearch,
+  sanitize,
+  smartQuery,
+  SMART_SEARCH_MODEL,
+} from "./smart";
 
 // The smart search with a fake Workers AI; place names are matched in smart.db.test.ts.
 const noDb = { query: vi.fn(async () => []), transaction: vi.fn() } as unknown as Db;
@@ -46,6 +53,17 @@ describe("sanitize", () => {
       roomsMax: 2,
     });
     expect(sanitize({ category: "residential", rooms: 3 })).toEqual({});
+  });
+});
+
+describe("parcelReference", () => {
+  it("reads the zone words and the parcel number at the end of the text", () => {
+    expect(parcelReference("المزة 9101")).toEqual({ zone: "المزة", number: "9101" });
+    expect(parcelReference("  الزبداني 9105/2 ")).toEqual({ zone: "الزبداني", number: "9105/2" });
+    // Arabic-Indic digits are read as ASCII, like the contract's numbers.
+    expect(parcelReference("المزة ١٢٣٤")).toEqual({ zone: "المزة", number: "1234" });
+    expect(parcelReference("9101")).toBeNull();
+    expect(parcelReference("شقة في المزة")).toBeNull();
   });
 });
 

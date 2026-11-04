@@ -151,6 +151,10 @@ Search rules:
   them in `interpreted`; when the daily allowance runs out it falls back to text matching on
   `search_folded` (title and description folded with `foldName`). `interpreted` holds only the
   filters read from `q` and used (not `q`, `sort` or the page), or `null`.
+- A cadastral reference at the end of `q` (`المزة 9101`, `الزبداني 9105/2`) is read before the
+  model: its zone words and number become `cadastralZone` and `parcelNumber` in `interpreted`,
+  matched against published parcels only. A match skips the model; no match falls through to
+  it. Draft parcels never answer.
 - Each facet counts listings matching every filter except its own, so choosing an option never
   hides the others. Rooms use `ROOM_BUCKETS`; price buckets are in the query currency.
 - Prices filter and sort on `price_usd` (per month for rent), converted to the query currency

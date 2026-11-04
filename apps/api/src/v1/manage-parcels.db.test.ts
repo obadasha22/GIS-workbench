@@ -12,7 +12,7 @@ import {
 import { pgDb } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
-import { foldSql } from "./manage-rights";
+import { foldSql } from "./sql";
 
 // The back-office parcel, right, party and history routes, and the owners route, against the
 // shared sample data in the local PostGIS (`pnpm db:up`).

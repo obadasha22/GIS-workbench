@@ -8,7 +8,7 @@ import {
   type ListingSearchQuery,
 } from "@damascus/shared";
 import { iso } from "../db";
-import { localized, money, Params, point, position, shownLocation } from "./sql";
+import { foldSql, localized, money, Params, point, position, shownLocation } from "./sql";
 
 // The listing search (docs/api/realestate.md, "Search rules") as one SQL statement, so a
 // search costs one Neon round trip. `base` holds the active listings that pass the filters
@@ -71,6 +71,10 @@ function candidates(query: ListingSearchQuery, p: Params) {
     where.push(`ST_DWithin(l.location::geography, ${near}, ${p.add(query.radiusM)}::float8)`);
     distance = `ST_Distance((${shownLocation("l")})::geography, ${near})`;
   }
+  // A cadastral reference, read from the text by the deterministic step in smart.ts.
+  if (query.parcelNumber) where.push(`pa.parcel_number = ${p.add(query.parcelNumber)}`);
+  if (query.cadastralZone)
+    where.push(`${foldSql("pa.cadastral_zone")} = ${p.add(foldName(query.cadastralZone))}`);
   for (const word of textWords(query.q)) where.push(`l.search_folded LIKE ${p.add(`%${word}%`)}`);
   if (query.deadlineBefore !== undefined)
     where.push(`l.offer_deadline >= now()
