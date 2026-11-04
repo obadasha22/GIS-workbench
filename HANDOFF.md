@@ -3,10 +3,12 @@
 ## Current state — 2026-11-04 (Asia/Damascus)
 
 Branch: `obada/ux-production`. The owner merged PR #13 into `main` on 2026-11-04 (up to
-`2da1225`, record 54). Record 55 and the map plan below are on the branch only and not pushed.
+`2da1225`, record 54). Record 55 is on GitHub on this branch. Records 56–57 and the map plan are
+local commits, not pushed.
 
-The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is built and checked locally (record
-56):
+The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is **live on the pilot preview** since
+2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The preview Worker runs
+version `01c2a3dd`, built from `7620fa2`. The plan's local checks are in record 56. It adds:
 
 - place search in the search box;
 - named areas: migration 007, an API, a back office page `/admin/areas`, and outlines and
@@ -16,15 +18,18 @@ The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is built and checked
 - draw to search;
 - full screen.
 
-Nothing of it is live. Next, each with the owner's OK:
+Next:
 
-1. apply migration 007 on `pilot-v1`;
-2. build and deploy the preview;
-3. the team draws Marota City and the other developments.
+1. The team draws Marota City and the other developments at `/admin/areas`.
+2. Check the new map signed in, on a desktop and a real iPhone. Signed-in pages were not checked
+   on the live site.
+3. Enter real listings.
 
-The pilot still needs real listings.
+Pushing and merging need the owner's yes.
 
 Latest record:
+[The map plan is live on the pilot preview](docs/handoffs/2026-11-04-57-ux-map-live.md).
+Record 56:
 [Map plan UX-19 … UX-25](docs/handoffs/2026-11-04-56-ux-map.md).
 Record 55:
 [The UX production work is live on the pilot preview](docs/handoffs/2026-11-04-55-ux-live-preview.md).
