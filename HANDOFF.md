@@ -9,8 +9,13 @@ with record 58. `main` now holds everything below. New work branches from `main`
 Later on 2026-11-04, on the owner's "push everything to main", `main` was fast-forwarded through
 `obada/admin-ux` (records 59–60). The team map `/admin/map` now shows the named areas as
 read-only dashed outlines, keeps the admin menu beside the map, and draws its tools panel over
-the map. The preview Worker runs `c3cadfcd`, which has the named areas but not the layout fix.
-Marota City is drawn in `pilot-v1`.
+the map. Marota City is drawn in `pilot-v1`.
+
+Branch `obada/area-style` (record 61, not pushed) makes the named areas a styled GIS layer on
+both maps. Each area has a colour, fill, outline and name toggle set at `/admin/areas`, or its
+kind's style. The team map has a "Named areas" layer row with show/hide and opacity. A click
+opens a card with the size. Migration 008 is applied on `pilot-v1`. The preview Worker runs
+`9c11e28b`, built from it.
 
 The map plan (`docs/plans/ux-map-plan.md`, UX-19 … UX-25) is **live on the pilot preview** since
 2026-11-04 (record 57). Migration 007 is applied on Neon `pilot-v1`. The plan's local checks are
@@ -29,12 +34,15 @@ Next:
 1. The team draws the other developments at `/admin/areas`.
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
-3. Deploy the team map layout fix to the preview, with the owner's yes.
-4. Enter real listings.
+3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
+4. Push `obada/area-style` and merge it into `main`, with the owner's yes.
+5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
 
 Latest record:
+[Named areas as a styled GIS layer](docs/handoffs/2026-11-04-61-area-styles.md).
+Record 60:
 [The team map fixes in main](docs/handoffs/2026-11-04-60-team-map-main.md).
 Record 59:
 [Named areas on the team map](docs/handoffs/2026-11-04-59-team-map-areas.md).
