@@ -39,6 +39,8 @@ export const PARCEL_SOURCES = [
   "owner_plan",
   "registry",
   "import",
+  // Drawn by a licensed agent on the map; always approximate, reviewed with the listing.
+  "agent_trace",
 ] as const;
 export const parcelSourceSchema = z.enum(PARCEL_SOURCES);
 export const CONFIDENCE_LEVELS = ["low", "medium", "high"] as const;
@@ -102,6 +104,48 @@ export const parcelPublicSchema = parcelFields
   })
   .strict();
 export type ParcelInput = z.input<typeof parcelInputSchema>;
+
+/**
+ * An outline an agent draws for a listing (`POST /manage/parcels`). The server sets the rest:
+ * source `agent_trace`, approximate, low confidence, draft; only its author and staff see it.
+ */
+export const agentParcelInputSchema = z
+  .object({
+    id: idSchema,
+    geometry: areaGeometrySchema,
+    // What the agent knows about the land, for the reviewer; staff only.
+    notes: orNull(z.string().trim().max(2000)),
+  })
+  .strict();
+export type AgentParcelInput = z.infer<typeof agentParcelInputSchema>;
+
+/** Most outlines in one `/manage/parcels/selectable` answer. */
+export const SELECTABLE_PARCELS_LIMIT = 1000;
+/**
+ * A parcel an agent may put a listing on: published, or a draft the agent drew. No rights,
+ * parties, notes or source notes.
+ */
+export const selectableParcelSchema = z
+  .object({
+    id: idSchema,
+    geometry: areaGeometrySchema,
+    areaMeasuredM2: areaM2Schema,
+    adminArea: orNull(pcodeSchema),
+    legalClass: orNull(legalClassSchema),
+    status: parcelStatusSchema,
+    source: parcelSourceSchema,
+    approximate: z.boolean(),
+    // Drawn by the caller and not yet published.
+    mine: z.boolean(),
+  })
+  .strict();
+export const selectableParcelsSchema = z
+  .object({
+    parcels: z.array(selectableParcelSchema).max(SELECTABLE_PARCELS_LIMIT),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type SelectableParcel = z.infer<typeof selectableParcelSchema>;
 export type Parcel = z.infer<typeof parcelSchema>;
 export type ParcelPublic = z.infer<typeof parcelPublicSchema>;
 

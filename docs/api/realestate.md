@@ -6,6 +6,34 @@ are in `apps/api/migrations/002_realestate.sql`. Until the API exists, C and D b
 the sample data in `packages/shared/fixtures/`. The contract changes only through a small
 contract pull request to `main`.
 
+## Plan v4 changes (packet V4-1, migration `004_v4_model.sql`)
+
+Plan v4 (`docs/plans/v4-plan.md`) narrows the platform to curated, mostly public land shown to
+invited clients. V4-1 changes the data model; the screens follow in V4-2 to V4-8.
+
+- Listings gain the offer (`offerMethod` direct, auction or tender, with `offerDeadline` and
+  `announcementRef` only when not direct; the deadline day falls within validity), `terms`,
+  `investmentForm` (catalog list `investment_form`) and `investmentYears` for `investment` and
+  `partnership` deals only, `availability` (`AVAILABILITY`), and the owner as clients see it:
+  `ownerKind` (`OWNER_KINDS`, required) and `ownerPartyId`. A public owner's party must be of
+  the kind in `OWNER_PARTY_KINDS` (`owner_mismatch`, 422); a private owner has no party. A
+  draft may leave a public owner unlinked (agents cannot read parties), but publishing it, or
+  a supervisor's edit of a published one, needs the party (`owner_required`, 422).
+- The deal type `partnership` (تشاركية) joins, and the category no longer decides the deal
+  type.
+- `listingPublicSchema` adds `owner: { kind, name }`; `name` is the party's name for a public
+  owner and always `null` for a private one. `ownerPartyId` is never public.
+- Search adds the facets and filters `offerMethod`, `ownerKind` and `availability`, and
+  `deadlineBefore` (open offers closing by that day). Cards carry the offer fields; pins add
+  `offerMethod`, `ownerKind` and `parcelId` (the outline the map may draw, `null` when the
+  location is approximate).
+- Parcels may come from `agent_trace` (drawn by a licensed agent).
+- `realestate.settings` holds the team's phone and WhatsApp numbers, with history entries of
+  type `setting`.
+- Removed (they answer 404; the code goes in V4-9): favourites, saved searches,
+  notifications, inquiries, ID checks, owner names and their log. Their rows below are kept
+  for reference until then.
+
 ## Conventions
 
 - Base path `/api/v1`. JSON in and out, UTF-8. Bodies are limited to 128 KB, uploads to the
@@ -35,9 +63,10 @@ contract pull request to `main`.
   | `supervisor`       | `supervisor`, `admin`                                              |
   | `admin`            | `admin`                                                            |
 
-  Agents reach only the records they authored; the other roles reach all. Owner names
-  (parties, rights and their history) need `editor` in the back office and `verified` on the
-  portal, so the observer and agents never see them.
+  Agents reach only their authorized records. Private owners' identities (parties, rights
+  and their restricted history) need `editor` in the back office; they are never exposed to
+  members, agents or observers. Public owner-body names may appear in published projections.
+  The legacy verified owner-name endpoints below are disabled in v4.
 
 - Ids are UUIDs made on the device. Writes are `PUT /<things>/:id` with the full input and the
   `version` last read: `0` creates, a stale version returns `409 conflict`. `DELETE` is a soft
@@ -51,11 +80,38 @@ contract pull request to `main`.
   `parcel_overlap` and `shares_exceeded`; the API maps them to those codes. `not_approved`,
   `self_review` and `invitation_invalid` are explained where they apply.
 - Catalog codes (subtype, land use, zoning, amenities, title document, state body) are
-  checked against `catalogSeed`; a subtype must belong to its category (`unknown_code`).
-- Public responses never include owner names, party records, staff notes, the contact phone
+  checked against the database catalog; `catalogSeed` bootstraps it and supplies sample data.
+  A subtype must belong to its category (`unknown_code`).
+- Public responses never include private owner identities, party records, staff notes, the contact phone
   or staff-only media.
 - Public media are served from `MEDIA_BASE_URL` + `key` (see "Request budget"), not through
   the Worker.
+
+## Plan v4 changes (packet V4-2, migration `005_catalog.sql`)
+
+- The code lists live in `realestate.catalog_items` (list, code, Arabic and English labels,
+  parent, standards, colour, icon, in filters, position, hidden, version), seeded from
+  `catalogSeed` (version 4). `catalog-sql.test.ts` checks the migration's rows equal the seed.
+- The listing category is any catalog code (`listingCategorySchema` is the code pattern). The
+  API checks every code a write names against the table: `unknown_code` for a missing one,
+  `hidden_code` for a hidden one the record did not already hold. The API keeps the catalog
+  per isolate for `CATALOG_TTL_SECONDS` (60) and drops it after its own catalog writes.
+- New categories `industrial`, `tourism` and `mixed_use` with two subtypes each (labels to be
+  confirmed by the team); `projects_investment` is hidden. Owner kinds carry their map
+  colours.
+- `FIXED_CATALOG_LISTS` (deal type, offer method, availability, owner kind, legal class,
+  party kind, right type): labels only, no new codes (`403 fixed_list`) and never hidden.
+- Both apps start from the compiled seed (`catalogStore`) and replace it with `GET /catalog`
+  once signed in; sample mode keeps the seed.
+- The smart search still reads the compiled seed for its code lists (V4-4 revisits it).
+
+| Method | Path                          | Access     | Request                                                               | Response                                                                                   |
+| ------ | ----------------------------- | ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/catalog`                    | member     | none                                                                  | `catalogSchema`, hidden entries `deprecated`; `ETag`, 304 on `If-None-Match`               |
+| GET    | `/manage/catalog/:list`       | staff_read | none                                                                  | `catalogListPageSchema` (entries with `usage`)                                             |
+| POST   | `/manage/catalog/:list`       | supervisor | `catalogItemCreateSchema`                                             | 201 `catalogItemSchema`; `fixed_list`, `code_taken`, `bad_parent`                          |
+| PUT    | `/manage/catalog/:list/:code` | supervisor | `catalogItemUpdateSchema`                                             | `catalogItemSchema`; `conflict`, `fixed_list`, `bad_parent`, `code_in_use` without confirm |
+| POST   | `/manage/catalog/:list/order` | supervisor | `catalogOrderSchema` (complete `{ items: [{ code, version }] }` list) | 204; `conflict` if any entry/version is missing or stale; duplicate codes are invalid      |
 
 ## Listing and parcel routes (`member`)
 
@@ -67,6 +123,10 @@ The only `public` route left is `GET /invitations/:token`, beside the landing pa
 The Worker forwards `/api/auth/*` to `NEON_AUTH_URL`, so the session cookie is first-party: Safari
 blocks it on Neon's own domain. It forwards only the headers Neon Auth needs and only its
 `__Secure-neon-auth*` cookies, strips `Domain` from the cookies it returns, and answers
+`Cache-Control: no-store`. Auth request bodies are bounded to 128 KiB (`413 payload_too_large`). Upstream fetches
+have a 10-second abort signal; a connection failure or timeout before the upstream response
+returns `503 storage_unavailable`, with a constant structured event and no upstream details
+or credentials in logs. Auth mutations are never retried automatically. All local errors use
 `Cache-Control: no-store`. Without `NEON_AUTH_URL` the answer is `503 setup_required`. The browser
 exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Authorization: Bearer`.
 
@@ -74,6 +134,9 @@ exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Auth
 | ------ | ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
 | GET    | `/listings/search`      | `listingSearchQuerySchema` in URL form          | `listingSearchResultSchema`                                       |
 | GET    | `/listings/pins`        | `listingSearchQuerySchema` (sort, page ignored) | `listingPinsSchema` (up to `PINS_LIMIT`)                          |
+| GET    | `/listings/shapes`      | `listingSearchQuerySchema`, `bbox` required     | `listingShapesSchema` (up to `SHAPES_LIMIT`, simplified outlines) |
+| GET    | `/listings/map`         | `listingSearchQuerySchema`                      | `listingMapSchema` (`{ pins, shapes }`, the two limits above)     |
+| GET    | `/settings/contact`     | none                                            | `teamContactSchema` (`private, max-age=300`)                      |
 | GET    | `/listings/:id`         | none                                            | `listingPublicSchema`; 404 unless active or under offer           |
 | GET    | `/projects/:id`         | none                                            | `projectPublicSchema`; 404 without an active project listing      |
 | GET    | `/parcels?bbox=w,s,e,n` | `bboxSchema`                                    | `{ parcels: parcelPublicSchema[] (≤ 500), truncated }`, published |
@@ -88,6 +151,10 @@ Search rules:
   them in `interpreted`; when the daily allowance runs out it falls back to text matching on
   `search_folded` (title and description folded with `foldName`). `interpreted` holds only the
   filters read from `q` and used (not `q`, `sort` or the page), or `null`.
+- A cadastral reference at the end of `q` (`المزة 9101`, `الزبداني 9105/2`) is read before the
+  model: its zone words and number become `cadastralZone` and `parcelNumber` in `interpreted`,
+  matched against published parcels only. A match skips the model; no match falls through to
+  it. Draft parcels never answer.
 - Each facet counts listings matching every filter except its own, so choosing an option never
   hides the others. Rooms use `ROOM_BUCKETS`; price buckets are in the query currency.
 - Prices filter and sort on `price_usd` (per month for rent), converted to the query currency
@@ -129,10 +196,12 @@ Search rules:
 | POST   | `/me/id-verification`       | member  | `idVerificationInputSchema` | `idVerificationSchema`; one pending check at a time                              |
 | GET    | `/me/id-verification`       | member  | none                        | `idVerificationSchema` or `null`                                                 |
 
-Contact: an inquiry is logged and notifies the author (`inquiry_received`). The phone and
-WhatsApp flag are revealed on tap, signed in, and every reveal is logged.
+In v4, inquiries and their notifications are disabled. Phone/WhatsApp contact is revealed
+through the signed-in contact route and logged; there is no client messaging feature.
 
-## Owner names (`verified`)
+## Legacy owner names (disabled in v4)
+
+The following contract is historical reference for V4-9 cleanup, not an enabled v4 endpoint.
 
 | Method | Path                  | Access   | Request                   | Response             |
 | ------ | --------------------- | -------- | ------------------------- | -------------------- |
@@ -145,57 +214,81 @@ rights only (not deleted, not ended).
 
 ## Back office (`/manage`)
 
-| Method | Path                                        | Access           | Request                               | Response                                                                          |
-| ------ | ------------------------------------------- | ---------------- | ------------------------------------- | --------------------------------------------------------------------------------- |
-| GET    | `/manage/listings?status=&page=`            | back_office_read | none                                  | `pageOf(listingSchema)`; agents see their own                                     |
-| GET    | `/manage/listings/:id`                      | back_office_read | none                                  | `listingSchema` + `{ media: mediaSchema[] }`                                      |
-| PUT    | `/manage/listings/:id`                      | agent            | `listingInputSchema`                  | `listingSchema`                                                                   |
-| POST   | `/manage/listings/:id/status`               | agent            | `listingStatusChangeSchema`           | `listingSchema`; `LISTING_TRANSITIONS`                                            |
-| GET    | `/manage/listings/:id/inquiries`            | agent            | none                                  | `{ inquiries: inquirySchema[] }`                                                  |
-| PUT    | `/manage/inquiries/:id`                     | agent            | `inquiryUpdateSchema`                 | `inquirySchema`                                                                   |
-| POST   | `/manage/media`                             | agent            | file + `mediaInputSchema` (multipart) | `mediaSchema`                                                                     |
-| PUT    | `/manage/media/:id`                         | agent            | `mediaUpdateSchema`                   | `mediaSchema`                                                                     |
-| DELETE | `/manage/media/:id`                         | agent            | none                                  | 204                                                                               |
-| GET    | `/manage/media/:id/file`                    | agent            | none                                  | the file of a staff-only item, from the private bucket                            |
-| GET    | `/manage/units?buildingSourceId=`           | back_office_read | none                                  | `{ units: buildingUnitSchema[] }`                                                 |
-| PUT    | `/manage/units/:id`                         | agent            | `buildingUnitInputSchema`             | `buildingUnitSchema`                                                              |
-| PUT    | `/manage/projects/:id`                      | agent            | `projectInputSchema`                  | `projectSchema`                                                                   |
-| PUT    | `/manage/projects/:id/units/:unitId`        | agent            | `projectUnitInputSchema`              | `projectUnitSchema`                                                               |
-| DELETE | `/manage/projects/:id/units/:unitId`        | agent            | none                                  | 204                                                                               |
-| GET    | `/manage/parcels?bbox=&status=`             | staff_read       | none                                  | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
-| GET    | `/manage/parcels/:id`                       | staff_read       | none                                  | `parcelSchema`                                                                    |
-| PUT    | `/manage/parcels/:id`                       | editor           | `parcelInputSchema`                   | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
-| POST   | `/manage/parcels/:id/status`                | editor           | `parcelStatusChangeSchema`            | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
-| GET    | `/manage/parcels/:id/rights`                | editor           | none                                  | `{ rights: rightSchema[], parties: partySchema[] }`                               |
-| PUT    | `/manage/rights/:id`                        | editor           | `rightInputSchema`                    | `rightSchema`; `shares_exceeded`                                                  |
-| DELETE | `/manage/rights/:id`                        | editor           | none                                  | 204                                                                               |
-| GET    | `/manage/parties?q=`                        | editor           | none                                  | `{ parties: partySchema[] (≤ 50) }`                                               |
-| PUT    | `/manage/parties/:id`                       | editor           | `partyInputSchema`                    | `partySchema`                                                                     |
-| GET    | `/manage/history/:entityType/:id`           | staff_read       | none                                  | `historySchema`; a party or a right needs `editor`                                |
-| GET    | `/manage/review`                            | supervisor       | none                                  | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
-| GET    | `/manage/id-verifications?status=`          | supervisor       | none                                  | `pageOf(idVerificationSchema)`                                                    |
-| GET    | `/manage/id-verifications/:id/documents/:n` | supervisor       | none                                  | the image, from the private bucket                                                |
-| POST   | `/manage/id-verifications/:id/decision`     | supervisor       | `idVerificationDecisionSchema`        | `idVerificationSchema`; never one's own                                           |
-| GET    | `/manage/users?role=&q=`                    | admin            | none                                  | `pageOf(userSchema)`                                                              |
-| PUT    | `/manage/users/:id/access`                  | admin            | `userAccessChangeSchema`              | `userSchema`                                                                      |
-| PUT    | `/manage/agencies/:id`                      | admin            | `agencyInputSchema`                   | `agencySchema`                                                                    |
-| GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin            | none                                  | `pageOf(ownerNameViewSchema)`                                                     |
-| PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                   | `fxRateSchema`; refreshes `price_usd`                                             |
+| Method | Path                                        | Access           | Request                                | Response                                                                          |
+| ------ | ------------------------------------------- | ---------------- | -------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/manage/listings?status=&page=`            | back_office_read | none                                   | `pageOf(listingSchema)`; agents see their own                                     |
+| GET    | `/manage/listings/:id`                      | back_office_read | none                                   | `listingSchema` + `{ media: mediaSchema[] }`                                      |
+| PUT    | `/manage/listings/:id`                      | agent            | `listingInputSchema`                   | `listingSchema`                                                                   |
+| POST   | `/manage/listings/:id/status`               | agent            | `listingStatusChangeSchema`            | `listingSchema`; `LISTING_TRANSITIONS`                                            |
+| GET    | `/manage/listings/:id/inquiries`            | agent            | none                                   | `{ inquiries: inquirySchema[] }`                                                  |
+| PUT    | `/manage/inquiries/:id`                     | agent            | `inquiryUpdateSchema`                  | `inquirySchema`                                                                   |
+| POST   | `/manage/media`                             | agent            | file + `mediaInputSchema` (multipart)  | `mediaSchema`                                                                     |
+| PUT    | `/manage/media/:id`                         | agent            | `mediaUpdateSchema`                    | `mediaSchema`                                                                     |
+| DELETE | `/manage/media/:id`                         | agent            | none                                   | 204                                                                               |
+| GET    | `/manage/media/:id/file`                    | agent            | none                                   | the file of a staff-only item, from the private bucket                            |
+| GET    | `/manage/units?buildingSourceId=`           | back_office_read | none                                   | `{ units: buildingUnitSchema[] }`                                                 |
+| PUT    | `/manage/units/:id`                         | agent            | `buildingUnitInputSchema`              | `buildingUnitSchema`                                                              |
+| PUT    | `/manage/projects/:id`                      | agent            | `projectInputSchema`                   | `projectSchema`                                                                   |
+| PUT    | `/manage/projects/:id/units/:unitId`        | agent            | `projectUnitInputSchema`               | `projectUnitSchema`                                                               |
+| DELETE | `/manage/projects/:id/units/:unitId`        | agent            | none                                   | 204                                                                               |
+| GET    | `/manage/parcels?bbox=&status=`             | staff_read       | none                                   | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
+| GET    | `/manage/parcels/:id`                       | staff_read       | none                                   | `parcelSchema`                                                                    |
+| GET    | `/manage/parcels/selectable?bbox=`          | agent            | none                                   | `{ parcels: selectableParcelSchema[] (≤ 1000), truncated }`; see below            |
+| POST   | `/manage/parcels`                           | agent            | `agentParcelInputSchema`               | 201 `parcelSchema` (`agent_trace`, draft); `outside_region`, `parcel_overlap`     |
+| PUT    | `/manage/parcels/:id`                       | editor           | `parcelInputSchema`                    | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
+| POST   | `/manage/parcels/:id/status`                | editor           | `parcelStatusChangeSchema`             | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
+| GET    | `/manage/parcels/:id/rights`                | editor           | none                                   | `{ rights: rightSchema[], parties: partySchema[] }`                               |
+| PUT    | `/manage/rights/:id`                        | editor           | `rightInputSchema`                     | `rightSchema`; `shares_exceeded`                                                  |
+| DELETE | `/manage/rights/:id`                        | editor           | none                                   | 204                                                                               |
+| GET    | `/manage/parties?q=`                        | editor           | none                                   | `{ parties: partySchema[] (≤ 50) }`                                               |
+| PUT    | `/manage/parties/:id`                       | editor           | `partyInputSchema`                     | `partySchema`                                                                     |
+| GET    | `/manage/history/:entityType/:id`           | staff_read       | none                                   | `historySchema`; a party or a right needs `editor`                                |
+| GET    | `/manage/review`                            | supervisor       | none                                   | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
+| GET    | `/manage/id-verifications?status=`          | supervisor       | none                                   | `pageOf(idVerificationSchema)`                                                    |
+| GET    | `/manage/id-verifications/:id/documents/:n` | supervisor       | none                                   | the image, from the private bucket                                                |
+| POST   | `/manage/id-verifications/:id/decision`     | supervisor       | `idVerificationDecisionSchema`         | `idVerificationSchema`; never one's own                                           |
+| GET    | `/manage/users?role=&q=`                    | admin            | none                                   | `pageOf(userSchema)`                                                              |
+| PUT    | `/manage/users/:id/access`                  | admin            | `userAccessChangeSchema`               | `userSchema`                                                                      |
+| PUT    | `/manage/agencies/:id`                      | admin            | `agencyInputSchema`                    | `agencySchema`                                                                    |
+| GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin            | none                                   | `pageOf(ownerNameViewSchema)`                                                     |
+| PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                    | `fxRateSchema`; refreshes `price_usd`                                             |
+| GET    | `/manage/settings`                          | admin            | none                                   | `{ settings: settingSchema[] }`                                                   |
+| PUT    | `/manage/settings/:key`                     | admin            | `settingInputSchema` (version 0 = new) | `settingSchema`; `conflict` on a stale version                                    |
+
+### The agent's land (V4-6)
+
+- `GET /manage/parcels/selectable?bbox=` lists published parcels plus the caller's own
+  `agent_trace` outlines in draft or in review: outline, measured area, admin area, legal
+  class, status, source, `approximate` and `mine`. No rights, parties or notes.
+- `POST /manage/parcels` saves an outline an agent draws. The server forces `source =
+agent_trace`, `approximate = true`, `confidence = low` and status `draft`; a taken id is
+  `409 conflict`. Rights, parties and parcel status stay `editor`.
+- `PUT /manage/listings/:id` from an `agent`: `parcelId` must be a published parcel, the
+  agent's own non-retired `agent_trace` outline, or the one the listing already has;
+  otherwise `422 parcel_unavailable`.
+- `POST /manage/listings/:id/status` to `in_review` from an `agent` needs a `document` media
+  item on the listing (the authority to offer it); otherwise `400 authority_missing`.
 
 ### Access routes
 
 | Method | Path                                    | Access           | Request                       | Response                                                                |
 | ------ | --------------------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
 | GET    | `/invitations/:token`                   | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
-| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; the signed-in email must equal the invitation's           |
+| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; a staff role waits as `pending` for an admin, else active |
+| GET    | `/me/invitation`                        | account          | none                          | `invitationSchema` or `null`; the latest for this email                 |
 | POST   | `/access-requests`                      | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
 | GET    | `/me/access-request`                    | account          | none                          | `accessRequestSchema` or `null`                                         |
 | DELETE | `/me/access-request`                    | account          | none                          | 204 (withdraws a pending request)                                       |
 | GET    | `/manage/invitations?status=&page=`     | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
 | POST   | `/manage/invitations`                   | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
 | POST   | `/manage/invitations/:id/revoke`        | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
+| POST   | `/invitations/:id/approve`              | admin            | `invitationDecisionSchema`    | `userSchema`; activates `pending` with the invitation's role; 409 twice |
+| POST   | `/invitations/:id/reject`               | admin            | `invitationDecisionSchema`    | `invitationSchema`; revoked, the account stays pending                   |
 | GET    | `/manage/access-requests?status=&page=` | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
 | POST   | `/manage/access-requests/:id/decision`  | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
+| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read    | none                          | `contactRevealsPageSchema`; one row per listing and client              |
+| POST   | `/contact-reveals/follow-up`            | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless              |
+| GET    | `/dashboard`                            | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings      |
 | GET    | `/manage/users/:id/events`              | admin            | none                          | `{ events: userEventSchema[] }`                                         |
 | GET    | `/manage/agencies`                      | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
 | GET    | `/manage/projects?page=`                | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |
@@ -223,8 +316,9 @@ Back-office rules:
   (`INVITER_ROLES`). Each is for one email and one role, works once and expires after
   `INVITATION_DAYS` (7). The token is 32 random bytes (base64url), returned once; only its
   SHA-256 is stored. No email is sent: the inviter copies the link and sends it.
-- Access requests: the person signs in first, so the request carries a verified email, then
-  sends one request (`agent` needs `agencyName`). One pending request per user. A supervisor
+- Access requests: the person signs in first, so the request carries the account's email (not
+  verified by Neon Auth on this platform: the team's approval is the check), then sends one
+  request (`agent` needs `agencyName`). One pending request per user. A supervisor
   approves it as `agent` or `member`, or rejects it with a reason.
 - Approval sets `published_at` and notifies the author (`listing_approved`); sending back sets
   `draft` with a note (`listing_returned`).
@@ -280,9 +374,10 @@ So the budget is kept by sending fewer requests:
 1. **Browser cache.** Public GETs send `Cache-Control: public, max-age=60` (pages 300 s), and
    the canonical URL form means a repeated search is served by the browser. On a custom domain
    the API also keeps a Cache API copy (`s-maxage=300`) to spare Neon.
-2. **Pins once per filter change.** The portal asks for `/listings/pins` without `bbox` and
-   filters, clusters and fits the map locally; it asks again only when the filters change, or
-   with `bbox` when the answer was `truncated`. Panning makes no request.
+2. **Pins once per filter change.** The portal asks for `/listings/map` (pins and outlines in
+   one answer; V4-9 removes the two old routes) without `bbox`, clusters and fits the map
+   locally; it asks again only when the filters change, or with `bbox` after "Search this
+   area". Panning makes no request.
 3. **Debounced list.** At most one `/listings/search` per user action, after 400 ms; moving the
    map inside the area already fetched makes no request.
 4. **Catalog in the bundle.** Labels come from `catalogSeed`; there is no catalog route.
@@ -311,3 +406,11 @@ Workers Paid ($5 a month) moves to Phase 6, when money exists.
   region refuses every located row.
 - `CORS`: the portal and back office are served from the same origin by one Worker; keep the
   `WEB_ORIGINS` allow-list for the preview.
+
+### Category ordering (V4-7)
+
+The order request contains every entry in one list, including hidden entries, in its new
+order. Maximum 500 unique codes; each names its read version. The server locks that list’s
+rows in UUID order, validates all versions and updates their positions, versions and history
+in one statement. A rejected order writes no entries. Staff can read the manager; only a
+supervisor or admin can create, edit or reorder. An observer/editor has no write controls.

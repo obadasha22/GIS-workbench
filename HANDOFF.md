@@ -1,5 +1,97 @@
 # GIS platform handoff
 
+## Current state — 2026-11-04 (Asia/Damascus)
+
+Branch: `obada/ux-production` (from `p3/g1-fixes-qg85x2`). Not pushed, deployed or migrated.
+The UX production plan is done: UX-1 … UX-17, built by Freebuff (record 53) and reviewed and
+fixed by Claude Code (record 54). UX-13 (Turnstile) works once the owner sets
+`TURNSTILE_SECRET` and `VITE_TURNSTILE_SITE_KEY`; UX-16 (backup) once the GitHub secrets
+exist. UX-18 stays the owner's list. Migration 006 passed the database suite on PGlite +
+PostGIS but is not applied to any Neon branch.
+
+Latest record:
+[Review of the UX production packets: fixes and UX-17](docs/handoffs/2026-11-04-54-ux-review.md).
+Record 53:
+[UX production packets on `obada/ux-production`](docs/handoffs/2026-11-04-53-ux-production.md).
+
+## Pilot preview state — 2026-11-03 (historical, record 52)
+
+Branch: `p3/g1-fixes-qg85x2`. Two agents built V4-7 from V4-6 (`d5569f1`) in parallel. On
+2026-11-03 the owner chose Codex's version: merge `32ed5d1` takes `continuation/v4-readiness`
+(`0138e1c`) file for file, replacing the Claude Code V4-7 (`fe44d2f`, `93120eb`). `main` is
+still at `f56010f` and holds none of v4.
+
+- V4-1 … V4-7 are done and tested locally. V4-8 is live as a preview since 2026-11-03:
+  https://damascus-gis-preview.saae-syria.workers.dev on the SAAE Cloudflare account, Neon
+  branch `pilot-v1` (migrated, geography loaded), media in Neon Object Storage (R2 is not
+  enabled), the owner `obadasha33@gmail.com` is the admin. No email codes: new accounts stay
+  pending until an admin approves them (owner's decision). Details in record 52.
+- Open: a second account's sign-up end to end, Gate GD (the design boards are not compared
+  yet), real iPhone, Android and GPS, custom SMTP, Gate G2 and pilot acceptance. V4-9 waits for
+  the pilot and the owner's yes.
+- Two records carry the number 49: `2026-11-01-49-v4-7-categories.md` (the replaced Claude
+  Code V4-7) and `2026-11-02-49-v4-7-and-pilot-preparation.md` (Codex, adopted). Codex's
+  record 49 names its branch `codex/v4-completion`; it reached GitHub as
+  `continuation/v4-readiness`. Records are immutable, so the corrections live here and in
+  record 51.
+
+Record 52:
+[Live pilot preview on the SAAE account; sign-in fixed, admin approval](docs/handoffs/2026-11-03-52-live-pilot-preview.md).
+Earlier:
+[Adopt Codex's V4-7; storage guard in the clients' app](docs/handoffs/2026-11-03-51-adopt-codex-v4-7.md),
+[Real PostGIS verification and readiness fixes](docs/handoffs/2026-11-02-50-readiness-review.md),
+[V4-7 and V4-8 pilot preparation](docs/handoffs/2026-11-02-49-v4-7-and-pilot-preparation.md),
+[V4-7, replaced: category manager and team settings](docs/handoffs/2026-11-01-49-v4-7-categories.md),
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md).
+
+## Readiness review — 2026-11-02 (historical, record 50)
+
+Branch: `continuation/v4-readiness`, based on `aab2a1f` (completed local V4-7).
+Author/agent: Codex. Code commits `4faeb6c` (auth/database) and `b9f8560` (catalog recovery).
+Nothing pushed, merged to main, deployed or applied to a live database in this continuation.
+
+- Real Docker PostgreSQL 17.5 / PostGIS 3.5 now passes 177 tests, including edit/reorder races
+  in both orders and independent-list progress. This closes the old PGlite-only evidence gap.
+- Auth forwarding now bounds input and upstream wait and returns private, consistent errors.
+  The local workerd runtime verified success, rewritten cookies, redirect, failure, timeout,
+  body limit and routing/headers using a local stub, not live Neon.
+- Catalog writes remain successful if the follow-up read fails; a localized warning replaces
+  false failure feedback. Network/malformed service failures use the existing availability error.
+- Unit tests 348, types, app/unified builds, basemap 61 and handoff 9 pass. Existing 44 browser
+  cases passed; the new two recovery cases passed after correcting test fault injection.
+  The complete updated category/settings spec is also checked in this delivery.
+- Located the design reference at
+  [GIS redesign: map, filters, categories](https://claude.ai/artifact/HqGRDfVEtH3b1nBc71UBFd),
+  but its contents timed out. Gate GD remains unverified; do not substitute implementation shots.
+- Still pending: actual design comparison, owner-authorized preview/resources/migrations,
+  live Neon Auth/R2, real iPhone/Android/GPS, Gate G2 and pilot acceptance. No V4-9 cleanup.
+- Local Docker uses loopback port 55432 because Windows reserves the default 54329. The
+  helper accepts `GIS_TEST_DB_PORT` and refuses an unexpected image/port before any reset.
+
+## Prior continuation summary (historical, record 49)
+
+### State recorded before this readiness review
+
+Branch: `codex/v4-completion`, based on `p3/g1-fixes-qg85x2` at `d5569f1` (V4-6).
+Author/agent: Codex. Work is local; nothing pushed, merged or deployed in this session.
+The owner's original dirty checkout was preserved; this work uses a separate clone.
+
+- V4-1–V4-6 are on the source branch; `main` at `f56010f` contains Phase 3, not those packets.
+- V4-7 is implemented: categories, bilingual editing, preview, history, safe atomic ordering,
+  read-only staff access and admin-only team contact. Client filters now include dynamic
+  subtypes. The new contract is in `110c883`; the implementation follows it on this branch.
+- V4-8 preparation is complete: the v4 pilot runbook and real-opportunity data guide are in
+  place. No real opportunities, invitations, live migrations or owner infrastructure changed.
+- Gate GD/design boards, real devices and live Neon Auth/R2 remain unverified. Gate G2 and
+  the pilot need the owner's acceptance of that evidence and the live/device checks.
+- V4-9 cleanup remains deferred until after pilot acceptance and explicit owner approval.
+  Hidden features and their tables were preserved; no destructive migration was applied.
+- Actual checks: 340 unit tests, types, builds, 174 PGlite/PostGIS database tests, 44 E2E,
+  61 basemap tests and 9 handoff tests. The final category spec (including keyboard and drag)
+  also passes all six desktop/mobile cases. Docker PostGIS and real-device checks did not run.
+
+## Earlier summary (historical, through V4-6)
+
 Date: 2026-11-01 (Asia/Damascus).
 Repository: https://github.com/obadasha22/GIS.
 Branch: `p3/g1-fixes-qg85x2`, which carries the whole Phase 3 chain on top of `main`
@@ -22,6 +114,28 @@ Phase 3 is at Gate G1:
 - G1 fixes: Neon Auth SDK sign-in through the same-origin `/api/auth` proxy, the
   `allowBuilds` pin for `core-js@3.51.0`. Checked on 2026-11-01: types, 292 unit tests, build,
   `build:preview`, basemap, handoff, 149 database tests on local PostGIS, 28 E2E tests.
+- V4-1 (record 43, on `p3/g1-fixes-qg85x2`, not in `main`): the v4 data model. Listings carry
+  the offer (direct, auction or tender with a deadline), terms, investment form and years,
+  availability and the owner kind and party; `partnership` deals; parcels drawn by agents;
+  the team's contact numbers in `realestate.settings`; `GET /listings/shapes`. Migration
+  `004_v4_model.sql` is tested on local PostGIS only, not applied to Neon. Favourites, saved
+  searches, notifications, inquiries, ID checks and owner names answer 404.
+- V4-2 (record 44, same branch): the code lists in `realestate.catalog_items` (migration
+  `005_catalog.sql`, local PostGIS only), `GET /catalog` and the `/manage/catalog` routes;
+  both apps read the catalog from the API after sign-in.
+- V4-3 (record 45, same branch): `packages/ui` with the green-and-gold tokens, self-hosted
+  Cairo and shared components; both apps on the new palette; the name «GIS» and its icon.
+  Gate GD (comparing with the boards) is still open.
+- V4-4 (record 46, same branch): the client map: owner-coloured parcel outlines, owner,
+  offer method and deadline filters with counts, the results sheet on phones, the view in
+  the URL.
+- V4-5 (record 47, same branch): the opportunity page: gallery and viewer, deadline box,
+  owner line, logged call and WhatsApp, terms, nearby places, the media address in the
+  build.
+- V4-6 (record 48, same branch): every v4 field in the listing form; the agent's four-step
+  flow (choose or draw the land, offer, photos and authority document, send); agents limited
+  to published or their own outlines; `authority_missing` without a document; the review
+  card shows the outline and the document. Next: V4-7.
 
 Plan v4 (2026-11-01) is the reference from here on: [docs/PLATFORM_PLAN.md](docs/PLATFORM_PLAN.md)
 (state-owned land on the map for invited clients and investors, licensed agents, a curated
@@ -31,7 +145,9 @@ implementing AI is [docs/plans/v4-plan.md](docs/plans/v4-plan.md) (G1 close-out,
 V4-1 … V4-9). It supersedes [docs/plans/completion-plan.md](docs/plans/completion-plan.md),
 which replaced [docs/plans/phase-3-plan.md](docs/plans/phase-3-plan.md).
 
-`main` is at `4bc00e6`: plan v3 (record 37), pushed on 2026-10-29 at the owner's request. The
+`main` is at `f56010f` since 2026-11-01: plan v4 and the G1 close-out (records 41 and 42,
+pull request #12), fast-forwarded at the owner's yes. Before that it was at `4bc00e6`: plan v3
+(record 37), pushed on 2026-10-29 at the owner's request. The
 owner revised the plan that day: a closed platform (staff, plus agents and members by
 invitation or approval), new names (أطلس دمشق العقاري / Damascus Property Atlas, back office
 Atlas Console), six roles, no satellite or hybrid view, no population layer, and Phase 3 as
@@ -52,9 +168,11 @@ was on `obada/integration`: `feat/place-search`, `feat/overture-places`,
 and `obada/satellite-imagery`. Where the state below says a feature is "on" one of those
 branches, it is now in `main`.
 
-Latest record:
-[G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md).
-Previous:
+Records up to V4-6:
+[V4-6: listing form v4 and the agent's land](docs/handoffs/2026-11-01-48-v4-6-agent-land.md),
+[V4-5: opportunity page](docs/handoffs/2026-11-01-47-v4-5-opportunity.md),
+[V4-1: offers, owners, availability, outlines, team contact; removed routes hidden](docs/handoffs/2026-11-01-43-v4-1-model.md),
+[G1-F: auth tests, clients' app E2E, header string, pilot dry run](docs/handoffs/2026-11-01-42-g1-close-out.md),
 [Plan v4: government land on the map, catalog in the database, redesign](docs/handoffs/2026-11-01-41-plan-v4.md),
 [Gate G1 review fixes and the completion plan for Phases 4 and 5](docs/handoffs/2026-11-01-40-g1-fixes-completion-plan.md),
 [Phase 3 completion: packets P3-2 through P3-8 to Gate G1](docs/handoffs/2026-10-30-39-phase-3-completion.md),

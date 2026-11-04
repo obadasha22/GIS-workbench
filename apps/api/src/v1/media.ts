@@ -14,7 +14,7 @@ import {
 } from "./records";
 import { Params } from "./sql";
 
-// Files in R2. Public media go to the public bucket and are served from MEDIA_BASE_URL, never
+// Files in R2 or Neon Object Storage (s3-bucket.ts). Public media go to the public bucket and are served from MEDIA_BASE_URL, never
 // through the Worker; ID images and staff-only media go to the private bucket and are read
 // only through the routes below, which check the role.
 

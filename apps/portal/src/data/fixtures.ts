@@ -8,6 +8,7 @@ import {
   type ListingSearchResult,
   type Parcel,
   PINS_LIMIT,
+  SHAPES_LIMIT,
   agencySchema,
   foldName,
   listingPublicSchema,
@@ -18,8 +19,9 @@ import {
 } from "@damascus/shared";
 import listingsFile from "@damascus/shared/fixtures/listings.json";
 import parcelsFile from "@damascus/shared/fixtures/parcels.json";
+import partiesFile from "@damascus/shared/fixtures/parties.json";
 import peopleFile from "@damascus/shared/fixtures/people.json";
-import type { ListingPins, PortalData } from "./types";
+import type { ListingPins, ListingShapes, PortalData } from "./types";
 
 // The public routes answered from packages/shared/fixtures, following the API's rules
 // (apps/api/src/v1/search.ts on track/api) closely enough to build the pages against. The
@@ -141,6 +143,12 @@ function inBase(row: Row, query: ListingSearchQuery): boolean {
   const { listing } = row;
   const stored = listing.location.coordinates as Position;
   if (!within(listing.areaM2, query.areaMin, query.areaMax)) return false;
+  if (query.deadlineBefore) {
+    // Offers still open that close by the end of that day, as the API's filter.
+    const deadline = listing.offerDeadline ? Date.parse(listing.offerDeadline) : null;
+    if (deadline === null || deadline < Date.now()) return false;
+    if (listing.offerDeadline!.slice(0, 10) > query.deadlineBefore) return false;
+  }
   if (query.bbox) {
     const [w, s, e, n] = query.bbox;
     const [lon, lat] = stored;
@@ -168,6 +176,9 @@ function inFacets(row: Row, query: ListingSearchQuery, skip?: Facet): boolean {
     category: () => oneOf(listing.category, query.category),
     subtype: () => oneOf(listing.subtype, query.subtype),
     dealType: () => oneOf(listing.dealType, query.dealType),
+    offerMethod: () => oneOf(listing.offerMethod, query.offerMethod),
+    ownerKind: () => oneOf(listing.ownerKind, query.ownerKind),
+    availability: () => oneOf(listing.availability, query.availability),
     legalClass: () => oneOf(row.parcel?.legalClass ?? null, query.legalClass),
     adminArea: () => !query.adminArea || row.areas.some((area) => query.adminArea!.includes(area)),
     amenities: () =>
@@ -208,6 +219,9 @@ function facetCounts(rows: Row[], query: ListingSearchQuery): FacetCounts {
     category: tally("category", (row) => [row.listing.category]),
     subtype: tally("subtype", (row) => [row.listing.subtype]),
     dealType: tally("dealType", (row) => [row.listing.dealType]),
+    offerMethod: tally("offerMethod", (row) => [row.listing.offerMethod]),
+    ownerKind: tally("ownerKind", (row) => [row.listing.ownerKind]),
+    availability: tally("availability", (row) => [row.listing.availability]),
     legalClass: tally("legalClass", (row) => [row.parcel?.legalClass ?? null]),
     adminArea: tally("adminArea", (row) => row.areas),
     amenities: tally("amenities", (row) => row.listing.amenities),
@@ -256,6 +270,10 @@ function card(row: Row, distanceM: number | null): ListingCard {
     category: listing.category,
     subtype: listing.subtype,
     dealType: listing.dealType,
+    offerMethod: listing.offerMethod,
+    offerDeadline: listing.offerDeadline,
+    availability: listing.availability,
+    ownerKind: listing.ownerKind,
     status: listing.status as ListingCard["status"],
     title: listing.title,
     price: listing.price,
@@ -299,14 +317,40 @@ export function pinRows(rows: Row[], query: ListingSearchQuery): ListingPins {
     .filter((row) => inBase(row, query) && inFacets(row, query))
     .sort(newestFirst);
   return {
-    pins: matching.slice(0, PINS_LIMIT).map(({ listing, shown }) => ({
+    pins: matching.slice(0, PINS_LIMIT).map(({ listing, shown, parcel }) => ({
       id: listing.id,
       position: shown,
       category: listing.category,
       dealType: listing.dealType,
+      offerMethod: listing.offerMethod,
+      ownerKind: listing.ownerKind,
       price: listing.price,
+      // The outline the map may draw: never for an approximate location.
+      parcelId: listing.locationPrecision === "approximate" ? null : (parcel?.id ?? null),
     })),
     truncated: matching.length > PINS_LIMIT,
+  };
+}
+
+export function shapeRows(rows: Row[], query: ListingSearchQuery): ListingShapes {
+  const matching = rows
+    .filter(
+      (row) =>
+        row.parcel !== null &&
+        row.listing.locationPrecision !== "approximate" &&
+        inBase(row, query) &&
+        inFacets(row, query),
+    )
+    .sort(newestFirst);
+  return {
+    shapes: matching.slice(0, SHAPES_LIMIT).map(({ listing, parcel }) => ({
+      listingId: listing.id,
+      parcelId: parcel!.id,
+      ownerKind: listing.ownerKind,
+      dealType: listing.dealType,
+      geometry: parcel!.geometry,
+    })),
+    truncated: matching.length > SHAPES_LIMIT,
   };
 }
 
@@ -339,6 +383,14 @@ export function publicListing(rows: Row[], id: string): ListingPublic | null {
     agentVerified: row.agentVerified,
     media: [],
     parcel,
+    owner: {
+      kind: listing.ownerKind,
+      // A private owner is never named.
+      name:
+        listing.ownerKind === "private"
+          ? null
+          : (partiesFile.parties.find((party) => party.id === listing.ownerPartyId)?.name ?? null),
+    },
   });
 }
 
@@ -347,7 +399,12 @@ export function fixtureData(): PortalData {
   const all = () => (rows ??= buildRows());
   return {
     search: async (query) => searchRows(all(), query),
+    map: async (query) => ({
+      pins: pinRows(all(), query).pins,
+      shapes: shapeRows(all(), query).shapes,
+    }),
     pins: async (query) => pinRows(all(), query),
+    shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),
     revealContact: async (id) =>
       all().find((row) => row.listing.id === id)?.listing.contact ?? null,

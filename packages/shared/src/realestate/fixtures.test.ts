@@ -10,6 +10,10 @@ import projectsFile from "../../fixtures/projects.json";
 import peopleFile from "../../fixtures/people.json";
 import {
   accessRequestSchema,
+  DEAL_TYPES,
+  LISTING_CATEGORIES,
+  OFFER_METHODS,
+  OWNER_PARTY_KINDS,
   agencySchema,
   buildingUnitSchema,
   invitationSchema,
@@ -125,6 +129,12 @@ describe("sample fixtures", () => {
       if (listing.unitId) expect(unitIds.has(listing.unitId)).toBe(true);
       if (listing.projectId) expect(projectIds.has(listing.projectId)).toBe(true);
       if (listing.agencyId) expect(agencyIds.has(listing.agencyId)).toBe(true);
+      if (listing.ownerPartyId) {
+        const party = parties.find((p) => p.id === listing.ownerPartyId);
+        expect(party?.kind).toBe(
+          OWNER_PARTY_KINDS[listing.ownerKind as keyof typeof OWNER_PARTY_KINDS],
+        );
+      }
     }
   });
 
@@ -135,6 +145,8 @@ describe("sample fixtures", () => {
         expect(isCatalogCode(catalogSeed, "amenity", amenity)).toBe(true);
       if (listing.titleDocument)
         expect(isCatalogCode(catalogSeed, "title_document", listing.titleDocument)).toBe(true);
+      if (listing.investmentForm)
+        expect(isCatalogCode(catalogSeed, "investment_form", listing.investmentForm)).toBe(true);
     }
     for (const parcel of parcels) {
       if (parcel.landUse) expect(isCatalogCode(catalogSeed, "land_use", parcel.landUse)).toBe(true);
@@ -144,9 +156,13 @@ describe("sample fixtures", () => {
       expect(total).toBeLessThanOrEqual(SHARES_TOTAL);
   });
 
-  it("cover every category, deal type and most listing statuses", () => {
-    expect(new Set(listings.map((l) => l.category)).size).toBe(4);
-    expect(new Set(listings.map((l) => l.dealType)).size).toBe(4);
+  it("cover every category, deal type, owner kind used and most listing statuses", () => {
+    expect(new Set(listings.map((l) => l.category)).size).toBe(LISTING_CATEGORIES.length);
+    expect(new Set(listings.map((l) => l.dealType)).size).toBe(DEAL_TYPES.length);
+    expect(new Set(listings.map((l) => l.offerMethod))).toEqual(new Set(OFFER_METHODS));
+    expect(new Set(listings.map((l) => l.ownerKind))).toEqual(
+      new Set(["private", "state", "waqf"]),
+    );
     expect(new Set(listings.map((l) => l.status)).size).toBeGreaterThanOrEqual(4);
     expect(new Set(users.map((u) => u.role)).size).toBe(7);
     expect(invitations.length).toBeGreaterThanOrEqual(1);

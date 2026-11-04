@@ -4,9 +4,8 @@ import { useNavigate, useParams } from "react-router";
 import { MapPin, Send } from "lucide-react";
 import {
   canTransition,
-  catalogSeed,
+  catalogCodes,
   CURRENCIES,
-  LISTING_CATEGORIES,
   LISTING_TRANSITIONS,
   subtypesOf,
   type Layer,
@@ -17,6 +16,7 @@ import {
 import MapCanvas, { type MapHandle } from "../map/MapCanvas";
 import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
+import { useCatalog } from "../lib/catalog";
 import { useFormat } from "./format";
 import {
   buildListingInput,
@@ -26,7 +26,9 @@ import {
   newListingForm,
   type ListingForm,
 } from "./listing-form";
+import AgentListingWizard from "./AgentListingWizard";
 import ListingPhotos from "./ListingPhotos";
+import OfferFields from "./OfferFields";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
@@ -42,12 +44,15 @@ export default function ListingEditorPage() {
 
 function Loaded({ id }: { id: string }) {
   const { t } = useTranslation();
+  const { user } = useSession();
   const state = useLoad(
     (back) => (id === "new" ? Promise.resolve(undefined) : back.listing(id)),
     [id],
   );
   if (state.error)
     return <FormMessage tone="error">{t(`admin.errors.${state.error}`)}</FormMessage>;
+  // A licensed agent starts a listing from the land (V4-6).
+  if (id === "new" && user?.role === "agent") return <AgentListingWizard />;
   if (id !== "new" && !state.data)
     return <p className="p-4 text-sm text-ink-muted">{t("admin.loading")}</p>;
   return <ListingEditor stored={state.data} />;
@@ -56,7 +61,7 @@ function Loaded({ id }: { id: string }) {
 const LOCATION_LAYER: Layer = {
   id: "00000000-0000-4000-8000-00000000b001",
   name: "listing",
-  color: "#4f46e5",
+  color: "#1C6B4C",
   version: 1,
   updatedAt: "2026-10-29T00:00:00Z",
 };
@@ -66,6 +71,10 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
   const navigate = useNavigate();
   const { data, user, changed } = useSession();
   const format = useFormat();
+  const catalog = useCatalog();
+  // Hidden codes are not offered, except the one the listing already holds.
+  const offered = (codes: string[], held: string) =>
+    codes.includes(held) || !held ? codes : [held, ...codes];
   const canvas = useRef<MapHandle>(null);
   const [ready, setReady] = useState(false);
   const [placing, setPlacing] = useState(false);
@@ -111,7 +120,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
     const deals = dealTypesOf(next);
     set({
       category: next,
-      subtype: subtypesOf(catalogSeed, next)[0]!,
+      subtype: subtypesOf(catalog, next)[0] ?? "",
       dealType: deals.includes(form.dealType) ? form.dealType : deals[0]!,
     });
   }
@@ -176,7 +185,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
             value={form.category}
             onChange={(e) => category(e.target.value as ListingCategory)}
           >
-            {LISTING_CATEGORIES.map((code) => (
+            {offered(catalogCodes(catalog, "listing_category"), form.category).map((code) => (
               <option key={code} value={code}>
                 {format.label("listing_category", code)}
               </option>
@@ -189,7 +198,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
             value={form.subtype}
             onChange={(e) => set({ subtype: e.target.value })}
           >
-            {subtypesOf(catalogSeed, form.category).map((code) => (
+            {offered(subtypesOf(catalog, form.category), form.subtype).map((code) => (
               <option key={code} value={code}>
                 {format.label("listing_subtype", code)}
               </option>
@@ -298,8 +307,10 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
           checked={form.onRequest}
           onChange={(e) => set({ onRequest: e.target.checked })}
         />
-        {t("admin.listings.onRequest")}
+        {t(form.offerMethod === "direct" ? "admin.listings.onRequest" : "admin.listings.byBid")}
       </label>
+
+      <OfferFields form={form} set={set} />
 
       <div>
         <div className="mb-1 flex items-center justify-between gap-2">

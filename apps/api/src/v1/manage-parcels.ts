@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  agentParcelInputSchema,
   bboxSchema,
   canTransition,
   hasAccess,
@@ -8,16 +9,17 @@ import {
   parcelInputSchema,
   parcelStatusChangeSchema,
   parcelStatusSchema,
+  SELECTABLE_PARCELS_LIMIT,
   transitionError,
   type ParcelStatus,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { checkCodes } from "./catalog";
 import { fail } from "./errors";
 import { caller, readBody, readQuery } from "./input";
 import {
   geometry,
   insertFromValues,
-  parcelCodesKnown,
   parcelRecord,
   setFromValues,
   valuesCte,
@@ -50,7 +52,74 @@ const CHANGE_STATUS = `${withHistory(
     SELECT 'parcel', w.id, $3::text, w.status, $5::text, $6::text FROM w)
   SELECT (SELECT record FROM j) AS record`;
 
+// Parcels an agent may put a listing on: published ones, and the drafts the caller drew.
+// $1 caller, then the box. No rights, parties or notes.
+const SELECTABLE = `SELECT COALESCE(json_agg(x.record ORDER BY x.id), '[]'::json) AS parcels FROM (
+    SELECT p.id, json_build_object('id', p.id, 'geometry', ST_AsGeoJSON(p.geometry)::json,
+      'areaMeasuredM2', p.area_measured_m2, 'adminArea', p.admin_area,
+      'legalClass', p.legal_class, 'status', p.status, 'source', p.source,
+      'approximate', p.approximate,
+      'mine', p.status <> 'published' AND p.created_by = $1::text) AS record
+    FROM realestate.parcels p
+    WHERE (p.status = 'published'
+        OR (p.created_by = $1::text AND p.source = 'agent_trace'
+          AND p.status IN ('draft', 'in_review')))
+      AND ST_Intersects(p.geometry, ST_MakeEnvelope($2::float8, $3::float8, $4::float8,
+        $5::float8, 4326))
+    ORDER BY p.id LIMIT ${SELECTABLE_PARCELS_LIMIT + 1}
+  ) x`;
+
 export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
+  // Before "/manage/parcels/:id", which would read "selectable" as an id.
+  app.get("/manage/parcels/selectable", access("agent"), async (c) => {
+    const query = readQuery(c, ["bbox"]);
+    const box =
+      query?.bbox === undefined ? null : bboxSchema.safeParse(query.bbox.split(",").map(Number));
+    if (!box?.success) return fail(c, "invalid_input", 400);
+    const [row] = await c
+      .get("db")
+      .query<{ parcels: unknown[] }>(SELECTABLE, [caller(c).id, ...box.data]);
+    const parcels = row?.parcels ?? [];
+    return c.json({
+      parcels: parcels.slice(0, SELECTABLE_PARCELS_LIMIT),
+      truncated: parcels.length > SELECTABLE_PARCELS_LIMIT,
+    });
+  });
+
+  // An agent's drawn outline: always approximate, low confidence, a draft for review.
+  app.post("/manage/parcels", access("agent"), async (c) => {
+    const user = caller(c);
+    const input = await readBody(c, agentParcelInputSchema);
+    if (!input) return fail(c, "invalid_input", 400);
+    const p = new Params();
+    const actor = `${p.add(user.id)}::text`;
+    const values = {
+      geometry: geometry(p, input.geometry),
+      approximate: "true",
+      source: "'agent_trace'",
+      confidence: "'low'",
+      notes: `${p.add(input.notes)}::text`,
+    };
+    const v = valuesCte({ id: `${p.add(input.id)}::uuid`, ...values });
+    const sql = `${withHistory(
+      "parcel",
+      [
+        v,
+        `w AS (INSERT INTO realestate.parcels ${insertFromValues(values, {
+          id: "v.id",
+          created_by: actor,
+          updated_by: actor,
+        })}
+        ON CONFLICT (id) DO NOTHING RETURNING *)`,
+      ],
+      parcelRecord,
+      actor,
+    )} SELECT (SELECT record FROM j) AS record`;
+    const [row] = await c.get("db").query<{ record: unknown }>(sql, p.values);
+    if (!row?.record) return fail(c, "conflict", 409);
+    return c.json(row.record, 201);
+  });
+
   app.get("/manage/parcels", access("staff_read"), async (c) => {
     const query = readQuery(c, ["bbox", "status"]);
     const box =
@@ -94,7 +163,15 @@ export function manageParcelRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, parcelInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!parcelCodesKnown(input)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(
+      c,
+      [
+        ["land_use", input.landUse],
+        ["zoning", input.zoning],
+      ],
+      { table: "parcels", id: id.data, columns: { land_use: "land_use", zoning: "zoning" } },
+    );
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {

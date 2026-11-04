@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { catalogLabel, catalogSeed, type CatalogList } from "@damascus/shared";
+import { catalogLabel, type CatalogList } from "@damascus/shared";
+import { useCatalog } from "../lib/catalog";
 import { isLocale } from "../i18n";
 
 /** Numbers, dates, times and catalog labels in the interface language. */
 export function useFormat() {
   const { i18n } = useTranslation();
+  const catalog = useCatalog();
   const locale = isLocale(i18n.language) ? i18n.language : "ar";
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -23,7 +25,6 @@ export function useFormat() {
     /** A YYYY-MM-DD day. */
     date: (day: string) => date.format(new Date(`${day}T00:00:00Z`)),
     /** The catalog label for a code, or the code itself when the catalog lacks it. */
-    label: (list: CatalogList, code: string) =>
-      catalogLabel(catalogSeed, list, code, locale) ?? code,
+    label: (list: CatalogList, code: string) => catalogLabel(catalog, list, code, locale) ?? code,
   };
 }

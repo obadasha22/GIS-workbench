@@ -1,7 +1,7 @@
 {
-  "appName": "Damascus Property Atlas",
-  "shortName": "Atlas",
-  "workspaceTitle": "Map — Atlas",
+  "appName": "GIS",
+  "shortName": "GIS",
+  "workspaceTitle": "Map — GIS",
   "tagline": "Damascus and Rif Dimashq map workspace · OpenStreetMap data",
   "login": {
     "title": "Sign in",
@@ -28,7 +28,7 @@
     "short": "عربي"
   },
   "map": {
-    "title": "Damascus Property Atlas workspace",
+    "title": "GIS workspace",
     "subtitle": "Draw, inspect and analyse Damascus and Rif Dimashq. Your work saves in this browser.",
     "canvas": "Detailed map of Damascus and Rif Dimashq",
     "credits": "Map credits",
@@ -115,7 +115,7 @@
       "import_properties": "Feature {{feature}}: attributes must be text, numbers, true/false or empty; nested values and lists are not supported yet. No data was imported.",
       "import_outside": "Feature {{feature}} lies outside the Damascus and Rif Dimashq governorates. No data was imported."
     },
-    "preview": "Damascus Property Atlas workspace",
+    "preview": "GIS workspace",
     "previewNote": "Edits are saved in this browser.",
     "select": "Select and pan",
     "controls": "Map controls",
@@ -405,24 +405,28 @@
     "light": "Switch to light mode"
   },
   "admin": {
-    "title": "Atlas Console",
+    "title": "GIS — Back office",
     "nav": {
       "home": "Home",
       "map": "Map",
       "listings": "Listings",
       "parcels": "Parcels",
       "review": "Review",
+      "interested": "Interested clients",
       "requests": "Access requests",
       "invitations": "Invitations",
-      "users": "Users"
+      "users": "Users",
+      "categories": "Categories",
+      "settings": "Team settings",
+      "clientMap": "Client map"
     },
     "roles": {
       "admin": "System administrator",
       "supervisor": "Data supervisor",
       "editor": "Data editor",
       "observer": "Observer",
-      "agent": "Approved agent",
-      "member": "Member"
+      "agent": "Licensed agent",
+      "member": "Client"
     },
     "signedInAs": "{{name}} · {{role}}",
     "devRole": "Sample role",
@@ -437,7 +441,14 @@
       "listings": "Listings",
       "drafts": "Drafts",
       "inReview": "Waiting for review",
-      "parcels": "Parcels"
+      "parcels": "Parcels",
+      "joinRequests": "Join requests waiting",
+      "listingsInReview": "Listings in review",
+      "invitationsAwaiting": "Invitations waiting for an admin",
+      "offersClosingSoon": "Offers closing within 7 days",
+      "interestedOpen": "Interested clients not followed up",
+      "pendingAccounts": "Accounts pending over 30 days",
+      "nothingWaiting": "Nothing waiting"
     },
     "errors": {
       "invalid_input": "Some fields are missing or invalid.",
@@ -454,10 +465,19 @@
       "parcel_overlap": "The parcel overlaps another parcel.",
       "shares_exceeded": "Ownership shares add up to more than 2400.",
       "unknown_code": "A value is not in the code lists.",
+      "owner_mismatch": "The chosen owner party does not match the owner kind.",
+      "owner_required": "Link the owner party before publishing: clients see a public owner's name.",
+      "hidden_code": "This value is hidden from the lists and cannot go on a new or changed record.",
+      "fixed_list": "This list's codes are fixed: only the labels can change.",
+      "code_taken": "The list already has this code.",
+      "code_in_use": "Records use this code: confirm hiding it.",
+      "bad_parent": "The parent is not in the parent list.",
       "payload_too_large": "The file is too large.",
       "rate_limited": "Too many requests. Try again shortly.",
       "setup_required": "The service is not set up yet.",
-      "storage_unavailable": "File storage is unavailable right now."
+      "storage_unavailable": "File storage is unavailable right now.",
+      "authority_missing": "Attach the document that authorises you to offer this land before sending it to review.",
+      "parcel_unavailable": "This parcel cannot be used: choose a published parcel or an outline you drew."
     },
     "save": "Save",
     "cancel": "Cancel",
@@ -473,6 +493,7 @@
     },
     "invitationStatuses": {
       "open": "Open",
+      "awaiting_approval": "Awaiting approval",
       "accepted": "Accepted",
       "revoked": "Revoked",
       "expired": "Expired"
@@ -516,7 +537,26 @@
       "loadingHistory": "Loading history…",
       "noHistory": "No events recorded yet",
       "searchPlaceholder": "Search by name or email…",
-      "cannotEditSelf": "Cannot modify own access"
+      "cannotEditSelf": "Cannot modify own access",
+      "emailUnverified": "Email not verified",
+      "callFirst": "Call before approving"
+    },
+    "interested": {
+      "subtitle": "Every call or WhatsApp tap, grouped per listing and client",
+      "filterState": "Filter by follow-up",
+      "open": "Not followed up",
+      "done": "Followed up",
+      "all": "All",
+      "client": "Client",
+      "listing": "Listing",
+      "taps": "Taps",
+      "lastTap": "Last tap",
+      "actions": "Actions",
+      "mark": "Followed up",
+      "marking": "Saving…",
+      "followedUp": "Followed up on {{date}}",
+      "callHint": "Call the client",
+      "empty": "Nothing here"
     },
     "invitations": {
       "subtitle": "Invite new staff, agents, and members",
@@ -535,6 +575,8 @@
       "actions": "Actions",
       "revoke": "Revoke",
       "revoking": "Revoking…",
+      "approve": "Approve",
+      "reject": "Reject",
       "noInvitations": "No invitations found",
       "note": "Note",
       "notePlaceholder": "Optional note for records",
@@ -553,6 +595,8 @@
       "reject": "Reject",
       "cannotDecideSelf": "Cannot decide own request",
       "noRequests": "No requests found",
+      "emailUnverified": "Email not verified",
+      "callFirst": "Call before approving",
       "approveTitle": "Approve request from {{name}}",
       "rejectTitle": "Reject request from {{name}}",
       "assignedRole": "Assigned role",
@@ -582,6 +626,7 @@
       "applyShape": "Apply GPS corners as parcel shape"
     },
     "status": {
+      "awaiting_approval": "Awaiting approval",
       "draft": "Draft",
       "in_review": "In review",
       "published": "Published",
@@ -621,7 +666,8 @@
         "gps_survey": "GPS survey",
         "owner_plan": "Owner's plan",
         "registry": "Land registry",
-        "import": "Import"
+        "import": "Import",
+        "agent_trace": "Traced by a licensed agent"
       },
       "confidenceLevels": {
         "low": "Low",
@@ -687,8 +733,25 @@
         "location": "Location",
         "contact": "Contact",
         "validUntil": "Validity",
-        "form": "The form"
-      }
+        "form": "The form",
+        "offerMethod": "Offer method",
+        "offerDeadline": "Offers close on",
+        "announcementRef": "Announcement no.",
+        "terms": "Offer terms",
+        "investmentForm": "Investment form",
+        "investmentYears": "Term (years)",
+        "availability": "Availability",
+        "ownerKind": "Owner",
+        "ownerPartyId": "Owner body",
+        "parcelId": "Land"
+      },
+      "byBid": "Price by offers (no price shown)",
+      "offer": "Offer",
+      "owner": "Owner",
+      "partySearch": "Search owner bodies",
+      "noParty": "Not linked yet",
+      "partyHint": "Clients see this name. The reviewer links it if you leave it empty.",
+      "privateHint": "A private owner is never named to clients."
     },
     "photos": {
       "title": "Photos",
@@ -719,11 +782,101 @@
       "noHistory": "No changes to this record are saved yet.",
       "version": "Saved version {{version}}",
       "moved": "{{from}} → {{to}}",
-      "system": "Daily job"
+      "system": "Daily job",
+      "land": "Land",
+      "noLand": "No land outline is linked to this listing.",
+      "traced": "The agent drew this outline; it is approximate and not yet checked against the cadastre.",
+      "openParcel": "Review the outline",
+      "authority": "Authority to sell or lease",
+      "noAuthority": "No authority document is attached."
     },
     "signInPrompt": "Sign in to continue.",
     "staffOnly": "This console is for the team and agents.",
     "toMembersApp": "Go to the members' app",
-    "notApproved": "Your account isn't active yet, or it's suspended."
+    "notApproved": "Your account isn't active yet, or it's suspended.",
+    "agentFlow": {
+      "title": "New listing on land",
+      "steps": {
+        "land": "Choose the land",
+        "offer": "Classify and offer",
+        "photos": "Photos and authority",
+        "send": "Send to review"
+      },
+      "landHint": "Click a parcel on the map, or draw a new outline if the land has none. A drawn outline is approximate and reviewed with your listing.",
+      "drawNew": "Draw a new outline",
+      "drawHint": "Click the corners, then click the last corner again to finish.",
+      "chooseFirst": "Choose or draw the land first.",
+      "chosen": "Chosen parcel: {{area}} m².",
+      "chosenMine": "Your outline: {{area}} m² (approximate, reviewed with the listing).",
+      "noneChosen": "No land chosen yet.",
+      "next": "Next",
+      "previous": "Previous",
+      "saveDraft": "Save draft",
+      "draftSaved": "Draft saved.",
+      "document": "Authority to offer",
+      "documentHint": "One document (PDF or photo) showing you may offer this land. Only staff see it.",
+      "documentUpload": "Attach the document",
+      "documentAdded": "Document attached.",
+      "sendHint": "The team reviews the land, the document and the listing before clients see it."
+    },
+    "catalog": {
+      "title": "Categories",
+      "intro": "Keep the code lists, filters and map colours consistent.",
+      "list": "Code list",
+      "add": "Add entry",
+      "edit": "Entry details",
+      "fixed": "These codes drive platform behaviour. You can edit their labels and presentation, but cannot add or hide codes.",
+      "readOnly": "Read-only access. A supervisor or admin can change these lists.",
+      "label": "Label",
+      "labelAr": "Arabic label",
+      "labelEn": "English label",
+      "code": "Code",
+      "parent": "Parent category",
+      "color": "Colour (hex)",
+      "icon": "Icon code",
+      "mapping": "Standard mapping",
+      "filters": "Show in client filters",
+      "hidden": "Hidden",
+      "visible": "Visible",
+      "formOnly": "Forms only",
+      "hide": "Hide entry",
+      "usage": "Records using this code",
+      "order": "Order",
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down",
+      "confirmHide": "This code is used by {{count}} record(s). Hide it from new forms and filters? Existing records keep their labels.",
+      "preview": "Chip and legend preview",
+      "empty": "No entries in this list.",
+      "snapshot": "View saved fields",
+      "ladm": "LADM mapping",
+      "lbcs": "LBCS mapping",
+      "reso": "RESO mapping",
+      "lists": {
+        "listing_category": "Property categories",
+        "listing_subtype": "Property subtypes",
+        "deal_type": "Offer types",
+        "offer_method": "Offer methods",
+        "availability": "Availability",
+        "owner_kind": "Owner types",
+        "investment_form": "Investment forms",
+        "legal_class": "Legal classes",
+        "title_document": "Title documents",
+        "land_use": "Land use",
+        "zoning": "Zoning",
+        "party_kind": "Party types",
+        "state_body": "Public bodies",
+        "right_type": "Rights",
+        "amenity": "Amenities"
+      },
+      "refreshWarning": "Saved. The latest catalog could not be loaded. Reload when the connection returns."
+    },
+    "settings": {
+      "title": "Team settings",
+      "intro": "The team contact appears on opportunities without an agent contact.",
+      "team_phone": "Team phone",
+      "team_whatsapp": "Team WhatsApp",
+      "numberHint": "Use an international number beginning with + (E.164). Leave blank to clear it.",
+      "saved": "Saved."
+    }
   }
 }

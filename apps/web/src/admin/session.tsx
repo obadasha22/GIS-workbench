@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
+import { catalogStore, hasAccess, type AccessLevel, type User } from "@damascus/shared";
 import {
   BackOfficeError,
   SampleBackOffice,
@@ -70,6 +70,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (!live) return;
         setUser(me);
         setLoading(false);
+        // The team's code lists; until they load (or if they fail) the compiled seed shows.
+        if (me)
+          void data
+            .catalog()
+            .then((catalog) => catalogStore.set(catalog))
+            .catch(() => undefined);
       });
     return () => {
       live = false;

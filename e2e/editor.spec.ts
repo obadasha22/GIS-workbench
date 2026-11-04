@@ -234,7 +234,7 @@ test("Print lays out a page with the map, its legend, scale and credits", async 
   await expect(page.locator(".maplibregl-ctrl-attrib")).toBeHidden();
   const header = page.getByTestId("print-header");
   await expect(header).toBeVisible();
-  await expect(header).toContainText("Damascus Property Atlas");
+  await expect(header).toContainText("GIS");
 
   await expect(header).toContainText(/Printed \d{1,2} \w+ \d{4}/);
   await expect(header).toContainText("Working layer");

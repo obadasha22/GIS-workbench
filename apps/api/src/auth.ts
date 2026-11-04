@@ -43,7 +43,8 @@ export async function verifyToken(
   }
   try {
     const { payload } = await jwtVerify(header.slice(7), verifier.keys, {
-      issuer,
+      // Neon Auth signs with its host as `iss`, without the /neondb/auth path of the JWKS.
+      issuer: [issuer, url.origin],
       algorithms: ["EdDSA"],
       requiredClaims: ["sub", "exp", "iat"],
       maxTokenAge: "20m",

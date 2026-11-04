@@ -8,18 +8,21 @@ import {
   listingInputSchema,
   listingStatusChangeSchema,
   listingStatusSchema,
+  OWNER_PARTY_KINDS,
   transitionError,
   type ListingStatus,
+  type OwnerKind,
 } from "@damascus/shared";
+import type { Db } from "../db";
 import type { Access, V1Env } from "./app";
 import { inquiryJson } from "./contact";
 import { priceUsdSql, searchFolded } from "./derived";
+import { checkCodes, LISTING_CODE_COLUMNS, listingCodeRefs, subtypeUnder } from "./catalog";
 import { fail } from "./errors";
 import { caller, ownOnly, PAGE_SIZE, pageNumber, readBody, readQuery } from "./input";
 import {
   geometry,
   insertFromValues,
-  listingCodesKnown,
   listingRecord,
   mediaRecords,
   setFromValues,
@@ -90,6 +93,20 @@ const UPDATE_INQUIRY = `WITH cur AS (
     WHERE w.status = 'answered' AND cur.status <> 'answered'
   ) SELECT ${inquiryJson("w")} AS inquiry FROM w`;
 
+/** A public owner's party must be of the matching kind (and not deleted). */
+async function ownerMatches(
+  db: Db,
+  input: { ownerKind: OwnerKind; ownerPartyId: string | null },
+): Promise<boolean> {
+  if (input.ownerPartyId === null) return true;
+  if (input.ownerKind === "private") return false;
+  const [party] = await db.query<{ kind: string }>(
+    `SELECT kind FROM realestate.parties WHERE id = $1 AND deleted_at IS NULL`,
+    [input.ownerPartyId],
+  );
+  return party?.kind === OWNER_PARTY_KINDS[input.ownerKind];
+}
+
 export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
   app.get("/manage/listings", access("back_office_read"), async (c) => {
     const query = readQuery(c, ["status", "page"]);
@@ -120,10 +137,45 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, listingInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!listingCodesKnown(input)) return fail(c, "unknown_code", 422);
+    if (!subtypeUnder(await c.get("catalog")(), input.category, input.subtype))
+      return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, listingCodeRefs(input), {
+      table: "listings",
+      id: id.data,
+      columns: LISTING_CODE_COLUMNS,
+    });
+    if (codes) return fail(c, codes, 422);
     // The portal shows the agency and its badge, so agents may name only their own.
     if (!hasAccess(user, "editor") && input.agencyId !== null && input.agencyId !== user.agencyId)
       return fail(c, "invalid_input", 400);
+    if (!(await ownerMatches(c.get("db"), input))) return fail(c, "owner_mismatch", 422);
+    // An agent puts a listing on a published parcel or on an outline they drew; a parcel the
+    // listing already holds stays allowed.
+    if (!hasAccess(user, "editor") && input.parcelId !== null) {
+      const [ok] = await c.get("db").query(
+        `SELECT 1 FROM realestate.parcels p WHERE p.id = $1::uuid AND (p.status = 'published'
+           OR (p.created_by = $2::text AND p.source = 'agent_trace' AND p.status <> 'retired')
+           OR EXISTS (SELECT 1 FROM realestate.listings l WHERE l.id = $3::uuid
+             AND l.parcel_id = p.id))`,
+        [input.parcelId, user.id, id.data],
+      );
+      if (!ok) return fail(c, "parcel_unavailable", 422);
+    }
+    // A supervisor's edit keeps a published listing published, so it keeps its owner linked.
+    if (
+      input.version > 0 &&
+      input.ownerKind !== "private" &&
+      input.ownerPartyId === null &&
+      hasAccess(user, "supervisor")
+    ) {
+      const [shown] = await c
+        .get("db")
+        .query(
+          `SELECT 1 FROM realestate.listings WHERE id = $1 AND status IN ('active','under_offer')`,
+          [id.data],
+        );
+      if (shown) return fail(c, "owner_required", 422);
+    }
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {
@@ -158,6 +210,16 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
       valid_from: `${p.add(input.validFrom)}::date`,
       valid_until: `${p.add(input.validUntil)}::date`,
       search_folded: `${p.add(searchFolded(input))}::text`,
+      offer_method: `${p.add(input.offerMethod)}::text`,
+      offer_deadline: `${p.add(input.offerDeadline)}::timestamptz`,
+      announcement_ref: `${p.add(input.announcementRef)}::text`,
+      terms_ar: `${p.add(input.terms?.ar ?? null)}::text`,
+      terms_en: `${p.add(input.terms?.en ?? null)}::text`,
+      investment_form: `${p.add(input.investmentForm)}::text`,
+      investment_years: `${p.add(input.investmentYears)}::smallint`,
+      availability: `${p.add(input.availability)}::text`,
+      owner_kind: `${p.add(input.ownerKind)}::text`,
+      owner_party_id: `${p.add(input.ownerPartyId)}::uuid`,
     };
     const v = valuesCte({ id: `${p.add(id.data)}::uuid`, ...values });
 
@@ -222,13 +284,29 @@ export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
     const input = await readBody(c, listingStatusChangeSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
     const db = c.get("db");
-    const [cur] = await db.query<{ status: ListingStatus; author_id: string; version: number }>(
-      `SELECT status, author_id, version FROM realestate.listings
+    const [cur] = await db.query<{
+      status: ListingStatus;
+      author_id: string;
+      version: number;
+      owner_unlinked: boolean;
+      has_authority: boolean;
+    }>(
+      `SELECT status, author_id, version,
+         owner_kind <> 'private' AND owner_party_id IS NULL AS owner_unlinked,
+         EXISTS (SELECT 1 FROM realestate.media m WHERE m.owner_type = 'listing'
+           AND m.owner_id = listings.id AND m.kind = 'document'
+           AND m.deleted_at IS NULL) AS has_authority
+       FROM realestate.listings
        WHERE id = $1 AND ($2::text IS NULL OR author_id = $2::text)`,
       [id.data, ownOnly(user)],
     );
     if (!cur) return fail(c, "not_found", 404);
     if (cur.version !== input.version) return fail(c, "conflict", 409);
+    // Clients see a public owner's name, so the reviewer links the party before publishing.
+    if (input.to === "active" && cur.owner_unlinked) return fail(c, "owner_required", 422);
+    // A licensed agent sends a listing to review with the document that lets them offer it.
+    if (input.to === "in_review" && user.role === "agent" && !cur.has_authority)
+      return fail(c, "authority_missing", 400);
     const isAuthor = cur.author_id === user.id;
     const actor = { role: user.role, isAuthor };
     if (!canTransition(LISTING_TRANSITIONS, cur.status, input.to, actor)) {

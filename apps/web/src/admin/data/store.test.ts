@@ -7,7 +7,7 @@ describe("sample back office", () => {
   it("loads every sample record through the contract schemas", () => {
     const tables = sampleTables();
     expect(tables.parcels).toHaveLength(6);
-    expect(tables.listings).toHaveLength(8);
+    expect(tables.listings).toHaveLength(9);
     expect(tables.rights.length).toBeGreaterThan(0);
   });
 
@@ -17,8 +17,8 @@ describe("sample back office", () => {
     expect(own.length).toBeGreaterThan(0);
     expect(own.every((l) => l.authorId === "sample-agent-1")).toBe(true);
     as("editor");
-    expect(await data.listings()).toHaveLength(8);
-    expect(await data.listings("draft")).toHaveLength(1);
+    expect(await data.listings()).toHaveLength(9);
+    expect(await data.listings("draft")).toHaveLength(2);
   });
 
   it("refuses parcels below editor and everything without a user", async () => {
@@ -167,21 +167,36 @@ describe("admin pages by role", () => {
     expect(pagesFor(sampleUser("member"))).toEqual([]);
     expect(pagesFor(sampleUser("agent"))).toEqual(["listings"]);
     // The observer reads what staff read, and reviews nothing.
-    expect(pagesFor(sampleUser("observer"))).toEqual(["listings", "parcels"]);
-    expect(pagesFor(sampleUser("editor"))).toEqual(["listings", "parcels"]);
+    expect(pagesFor(sampleUser("observer"))).toEqual([
+      "listings",
+      "parcels",
+      "interested",
+      "categories",
+    ]);
+    expect(pagesFor(sampleUser("editor"))).toEqual([
+      "listings",
+      "parcels",
+      "interested",
+      "categories",
+    ]);
     expect(pagesFor(sampleUser("supervisor"))).toEqual([
       "listings",
       "parcels",
       "review",
+      "interested",
       "requests",
       "invitations",
+      "categories",
     ]);
     expect(pagesFor(sampleUser("admin"))).toEqual([
       "listings",
       "parcels",
       "review",
+      "interested",
       "requests",
       "invitations",
+      "categories",
+      "settings",
       "users",
     ]);
   });

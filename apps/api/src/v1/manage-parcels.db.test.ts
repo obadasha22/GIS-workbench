@@ -12,7 +12,7 @@ import {
 import { pgDb } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
-import { foldSql } from "./manage-rights";
+import { foldSql } from "./sql";
 
 // The back-office parcel, right, party and history routes, and the owners route, against the
 // shared sample data in the local PostGIS (`pnpm db:up`).
@@ -24,7 +24,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
     : null;
-const routes = v1Routes({ db: () => pgDb(pool), verify });
+const routes = v1Routes({ db: () => pgDb(pool), verify, legacyRoutes: true });
 
 const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";

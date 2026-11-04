@@ -1,5 +1,4 @@
 import type { Context } from "hono";
-import { catalogSeed, isCatalogCode, subtypesOf } from "@damascus/shared";
 import { iso } from "../db";
 import { fail } from "./errors";
 import { day, localized, money, point, type Params } from "./sql";
@@ -19,6 +18,8 @@ export const HISTORY_ENTITIES = [
   "project_unit",
   "media",
   "agency",
+  "setting",
+  "catalog_item",
 ] as const;
 export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
 
@@ -69,7 +70,22 @@ export function listingRecord(l: string): string {
     'contact', json_build_object('name', ${l}.contact_name, 'phone', ${l}.contact_phone,
       'whatsapp', ${l}.contact_whatsapp),
     'agencyId', ${l}.agency_id, 'validFrom', ${day(`${l}.valid_from`)},
-    'validUntil', ${day(`${l}.valid_until`)})`;
+    'validUntil', ${day(`${l}.valid_until`)}, ${offerFields(l)},
+    'ownerPartyId', ${l}.owner_party_id)`;
+}
+
+/** The v4 offer fields of a listing, shared by the staff record and the listing page. */
+export function offerFields(l: string): string {
+  return `'offerMethod', ${l}.offer_method, 'offerDeadline', ${iso(`${l}.offer_deadline`)},
+    'announcementRef', ${l}.announcement_ref, 'terms', ${localized(`${l}.terms`)},
+    'investmentForm', ${l}.investment_form, 'investmentYears', ${l}.investment_years,
+    'availability', ${l}.availability, 'ownerKind', ${l}.owner_kind`;
+}
+
+/** `settingSchema`. */
+export function settingRecord(s: string): string {
+  return `json_build_object('key', ${s}.key, 'value', ${s}.value, 'version', ${s}.version,
+    'updatedAt', ${iso(`${s}.updated_at`)}, 'updatedBy', ${s}.updated_by)`;
 }
 
 /** `mediaSchema`. */
@@ -128,7 +144,8 @@ export function invitationRecord(i: string): string {
     'status', CASE WHEN ${i}.status = 'open' AND ${i}.expires_at <= now() THEN 'expired' ELSE ${i}.status END,
     'invitedBy', ${i}.invited_by, 'expiresAt', ${iso(`${i}.expires_at`)},
     'acceptedBy', ${i}.accepted_by, 'acceptedAt', ${iso(`${i}.accepted_at`)},
-    'revokedAt', ${iso(`${i}.revoked_at`)}, 'createdAt', ${iso(`${i}.created_at`)})`;
+    'revokedAt', ${iso(`${i}.revoked_at`)}, 'version', ${i}.version,
+    'createdAt', ${iso(`${i}.created_at`)})`;
 }
 
 /** `accessRequestSchema`. */
@@ -228,28 +245,3 @@ export function written(c: Context, row: { record: unknown; found?: boolean } | 
   if (row?.record) return c.json(row.record);
   return row?.found === false ? fail(c, "not_found", 404) : fail(c, "conflict", 409);
 }
-
-// Catalog codes are checked here (unknown_code); the database checks only their form.
-export function listingCodesKnown(listing: {
-  category: string;
-  subtype: string;
-  titleDocument: string | null;
-  amenities: string[];
-}): boolean {
-  return (
-    subtypesOf(catalogSeed, listing.category).includes(listing.subtype) &&
-    (listing.titleDocument === null ||
-      isCatalogCode(catalogSeed, "title_document", listing.titleDocument)) &&
-    listing.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code))
-  );
-}
-
-/** Units and project units name any listing subtype. */
-export const subtypeKnown = (code: string) => isCatalogCode(catalogSeed, "listing_subtype", code);
-
-export const parcelCodesKnown = (parcel: { landUse: string | null; zoning: string | null }) =>
-  (parcel.landUse === null || isCatalogCode(catalogSeed, "land_use", parcel.landUse)) &&
-  (parcel.zoning === null || isCatalogCode(catalogSeed, "zoning", parcel.zoning));
-
-export const stateBodyKnown = (code: string | null) =>
-  code === null || isCatalogCode(catalogSeed, "state_body", code);

@@ -3,12 +3,16 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
   ClipboardCheck,
+  Tags,
+  Settings,
   LayoutDashboard,
   LandPlot,
+  Globe,
   LogOut,
   Mail,
   Map,
   Megaphone,
+  PhoneCall,
   RotateCcw,
   UserCheck,
   Users,
@@ -22,9 +26,12 @@ const icons: Record<AdminPage, typeof Megaphone> = {
   listings: Megaphone,
   parcels: LandPlot,
   review: ClipboardCheck,
+  interested: PhoneCall,
   requests: UserCheck,
   invitations: Mail,
   users: Users,
+  categories: Tags,
+  settings: Settings,
 };
 
 export default function AdminLayout() {
@@ -77,6 +84,14 @@ function AdminFrame() {
           <LayoutDashboard className="size-4" aria-hidden="true" />
           {t("admin.nav.home")}
         </NavLink>
+        {/* The clients' app lives on the same origin; a plain link crosses over to it. */}
+        <a
+          href="/"
+          className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+        >
+          <Globe className="size-4" aria-hidden="true" />
+          {t("admin.nav.clientMap")}
+        </a>
         {user && hasAccess(user, "staff_read") && (
           <NavLink to="/admin/map" className={link}>
             <Map className="size-4" aria-hidden="true" />

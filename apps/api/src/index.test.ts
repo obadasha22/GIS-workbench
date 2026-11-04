@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker, { app } from "./index";
 
 describe("/api/auth proxy", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   const env = { NEON_AUTH_URL: "https://auth.example/neondb/auth" } as never;
   /** Answers every forwarded call with `answer` and keeps the request for the test to read. */
@@ -16,7 +19,65 @@ describe("/api/auth proxy", () => {
     const res = await app.request("/api/auth/token");
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "setup_required" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
+
+  it("returns a private, consistent error when the auth upstream is unreachable", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn().mockRejectedValue(new Error("upstream details: token=secret"));
+    vi.stubGlobal("fetch", fetcher);
+    const res = await app.request("https://atlas.example/api/auth/token", {}, env);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(log.mock.calls).toEqual([[JSON.stringify({ event: "auth_upstream_unavailable" })]]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds the upstream wait and handles its cancellation without retrying", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    const fetcher = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Timed out", "TimeoutError")),
+            { once: true },
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const pending = app.request("https://atlas.example/api/auth/token", {}, env);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    controller.abort();
+    const res = await pending;
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  for (const declaredLength of [true, false])
+    it(`refuses oversized auth bodies ${declaredLength ? "with" : "without"} Content-Length`, async () => {
+      const fetcher = upstream(new Response("{}"));
+      const body = "a".repeat(128 * 1024 + 1);
+      const res = await app.request(
+        "https://atlas.example/api/auth/sign-in/email",
+        {
+          method: "POST",
+          body,
+          headers: declaredLength ? { "Content-Length": String(body.length) } : {},
+        },
+        env,
+      );
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: "payload_too_large" });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(fetcher).not.toHaveBeenCalled();
+    });
 
   it("forwards the path, query, body and only what Neon Auth needs", async () => {
     const fetcher = upstream(new Response("{}"));
@@ -168,5 +229,103 @@ describe("asset serving and SPA fallback", () => {
     const res = await app.request("/api/v1/nope", {}, env);
     expect(res.status).toBe(404);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("Turnstile on sign-up (UX-13)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const base = { NEON_AUTH_URL: "https://auth.example/neondb/auth" };
+  const guarded = { ...base, TURNSTILE_SECRET: "test-secret" } as never;
+  const signUp = (
+    env: never,
+    headers: Record<string, string> = {},
+    body: Record<string, unknown> = { email: "a@b.co", password: "longenough" },
+  ) =>
+    app.request(
+      "https://atlas.example/api/auth/sign-up/email",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+
+  /** Answers siteverify with `passed` and every forwarded call with a plain 200. */
+  function stubFetch(passed = true) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        if (url.includes("siteverify")) return new Response(JSON.stringify({ success: passed }));
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    return calls;
+  }
+
+  it("checks the token and never forwards it to Neon Auth", async () => {
+    const calls = stubFetch();
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" }, {
+      email: "a@b.co",
+      password: "longenough",
+      turnstileToken: "token",
+    });
+    expect(res.status).toBe(200);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      "https://auth.example/neondb/auth/sign-up/email",
+    ]);
+    expect(String(calls[1]!.init.body)).not.toContain("turnstileToken");
+    expect(new Headers(calls[1]!.init.headers).get("cf-turnstile-response")).toBeNull();
+  });
+
+  it("refuses a sign-up with no token and calls nothing", async () => {
+    const calls = stubFetch();
+    const res = await signUp(guarded);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "turnstile_failed" });
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a sign-up Cloudflare rejects", async () => {
+    const calls = stubFetch(false);
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" });
+    expect(res.status).toBe(403);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    ]);
+  });
+
+  it("answers 503, not 403, when Cloudflare cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        throw new Error("network");
+      }),
+    );
+    const res = await signUp(guarded, { "cf-turnstile-response": "token" });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "storage_unavailable" });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("checks nothing when no secret is configured", async () => {
+    const calls = stubFetch();
+    const res = await signUp(base as never);
+    expect(res.status).toBe(200);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://auth.example/neondb/auth/sign-up/email",
+    ]);
   });
 });

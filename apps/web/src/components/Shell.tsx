@@ -27,12 +27,9 @@ export default function Shell() {
       {/* Top Glass Header Bar; a printed page has its own (see MapWorkspace) */}
       <header className="gis-no-print glass-panel relative z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            aria-hidden="true"
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm shadow-primary/30"
-          >
-            <span className="font-bold text-xs tracking-tight">أ</span>
-          </div>
+          <span aria-hidden="true" className="gis-header__logo shrink-0">
+            GIS
+          </span>
           {/* Truncated beside the buttons; below 360px only the logo is left. */}
           <div className="block min-w-0 max-[359px]:hidden">
             <span className="block truncate text-xs md:text-sm font-bold text-ink leading-tight">

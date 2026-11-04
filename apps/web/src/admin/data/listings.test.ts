@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ListingInput } from "@damascus/shared";
 import { sampleTables } from "./store";
-import { testBackOffice } from "./testing";
+import { authorize, testBackOffice } from "./testing";
 import { listingInput } from "../listing-input";
 
 const id = "00000000-0000-4000-8000-000000000599";
@@ -17,6 +17,7 @@ const input = (version = 0): ListingInput => ({
   contact: { name: "Sample agent 1", phone: "+963110000001", whatsapp: true },
   validFrom: "2026-10-29",
   validUntil: "2027-01-27",
+  ownerKind: "private",
   version,
 });
 
@@ -51,6 +52,10 @@ describe("listing writes", () => {
   it("goes to review by its author and live only by a supervisor", async () => {
     const { data, as } = testBackOffice("agent");
     await data.putListing(id, input());
+    await expect(
+      data.listingStatus(id, { to: "in_review", note: null, version: 1 }),
+    ).rejects.toThrow("authority_missing");
+    await authorize(data, id);
     const sent = await data.listingStatus(id, { to: "in_review", note: null, version: 1 });
     await expect(
       data.listingStatus(id, { to: "active", note: null, version: sent.version }),

@@ -1,3 +1,21 @@
+import {
+  catalogItemCreateSchema,
+  catalogItemUpdateSchema,
+  isFixedList,
+  PARENT_LISTS,
+  SAMPLE_CATALOG_KEY,
+  settingInputSchema,
+  catalogOrderSchema,
+  type CatalogOrder,
+  type CatalogItem,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type CatalogList,
+  type Setting,
+  type SettingInput,
+  type SettingKey,
+} from "@damascus/shared";
+import { sampleCatalogItems, catalogFromItems, catalogUsage } from "./catalog";
 import parcelsFile from "@damascus/shared/fixtures/parcels.json";
 import partiesFile from "@damascus/shared/fixtures/parties.json";
 import rightsFile from "@damascus/shared/fixtures/rights.json";
@@ -10,6 +28,7 @@ import {
   agencySchema,
   canTransition,
   catalogSeed,
+  catalogStore,
   hasAccess,
   invitationInputSchema,
   invitationSchema,
@@ -23,6 +42,7 @@ import {
   mediaInputSchema,
   ownershipShares,
   PARCEL_TRANSITIONS,
+  agentParcelInputSchema,
   parcelInputSchema,
   parcelSchema,
   parcelStatusChangeSchema,
@@ -38,6 +58,9 @@ import {
   userEventSchema,
   userSchema,
   type AccessLevel,
+  type ContactRevealsPage,
+  type ContactRevealState,
+  type Dashboard,
   type AccessRequest,
   type AccessRequestDecision,
   type AccessRequestStatus,
@@ -53,7 +76,9 @@ import {
   type ListingStatusChange,
   type Media,
   type MediaInput,
+  type AgentParcelInput,
   type Parcel,
+  type SelectableParcel,
   type ParcelInput,
   type ParcelStatusChange,
   type Party,
@@ -68,6 +93,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "@damascus/shared";
+import type { Catalog } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
 // The back office's data layer. Until the API is deployed (Phase 3) it runs the `/manage`
@@ -83,7 +109,7 @@ export class BackOfficeError extends Error {
   }
 }
 
-export type EntityType = "listing" | "parcel" | "right" | "party" | "media";
+export type EntityType = "listing" | "parcel" | "right" | "party" | "media" | "catalog_item";
 type HistoryRow = HistoryEntry & { entityType: EntityType; entityId: string };
 
 export type Tables = {
@@ -99,6 +125,8 @@ export type Tables = {
   accessRequests: AccessRequest[];
   userEvents: UserEvent[];
   agencies: Agency[];
+  catalogItems: CatalogItem[];
+  settings: Setting[];
 };
 
 /** The sample users, one per role. */
@@ -111,6 +139,8 @@ export function sampleTables(): Tables {
     rights: rightSchema.array().parse(rightsFile.rights),
     listings: listingSchema.array().parse(listingsFile.listings),
     projects: projectSchema.array().parse(projectsFile.projects),
+    catalogItems: sampleCatalogItems(),
+    settings: [],
     history: [],
     events: [],
     users: userSchema.array().parse(peopleFile.users),
@@ -123,11 +153,25 @@ export function sampleTables(): Tables {
 
 export interface BackOffice {
   me(): Promise<User>;
+  /** `GET /catalog`: the code lists (sample mode: the edited seed). */
+  catalog(): Promise<Catalog>;
+  catalogItems(
+    list: CatalogList,
+  ): Promise<{ list: CatalogList; fixed: boolean; items: CatalogItem[] }>;
+  createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem>;
+  updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate): Promise<CatalogItem>;
+  orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void>;
+  settings(): Promise<Setting[]>;
+  putSetting(key: SettingKey, body: SettingInput): Promise<Setting>;
   listings(status?: ListingStatus): Promise<Listing[]>;
   parcels(): Promise<Parcel[]>;
   parcel(id: string): Promise<Parcel>;
   putParcel(id: string, body: ParcelInput): Promise<Parcel>;
   parcelStatus(id: string, body: ParcelStatusChange): Promise<Parcel>;
+  /** `GET /manage/parcels/selectable`: published parcels and the caller's own outlines. */
+  selectableParcels(): Promise<SelectableParcel[]>;
+  /** `POST /manage/parcels`: an outline an agent draws (agent_trace, approximate, draft). */
+  createAgentParcel(body: AgentParcelInput): Promise<Parcel>;
   parcelRights(parcelId: string): Promise<{ rights: Right[]; parties: Party[] }>;
   putRight(id: string, body: RightInput): Promise<Right>;
   deleteRight(id: string): Promise<void>;
@@ -137,9 +181,16 @@ export interface BackOffice {
   putListing(id: string, body: ListingInput): Promise<Listing>;
   listingStatus(id: string, body: ListingStatusChange): Promise<Listing>;
   review(): Promise<{ listings: Listing[]; parcels: Parcel[] }>;
-  history(entityType: EntityType, id: string): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
+  history(
+    entityType: EntityType,
+    id: string,
+  ): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
   projects(): Promise<Project[]>;
-  uploadMedia(file: Blob, body: MediaInput, size?: { width: number; height: number } | null): Promise<Media>;
+  uploadMedia(
+    file: Blob,
+    body: MediaInput,
+    size?: { width: number; height: number } | null,
+  ): Promise<Media>;
   updateMedia(id: string, body: MediaUpdate): Promise<Media>;
   deleteMedia(id: string): Promise<void>;
   mediaUrl(media: Media): string | undefined;
@@ -151,6 +202,16 @@ export interface BackOffice {
   invitations(): Promise<Invitation[]>;
   createInvitation(body: InvitationInput): Promise<InvitationCreated>;
   revokeInvitation(id: string): Promise<void>;
+  /** `POST /invitations/:id/approve`: activates the pending account (admin only). */
+  approveInvitation(id: string, version: number): Promise<User>;
+  rejectInvitation(id: string, version: number): Promise<Invitation>;
+  contactReveals(filter?: {
+    listingId?: string;
+    state?: ContactRevealState;
+  }): Promise<ContactRevealsPage>;
+  followUpReveal(listingId: string, viewerId: string): Promise<void>;
+  /** `GET /dashboard`: the counts the home page links to. */
+  dashboard(): Promise<Dashboard>;
   accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]>;
   decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest>;
   agencies(): Promise<Agency[]>;
@@ -202,12 +263,13 @@ export class SampleBackOffice implements BackOffice {
     protected readonly clock: () => Date = () => new Date(),
   ) {
     this.tables = this.load();
+    catalogStore.set(catalogFromItems(this.tables.catalogItems));
   }
 
   private load(): Tables {
     try {
       const saved = this.storage?.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as Tables;
+      if (saved) return { ...sampleTables(), ...JSON.parse(saved) } as Tables;
     } catch {
       // Unreadable or blocked storage: start again from the sample data.
     }
@@ -226,6 +288,8 @@ export class SampleBackOffice implements BackOffice {
   reset(): void {
     this.storage?.removeItem(STORAGE_KEY);
     this.tables = sampleTables();
+    this.storage?.removeItem(SAMPLE_CATALOG_KEY);
+    catalogStore.set(catalogSeed);
   }
 
   protected now(): string {
@@ -330,6 +394,162 @@ export class SampleBackOffice implements BackOffice {
   }
 
   /** GET /me */
+  async catalog(): Promise<Catalog> {
+    return catalogStore.get();
+  }
+
+  async catalogItems(list: CatalogList) {
+    this.require("staff_read");
+    return {
+      list,
+      fixed: isFixedList(list),
+      items: this.tables.catalogItems
+        .filter((item) => item.list === list)
+        .map((item) => ({
+          ...structuredClone(item),
+          usage: catalogUsage(this.tables, list, item.code),
+        }))
+        .sort((a, b) => a.position - b.position || a.code.localeCompare(b.code)),
+    };
+  }
+
+  private catalogParent(list: CatalogList, parent: string | null) {
+    const parentList = PARENT_LISTS[list];
+    if (
+      parentList
+        ? !this.tables.catalogItems.some((x) => x.list === parentList && x.code === parent)
+        : parent !== null
+    )
+      throw new BackOfficeError("bad_parent");
+  }
+
+  private catalogChanged() {
+    this.persist();
+    const catalog = catalogFromItems(this.tables.catalogItems);
+    catalogStore.set(catalog);
+    try {
+      this.storage?.setItem(SAMPLE_CATALOG_KEY, JSON.stringify(catalog));
+    } catch {
+      /* Blocked storage: the edited catalog lasts for this visit. */
+    }
+  }
+
+  private catalogHistory(item: CatalogItem, actorId: string) {
+    const { usage: _usage, ...snapshot } = item;
+    this.tables.history.push({
+      entityType: "catalog_item",
+      entityId: item.id,
+      version: item.version,
+      actorId,
+      createdAt: item.updatedAt,
+      snapshot,
+    });
+  }
+
+  async createCatalogItem(list: CatalogList, body: CatalogItemCreate): Promise<CatalogItem> {
+    const user = this.require("supervisor");
+    const input = parse(catalogItemCreateSchema, body);
+    if (isFixedList(list)) throw new BackOfficeError("fixed_list");
+    this.catalogParent(list, input.parent);
+    if (this.tables.catalogItems.some((x) => x.list === list && x.code === input.code))
+      throw new BackOfficeError("code_taken");
+    const item: CatalogItem = {
+      ...input,
+      id: crypto.randomUUID(),
+      list,
+      hidden: false,
+      version: 1,
+      updatedAt: this.now(),
+      updatedBy: user.id,
+      usage: 0,
+    };
+    this.tables.catalogItems.push(item);
+    this.catalogHistory(item, user.id);
+    this.catalogChanged();
+    return structuredClone(item);
+  }
+
+  async updateCatalogItem(
+    list: CatalogList,
+    code: string,
+    body: CatalogItemUpdate,
+  ): Promise<CatalogItem> {
+    const user = this.require("supervisor");
+    const input = parse(catalogItemUpdateSchema, body);
+    const current = this.tables.catalogItems.find((x) => x.list === list && x.code === code);
+    if (!current) throw new BackOfficeError("not_found");
+    if (input.hidden && isFixedList(list)) throw new BackOfficeError("fixed_list");
+    this.catalogParent(list, input.parent);
+    const usage = catalogUsage(this.tables, list, code);
+    if (input.hidden && !current.hidden && usage > 0 && !input.confirmHidden)
+      throw new BackOfficeError("code_in_use");
+    if (current.version !== input.version) throw new BackOfficeError("conflict");
+    const { confirmHidden: _confirm, ...fields } = input;
+    const item: CatalogItem = {
+      ...current,
+      ...fields,
+      usage,
+      version: current.version + 1,
+      updatedAt: this.now(),
+      updatedBy: user.id,
+    };
+    this.tables.catalogItems = this.tables.catalogItems.map((x) => (x.id === item.id ? item : x));
+    this.catalogHistory(item, user.id);
+    this.catalogChanged();
+    return structuredClone(item);
+  }
+
+  async orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void> {
+    const user = this.require("supervisor");
+    const input = parse(catalogOrderSchema, body);
+    const current = this.tables.catalogItems.filter((item) => item.list === list);
+    if (
+      current.length !== input.items.length ||
+      current.some(
+        (item) =>
+          !input.items.some((next) => next.code === item.code && next.version === item.version),
+      )
+    )
+      throw new BackOfficeError("conflict");
+    for (const [position, next] of input.items.entries()) {
+      const index = this.tables.catalogItems.findIndex(
+        (item) => item.list === list && item.code === next.code,
+      );
+      const item = {
+        ...this.tables.catalogItems[index]!,
+        position,
+        version: next.version + 1,
+        updatedAt: this.now(),
+        updatedBy: user.id,
+      };
+      this.tables.catalogItems[index] = item;
+      this.catalogHistory(item, user.id);
+    }
+    this.catalogChanged();
+  }
+
+  async settings(): Promise<Setting[]> {
+    this.require("admin");
+    return structuredClone(this.tables.settings);
+  }
+
+  async putSetting(key: SettingKey, body: SettingInput): Promise<Setting> {
+    const user = this.require("admin");
+    const input = parse(settingInputSchema, body);
+    const existing = this.tables.settings.find((x) => x.key === key);
+    if ((existing?.version ?? 0) !== input.version) throw new BackOfficeError("conflict");
+    const record: Setting = {
+      key,
+      value: input.value,
+      version: input.version + 1,
+      updatedAt: this.now(),
+      updatedBy: user.id,
+    };
+    this.tables.settings = [...this.tables.settings.filter((x) => x.key !== key), record];
+    this.persist();
+    return structuredClone(record);
+  }
+
   async me(): Promise<User> {
     return this.require("account");
   }
@@ -405,6 +625,62 @@ export class SampleBackOffice implements BackOffice {
     );
     this.persist();
     return moved;
+  }
+
+  /** GET /manage/parcels/selectable (the sample answers the whole region). */
+  async selectableParcels(): Promise<SelectableParcel[]> {
+    const user = this.require("agent");
+    return this.tables.parcels
+      .filter(
+        (p) =>
+          p.status === "published" ||
+          (p.createdBy === user.id &&
+            p.source === "agent_trace" &&
+            (p.status === "draft" || p.status === "in_review")),
+      )
+      .map((p) => ({
+        id: p.id,
+        geometry: p.geometry,
+        areaMeasuredM2: p.areaMeasuredM2,
+        adminArea: p.adminArea,
+        legalClass: p.legalClass,
+        status: p.status,
+        source: p.source,
+        approximate: p.approximate,
+        mine: p.status !== "published" && p.createdBy === user.id,
+      }));
+  }
+
+  /** POST /manage/parcels: the server sets the source, precision, confidence and status. */
+  async createAgentParcel(body: AgentParcelInput): Promise<Parcel> {
+    const user = this.require("agent");
+    const input = parse(agentParcelInputSchema, body);
+    if (this.tables.parcels.some((p) => p.id === input.id)) throw new BackOfficeError("conflict");
+    if (overlappingParcels(input.geometry, this.tables.parcels, input.id).length > 0)
+      throw new BackOfficeError("parcel_overlap");
+    const saved = this.write(this.tables.parcels, "parcel", input.id, 0, user, (meta) => ({
+      geometry: input.geometry,
+      cadastralZone: null,
+      parcelNumber: null,
+      areaDeclaredM2: null,
+      approximate: true,
+      source: "agent_trace" as const,
+      confidence: "low" as const,
+      sourceNote: null,
+      legalClass: null,
+      landUse: null,
+      zoning: null,
+      insideMasterPlan: null,
+      maxFloors: null,
+      notes: input.notes,
+      ...meta,
+      status: "draft" as const,
+      areaMeasuredM2: areaM2(input.geometry),
+      adminArea: null,
+      centroid: pointOnSurface(input.geometry),
+    }));
+    this.persist();
+    return saved;
   }
 
   /** GET /manage/parcels/:id/rights: the parcel's rights and the parties they name. */
@@ -489,13 +765,25 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const { version, ...input } = parse(listingInputSchema, body);
     const codesKnown =
-      subtypesOf(catalogSeed, input.category).includes(input.subtype) &&
-      (!input.titleDocument || isCatalogCode(catalogSeed, "title_document", input.titleDocument)) &&
-      input.amenities.every((code) => isCatalogCode(catalogSeed, "amenity", code));
+      subtypesOf(catalogStore.get(), input.category).includes(input.subtype) &&
+      (!input.titleDocument ||
+        isCatalogCode(catalogStore.get(), "title_document", input.titleDocument)) &&
+      input.amenities.every((code) => isCatalogCode(catalogStore.get(), "amenity", code));
     if (!codesKnown) throw new BackOfficeError("unknown_code");
     if (input.projectId) this.found(this.tables.projects, input.projectId);
     const existing = this.tables.listings.find((l) => l.id === id);
     if (existing) this.ownListing(user, id);
+    // An agent puts a listing on a published parcel or an outline they drew.
+    if (!hasAccess(user, "editor") && input.parcelId !== null) {
+      const parcel = this.tables.parcels.find((p) => p.id === input.parcelId);
+      const allowed =
+        existing?.parcelId === input.parcelId ||
+        parcel?.status === "published" ||
+        (parcel?.createdBy === user.id &&
+          parcel.source === "agent_trace" &&
+          parcel.status !== "retired");
+      if (!allowed) throw new BackOfficeError("parcel_unavailable");
+    }
     const backToReview =
       existing &&
       !hasAccess(user, "supervisor") &&
@@ -531,6 +819,13 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const change = parse(listingStatusChangeSchema, body);
     const listing = this.ownListing(user, id);
+    // A licensed agent sends a listing to review with the document that lets them offer it.
+    if (
+      change.to === "in_review" &&
+      user.role === "agent" &&
+      !this.media.some((m) => m.ownerId === id && m.kind === "document")
+    )
+      throw new BackOfficeError("authority_missing");
     const approved = change.to === "active" && listing.status === "in_review";
     const moved = this.move(
       this.tables.listings,
@@ -645,7 +940,12 @@ export class SampleBackOffice implements BackOffice {
     return this.tables.users
       .filter((u) => !filter?.role || u.role === filter.role)
       .filter((u) => !filter?.status || u.status === filter.status)
-      .filter((u) => !q || u.displayName.toLowerCase().includes(q) || (u.email && u.email.toLowerCase().includes(q)))
+      .filter(
+        (u) =>
+          !q ||
+          u.displayName.toLowerCase().includes(q) ||
+          (u.email && u.email.toLowerCase().includes(q)),
+      )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
@@ -697,9 +997,7 @@ export class SampleBackOffice implements BackOffice {
   /** GET /manage/users/:id/events (admin only) */
   async userEvents(id: string): Promise<UserEvent[]> {
     this.require("admin");
-    return this.tables.userEvents
-      .filter((e) => e.userId === id)
-      .sort((a, b) => b.id - a.id);
+    return this.tables.userEvents.filter((e) => e.userId === id).sort((a, b) => b.id - a.id);
   }
 
   /** GET /manage/invitations (supervisor+) */
@@ -719,7 +1017,9 @@ export class SampleBackOffice implements BackOffice {
     if (input.agencyId && input.role !== "agent") {
       throw new BackOfficeError("invalid_input");
     }
-    const open = this.tables.invitations.find((i) => i.email === input.email && i.status === "open");
+    const open = this.tables.invitations.find(
+      (i) => i.email === input.email && i.status === "open",
+    );
     if (open) throw new BackOfficeError("conflict");
     const now = this.now();
     const token = crypto.randomUUID();
@@ -737,6 +1037,7 @@ export class SampleBackOffice implements BackOffice {
       acceptedBy: null,
       acceptedAt: null,
       revokedAt: null,
+      version: 1,
       createdAt: now,
     };
     this.tables.invitations.push(inv);
@@ -750,7 +1051,80 @@ export class SampleBackOffice implements BackOffice {
     const inv = this.found(this.tables.invitations, id);
     inv.status = "revoked";
     inv.revokedAt = this.now();
+    inv.version += 1;
     this.persist();
+  }
+
+  /** POST /invitations/:id/approve (admin): activates the pending account. */
+  async approveInvitation(id: string, version: number): Promise<User> {
+    this.require("admin");
+    const inv = this.found(this.tables.invitations, id);
+    if (inv.status !== "awaiting_approval" || inv.version !== version)
+      throw new BackOfficeError("conflict");
+    const person = this.tables.users.find((u) => u.id === inv.acceptedBy);
+    if (!person || person.status !== "pending") throw new BackOfficeError("conflict");
+    const now = this.now();
+    person.role = inv.role;
+    person.agencyId = inv.agencyId;
+    person.status = "active";
+    person.version += 1;
+    person.updatedAt = now;
+    inv.status = "accepted";
+    inv.version += 1;
+    this.persist();
+    return person;
+  }
+
+  /** POST /invitations/:id/reject (admin): the account stays pending. */
+  async rejectInvitation(id: string, version: number): Promise<Invitation> {
+    this.require("admin");
+    const inv = this.found(this.tables.invitations, id);
+    if (inv.status !== "awaiting_approval" || inv.version !== version)
+      throw new BackOfficeError("conflict");
+    inv.status = "revoked";
+    inv.revokedAt = this.now();
+    inv.version += 1;
+    this.persist();
+    return inv;
+  }
+
+  /** GET /contact-reveals: the sample data holds no taps. */
+  async contactReveals(): Promise<ContactRevealsPage> {
+    this.require("staff_read");
+    return { items: [], total: 0, page: 1, pageSize: 20 };
+  }
+
+  async followUpReveal(): Promise<void> {
+    this.require("editor");
+  }
+
+  /** GET /dashboard */
+  async dashboard(): Promise<Dashboard> {
+    const user = this.require("back_office_read");
+    const all = user.role !== "agent";
+    const mine = (authorId: string) => all || authorId === user.id;
+    const staff = user.role === "admin" || user.role === "supervisor";
+    const now = this.clock().getTime();
+    return {
+      joinRequests: staff
+        ? this.tables.accessRequests.filter((r) => r.status === "pending").length
+        : 0,
+      listingsInReview: this.tables.listings.filter(
+        (l) => l.status === "in_review" && mine(l.authorId),
+      ).length,
+      invitationsAwaiting:
+        user.role === "admin"
+          ? this.tables.invitations.filter((i) => i.status === "awaiting_approval").length
+          : 0,
+      offersClosingSoon: this.tables.listings.filter((l) => {
+        if (!["active", "under_offer"].includes(l.status) || !mine(l.authorId)) return false;
+        if (!l.offerDeadline) return false;
+        const at = new Date(l.offerDeadline).getTime();
+        return at >= now && at < now + 7 * 86_400_000;
+      }).length,
+      interestedOpen: 0,
+      pendingAccounts: 0,
+    };
   }
 
   /** GET /manage/access-requests (supervisor+) */

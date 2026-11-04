@@ -79,8 +79,21 @@ function RequestsList() {
                 <tr key={req.id} className="hover:bg-surface/50">
                   <td className="px-4 py-3">
                     <p className="font-medium text-ink">{req.displayName}</p>
-                    <p className="text-[11px] text-ink-muted">{req.email}</p>
-                    <p className="text-[11px] text-ink-muted">{req.phone}</p>
+                    <p className="text-[11px] text-ink-muted">
+                      <span dir="ltr">{req.email}</span>{" "}
+                      <span className="rounded bg-warn-subtle px-1.5 py-0.5 text-[10px] text-warn">
+                        {t("admin.requests.emailUnverified")}
+                      </span>
+                    </p>
+                    {/* Anyone can type someone else's address: the call is the check. */}
+                    <a
+                      href={`tel:${req.phone}`}
+                      className="text-[11px] font-medium text-primary"
+                      dir="ltr"
+                    >
+                      {req.phone}
+                    </a>
+                    <p className="text-[10px] text-warn">{t("admin.requests.callFirst")}</p>
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">

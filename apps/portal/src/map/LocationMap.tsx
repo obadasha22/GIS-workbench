@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadBasemapStyle, loadWhenZoomed, REGION_BBOX, registerBasemapProtocol } from "./basemap";
 
-const COLOR = "#4f46e5";
+const COLOR = "#1C6B4C";
 /** Radius of the circle drawn for an approximate listing (the grid is about 300 m). */
 const APPROXIMATE_RADIUS_M = 300;
 
@@ -98,8 +98,8 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
           bounds,
           fitBoundsOptions: { padding: 48, maxZoom: 16 },
           maxBounds: REGION_BBOX,
-          // Phones fold the credits into MapLibre's "i" button, as the back office does.
-          attributionControl: { compact: !matchMedia("(min-width: 768px)").matches },
+          // The credits fold into MapLibre's "i" button at every width.
+          attributionControl: { compact: true },
           dragRotate: false,
           pitchWithRotate: false,
           cooperativeGestures: true,
@@ -111,7 +111,15 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
           },
         });
         instance.addControl(new NavigationControl({ showCompass: false }));
-        instance.on("load", () => instance && loadWhenZoomed(instance, deferred));
+        instance.on("load", () => {
+          if (!instance) return;
+          // Compact credits start open in MapLibre 6; fold them to the "i" button.
+          instance
+            .getContainer()
+            .querySelector(".maplibregl-ctrl-attrib")
+            ?.classList.remove("maplibregl-compact-show");
+          loadWhenZoomed(instance, deferred);
+        });
       })
       .catch(() => !disposed && setFailed(true));
     return () => {

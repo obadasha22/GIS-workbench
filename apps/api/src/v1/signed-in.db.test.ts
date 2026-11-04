@@ -25,7 +25,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
     : null;
-const routes = v1Routes({ db: () => pgDb(pool), verify });
+const routes = v1Routes({ db: () => pgDb(pool), verify, legacyRoutes: true });
 
 const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";

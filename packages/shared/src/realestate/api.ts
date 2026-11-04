@@ -18,6 +18,15 @@ export const API_ERRORS = [
   "parcel_overlap", // 422: overlaps another parcel that is not retired
   "shares_exceeded", // 422: ownership shares above 2400
   "unknown_code", // 422: code missing from the catalog, or subtype outside its category
+  "owner_mismatch", // 422: the owner party's kind does not match the listing's owner kind
+  "owner_required", // 422: a public owner's party must be linked before the listing is published
+  "hidden_code", // 422: a hidden catalog code on a new or changed value
+  "fixed_list", // 403: the list's codes are fixed by the contract (labels only)
+  "code_taken", // 409: the list already has this code
+  "code_in_use", // 409: hiding a code records use needs confirmHidden
+  "bad_parent", // 422: the parent is missing from the parent list, or the list takes none
+  "authority_missing", // 400: an agent's listing goes to review without the authority document
+  "parcel_unavailable", // 422: an agent's listing names a parcel that is not published or theirs
   "payload_too_large", // 413
   "rate_limited", // 429
   "setup_required", // 503: database or auth not configured
@@ -43,6 +52,7 @@ export const ACCESS_LEVELS = [
   "public",
   "account",
   "member",
+  // V4-9 removes this level: v4 has no ID checks. Kept until the routes that use it go.
   "verified",
   "back_office_read",
   "agent",

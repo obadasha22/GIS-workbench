@@ -1,4 +1,22 @@
+import {
+  apiErrorSchema,
+  catalogItemSchema,
+  catalogListPageSchema,
+  settingSchema,
+  type CatalogOrder,
+  type CatalogList,
+  type ContactRevealGroup,
+  type ContactRevealsPage,
+  type ContactRevealState,
+  type Dashboard,
+  type CatalogItemCreate,
+  type CatalogItemUpdate,
+  type SettingKey,
+  type SettingInput,
+} from "@damascus/shared";
 import type {
+  AgentParcelInput,
+  SelectableParcel,
   AccessRequest,
   AccessRequestDecision,
   AccessRequestStatus,
@@ -28,6 +46,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@damascus/shared";
+import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
@@ -49,16 +68,19 @@ export class ApiBackOffice implements BackOffice {
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    } catch {
+      throw new BackOfficeError("storage_unavailable");
+    }
     if (!res.ok) {
-      let code: ErrorCode = "invalid_input";
+      let code: ErrorCode = "storage_unavailable";
       try {
-        const json = (await res.json()) as { error?: string };
-        if (json && typeof json.error === "string") {
-          code = json.error as ErrorCode;
-        }
+        const parsed = apiErrorSchema.safeParse(await res.json());
+        if (parsed.success) code = parsed.data.error;
       } catch {
-        // use fallback invalid_input
+        // An unavailable or malformed service answer is not a user's input error.
       }
       throw new BackOfficeError(code);
     }
@@ -66,9 +88,53 @@ export class ApiBackOffice implements BackOffice {
     return res.json() as Promise<T>;
   }
 
+  async catalog(): Promise<Catalog> {
+    return catalogSchema.parse(await this.request<unknown>("/catalog", { cache: "no-store" }));
+  }
+
+  async catalogItems(list: CatalogList) {
+    return catalogListPageSchema.parse(await this.request<unknown>(`/manage/catalog/${list}`));
+  }
+  async createCatalogItem(list: CatalogList, body: CatalogItemCreate) {
+    return catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  async updateCatalogItem(list: CatalogList, code: string, body: CatalogItemUpdate) {
+    return catalogItemSchema.parse(
+      await this.request<unknown>(`/manage/catalog/${list}/${encodeURIComponent(code)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  async orderCatalog(list: CatalogList, body: CatalogOrder): Promise<void> {
+    await this.request(`/manage/catalog/${list}/order`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+  async settings() {
+    const result = await this.request<{ settings: unknown }>("/manage/settings");
+    return settingSchema.array().parse(result.settings);
+  }
+  async putSetting(key: SettingKey, body: SettingInput) {
+    return settingSchema.parse(
+      await this.request<unknown>(`/manage/settings/${key}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
   async me(): Promise<User> {
     return this.request<User>("/me");
   }
+
+  // The `verified` access level is unused in v4 (no ID checks); V4-9 removes it with its routes.
 
   async listings(status?: ListingStatus): Promise<Listing[]> {
     const q = status ? `?status=${encodeURIComponent(status)}` : "";
@@ -92,6 +158,21 @@ export class ApiBackOffice implements BackOffice {
   async putParcel(id: string, body: ParcelInput): Promise<Parcel> {
     return this.request<Parcel>(`/manage/parcels/${encodeURIComponent(id)}`, {
       method: "PUT",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async selectableParcels(): Promise<SelectableParcel[]> {
+    // The whole region; the map holds every outline an agent may choose.
+    const res = await this.request<{ parcels: SelectableParcel[] }>(
+      `/manage/parcels/selectable?bbox=${REGION_BBOX.join(",")}`,
+    );
+    return res.parcels;
+  }
+
+  async createAgentParcel(body: AgentParcelInput): Promise<Parcel> {
+    return this.request<Parcel>("/manage/parcels", {
+      method: "POST",
       body: JSON.stringify(body),
     });
   }
@@ -250,6 +331,42 @@ export class ApiBackOffice implements BackOffice {
     await this.request<void>(`/manage/invitations/${encodeURIComponent(id)}/revoke`, {
       method: "POST",
     });
+  }
+
+  async approveInvitation(id: string, version: number): Promise<User> {
+    return this.request<User>(`/invitations/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+  }
+
+  async rejectInvitation(id: string, version: number): Promise<Invitation> {
+    return this.request<Invitation>(`/invitations/${encodeURIComponent(id)}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+  }
+
+  async contactReveals(filter?: {
+    listingId?: string;
+    state?: ContactRevealState;
+  }): Promise<ContactRevealsPage> {
+    const params = new URLSearchParams();
+    if (filter?.listingId) params.set("listingId", filter.listingId);
+    if (filter?.state) params.set("state", filter.state);
+    const qs = params.toString();
+    return this.request<ContactRevealsPage>(`/contact-reveals${qs ? `?${qs}` : ""}`);
+  }
+
+  async followUpReveal(listingId: string, viewerId: string): Promise<void> {
+    await this.request<void>("/contact-reveals/follow-up", {
+      method: "POST",
+      body: JSON.stringify({ listingId, viewerId }),
+    });
+  }
+
+  async dashboard(): Promise<Dashboard> {
+    return this.request<Dashboard>("/dashboard");
   }
 
   async accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]> {

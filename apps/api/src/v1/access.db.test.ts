@@ -158,15 +158,13 @@ describe("invitations", () => {
     );
   });
 
-  it("refuses another email, an unverified email and a revoked or expired invitation", async () => {
+  it("refuses another email, no email and a revoked or expired invitation", async () => {
     const created = await invited();
     const path = `/invitations/${created.token}/accept`;
     expect(await call(token(NEWCOMER, "other@example.org"), "POST", path)).toEqual(
       errorOf("access_denied", 403),
     );
-    expect(await call(token(NEWCOMER, NEWCOMER_EMAIL, "no"), "POST", path)).toEqual(
-      errorOf("access_denied", 403),
-    );
+    expect(await call(token(NEWCOMER, ""), "POST", path)).toEqual(errorOf("access_denied", 403));
     expect((await userRow(NEWCOMER)).status).toBe("pending");
 
     await pool.query(
@@ -237,6 +235,97 @@ describe("invitations", () => {
   });
 });
 
+describe("a staff invitation waits for an admin", () => {
+  const STAFF = "test-staff-1";
+  const STAFF_EMAIL = "staff-newcomer@example.org";
+  const asStaff = token(STAFF, STAFF_EMAIL);
+
+  // A pending account with the invited address, as a first sign-in would create it.
+  const pendingStaff = () =>
+    pool.query(
+      `INSERT INTO realestate.users (id, role, status, display_name, email)
+       VALUES ($1, NULL, 'pending', 'Staff Newcomer', $2)`,
+      [STAFF, STAFF_EMAIL],
+    );
+  const invitation = async (id: string) =>
+    (
+      await pool.query(
+        `SELECT status, version, accepted_by FROM realestate.invitations WHERE id = $1`,
+        [id],
+      )
+    ).rows[0];
+
+  it("activates the account only when an admin approves it", async () => {
+    await pendingStaff();
+    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "editor" });
+    const accepted = await call(asStaff, "POST", `/invitations/${created.token}/accept`);
+    expect(accepted.status).toBe(200);
+    expect(userSchema.parse(accepted.body)).toMatchObject({ role: null, status: "pending" });
+    expect(await invitation(created.id)).toMatchObject({
+      status: "awaiting_approval",
+      version: 2,
+      accepted_by: STAFF,
+    });
+    expect((await userRow(STAFF)).status).toBe("pending");
+
+    // Only an admin decides, and only on the version the screen showed.
+    expect(
+      await call(token(SUPERVISOR), "POST", `/invitations/${created.id}/approve`, { version: 2 }),
+    ).toEqual(errorOf("access_denied", 403));
+    expect(
+      await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, { version: 1 }),
+    ).toEqual(errorOf("conflict", 409));
+
+    const approved = await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, {
+      version: 2,
+    });
+    expect(approved.status).toBe(200);
+    expect(userSchema.parse(approved.body)).toMatchObject({ role: "editor", status: "active" });
+    expect(await events(STAFF)).toEqual([
+      {
+        kind: "invitation_accepted",
+        to_role: "editor",
+        to_status: "active",
+        actor_id: ADMIN,
+      },
+    ]);
+    expect(await invitation(created.id)).toMatchObject({ status: "accepted", version: 3 });
+    // A second approval finds nothing left to claim.
+    expect(
+      await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, { version: 3 }),
+    ).toEqual(errorOf("conflict", 409));
+  });
+
+  it("rejects the invitation and leaves the account pending", async () => {
+    await pendingStaff();
+    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "observer" });
+    expect((await call(asStaff, "POST", `/invitations/${created.token}/accept`)).status).toBe(200);
+    const rejected = await call(token(ADMIN), "POST", `/invitations/${created.id}/reject`, {
+      version: 2,
+    });
+    expect(rejected.status).toBe(200);
+    expect((rejected.body as { status: string }).status).toBe("revoked");
+    expect((await userRow(STAFF)).status).toBe("pending");
+    expect(await events(STAFF)).toEqual([]);
+  });
+
+  it("shows the account only an invitation it accepted, not one matching its email", async () => {
+    await pendingStaff();
+    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "editor" });
+    expect((await call(asStaff, "GET", "/me/invitation")).body).toBeNull();
+    await call(asStaff, "POST", `/invitations/${created.token}/accept`);
+    const mine = await call(asStaff, "GET", "/me/invitation");
+    expect(mine.body).toMatchObject({ id: created.id, status: "awaiting_approval" });
+  });
+
+  it("still activates an agent on acceptance", async () => {
+    await pendingStaff();
+    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "agent" });
+    const accepted = await call(asStaff, "POST", `/invitations/${created.token}/accept`);
+    expect(userSchema.parse(accepted.body)).toMatchObject({ role: "agent", status: "active" });
+  });
+});
+
 describe("access requests", () => {
   it("takes the email from the token, in lower case, and logs the request", async () => {
     const res = await call(token(NEWCOMER, "NewComer@Example.org"), "POST", "/access-requests", {
@@ -247,10 +336,20 @@ describe("access requests", () => {
     expect((await events(NEWCOMER)).map((e) => e.kind)).toEqual(["request_submitted"]);
   });
 
-  it("needs a verified email and a pending caller; one pending request each", async () => {
-    expect(
-      await call(token(NEWCOMER, NEWCOMER_EMAIL, "no"), "POST", "/access-requests", REQUEST),
-    ).toEqual(errorOf("access_denied", 403));
+  it("takes an unverified email: the team's approval is the check", async () => {
+    const res = await call(
+      token(NEWCOMER, NEWCOMER_EMAIL, "no"),
+      "POST",
+      "/access-requests",
+      REQUEST,
+    );
+    expect(res.status).toBe(201);
+  });
+
+  it("needs an email and a pending caller; one pending request each", async () => {
+    expect(await call(token(NEWCOMER, ""), "POST", "/access-requests", REQUEST)).toEqual(
+      errorOf("access_denied", 403),
+    );
     expect(await call(token(MEMBER), "POST", "/access-requests", REQUEST)).toEqual(
       errorOf("conflict", 409),
     );

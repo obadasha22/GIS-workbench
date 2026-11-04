@@ -6,7 +6,7 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: var(--color-surface);
+  background: var(--gis-page);
 }
 
 /* Fill the space under the header; 100vh pushed the map's bottom edge, with the scale
@@ -48,7 +48,7 @@
 }
 
 .gis-selected {
-  background: var(--color-primary-subtle) !important;
+  background: var(--gis-primary-subtle) !important;
 }
 
 /* Measurements box */
@@ -62,14 +62,14 @@
 }
 
 .gis-measurements dt {
-  color: var(--color-ink-muted);
+  color: var(--gis-ink-muted);
   font-size: 0.75rem;
 }
 
 .gis-measurements dd {
   margin-bottom: 4px;
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--gis-ink);
 }
 
 /* Map Status / Fallback */
@@ -79,8 +79,8 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 12px 20px;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-line);
+  background: var(--gis-surface-elevated);
+  border: 1px solid var(--gis-line);
   border-radius: 12px;
   box-shadow: var(--glass-shadow);
   z-index: 50;
@@ -93,7 +93,7 @@
 .gis-map-message button {
   margin-top: 8px;
   padding: 6px 14px;
-  background: var(--color-primary);
+  background: var(--gis-primary);
   color: white;
   border-radius: 8px;
   font-weight: 600;
@@ -103,7 +103,7 @@
 /* Footnote */
 .gis-footnote {
   font-size: 0.75rem;
-  color: var(--color-ink-muted);
+  color: var(--gis-ink-muted);
   line-height: 1.5;
 }
 
@@ -147,22 +147,22 @@
   inset-inline-start: 1px;
   border-start-start-radius: 1rem;
   border-end-start-radius: 1rem;
-  background: linear-gradient(to right, var(--color-surface-elevated), transparent);
+  background: linear-gradient(to right, var(--gis-surface-elevated), transparent);
 }
 
 .gis-dock-fade[data-edge="end"] {
   inset-inline-end: 1px;
   border-start-end-radius: 1rem;
   border-end-end-radius: 1rem;
-  background: linear-gradient(to left, var(--color-surface-elevated), transparent);
+  background: linear-gradient(to left, var(--gis-surface-elevated), transparent);
 }
 
 [dir="rtl"] .gis-dock-fade[data-edge="start"] {
-  background: linear-gradient(to left, var(--color-surface-elevated), transparent);
+  background: linear-gradient(to left, var(--gis-surface-elevated), transparent);
 }
 
 [dir="rtl"] .gis-dock-fade[data-edge="end"] {
-  background: linear-gradient(to right, var(--color-surface-elevated), transparent);
+  background: linear-gradient(to right, var(--gis-surface-elevated), transparent);
 }
 
 .gis-dock-fade[data-visible="true"] {
@@ -247,7 +247,7 @@
   font-size: 0.6875rem;
   line-height: 1.35;
   background: var(--color-surface-card) !important;
-  color: var(--color-ink-muted) !important;
+  color: var(--gis-ink-muted) !important;
   border-radius: 8px !important;
   padding: 2px 6px !important;
 }
@@ -265,14 +265,14 @@
 }
 
 .maplibregl-ctrl-attrib a {
-  color: var(--color-primary) !important;
+  color: var(--gis-primary) !important;
 }
 
 .maplibregl-ctrl-scale {
   direction: ltr;
   background: var(--color-surface-card) !important;
-  color: var(--color-ink) !important;
-  border: 1px solid var(--color-line) !important;
+  color: var(--gis-ink) !important;
+  border: 1px solid var(--gis-line) !important;
   border-top: none !important;
   border-radius: 0 0 4px 4px !important;
   font-family: var(--font-sans) !important;
@@ -286,9 +286,9 @@
 .gis-place-popup .maplibregl-popup-content {
   padding: 10px 12px;
   padding-inline-end: 28px;
-  background: var(--color-surface-elevated);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line);
+  background: var(--gis-surface-elevated);
+  color: var(--gis-ink);
+  border: 1px solid var(--gis-line);
   border-radius: 12px;
   box-shadow: var(--glass-shadow);
   font-family: var(--font-sans);
@@ -301,34 +301,34 @@
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  color: var(--color-ink-muted);
+  color: var(--gis-ink-muted);
   font-size: 18px;
   line-height: 1;
 }
 
 .gis-place-popup .maplibregl-popup-close-button:hover {
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--gis-page);
+  color: var(--gis-ink);
 }
 
 .gis-place-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
 .gis-place-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
 .gis-place-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: var(--color-surface-elevated);
+  border-top-color: var(--gis-surface-elevated);
 }
 
 .gis-place-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .gis-place-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
 .gis-place-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: var(--color-surface-elevated);
+  border-bottom-color: var(--gis-surface-elevated);
 }
 
 .gis-place-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--color-surface-elevated);
+  border-right-color: var(--gis-surface-elevated);
 }
 
 .gis-place-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--color-surface-elevated);
+  border-left-color: var(--gis-surface-elevated);
 }
 
 .gis-place-card {
@@ -341,11 +341,11 @@
 
 .gis-place-card strong {
   font-size: 0.875rem;
-  color: var(--color-ink);
+  color: var(--gis-ink);
 }
 
 .gis-place-card span {
-  color: var(--color-ink-muted);
+  color: var(--gis-ink-muted);
 }
 
 /* Phones: the workspace fills the screen under the 48px header, the panel is a bottom sheet

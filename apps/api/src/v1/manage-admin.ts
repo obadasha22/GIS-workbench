@@ -13,7 +13,7 @@ import type { Access, V1Env } from "./app";
 import { priceUsdSql } from "./derived";
 import { fail } from "./errors";
 import { caller, PAGE_SIZE, pageNumber, readBody, readQuery } from "./input";
-import { foldSql } from "./manage-rights";
+import { foldSql } from "./sql";
 import { agencyRecord, upsert, valuesCte, withHistory, written } from "./records";
 import { textWords } from "./search";
 import { day, Params } from "./sql";

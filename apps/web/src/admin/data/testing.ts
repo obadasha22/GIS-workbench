@@ -1,5 +1,5 @@
 import type { User } from "@damascus/shared";
-import { SampleBackOffice, sampleUsers, type StorageLike } from "./store";
+import { type BackOffice, SampleBackOffice, sampleUsers, type StorageLike } from "./store";
 
 /** A Storage in memory, for tests. */
 export function memoryStorage(): StorageLike & { items: Map<string, string> } {
@@ -30,4 +30,16 @@ export function testBackOffice(role: User["role"], storage = memoryStorage()) {
       user = next ? sampleUser(next) : null;
     },
   };
+}
+
+/** Attaches the staff-only document an agent needs to send a listing to review (V4-6). */
+export function authorize(data: BackOffice, listingId: string) {
+  return data.uploadMedia(new Blob([new Uint8Array(100)], { type: "application/pdf" }), {
+    ownerType: "listing",
+    ownerId: listingId,
+    kind: "document",
+    caption: null,
+    position: 0,
+    visibility: "staff",
+  });
 }

@@ -53,7 +53,16 @@
       "location": {
         "type": "Point",
         "coordinates": [36.247314, 33.500493]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000502",
@@ -106,7 +115,16 @@
       "location": {
         "type": "Point",
         "coordinates": [36.346414, 33.486376]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000503",
@@ -159,7 +177,19 @@
       "location": {
         "type": "Point",
         "coordinates": [36.4046467, 33.5444402]
-      }
+      },
+      "offerMethod": "auction",
+      "offerDeadline": "2026-11-30T09:00:00Z",
+      "announcementRef": "SAMPLE-1",
+      "terms": {
+        "ar": "شروط تجريبية: يبدأ المزاد من السعر المعلن، وتأمين أولي ٥٪.",
+        "en": "Sample terms: bidding starts at the listed price, with a 5% initial deposit."
+      },
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "state",
+      "ownerPartyId": "00000000-0000-4000-8000-000000000209"
     },
     {
       "id": "00000000-0000-4000-8000-000000000504",
@@ -212,7 +242,16 @@
       "location": {
         "type": "Point",
         "coordinates": [36.276977, 33.498905]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000505",
@@ -266,7 +305,16 @@
       "location": {
         "type": "Point",
         "coordinates": [36.2463293, 33.4991347]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000506",
@@ -316,7 +364,19 @@
       "location": {
         "type": "Point",
         "coordinates": [36.0998101, 33.7244492]
-      }
+      },
+      "offerMethod": "tender",
+      "offerDeadline": "2026-12-15T09:00:00Z",
+      "announcementRef": "SAMPLE-2",
+      "terms": {
+        "ar": "شروط تجريبية: استثمار لمدة ٢٥ سنة لإقامة مشروع سياحي.",
+        "en": "Sample terms: a 25-year investment for a tourism project."
+      },
+      "investmentForm": "usufruct_lease",
+      "investmentYears": 25,
+      "availability": "available",
+      "ownerKind": "waqf",
+      "ownerPartyId": "00000000-0000-4000-8000-000000000205"
     },
     {
       "id": "00000000-0000-4000-8000-000000000507",
@@ -369,7 +429,16 @@
       "location": {
         "type": "Point",
         "coordinates": [36.245267, 33.533206]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000508",
@@ -422,7 +491,75 @@
       "location": {
         "type": "Point",
         "coordinates": [36.232213, 33.534592]
-      }
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": null,
+      "investmentYears": null,
+      "availability": "available",
+      "ownerKind": "private",
+      "ownerPartyId": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000509",
+      "version": 1,
+      "createdAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-21T08:00:00Z",
+      "createdBy": "sample-editor-1",
+      "updatedBy": "sample-editor-1",
+      "status": "draft",
+      "authorId": "sample-editor-1",
+      "publishedAt": null,
+      "priceUsd": null,
+      "adminArea": null,
+      "negotiable": false,
+      "rentPeriod": null,
+      "rooms": null,
+      "bathrooms": null,
+      "floor": null,
+      "buildYear": null,
+      "titleDocument": null,
+      "amenities": [],
+      "parcelId": null,
+      "unitId": null,
+      "projectId": null,
+      "locationPrecision": "exact",
+      "contact": {
+        "name": "Sample editor 1",
+        "phone": "+963110000003",
+        "whatsapp": true
+      },
+      "agencyId": null,
+      "validFrom": "2026-10-21",
+      "validUntil": "2027-01-19",
+      "category": "land_agricultural",
+      "subtype": "building_plot",
+      "dealType": "partnership",
+      "title": {
+        "ar": "أرض لمشروع تشاركي في الكسوة (تجريبي)",
+        "en": "Land for a partnership project in Al-Kiswah (sample)"
+      },
+      "description": {
+        "ar": "إعلان تجريبي: أرض حكومية مطروحة للتشاركية مع القطاع الخاص.",
+        "en": "Sample listing: state land offered for a public-private partnership."
+      },
+      "price": null,
+      "areaM2": 12500,
+      "location": {
+        "type": "Point",
+        "coordinates": [36.2339, 33.3604]
+      },
+      "offerMethod": "direct",
+      "offerDeadline": null,
+      "announcementRef": null,
+      "terms": null,
+      "investmentForm": "ppp_contract",
+      "investmentYears": 30,
+      "availability": "available",
+      "ownerKind": "state",
+      "ownerPartyId": "00000000-0000-4000-8000-000000000209"
     }
   ]
 }

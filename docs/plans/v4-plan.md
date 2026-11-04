@@ -242,6 +242,28 @@ Tests: schema tests for every rule above (deadline required, owner party require
 name never present); database tests for the migration, the owner check, shapes in a box, the
 new facets and the removed routes answering 404.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- `owner_party_id` may stay null for a public owner while a listing is a draft or in review,
+  because agents cannot read parties. Publishing it (`active`), or a supervisor's edit of a
+  published listing, then needs the party: `422 owner_required`. A mismatched party is
+  `422 owner_mismatch` (a business rule after a valid body, like `unknown_code`), not 400.
+- `listingPublicSchema` carries the offer fields flat, as in `listingSchema` (`offerMethod`,
+  `offerDeadline`, `announcementRef`, `terms`, `investmentForm`, `investmentYears`,
+  `availability`, `ownerKind`), plus `owner: { kind, name }` with `name` null for a private
+  owner.
+- `realestate.settings` has a uuid `id` (history entries need one) with `key` unique, and
+  `value` is E.164 text or null, not jsonb. `PUT` takes version 0 for a key's first value.
+- The lists `offer_method`, `availability`, `owner_kind` and `investment_form` (entries marked
+  "to confirm") were added to `catalogSeed` now, so the API can check `investmentForm`; V4-2
+  moves them into the database with the rest.
+- Removed routes answer 404 through one guard (`REMOVED_ROUTES` in `apps/api/src/v1/app.ts`),
+  including `POST /uploads/id`. Their tests pass `legacyRoutes: true` until V4-9. The daily
+  job still writes expiry notices and saved-search alerts to tables nobody reads now; V4-9
+  removes them with the rest. Neither app had screens for the removed features.
+- The back office form sends the v4 fields unchanged and defaults a new listing to a direct
+  offer by a private owner; its fields and the party picker come in V4-6.
+
 ### V4-2. Catalog in the database
 
 **Goal.** The team edits categories without a code change; the API and both apps read them.
@@ -278,6 +300,22 @@ new facets and the removed routes answering 404.
 Tests: schema and route tests (fixed lists, taken codes, hidden codes, version conflicts,
 roles), database tests for the seed, `usage` counts and the history row.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The four new lists and `partnership` were already added in V4-1. Step 2's new categories
+  are `industrial`, `tourism` and `mixed_use`, each with two subtypes; no research note gives
+  their Arabic labels, so they are marked for the team to confirm. `mixed_use` has no
+  standard mapping (LBCS records mixed use as several codes).
+- The seed keeps hidden entries as `deprecated: true` (the field the contract already had);
+  `inFilters: false` leaves an entry out of the clients' filters.
+- `catalog_items` has a uuid `id` for its history entries, `created_by`/`updated_by` as
+  text without a foreign key (the seed's rows are by `system`), and `fixed` and
+  `parent_list` as generated columns; the parent is a composite foreign key.
+- `GET /catalog`'s `ETag` comes from the sum of the entries' versions (it changes with every
+  edit and every new entry). `/manage/catalog/:list` needs `staff_read`.
+- Fixed lists may be renamed but never hidden (`fixed_list`).
+- The smart search keeps the compiled seed for now.
+
 ### V4-3. Design foundation
 
 **Goal.** Both apps share one look: the tokens of platform plan section 6 and the components
@@ -302,6 +340,23 @@ the boards use.
 **Gate GD:** the reviewer builds both apps, screenshots the main screens at 375 px and desktop,
 compares them with the boards and fixes or reports differences before V4-4.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The apps keep their Tailwind classes; `@theme inline` maps the colour names (`primary`,
+  `ink`, `line`, `gold`, `danger`, …) to the `--gis-*` tokens of `packages/ui/src/tokens.css`,
+  so existing markup takes the new palette. The CSS classes (`gis-btn`, `gis-chip`,
+  `gis-card`, …) and components are used by new screens from V4-4 on; old screens move to them
+  as they are rebuilt, not all at once.
+- The portal header is the shared `Header` (dark green); the back office workspace header
+  keeps its layout with the new "GIS" mark. Status pills, buttons and messages use the token
+  colours (ok, warn, gold, danger).
+- There is no web manifest in either app; the name is in the locale files, the page titles,
+  `favicon.svg` and `apple-touch-icon.png` (rendered from the SVG).
+- `tokens.ts` is the source; `tokens.css` is checked against it by the unit test, which also
+  checks the contrast pairs in both themes.
+- Gate GD was not run: the boards were not available in the implementing session. The
+  reviewer still has to compare the screens with them.
+
 ### V4-4. Client map
 
 **Goal.** The "client map" and "phone map" boards, on real data.
@@ -321,6 +376,20 @@ compares them with the boards and fixes or reports differences before V4-4.
    box keeps the smart search (Workers AI) with its chips.
 5. E2E: filter by owner type and see the count and the outlines change; open a card; phone
    layout with the sheet.
+
+**As built (2026-11-01), where it differs from the steps above:**
+
+- Outlines and pins are asked for once per filter change for the whole region (`bbox` =
+  `REGION_BBOX`, at most 500 outlines), like the pins, so panning makes no request. A listing
+  with an outline has no price pill; below zoom 13 it shows as a dot in its owner colour.
+- The search box stays in the page's own bar under the header (with the deal tabs and the
+  smart-search chips), not inside the green header.
+- Filters added: owner kind (with the catalog colours), offer method and "closes within 30
+  days" (`deadlineBefore` = today + 30). Category, area, price, rooms and size stay; land use
+  and legal class wait for their catalog lists to be marked `inFilters`.
+- The map view is kept in the URL hash (`#map=zoom/lon/lat`); a filter change fits the map to
+  the new pins again.
+- The legend shows on desktop only; on phones the sheet would cover it.
 
 ### V4-5. Opportunity page
 
@@ -344,6 +413,25 @@ compares them with the boards and fixes or reports differences before V4-4.
    (`https://wa.me/<digits>`), each first calling `POST /listings/:id/contact` to log the tap.
 5. Breadcrumb from the admin areas; tags for offer type, method and availability; the owner
    line with its colour, or «ملكية خاصة» for a private owner.
+
+**As built (2026-11-01), where it differs from the steps above:**
+
+- `MEDIA_BASE_URL` is an empty var in `apps/api/wrangler.jsonc` until the owner creates the
+  public bucket. `pnpm build:preview` reads `MEDIA_BASE_URL` from the environment, passes it
+  to the apps as `VITE_MEDIA_BASE_URL` and adds its origin to `img-src` in the built
+  `_headers` (the one copy the Worker serves); the source `_headers` files are unchanged.
+  Without it the page shows the placeholder.
+- Contact: the first tap on «اتصل» or «واتساب» calls `POST /listings/:id/contact` (logged),
+  then both buttons become the `tel:` and `https://wa.me/<digits>` links. Browsers do not open
+  the dialler or a new tab from the end of a request, so a second tap dials.
+- The small map keeps MapLibre's cooperative gestures (a page scroll does not move it)
+  instead of "still until tapped". "Open in the full map" goes to `/#map=16/lon/lat` with the
+  listing's card open.
+- Nearby places: the nearest hospital, school, university, mosque, pharmacy or bank from
+  `/data/businesses.geojson`, the three closest of those, straight-line distances.
+- "By bid" reads «حسب العروض» / "By offers", which fits auctions and tenders alike.
+- The governorate names in the breadcrumb come from the locale files (`areas.SY01`,
+  `areas.SY03`); the labels file has only the lower levels.
 
 ### V4-6. Listing form v4 and the agent's select-land flow
 
@@ -370,6 +458,25 @@ map ("agent selects land" board).
 4. Tests: an agent can't read rights or parties, can't see another agent's drafts, can't
    publish; the forced source; E2E of the four steps in sample mode.
 
+**As built (2026-11-01), where it differs from the steps above:**
+
+- The steps are "Choose the land", "Classify and offer" (with the agent's phone and
+  WhatsApp), "Photos and authority" and "Send to review". The contact moved to the second
+  step because the listing contract needs it, and the listing is saved from that step on so
+  photos and the document can attach to it. "Save draft" works from the second step; the
+  first only picks the land.
+- Selectable parcels are loaded for the whole region box (`REGION_BBOX`, at most 1000).
+  Drawing uses the map's polygon tool; the outline is saved as soon as it is closed.
+- The deadline is entered as a day and closes at 23:59 Damascus time (`T20:59:00Z`).
+- An agent leaves the owner party empty; the reviewer adds it. The party picker shows for
+  `editor` and above, filtered by owner kind.
+- The review card of a listing shows its outline, a gold flag when an agent drew it, with a
+  link to the parcel editor, and the authority documents. The drawn outline stays a draft
+  until a supervisor or editor publishes it there; until then the clients' map shows the
+  listing as a pin.
+- The sample store keeps uploaded files in memory: a page reload in sample mode forgets the
+  document (the E2E test moves between pages inside the app).
+
 ### V4-7. Category manager and team settings
 
 **Goal.** The "manage categories" board, and the team's phone numbers.
@@ -383,6 +490,15 @@ map ("agent selects land" board).
 3. `/admin/settings` (admin): team phone and WhatsApp, validated as E.164.
 4. Tests: roles, fixed lists, conflict on a stale version, the confirmation, E2E of adding a
    subtype and seeing it in the clients' filters in sample mode.
+
+**As built (2026-11-02).** The category table, bilingual side panel, preview, history and
+admin-only contact forms are implemented. Observers and editors read categories; supervisors
+and admins edit them. Drag handles and the up/down buttons use a new atomic
+`POST /manage/catalog/:list/order` with all read versions, rather than two independent writes.
+The client subtype filter now reads the edited catalog. Both sample apps share a validated
+catalog snapshot on the unified origin; the two-origin Vite E2E explicitly transfers that
+sample snapshot. Production uses the existing authenticated catalog API. The private design
+board comparison (Gate GD) remains unverified.
 
 ### V4-8. Closed pilot
 
@@ -398,6 +514,12 @@ map ("agent selects land" board).
 
 **Gate G2:** the reviewer runs section 3 in full, compares every screen with its board, and
 reports per packet. The owner decides the pilot.
+
+**As built (2026-11-02).** `docs/PILOT.md` now covers migrations 004/005, categories,
+team contact, the agent workflow, media configuration and v4 acceptance. `docs/PILOT_DATA.md`
+sets the source and privacy requirements for real opportunities. Device checks are marked
+not run where no physical device was available. No owner account, live data or deployment
+was changed; G2 still requires the live/device/design review.
 
 ### V4-9. Clean-up (after the pilot, owner's yes)
 

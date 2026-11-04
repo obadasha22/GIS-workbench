@@ -146,11 +146,7 @@ describe("member routes", () => {
     const pins = Array.from({ length: PINS_LIMIT + 1 }, (_, i) => ({ id: String(i) }));
     const routes = v1Routes({ db: () => fakeDb([{ pins }]), verify });
     const body = (await (
-      await routes.request(
-        "/listings/pins",
-        { headers: { Authorization: "Bearer alice" } },
-        env,
-      )
+      await routes.request("/listings/pins", { headers: { Authorization: "Bearer alice" } }, env)
     ).json()) as {
       pins: unknown[];
       truncated: boolean;

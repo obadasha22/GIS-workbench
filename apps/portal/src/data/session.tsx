@@ -1,7 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import peopleFile from "@damascus/shared/fixtures/people.json";
-import { userSchema, type User } from "@damascus/shared";
+import {
+  SAMPLE_CATALOG_KEY,
+  readSampleCatalog,
+  catalogSeed,
+  catalogStore,
+  userSchema,
+  type Catalog,
+  type User,
+} from "@damascus/shared";
 import { API_BASE, API_MODE, authToken, signOut as endAuthSession } from "../lib/auth";
 import { ApiPortalData } from "./api";
 
@@ -32,6 +40,15 @@ function storedSample(): User | null {
   }
 }
 
+/** The catalog the back office saved in this browser; the seed when storage is blocked. */
+function sampleCatalog(): Catalog {
+  try {
+    return readSampleCatalog(localStorage);
+  } catch {
+    return catalogSeed;
+  }
+}
+
 function statusOf(user: User | null): SessionStatus {
   if (!user) return "unauthenticated";
   if (user.status === "active") return "authenticated";
@@ -47,6 +64,7 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
     if (!API_MODE) {
+      catalogStore.set(sampleCatalog());
       const sample = storedSample();
       setUser(sample);
       setStatus(statusOf(sample));
@@ -56,12 +74,32 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
     const current = (await authToken()) ? await api.me().catch(() => null) : null;
     setUser(current);
     setStatus(statusOf(current));
+    // The team's code lists; until they load (or if they fail) the compiled seed shows.
+    if (current?.status === "active")
+      void api
+        .catalog()
+        .then((catalog) => catalogStore.set(catalog))
+        .catch(() => undefined);
     return current;
   }, [api]);
 
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  useEffect(() => {
+    if (API_MODE) return;
+    const refresh = () => catalogStore.set(sampleCatalog());
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key === SAMPLE_CATALOG_KEY || event.key === null) refresh();
+    };
+    window.addEventListener("storage", storageChanged);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("storage", storageChanged);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   const useSample = useCallback((id: string) => {
     try {

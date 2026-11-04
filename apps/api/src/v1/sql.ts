@@ -59,6 +59,19 @@ export function publicParcel(parcel: string): string {
     'centroid', ${point(`${parcel}.centroid`)}, 'updatedAt', ${iso(`${parcel}.updated_at`)})`;
 }
 
+// foldName's steps in SQL, for text with no stored folded column: drop the marks, then swap
+// ٱ→ا, ى and ی→ي, ک→ك, ة→ه and Arabic-Indic and Persian digits for ASCII; translate drops ء,
+// which has no counterpart. The database tests compare it with foldName.
+const FOLD_MARKS = String.raw`[̀-ͯؐ-ًؚ-ٰٟۖ-ۭـ]`;
+const digits = (first: number) =>
+  Array.from({ length: 10 }, (_, i) => String.fromCharCode(first + i)).join("");
+const FOLD_FROM = `ٱىیکة${digits(0x660)}${digits(0x6f0)}ء`;
+const FOLD_TO = `اييكه${"0123456789".repeat(2)}`;
+export function foldSql(text: string): string {
+  return `lower(translate(regexp_replace(normalize(${text}, NFKD), '${FOLD_MARKS}', '', 'g'),
+    '${FOLD_FROM}', '${FOLD_TO}'))`;
+}
+
 /** Collects query parameters as $1, $2, …; only values that end up in the SQL are added. */
 export class Params {
   readonly values: unknown[] = [];

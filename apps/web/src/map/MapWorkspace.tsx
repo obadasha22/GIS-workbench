@@ -634,7 +634,7 @@ export default function MapWorkspace() {
             setLayerForm({
               id: crypto.randomUUID(),
               name: "",
-              color: "#4f46e5",
+              color: "#1C6B4C",
               version: 0,
             })
           }

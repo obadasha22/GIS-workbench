@@ -87,7 +87,7 @@ export default function FeatureInspector({
         <div className="flex items-center gap-2 overflow-hidden">
           <span
             className="size-3.5 shrink-0 rounded-full"
-            style={{ background: layerColor || "#4f46e5" }}
+            style={{ background: layerColor || "#1C6B4C" }}
             aria-hidden="true"
           />
           <div className="truncate">

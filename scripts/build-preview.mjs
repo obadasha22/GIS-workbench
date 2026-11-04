@@ -1,9 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
 const windows = process.platform === "win32";
+
+// Public media (listing photos) are served from the public bucket's address (Neon Object
+// Storage or R2), set here as MEDIA_BASE_URL. The apps get it as VITE_MEDIA_BASE_URL and the
+// CSP allows its origin for images. Without it the pages show placeholders and the CSP stays as it is.
+const mediaBase = (process.env.MEDIA_BASE_URL ?? "").trim().replace(/\/+$/, "");
+let mediaOrigin = "";
+if (mediaBase) {
+  const url = new URL(mediaBase);
+  if (url.protocol !== "https:") throw new Error("MEDIA_BASE_URL must be an https address");
+  mediaOrigin = url.origin;
+}
 
 function runBuild(filter) {
   const result = spawnSync(
@@ -11,7 +22,7 @@ function runBuild(filter) {
     windows ? ["/d", "/s", "/c", `pnpm --filter ${filter} build`] : ["--filter", filter, "build"],
     {
       cwd: fileURLToPath(root),
-      env: { ...process.env, VITE_API_URL: "/api/v1" },
+      env: { ...process.env, VITE_API_URL: "/api/v1", VITE_MEDIA_BASE_URL: mediaBase },
       stdio: "inherit",
     },
   );
@@ -53,6 +64,19 @@ rmSync(new URL("admin/basemap/", apiDist), { recursive: true, force: true });
 rmSync(new URL("admin/data/", apiDist), { recursive: true, force: true });
 rmSync(new URL("admin/_headers", apiDist), { force: true });
 rmSync(new URL("admin/robots.txt", apiDist), { force: true });
+
+// Let the CSP load images from the media origin.
+if (mediaOrigin) {
+  const headers = new URL("_headers", apiDist);
+  const text = readFileSync(headers, "utf8");
+  const patched = text.replace(
+    /img-src ([^;]*)/,
+    (_, sources) => `img-src ${sources} ${mediaOrigin}`,
+  );
+  if (patched === text) throw new Error("_headers has no img-src to extend");
+  writeFileSync(headers, patched);
+  console.log(`Images allowed from ${mediaOrigin}.`);
+}
 
 console.log(
   "Assembled unified distribution at apps/api/dist (portal at /, back office at /admin).",

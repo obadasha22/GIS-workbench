@@ -1,67 +1,55 @@
 @import "tailwindcss";
-@import "@fontsource-variable/noto-sans-arabic";
+@import "@damascus/ui/tokens.css";
+@import "@damascus/ui/base.css";
+@import "@damascus/ui/components.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The map workspace's glass panels, tinted to the shared palette. */
 :root {
-  --color-surface: #f8fafc;
-  --color-surface-card: rgba(255, 255, 255, 0.85);
-  --color-surface-elevated: #ffffff;
-  --color-ink: #0f172a;
-  --color-ink-muted: #64748b;
-  --color-ink-faint: #94a3b8;
-  --color-primary: #4f46e5;
-  --color-primary-strong: #4338ca;
-  --color-primary-subtle: #eef2ff;
-  --color-line: #e2e8f0;
-  --color-line-subtle: rgba(226, 232, 240, 0.7);
-  --color-backdrop: rgba(15, 23, 42, 0.35);
-  --glass-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+  --color-surface-card: rgb(255 255 255 / 0.88);
+  --color-line-subtle: rgb(216 224 219 / 0.7);
+  --color-backdrop: rgb(18 64 47 / 0.35);
+  --glass-shadow: 0 10px 25px -5px rgb(18 64 47 / 0.1), 0 8px 10px -6px rgb(18 64 47 / 0.05);
 }
 
 .dark {
-  color-scheme: dark;
-  --color-surface: #090d16;
-  --color-surface-card: rgba(15, 23, 42, 0.82);
-  --color-surface-elevated: #1e293b;
-  --color-ink: #f8fafc;
-  --color-ink-muted: #94a3b8;
-  --color-ink-faint: #64748b;
-  --color-primary: #6366f1;
-  --color-primary-strong: #818cf8;
-  --color-primary-subtle: rgba(99, 102, 241, 0.15);
-  --color-line: #334155;
-  --color-line-subtle: rgba(51, 65, 85, 0.7);
-  --color-backdrop: rgba(0, 0, 0, 0.65);
-  --glass-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.5), 0 0 1px 1px rgba(255, 255, 255, 0.1);
+  --color-surface-card: rgb(24 35 31 / 0.85);
+  --color-line-subtle: rgb(45 58 53 / 0.7);
+  --color-backdrop: rgb(0 0 0 / 0.65);
+  --glass-shadow: 0 20px 30px -10px rgb(0 0 0 / 0.5), 0 0 1px 1px rgb(255 255 255 / 0.1);
 }
 
-@theme {
-  --font-sans:
-    "Noto Sans Arabic Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
-  --color-surface: var(--color-surface);
+/* The shared tokens of packages/ui (platform plan section 6) as Tailwind colours. */
+@theme inline {
+  --font-sans: var(--gis-font);
+  --color-surface: var(--gis-page);
   --color-surface-card: var(--color-surface-card);
-  --color-surface-elevated: var(--color-surface-elevated);
-  --color-ink: var(--color-ink);
-  --color-ink-muted: var(--color-ink-muted);
-  --color-ink-faint: var(--color-ink-faint);
-  --color-primary: var(--color-primary);
-  --color-primary-strong: var(--color-primary-strong);
-  --color-primary-subtle: var(--color-primary-subtle);
-  --color-line: var(--color-line);
+  --color-surface-elevated: var(--gis-surface-elevated);
+  --color-ink: var(--gis-ink);
+  --color-ink-muted: var(--gis-ink-muted);
+  --color-ink-faint: var(--gis-ink-faint);
+  --color-primary: var(--gis-primary);
+  --color-on-primary: var(--gis-on-primary);
+  --color-primary-strong: var(--gis-primary-strong);
+  --color-primary-subtle: var(--gis-primary-subtle);
+  --color-line: var(--gis-line);
   --color-line-subtle: var(--color-line-subtle);
-}
-
-html {
-  font-family: var(--font-sans);
+  --color-header: var(--gis-header);
+  --color-on-header: var(--gis-on-header);
+  --color-gold: var(--gis-gold);
+  --color-gold-ink: var(--gis-gold-ink);
+  --color-gold-subtle: var(--gis-gold-subtle);
+  --color-ok: var(--gis-ok);
+  --color-ok-subtle: var(--gis-ok-subtle);
+  --color-warn: var(--gis-warn);
+  --color-warn-subtle: var(--gis-warn-subtle);
+  --color-danger: var(--gis-danger);
+  --color-danger-subtle: var(--gis-danger-subtle);
 }
 
 body {
-  background-color: var(--color-surface);
-  color: var(--color-ink);
   min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
 }
 
 /* Glassmorphism helpers */
@@ -92,12 +80,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-line);
+  background: var(--gis-line);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-ink-faint);
+  background: var(--gis-ink-faint);
 }
 
 /* Phones: the shell is exactly the viewport and the map takes the space under the 48px

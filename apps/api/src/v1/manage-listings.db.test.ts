@@ -25,7 +25,7 @@ const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }
     : null;
-const routes = v1Routes({ db: () => pgDb(pool), verify });
+const routes = v1Routes({ db: () => pgDb(pool), verify, legacyRoutes: true });
 
 const CLIENT = "sample-member-1";
 const AGENT = "sample-agent-1";
@@ -179,11 +179,118 @@ describe("PUT /manage/listings/:id", () => {
     });
     const noParcel = inputOf(508, 0, { parcelId: uuid(404) });
     expect(await call(AGENT, "PUT", `/manage/listings/${uuid(3)}`, noParcel)).toEqual({
+      status: 422,
+      body: { error: "parcel_unavailable" },
+    });
+    expect(await call(EDITOR, "PUT", `/manage/listings/${uuid(3)}`, noParcel)).toEqual({
       status: 400,
       body: { error: "invalid_input" },
     });
     expect(await count("realestate.listings WHERE id = $1", [uuid(3)])).toBe(0);
     expect(await count("realestate.history")).toBe(0);
+  });
+});
+
+describe("listing owners", () => {
+  const STATE_BODY = id(209);
+  const WAQF = id(205);
+  const PERSON = id(201);
+
+  it("checks the owner party's kind", async () => {
+    for (const [ownerKind, ownerPartyId] of [
+      ["state", WAQF],
+      ["waqf", STATE_BODY],
+      ["municipality", PERSON],
+      ["state", uuid(1)],
+    ]) {
+      const res = await call(
+        EDITOR,
+        "PUT",
+        `/manage/listings/${id(509)}`,
+        inputOf(509, 1, { ownerKind, ownerPartyId }),
+      );
+      expect([res.status, res.body], `${ownerKind} ${ownerPartyId}`).toEqual([
+        422,
+        { error: "owner_mismatch" },
+      ]);
+    }
+    const privateWithParty = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerKind: "private", ownerPartyId: PERSON }),
+    );
+    expect(privateWithParty.status).toBe(400);
+    const ok = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerKind: "waqf", ownerPartyId: WAQF }),
+    );
+    expect(ok.status).toBe(200);
+    expect(listingSchema.parse(ok.body)).toMatchObject({ ownerKind: "waqf", ownerPartyId: WAQF });
+  });
+
+  it("lets a draft leave a public owner unlinked, but not a published listing", async () => {
+    const draft = await call(
+      EDITOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 1, { ownerPartyId: null }),
+    );
+    expect(draft.status).toBe(200);
+    const change = (user: string, to: string, version: number) =>
+      call(user, "POST", `/manage/listings/${id(509)}/status`, { to, version });
+    expect((await change(EDITOR, "in_review", 2)).status).toBe(200);
+    expect(await change(SUPERVISOR, "active", 3)).toEqual({
+      status: 422,
+      body: { error: "owner_required" },
+    });
+    const linked = await call(
+      SUPERVISOR,
+      "PUT",
+      `/manage/listings/${id(509)}`,
+      inputOf(509, 3, { ownerPartyId: STATE_BODY }),
+    );
+    expect(linked.status).toBe(200);
+    expect((await change(SUPERVISOR, "active", 4)).status).toBe(200);
+
+    // A supervisor's edit keeps 503 published, so it cannot unlink its owner.
+    const unlinked = await call(
+      SUPERVISOR,
+      "PUT",
+      `/manage/listings/${id(503)}`,
+      inputOf(503, 1, { ownerPartyId: null }),
+    );
+    expect([unlinked.status, unlinked.body]).toEqual([422, { error: "owner_required" }]);
+  });
+
+  it("checks the offer: deadline, announcement and investment terms", async () => {
+    const put = (changes: Record<string, unknown>) =>
+      call(EDITOR, "PUT", `/manage/listings/${id(509)}`, inputOf(509, 1, changes));
+    for (const changes of [
+      { offerMethod: "auction" },
+      { offerDeadline: "2026-12-01T09:00:00Z" },
+      { announcementRef: "X-1" },
+      { offerMethod: "tender", offerDeadline: "2027-03-01T09:00:00Z" },
+      { dealType: "sale", price: { amount: 1000, currency: "USD" } },
+      { investmentYears: 100 },
+    ])
+      expect((await put(changes)).status, JSON.stringify(changes)).toBe(400);
+    const unknownForm = await put({ investmentForm: "not_a_form" });
+    expect([unknownForm.status, unknownForm.body]).toEqual([422, { error: "unknown_code" }]);
+    const tender = await put({
+      offerMethod: "tender",
+      offerDeadline: "2026-12-20T09:00:00Z",
+      announcementRef: "T-9",
+    });
+    expect(tender.status).toBe(200);
+    expect(listingSchema.parse(tender.body)).toMatchObject({
+      offerMethod: "tender",
+      offerDeadline: "2026-12-20T09:00:00.000Z",
+      announcementRef: "T-9",
+      investmentForm: "ppp_contract",
+    });
   });
 });
 
@@ -195,7 +302,7 @@ describe("GET /manage/listings", () => {
     expect(own.total).toBe(7);
     expect(own.items.every((l) => l.authorId === AGENT)).toBe(true);
     const all = page.parse((await call(EDITOR, "GET", "/manage/listings")).body);
-    expect(all).toMatchObject({ total: 8, page: 1, pageSize: 50 });
+    expect(all).toMatchObject({ total: 9, page: 1, pageSize: 50 });
     const times = all.items.map((l) => l.updatedAt);
     expect(times).toEqual([...times].sort().reverse());
     const active = page.parse((await call(AGENT, "GET", "/manage/listings?status=active")).body);
@@ -233,6 +340,31 @@ describe("GET /manage/listings", () => {
 describe("POST /manage/listings/:id/status", () => {
   const change = (user: string, n: number, to: string, version: number, note?: string) =>
     call(user, "POST", `/manage/listings/${id(n)}/status`, { to, version, note });
+  // The agent's authority to offer listing 508 (V4-6): a staff-only document.
+  const AUTHORITY = "a0000000-0000-4000-8000-000000000508";
+  beforeEach(async () => {
+    await pool.query(
+      `INSERT INTO realestate.media (id, owner_type, owner_id, kind, position, visibility, key,
+         content_type, bytes, created_by, updated_by)
+       VALUES ($1, 'listing', $2, 'document', 0, 'staff', $3, 'application/pdf', 1000, $4, $4)`,
+      [AUTHORITY, id(508), "staff/listing/authority-508.pdf", AGENT],
+    );
+  });
+
+  it("sends an agent's listing to review only with the authority document", async () => {
+    await pool.query("DELETE FROM realestate.media WHERE id = $1", [AUTHORITY]);
+    expect(await change(AGENT, 508, "in_review", 1)).toEqual({
+      status: 400,
+      body: { error: "authority_missing" },
+    });
+    // Staff send their own listings without one.
+    await pool.query("UPDATE realestate.listings SET author_id = $1 WHERE id = $2", [
+      EDITOR,
+      id(508),
+    ]);
+    expect((await change(EDITOR, 508, "in_review", 1)).status).toBe(200);
+  });
+
   const notifications = async (user: string) =>
     (
       await pool.query<{ json: unknown }>(

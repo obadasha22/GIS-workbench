@@ -238,10 +238,11 @@ export async function seedFixtures(pool: Pool) {
          title_document, amenities, parcel_id, unit_id, project_id, location,
          location_precision, contact_name, contact_phone, contact_whatsapp, agency_id,
          valid_from, valid_until, published_at, search_folded, created_by, updated_by,
-         created_at, updated_at)
+         created_at, updated_at, offer_method, offer_deadline, announcement_ref, terms_ar,
+         terms_en, investment_form, investment_years, availability, owner_kind, owner_party_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
          $19, $20, $21, $22, $23, $24, $25, ${POINT(26)}, $27, $28, $29, $30, $31, $32, $33,
-         $34, $35, $36, $37, $38, $39)`,
+         $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49)`,
       [
         l.id,
         l.status,
@@ -282,6 +283,16 @@ export async function seedFixtures(pool: Pool) {
         l.updatedBy,
         l.createdAt,
         l.updatedAt,
+        l.offerMethod,
+        l.offerDeadline,
+        l.announcementRef,
+        l.terms?.ar ?? null,
+        l.terms?.en ?? null,
+        l.investmentForm,
+        l.investmentYears,
+        l.availability,
+        l.ownerKind,
+        l.ownerPartyId,
       ],
     );
   }

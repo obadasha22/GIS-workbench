@@ -10,6 +10,7 @@ import {
   INVITER_ROLES,
   LISTING_TRANSITIONS,
   listingInputSchema,
+  listingPublicSchema,
   listingQueryFromParams,
   listingQueryToParams,
   listingSearchQuerySchema,
@@ -59,6 +60,7 @@ const listing = {
   contact: { name: "Agent", phone: "+963110000001", whatsapp: true },
   validFrom: "2026-10-21",
   validUntil: "2027-01-19",
+  ownerKind: "private",
   version: 0,
 };
 
@@ -179,6 +181,64 @@ describe("listing", () => {
     expect(parsed.amenities).toEqual([]);
     expect(parsed.locationPrecision).toBe("exact");
     expect(parsed.rentPeriod).toBeNull();
+    expect(parsed.offerMethod).toBe("direct");
+    expect(parsed.availability).toBe("available");
+    expect(parsed.ownerPartyId).toBeNull();
+  });
+
+  it("needs a deadline inside the validity for an auction or tender, and only then", () => {
+    const auction = { ...listing, offerMethod: "auction", price: null };
+    expect(listingInputSchema.safeParse(auction).success).toBe(false);
+    const deadline = "2026-11-15T10:00:00Z";
+    expect(listingInputSchema.safeParse({ ...auction, offerDeadline: deadline }).success).toBe(
+      true,
+    );
+    expect(
+      listingInputSchema.safeParse({ ...auction, offerMethod: "tender", offerDeadline: deadline })
+        .success,
+    ).toBe(true);
+    expect(
+      listingInputSchema.safeParse({ ...auction, offerDeadline: "2027-02-01T10:00:00Z" }).success,
+    ).toBe(false);
+    expect(listingInputSchema.safeParse({ ...listing, offerDeadline: deadline }).success).toBe(
+      false,
+    );
+    expect(
+      listingInputSchema.safeParse({
+        ...auction,
+        offerDeadline: deadline,
+        announcementRef: "12/2026",
+      }).success,
+    ).toBe(true);
+    expect(listingInputSchema.safeParse({ ...listing, announcementRef: "12/2026" }).success).toBe(
+      false,
+    );
+  });
+
+  it("keeps the investment form and term to investment and partnership", () => {
+    const form = { investmentForm: "usufruct_lease", investmentYears: 25 };
+    for (const dealType of ["investment", "partnership"])
+      expect(listingInputSchema.safeParse({ ...listing, dealType, ...form }).success).toBe(true);
+    expect(listingInputSchema.safeParse({ ...listing, ...form }).success).toBe(false);
+    expect(
+      listingInputSchema.safeParse({ ...listing, dealType: "investment", investmentYears: 100 })
+        .success,
+    ).toBe(false);
+  });
+
+  it("names a party only for a public owner", () => {
+    expect(listingInputSchema.safeParse({ ...listing, ownerKind: undefined }).success).toBe(false);
+    expect(listingInputSchema.safeParse({ ...listing, ownerPartyId: ID }).success).toBe(false);
+    const state = { ...listing, ownerKind: "state" };
+    expect(listingInputSchema.safeParse(state).success).toBe(true);
+    expect(listingInputSchema.safeParse({ ...state, ownerPartyId: ID }).success).toBe(true);
+  });
+
+  it("shows a public owner's name and never a private one's", () => {
+    const owner = listingPublicSchema.shape.owner;
+    expect(owner.safeParse({ kind: "state", name: { ar: "وزارة الزراعة" } }).success).toBe(true);
+    expect(owner.safeParse({ kind: "private", name: null }).success).toBe(true);
+    expect(owner.safeParse({ kind: "private", name: { ar: "اسم" } }).success).toBe(false);
   });
 
   it("ties rent to a period and projects to a project", () => {
@@ -189,9 +249,8 @@ describe("listing", () => {
     const project = { ...listing, category: "projects_investment", dealType: "project" };
     expect(listingInputSchema.safeParse(project).success).toBe(false);
     expect(listingInputSchema.safeParse({ ...project, projectId: ID }).success).toBe(true);
-    expect(listingInputSchema.safeParse({ ...listing, dealType: "investment" }).success).toBe(
-      false,
-    );
+    // v4: the category says what the property is, the deal how it is offered.
+    expect(listingInputSchema.safeParse({ ...listing, dealType: "investment" }).success).toBe(true);
   });
 
   it("offers shares of a parcel for sale or investment only", () => {

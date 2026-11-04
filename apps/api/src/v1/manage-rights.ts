@@ -1,39 +1,26 @@
 import type { Hono } from "hono";
 import { idSchema, partyInputSchema, rightInputSchema } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { checkCodes } from "./catalog";
 import { fail } from "./errors";
 import { caller, readBody, readQuery } from "./input";
 import {
   deleted,
   partyRecord,
   rightRecord,
-  stateBodyKnown,
   upsert,
   valuesCte,
   withHistory,
   written,
 } from "./records";
 import { textWords } from "./search";
-import { Params } from "./sql";
+import { foldSql, Params } from "./sql";
 
 // Back-office parties and their rights in parcels (editor and up). Parties are private: the
 // observer and agents never read them; verified members see names through the logged owners
 // route.
 
 export const PARTIES_LIMIT = 50;
-
-// foldName's steps in SQL, for text with no stored folded column: drop the marks, then swap
-// ٱ→ا, ى and ی→ي, ک→ك, ة→ه and Arabic-Indic and Persian digits for ASCII; translate drops ء,
-// which has no counterpart. The database tests compare it with foldName.
-const FOLD_MARKS = String.raw`[̀-ͯؐ-ًؚ-ٰٟۖ-ۭـ]`;
-const digits = (first: number) =>
-  Array.from({ length: 10 }, (_, i) => String.fromCharCode(first + i)).join("");
-const FOLD_FROM = `ٱىیکة${digits(0x660)}${digits(0x6f0)}ء`;
-const FOLD_TO = `اييكه${"0123456789".repeat(2)}`;
-export function foldSql(text: string): string {
-  return `lower(translate(regexp_replace(normalize(${text}, NFKD), '${FOLD_MARKS}', '', 'g'),
-    '${FOLD_FROM}', '${FOLD_TO}'))`;
-}
 const PARTY_TEXT = `pa.name_ar || ' ' || COALESCE(pa.name_en, '') || ' '
   || COALESCE(pa.registration_no, '')`;
 
@@ -143,7 +130,12 @@ export function manageRightRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, partyInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!stateBodyKnown(input.stateBody)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, [["state_body", input.stateBody]], {
+      table: "parties",
+      id: id.data,
+      columns: { state_body: "state_body" },
+    });
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {

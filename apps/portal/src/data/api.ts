@@ -1,16 +1,23 @@
 import {
+  catalogSchema,
+  type Catalog,
+  listingMapSchema,
   listingPinsSchema,
+  listingShapesSchema,
+  REGION_BBOX,
   listingQueryToParams,
   listingSearchResultSchema,
   type AccessRequest,
   type AccessRequestInput,
+  type Invitation,
   type InvitationPreview,
+  type ListingMap,
   type ListingPublic,
   type ListingSearchQuery,
   type ListingSearchResult,
   type User,
 } from "@damascus/shared";
-import type { ListingContact, ListingPins, PortalData } from "./types";
+import type { ListingContact, ListingPins, ListingShapes, PortalData } from "./types";
 
 export class ApiPortalData implements PortalData {
   constructor(
@@ -60,12 +67,36 @@ export class ApiPortalData implements PortalData {
     };
   }
 
+  async map(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingMap> {
+    const params = listingQueryToParams({ ...query, bbox: query.bbox ?? [...REGION_BBOX] });
+    params.delete("sort");
+    params.delete("page");
+    params.delete("pageSize");
+    return this.request<ListingMap>(
+      `/listings/map?${params.toString()}`,
+      { signal },
+      listingMapSchema,
+    );
+  }
+
   async pins(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingPins> {
     const params = listingQueryToParams(query).toString();
     return this.request<ListingPins>(
       `/listings/pins${params ? `?${params}` : ""}`,
       { signal },
       listingPinsSchema,
+    );
+  }
+
+  async shapes(query: ListingSearchQuery, signal?: AbortSignal): Promise<ListingShapes> {
+    const params = listingQueryToParams({ ...query, bbox: query.bbox ?? [...REGION_BBOX] });
+    params.delete("sort");
+    params.delete("page");
+    params.delete("pageSize");
+    return this.request<ListingShapes>(
+      `/listings/shapes?${params.toString()}`,
+      { signal },
+      listingShapesSchema,
     );
   }
 
@@ -87,6 +118,11 @@ export class ApiPortalData implements PortalData {
       if ((err as Error).message === "not_found") return null;
       throw err;
     }
+  }
+
+  /** `GET /catalog`. */
+  async catalog(): Promise<Catalog> {
+    return this.request("/catalog", {}, catalogSchema);
   }
 
   // Access and account operations
@@ -114,6 +150,11 @@ export class ApiPortalData implements PortalData {
     await this.request<void>("/me/access-request", {
       method: "DELETE",
     });
+  }
+
+  /** `GET /me/invitation`: the latest invitation sent to this account's address. */
+  async myInvitation(): Promise<Invitation | null> {
+    return this.request<Invitation | null>("/me/invitation");
   }
 
   async invitationPreview(token: string): Promise<InvitationPreview> {

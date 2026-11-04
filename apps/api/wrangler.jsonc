@@ -6,7 +6,7 @@
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "env": {
     "preview": {
-      "account_id": "6516e042620840f22568ec1eaeef80e2",
+      "account_id": "bec0f4a042e5f6ed2cde11b86bf0a105",
       "name": "damascus-gis-preview",
       "workers_dev": true,
       "assets": {
@@ -23,20 +23,27 @@
           "!/admin/assets/*",
         ],
       },
-      // Public media (served from MEDIA_BASE_URL, not the Worker) and the private bucket for ID
-      // images and staff-only media. Both must be created before a deployment.
       // Workers AI for the smart search (src/v1/smart.ts), within the free daily allowance.
       // `wrangler dev` calls the real service with this binding.
       "ai": { "binding": "AI" },
       // The daily job (src/v1/daily.ts) at 06:00 in Damascus; the free plan allows few crons.
       "triggers": { "crons": ["0 3 * * *"] },
-      "r2_buckets": [
-        { "binding": "MEDIA", "bucket_name": "damascus-media-preview" },
-        { "binding": "PRIVATE_MEDIA", "bucket_name": "damascus-private-preview" },
-      ],
+      // Media live in Neon Object Storage on the pilot branch (src/v1/s3-bucket.ts): R2 is not
+      // enabled on the account (owner's call, 2026-11-03). `media` is public_read and served
+      // from MEDIA_BASE_URL, never through the Worker; `private-media` holds ID images and
+      // staff-only media. The keys are the secrets S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.
+      // With R2 instead, bind MEDIA and PRIVATE_MEDIA under "r2_buckets"; they take precedence.
       "vars": {
-        "NEON_AUTH_URL": "https://ep-old-union-ba5aa0dz.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth",
+        "NEON_AUTH_URL": "https://ep-summer-recipe-baqd2a65.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth",
         "WEB_ORIGINS": "",
+        "S3_ENDPOINT": "https://br-red-dream-bamiiklc.storage.c-8.eu-central-1.aws.neon.tech",
+        "S3_REGION": "eu-central-1",
+        "S3_MEDIA_BUCKET": "media",
+        "S3_PRIVATE_MEDIA_BUCKET": "private-media",
+        // The public media bucket's address (https://…, no trailing slash). `pnpm build:preview`
+        // reads the same value from the MEDIA_BASE_URL environment variable for the apps and
+        // the CSP.
+        "MEDIA_BASE_URL": "https://br-red-dream-bamiiklc.storage.c-8.eu-central-1.aws.neon.tech/media",
       },
     },
   },

@@ -11,7 +11,7 @@ import type { PortalData } from "./types";
 import { ApiPortalData } from "./api";
 import { API_BASE, API_MODE, authToken } from "../lib/auth";
 
-export type { ListingPins, PortalData } from "./types";
+export type { ListingPins, ListingShapes, PortalData } from "./types";
 
 /** Sample data without an API (`VITE_API_URL` empty), the API with one. */
 export const portalData: PortalData = API_MODE

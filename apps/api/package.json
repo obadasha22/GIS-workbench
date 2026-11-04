@@ -15,6 +15,7 @@
   "dependencies": {
     "@damascus/shared": "workspace:*",
     "@neondatabase/serverless": "^1.2.0",
+    "aws4fetch": "^1.0.20",
     "hono": "^4.13.13",
     "jose": "^6.2.12"
   },

@@ -1,8 +1,8 @@
 {
   "app": {
-    "name": "أطلس دمشق العقاري",
-    "title": "أطلس دمشق العقاري | Damascus Property Atlas",
-    "shortName": "أطلس",
+    "name": "GIS",
+    "title": "GIS",
+    "shortName": "GIS",
     "switchLanguage": "English"
   },
   "money": {
@@ -14,7 +14,7 @@
     "box": "ابحث بكلماتك",
     "placeholder": "ابحث بكلماتك… مثلاً شقة بالمزة",
     "results": "{{value}} عقار",
-    "loading": "عم نحمّل…",
+    "loading": "جارٍ التحميل…",
     "sort": "الترتيب",
     "sorts": {
       "relevance": "الأنسب",
@@ -24,15 +24,21 @@
       "price_m2_asc": "سعر المتر: من الأقل",
       "area_desc": "المساحة: من الأكبر"
     },
-    "busy": "الموقع مشغول هلّق، جرّب بعد شوي.",
-    "empty": "ما في نتائج. جرّب تشيل فلتر.",
+    "busy": "الموقع مشغول حالياً. يرجى المحاولة بعد قليل.",
+    "emptyPlatform": "لا توجد فرص منشورة حالياً.",
+    "emptyFiltered": "لا توجد نتائج تطابق الفلاتر المختارة.",
     "pages": "الصفحات",
     "previous": "السابق",
     "next": "التالي",
     "showMap": "الخريطة",
     "showList": "القائمة",
     "interpreted": "فهمنا من بحثك",
-    "removeChip": "إزالة الفلتر"
+    "removeChip": "إزالة الفلتر",
+    "sheet": "عرض نتائج أكثر أو أقل",
+    "listHide": "إخفاء القائمة",
+    "listShow": "إظهار القائمة",
+    "searchArea": "ابحث في هذه المنطقة",
+    "mapArea": "منطقة الخريطة"
   },
   "filters": {
     "title": "الفلاتر",
@@ -40,7 +46,7 @@
     "allDeals": "الكل",
     "category": "نوع العقار",
     "area": "المنطقة",
-    "noAreas": "ما في مناطق بهالبحث.",
+    "noAreas": "لا توجد مناطق ضمن هذا البحث.",
     "price": "السعر",
     "currency": {
       "USD": "دولار",
@@ -54,7 +60,19 @@
     "areaM2": "المساحة (م²)",
     "clear": "امسح الفلاتر",
     "close": "سكّر",
-    "show": "اعرض {{value}} نتيجة"
+    "show": "اعرض {{value}} نتيجة",
+    "offerMethod": "طريقة العرض",
+    "ownerKind": "الجهة المالكة",
+    "deadline": "موعد التقديم",
+    "deadlineSoon": "ينتهي التقديم خلال 30 يوماً",
+    "subtype": "النوع الفرعي",
+    "availability": "الإتاحة",
+    "legalClass": "الصفة القانونية",
+    "more": "فلاتر أخرى",
+    "moreCount": "المزيد من الفلاتر ({{value}})",
+    "showAll": "عرض الكل ({{value}})",
+    "chip": "{{label}}: {{value}}",
+    "chipMore": "+{{value}}"
   },
   "listing": {
     "back": "رجوع للنتائج",
@@ -66,23 +84,23 @@
     "roomsValue": "غرف: {{value}}",
     "approximate": "موقع تقريبي",
     "verifiedAgent": "وكيل موثّق",
-    "copied": "انتسخ الرابط",
+    "copied": "نُسخ الرابط",
     "share": "شارك",
     "negotiable": "قابل للتفاوض",
     "advertiser": "المعلن",
     "verifiedAgency": "مكتب موثّق",
     "showPhone": "اعرض رقم الهاتف",
     "hasWhatsapp": "عنده واتساب",
-    "notFound": "هالإعلان مش موجود أو انتهى.",
+    "notFound": "هذا الإعلان غير موجود أو انتهى.",
     "notGiven": "غير مذكور",
     "approximateShort": "تقريباً",
     "breadcrumb": "مكان الإعلان",
     "number": "رقم الإعلان {{value}}",
     "published": "نُشر {{value}}",
-    "noPhotos": "ما في صور لهالإعلان لسا.",
+    "noPhotos": "لا توجد صور لهذا الإعلان بعد.",
     "description": "الوصف",
     "location": "الموقع",
-    "locationApproximate": "الموقع تقريبي: الدائرة بتبيّن المنطقة (حوالي 300 م)، مش المكان بالزبط.",
+    "locationApproximate": "الموقع تقريبي: تبيّن الدائرة المنطقة (نحو 300 م) لا الموقع الدقيق.",
     "parcelApproximate": "حدود المقاسم تقريبية ما لم تستبدلها بيانات السجل العقاري.",
     "locationExact": "الموقع كما حدده المعلن.",
     "facts": {
@@ -95,7 +113,11 @@
       "floor": "الطابق",
       "buildYear": "سنة البناء",
       "place": "المنطقة",
-      "validUntil": "الإعلان صالح لـ"
+      "validUntil": "الإعلان صالح لـ",
+      "investmentForm": "صيغة الاستثمار",
+      "investmentYears": "مدة الاستثمار (سنوات)",
+      "availability": "الإتاحة",
+      "offerMethod": "طريقة العرض"
     },
     "legal": {
       "title": "المعلومات القانونية",
@@ -111,28 +133,69 @@
       "gps_survey": "قياس GPS بالموقع",
       "owner_plan": "من مخطط المالك",
       "registry": "من السجل العقاري",
-      "import": "مستوردة"
+      "import": "مستوردة",
+      "agent_trace": "رسم وسيط مرخّص على الخريطة"
     },
     "confidence": {
       "low": "منخفضة",
       "medium": "متوسطة",
       "high": "عالية"
     },
-    "phoneLogged": "كل عرض للرقم بينسجّل.",
-    "phoneFailed": "ما قدرنا نجيب الرقم. جرّب مرة تانية.",
-    "phoneRateLimited": "عرضت أرقام كتير اليوم. جرّب بكرا.",
-    "call": "اتصل"
+    "phoneLogged": "يُسجَّل كل عرض لرقم الهاتف.",
+    "phoneFailed": "تعذّر الحصول على الرقم. يرجى المحاولة مرة أخرى.",
+    "phoneRateLimited": "عرضت أرقاماً كثيرة اليوم. يرجى المحاولة غداً.",
+    "call": "اتصل",
+    "byBid": "حسب العروض",
+    "deadline": "ينتهي التقديم {{value}}",
+    "privateOwner": "ملكية خاصة",
+    "whatsapp": "واتساب",
+    "contactLogged": "الضغطة الأولى تُظهر الرقم وتُسجَّل.",
+    "daysLeft": "الأيام المتبقية: {{value}}",
+    "closed": "انتهى التقديم",
+    "closesOn": "آخر موعد للتقديم {{value}}",
+    "announcement": "رقم الإعلان {{value}}",
+    "showAll": "عرض كل الصور ({{value}})",
+    "photo": "الصورة {{value}} من {{total}}",
+    "closeViewer": "إغلاق الصور",
+    "previousPhoto": "الصورة السابقة",
+    "nextPhoto": "الصورة التالية",
+    "mediaKinds": {
+      "photo": "صورة",
+      "floor_plan": "مخطط",
+      "video": "فيديو",
+      "drone": "صورة جوية",
+      "document": "مستند"
+    },
+    "openFullMap": "افتح في الخريطة الكاملة",
+    "owner": "الجهة المالكة",
+    "terms": "شروط العرض",
+    "nearby": {
+      "title": "بالقرب من العقار",
+      "note": "المسافات بخط مستقيم، لا عبر الطرق.",
+      "none": "لا أماكن مسجلة قريبة.",
+      "kinds": {
+        "hospital": "مشفى",
+        "school": "مدرسة",
+        "university": "جامعة",
+        "mosque": "جامع",
+        "pharmacy": "صيدلية",
+        "bank": "مصرف"
+      }
+    },
+    "distanceM": "{{value}} م",
+    "distanceKm": "{{value}} كم"
   },
   "map": {
     "title": "خريطة العقارات",
     "onRequest": "عند الطلب",
-    "failed": "ما قدرنا نحمّل الخريطة. جرّب تحدّث الصفحة.",
+    "failed": "تعذّر تحميل الخريطة. يرجى إعادة تحميل الصفحة.",
     "gestureDesktop": "استعمل Ctrl مع عجلة الماوس للتكبير",
     "gestureMac": "استعمل ⌘ مع عجلة الماوس للتكبير",
-    "gesturePhone": "استعمل إصبعين لتحريك الخريطة"
+    "gesturePhone": "استعمل إصبعين لتحريك الخريطة",
+    "legend": "الجهة المالكة"
   },
   "landing": {
-    "title": "أطلس دمشق العقاري",
+    "title": "GIS",
     "subtitle": "دليل جغرافي موثق للعقارات والمقاسم والحقوق في دمشق وريف دمشق.",
     "enterPortal": "تصفح العقارات",
     "signIn": "تسجيل الدخول",
@@ -149,14 +212,13 @@
     "signInTitle": "تسجيل الدخول",
     "signInSubtitle": "أدخل بريدك وكلمة المرور.",
     "signUpTitle": "إنشاء حساب",
-    "signUpSubtitle": "أنشئ حسابك، ثم يراجع الفريق طلبك.",
-    "verifyTitle": "تأكيد البريد",
-    "verifySubtitle": "أدخل الرمز الذي وصلك بالبريد.",
+    "signUpSubtitle": "أنشئ حسابك، ويراجعه الفريق ويوافق عليه.",
     "forgotTitle": "نسيت كلمة المرور",
     "forgotSubtitle": "سنرسل رمزاً إلى بريدك.",
     "resetTitle": "كلمة مرور جديدة",
     "resetSubtitle": "أدخل الرمز وكلمة المرور الجديدة.",
     "sampleSubtitle": "وضع العينة: اختر مستخدماً.",
+    "name": "الاسم الكامل",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "newPassword": "كلمة المرور الجديدة",
@@ -165,7 +227,6 @@
     "working": "جارٍ التنفيذ…",
     "signInButton": "تسجيل الدخول",
     "signUpButton": "إنشاء الحساب",
-    "verifyButton": "تأكيد",
     "forgotButton": "إرسال الرمز",
     "resetButton": "تغيير كلمة المرور",
     "codeSent": "أرسلنا رمزاً إلى {{email}}. تحقق من البريد غير المرغوب أيضاً.",
@@ -174,10 +235,10 @@
     "noAccountPrompt": "ليس لديك حساب؟",
     "signUpLink": "أنشئ حساباً",
     "requestAccessLink": "طلب وصول",
-    "resendCode": "إرسال الرمز من جديد",
     "backToSignIn": "العودة إلى تسجيل الدخول",
     "errors": {
       "failed": "تعذّر إتمام العملية. حاول مرة أخرى.",
+      "turnstile_failed": "تعذّر التحقق من أنك لست روبوتاً. أعد المحاولة.",
       "invalid_credentials": "البريد أو كلمة المرور غير صحيحة.",
       "user_already_exists": "لهذا البريد حساب. سجّل الدخول.",
       "invalid_otp": "الرمز غير صحيح.",
@@ -188,7 +249,8 @@
       "email_address_invalid": "البريد غير صالح.",
       "email_exists": "لهذا البريد حساب. سجّل الدخول.",
       "over_request_rate_limit": "محاولات كثيرة. انتظر قليلاً وحاول مرة أخرى.",
-      "over_email_send_rate_limit": "أرسلنا رموزاً كثيرة. انتظر قليلاً وحاول مرة أخرى."
+      "over_email_send_rate_limit": "أرسلنا رموزاً كثيرة. انتظر قليلاً وحاول مرة أخرى.",
+      "account_unavailable": "سجّلت الدخول، لكن تعذّر تحميل حسابك. حاول بعد قليل."
     }
   },
   "accessRequest": {
@@ -213,7 +275,7 @@
     "submitting": "جار الإرسال…",
     "submitButton": "إرسال الطلب",
     "errors": {
-      "access_denied": "أكّد بريدك أولاً، ثم أعد المحاولة.",
+      "access_denied": "سجّل الدخول من جديد، ثم أعد المحاولة.",
       "rate_limited": "طلبات كثيرة اليوم. حاول غداً.",
       "invalid_input": "تحقق من الحقول."
     }
@@ -224,6 +286,7 @@
     "withdrawFailed": "فشل سحب الطلب.",
     "title": "الطلب قيد المراجعة",
     "description": "تم استلام طلب الوصول الخاص بك وهو قيد التدقيق من قبل مشرف البيانات.",
+    "awaitingApproval": "قبلت الدعوة، ودورك بانتظار موافقة مدير النظام. سيُفعَّل حسابك بعدها.",
     "submittedAt": "أُرسل بتاريخ {{date}}",
     "checking": "جار التحقق…",
     "checkStatus": "تحديث الحالة",
@@ -236,7 +299,7 @@
     "invalid": "رابط الدعوة غير صالح أو منتهي الصلاحية.",
     "acceptFailed": "تعذر قبول الدعوة.",
     "title": "دعوة للانضمام",
-    "acceptedSuccess": "تم قبول الدعوة بنجاح! جار الانتقال للبحث…",
+    "acceptedSuccess": "تم قبول الدعوة. جارٍ الانتقال إلى البحث…",
     "from": "بدعوة من",
     "role": "الدور المحدد",
     "expiresAt": "صالحة حتى {{date}}",
@@ -255,12 +318,19 @@
   "account": {
     "signOut": "تسجيل الخروج"
   },
+  "nav": {
+    "backOffice": "لوحة الإدارة"
+  },
   "roles": {
     "admin": "مدير النظام",
     "supervisor": "مشرف البيانات",
     "editor": "محرر بيانات",
     "observer": "مُطّلع",
-    "agent": "وكيل معتمد",
-    "member": "عضو"
+    "agent": "وكيل مرخّص",
+    "member": "عميل"
+  },
+  "areas": {
+    "SY01": "دمشق",
+    "SY03": "ريف دمشق"
   }
 }

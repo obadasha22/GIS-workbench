@@ -1,0 +1,53 @@
+name: Nightly backup
+
+# UX-16: a nightly dump of the pilot database, encrypted before it leaves the runner.
+# The owner adds BACKUP_DATABASE_URL and BACKUP_PASSPHRASE in Settings → Secrets.
+on:
+  schedule:
+    # 01:15 UTC = 03:15 in Damascus.
+    - cron: "15 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the secrets
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::Add BACKUP_DATABASE_URL and BACKUP_PASSPHRASE first (docs/PILOT.md)."
+            exit 1
+          fi
+
+      # The server runs PostgreSQL 18; pg_dump refuses a newer server, so it runs in that image.
+      - name: Dump
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          mkdir -p backup
+          docker run --rm -e DATABASE_URL -v "$PWD/backup:/backup" postgres:18 \
+            sh -c 'pg_dump --no-owner --no-privileges --format=plain "$DATABASE_URL" > /backup/gis.sql'
+
+      - name: Encrypt and drop the plain dump
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PASSPHRASE" \
+            --output backup/gis.sql.gpg backup/gis.sql
+          rm -f backup/gis.sql
+          test -s backup/gis.sql.gpg
+
+      - name: Upload the encrypted dump
+        uses: actions/upload-artifact@v4
+        with:
+          name: gis-backup-${{ github.run_id }}
+          path: backup/gis.sql.gpg
+          retention-days: 30
+          if-no-files-found: error

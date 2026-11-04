@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, Check, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FileText, TriangleAlert, Undo2 } from "lucide-react";
 import type { HistoryEntry, Listing, Parcel, StatusEvent } from "@damascus/shared";
+import MapCanvas from "../map/MapCanvas";
+import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
 import { sampleUsers } from "./data/store";
 import { useFormat } from "./format";
+import { MINE, outlineFeatures, PUBLISHED } from "./outline-map";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 
@@ -173,6 +176,7 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
           {t("admin.review.openEditor")}
         </Link>
       </div>
+      {item.type === "listing" && <ListingEvidence listing={item.record} />}
       <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-3">
         <Field label={t("admin.review.note")}>
           <textarea
@@ -200,6 +204,86 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
       </div>
       <HistoryList type={item.type} id={record.id} />
     </section>
+  );
+}
+
+/**
+ * What the reviewer checks on a listing (V4-6): the land outline it sits on, flagged when an
+ * agent drew it, and the authority documents the author attached.
+ */
+function ListingEvidence({ listing }: { listing: Listing }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const { data } = useSession();
+  const parcel = useLoad(
+    (back) => (listing.parcelId ? back.parcel(listing.parcelId) : Promise.resolve(null)),
+    [listing.parcelId],
+  ).data;
+  const documents = (
+    useLoad((back) => back.listing(listing.id), [listing.id]).data?.media ?? []
+  ).filter((m) => m.kind === "document");
+  const traced = parcel?.source === "agent_trace";
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-3">
+      <h2 className="text-sm font-bold text-ink-muted">{t("admin.review.land")}</h2>
+      {!listing.parcelId && <p className="text-sm text-ink-muted">{t("admin.review.noLand")}</p>}
+      {parcel && (
+        <>
+          <div className="gis-map-plain relative h-64 overflow-hidden rounded-lg border border-line">
+            <MapCanvas
+              features={outlineFeatures([{ ...parcel, mine: traced }])}
+              layers={[PUBLISHED, MINE]}
+              selected={parcel.id}
+              editing={null}
+              onSelect={() => undefined}
+              onCreated={() => undefined}
+              onReady={() => undefined}
+            />
+          </div>
+          <p className="text-sm text-ink">
+            {t("admin.parcels.areaValue", { area: format.number(parcel.areaMeasuredM2) })} ·{" "}
+            {t(`admin.parcels.sources.${parcel.source}`)} · {t(`admin.status.${parcel.status}`)}
+          </p>
+          {traced && (
+            <p
+              data-testid="traced-land"
+              className="flex items-start gap-2 rounded-lg bg-gold-subtle px-2 py-1.5 text-sm text-gold-ink"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t("admin.review.traced")}{" "}
+                <Link to={`/admin/parcels?id=${parcel.id}`} className="font-medium underline">
+                  {t("admin.review.openParcel")}
+                </Link>
+              </span>
+            </p>
+          )}
+        </>
+      )}
+      <h2 className="text-sm font-bold text-ink-muted">{t("admin.review.authority")}</h2>
+      {documents.length === 0 ? (
+        <p className="text-sm text-danger">{t("admin.review.noAuthority")}</p>
+      ) : (
+        <ul data-testid="authority-documents" className="space-y-1">
+          {documents.map((doc) => {
+            const href = data.mediaUrl(doc);
+            const name = doc.caption?.ar || t("admin.agentFlow.document");
+            return (
+              <li key={doc.id} className="flex items-center gap-2 text-sm">
+                <FileText className="size-4 text-ink-muted" aria-hidden="true" />
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener" className="text-primary underline">
+                    {name}
+                  </a>
+                ) : (
+                  <span className="text-ink">{name}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

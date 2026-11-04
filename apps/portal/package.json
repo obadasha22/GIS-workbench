@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@damascus/shared": "workspace:*",
-    "@fontsource-variable/noto-sans-arabic": "^5.3.0",
+    "@damascus/ui": "workspace:*",
     "@neondatabase/auth": "0.7.0-beta",
     "i18next": "^26.4.7",
     "lucide-react": "^1.59.0",

@@ -1,8 +1,8 @@
 {
   "app": {
-    "name": "Damascus Property Atlas",
-    "title": "أطلس دمشق العقاري | Damascus Property Atlas",
-    "shortName": "Atlas",
+    "name": "GIS",
+    "title": "GIS",
+    "shortName": "GIS",
     "switchLanguage": "العربية"
   },
   "money": {
@@ -25,14 +25,20 @@
       "area_desc": "Area: largest first"
     },
     "busy": "The site is busy right now. Please try again later.",
-    "empty": "No results. Try removing a filter.",
+    "emptyPlatform": "No opportunities are published yet.",
+    "emptyFiltered": "No results match these filters.",
     "pages": "Pages",
     "previous": "Previous",
     "next": "Next",
     "showMap": "Map",
     "showList": "List",
     "interpreted": "Understood from search",
-    "removeChip": "Remove filter"
+    "removeChip": "Remove filter",
+    "sheet": "Show more or fewer results",
+    "listHide": "Hide list",
+    "listShow": "Show list",
+    "searchArea": "Search this area",
+    "mapArea": "Map area"
   },
   "filters": {
     "title": "Filters",
@@ -54,7 +60,19 @@
     "areaM2": "Area (m²)",
     "clear": "Clear filters",
     "close": "Close",
-    "show": "Show {{value}} results"
+    "show": "Show {{value}} results",
+    "offerMethod": "Offer method",
+    "ownerKind": "Owner",
+    "deadline": "Deadline",
+    "deadlineSoon": "Closes within 30 days",
+    "subtype": "Property subtype",
+    "availability": "Availability",
+    "legalClass": "Legal class",
+    "more": "More filters",
+    "moreCount": "More filters ({{value}})",
+    "showAll": "Show all ({{value}})",
+    "chip": "{{label}}: {{value}}",
+    "chipMore": "+{{value}}"
   },
   "listing": {
     "back": "Back to results",
@@ -95,7 +113,11 @@
       "floor": "Floor",
       "buildYear": "Year built",
       "place": "Area",
-      "validUntil": "Listed until"
+      "validUntil": "Listed until",
+      "investmentForm": "Investment form",
+      "investmentYears": "Investment years",
+      "availability": "Availability",
+      "offerMethod": "Offer method"
     },
     "legal": {
       "title": "Legal facts",
@@ -111,7 +133,8 @@
       "gps_survey": "GPS survey on site",
       "owner_plan": "From the owner's plan",
       "registry": "From the land registry",
-      "import": "Imported"
+      "import": "Imported",
+      "agent_trace": "Traced by a licensed agent on the map"
     },
     "confidence": {
       "low": "Low",
@@ -121,7 +144,46 @@
     "phoneLogged": "Every view of the number is logged.",
     "phoneFailed": "Could not get the number. Try again.",
     "phoneRateLimited": "You've viewed many numbers today. Try tomorrow.",
-    "call": "Call"
+    "call": "Call",
+    "byBid": "By offers",
+    "deadline": "Closes {{value}}",
+    "privateOwner": "Private ownership",
+    "whatsapp": "WhatsApp",
+    "contactLogged": "Your first tap shows the number and is logged.",
+    "daysLeft": "Days left: {{value}}",
+    "closed": "Offers closed",
+    "closesOn": "Closes on {{value}}",
+    "announcement": "Announcement no. {{value}}",
+    "showAll": "Show all photos ({{value}})",
+    "photo": "Photo {{value}} of {{total}}",
+    "closeViewer": "Close photos",
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo",
+    "mediaKinds": {
+      "photo": "Photo",
+      "floor_plan": "Plan",
+      "video": "Video",
+      "drone": "Drone photo",
+      "document": "Document"
+    },
+    "openFullMap": "Open in the full map",
+    "owner": "Owner",
+    "terms": "Offer terms",
+    "nearby": {
+      "title": "Nearby",
+      "note": "Straight-line distances, not by road.",
+      "none": "No places listed nearby.",
+      "kinds": {
+        "hospital": "Hospital",
+        "school": "School",
+        "university": "University",
+        "mosque": "Mosque",
+        "pharmacy": "Pharmacy",
+        "bank": "Bank"
+      }
+    },
+    "distanceM": "{{value}} m",
+    "distanceKm": "{{value}} km"
   },
   "map": {
     "title": "Property map",
@@ -129,10 +191,11 @@
     "failed": "The map could not load. Try reloading the page.",
     "gestureDesktop": "Use Ctrl + scroll to zoom the map",
     "gestureMac": "Use ⌘ + scroll to zoom the map",
-    "gesturePhone": "Use two fingers to move the map"
+    "gesturePhone": "Use two fingers to move the map",
+    "legend": "Owner"
   },
   "landing": {
-    "title": "Damascus Property Atlas",
+    "title": "GIS",
     "subtitle": "A verified geographic index of real estate, parcels, and rights across Damascus and Rif Dimashq.",
     "enterPortal": "Browse properties",
     "signIn": "Sign in",
@@ -149,14 +212,13 @@
     "signInTitle": "Sign in",
     "signInSubtitle": "Enter your email and password.",
     "signUpTitle": "Create an account",
-    "signUpSubtitle": "Create your account; the team then reviews your request.",
-    "verifyTitle": "Confirm your email",
-    "verifySubtitle": "Enter the code we emailed you.",
+    "signUpSubtitle": "Create your account; the team reviews and approves it.",
     "forgotTitle": "Forgot your password",
     "forgotSubtitle": "We'll email you a code.",
     "resetTitle": "New password",
     "resetSubtitle": "Enter the code and your new password.",
     "sampleSubtitle": "Sample mode: pick a user.",
+    "name": "Full name",
     "email": "Email",
     "password": "Password",
     "newPassword": "New password",
@@ -165,7 +227,6 @@
     "working": "Working…",
     "signInButton": "Sign in",
     "signUpButton": "Create account",
-    "verifyButton": "Confirm",
     "forgotButton": "Send code",
     "resetButton": "Change password",
     "codeSent": "We sent a code to {{email}}. Check your spam folder too.",
@@ -174,10 +235,10 @@
     "noAccountPrompt": "No account?",
     "signUpLink": "Create one",
     "requestAccessLink": "Request access",
-    "resendCode": "Send the code again",
     "backToSignIn": "Back to sign in",
     "errors": {
       "failed": "That didn't work. Please try again.",
+      "turnstile_failed": "The bot check didn't pass. Try again.",
       "invalid_credentials": "Wrong email or password.",
       "user_already_exists": "This email already has an account. Sign in.",
       "invalid_otp": "That code is wrong.",
@@ -188,7 +249,8 @@
       "email_address_invalid": "That email isn't valid.",
       "email_exists": "This email already has an account. Sign in.",
       "over_request_rate_limit": "Too many tries. Wait a little and try again.",
-      "over_email_send_rate_limit": "Too many codes sent. Wait a little and try again."
+      "over_email_send_rate_limit": "Too many codes sent. Wait a little and try again.",
+      "account_unavailable": "You're signed in, but your account didn't load. Try again in a moment."
     }
   },
   "accessRequest": {
@@ -213,7 +275,7 @@
     "submitting": "Submitting…",
     "submitButton": "Submit request",
     "errors": {
-      "access_denied": "Confirm your email first, then try again.",
+      "access_denied": "Sign in again, then try again.",
       "rate_limited": "Too many requests today. Try tomorrow.",
       "invalid_input": "Check the fields."
     }
@@ -224,6 +286,7 @@
     "withdrawFailed": "Failed to withdraw request.",
     "title": "Account under review",
     "description": "Your access request has been received and is being reviewed by a data supervisor.",
+    "awaitingApproval": "You accepted the invitation. Your role waits for an administrator's approval before the account is activated.",
     "submittedAt": "Submitted on {{date}}",
     "checking": "Checking status…",
     "checkStatus": "Check status",
@@ -255,12 +318,19 @@
   "account": {
     "signOut": "Sign out"
   },
+  "nav": {
+    "backOffice": "Back office"
+  },
   "roles": {
     "admin": "System administrator",
     "supervisor": "Data supervisor",
     "editor": "Data editor",
     "observer": "Observer",
-    "agent": "Approved agent",
-    "member": "Member"
+    "agent": "Licensed agent",
+    "member": "Client"
+  },
+  "areas": {
+    "SY01": "Damascus",
+    "SY03": "Rural Damascus"
   }
 }

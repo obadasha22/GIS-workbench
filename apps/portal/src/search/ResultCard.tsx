@@ -3,18 +3,27 @@ import { BadgeCheck, BedDouble, MapPin, Ruler } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import Photo from "../components/Photo";
-import { catalogLabel, formatMoney, formatNumber } from "../lib/format";
+import { catalogColor, catalogLabel, formatDate, formatMoney, formatNumber } from "../lib/format";
 import { localized } from "../lib/text";
 
 export function Price({
   item,
   className = "",
 }: {
-  item: Pick<ListingCard, "price" | "rentPeriod">;
+  item: Pick<ListingCard, "price" | "rentPeriod"> & Partial<Pick<ListingCard, "offerMethod">>;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
-  if (!item.price) return <span className={className}>{t("listing.priceOnRequest")}</span>;
+  if (!item.price)
+    return (
+      <span className={className}>
+        {t(
+          item.offerMethod && item.offerMethod !== "direct"
+            ? "listing.byBid"
+            : "listing.priceOnRequest",
+        )}
+      </span>
+    );
   return (
     <span className={className}>
       <span className="ltr-nums">{formatMoney(item.price, t, i18n.language)}</span>
@@ -24,6 +33,21 @@ export function Price({
           {t(item.rentPeriod === "month" ? "listing.perMonth" : "listing.perYear")}
         </span>
       )}
+    </span>
+  );
+}
+
+/** The owner kind with its catalog colour, as on the map. */
+export function OwnerTag({ kind }: { kind: string }) {
+  const { i18n } = useTranslation();
+  return (
+    <span className="flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-ink">
+      <span
+        className="size-2.5 rounded-sm"
+        style={{ background: catalogColor("owner_kind", kind) }}
+        aria-hidden
+      />
+      {catalogLabel("owner_kind", kind, i18n.language)}
     </span>
   );
 }
@@ -95,6 +119,12 @@ export default function ResultCard({
             )}
           </div>
           <div className="mt-auto flex flex-wrap gap-2 text-xs">
+            <OwnerTag kind={item.ownerKind} />
+            {item.offerDeadline && (
+              <span className="rounded bg-gold-subtle px-1.5 py-0.5 font-semibold text-gold-ink">
+                {t("listing.deadline", { value: formatDate(item.offerDeadline, i18n.language) })}
+              </span>
+            )}
             {item.legalClass && (
               <span className="rounded border border-line px-1.5 py-0.5 text-ink-muted">
                 {catalogLabel("legal_class", item.legalClass, i18n.language)}

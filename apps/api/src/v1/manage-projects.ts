@@ -7,6 +7,7 @@ import {
   projectUnitInputSchema,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
+import { checkCodes } from "./catalog";
 import { fail } from "./errors";
 import { caller, ownOnly, readBody, readQuery } from "./input";
 import {
@@ -15,7 +16,6 @@ import {
   insertFromValues,
   projectRecord,
   projectUnitRecord,
-  subtypeKnown,
   unitRecord,
   upsert,
   valuesCte,
@@ -28,7 +28,8 @@ import { Params } from "./sql";
 // they read every unit of a building, so a flat is not entered twice.
 
 const PAGE_SIZE = 20;
-const PARCEL_IDS_EXPR = "COALESCE((SELECT array_agg(pp.parcel_id ORDER BY pp.parcel_id) FROM realestate.project_parcels pp WHERE pp.project_id = pr.id), '{}'::uuid[])";
+const PARCEL_IDS_EXPR =
+  "COALESCE((SELECT array_agg(pp.parcel_id ORDER BY pp.parcel_id) FROM realestate.project_parcels pp WHERE pp.project_id = pr.id), '{}'::uuid[])";
 const LIST_PROJECTS = `WITH f AS (
     SELECT * FROM realestate.projects pr
     WHERE ($1::text IS NULL OR pr.created_by = $1::text)
@@ -85,7 +86,12 @@ export function manageProjectRoutes(app: Hono<V1Env>, access: Access) {
     const id = idSchema.safeParse(c.req.param("id"));
     const input = await readBody(c, buildingUnitInputSchema);
     if (!id.success || !input) return fail(c, "invalid_input", 400);
-    if (!subtypeKnown(input.subtype)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, [["listing_subtype", input.subtype]], {
+      table: "building_units",
+      id: id.data,
+      columns: { subtype: "listing_subtype" },
+    });
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {
@@ -165,7 +171,12 @@ export function manageProjectRoutes(app: Hono<V1Env>, access: Access) {
     const input = await readBody(c, projectUnitInputSchema);
     if (!projectId.success || !id.success || !input || input.projectId !== projectId.data)
       return fail(c, "invalid_input", 400);
-    if (!subtypeKnown(input.subtype)) return fail(c, "unknown_code", 422);
+    const codes = await checkCodes(c, [["listing_subtype", input.subtype]], {
+      table: "project_units",
+      id: id.data,
+      columns: { subtype: "listing_subtype" },
+    });
+    if (codes) return fail(c, codes, 422);
     const p = new Params();
     const actor = `${p.add(user.id)}::text`;
     const values = {

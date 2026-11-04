@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Plus, Trash2 } from "lucide-react";
 import {
   catalogCodes,
-  catalogSeed,
+  catalogStore,
   ownershipShares,
   PARTY_KINDS,
   RIGHT_TYPES,
@@ -220,7 +220,7 @@ function AddRight({
                 <option value="" disabled>
                   {t("admin.choose")}
                 </option>
-                {catalogCodes(catalogSeed, "state_body").map((code) => (
+                {catalogCodes(catalogStore.get(), "state_body").map((code) => (
                   <option key={code} value={code}>
                     {format.label("state_body", code)}
                   </option>
