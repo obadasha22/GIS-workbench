@@ -309,6 +309,15 @@ describe("a staff invitation waits for an admin", () => {
     expect(await events(STAFF)).toEqual([]);
   });
 
+  it("shows the account only an invitation it accepted, not one matching its email", async () => {
+    await pendingStaff();
+    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "editor" });
+    expect((await call(asStaff, "GET", "/me/invitation")).body).toBeNull();
+    await call(asStaff, "POST", `/invitations/${created.token}/accept`);
+    const mine = await call(asStaff, "GET", "/me/invitation");
+    expect(mine.body).toMatchObject({ id: created.id, status: "awaiting_approval" });
+  });
+
   it("still activates an agent on acceptance", async () => {
     await pendingStaff();
     const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "agent" });

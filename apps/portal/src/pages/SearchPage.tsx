@@ -475,22 +475,25 @@ export default function SearchPage() {
               )}
             </div>
           </Sheet>
-          <button
-            type="button"
-            onClick={toggleList}
-            className="absolute top-1/2 -end-3 z-10 hidden -translate-y-1/2 items-center gap-1 rounded-full border border-line bg-surface-elevated px-2 py-1 text-xs text-ink-muted shadow lg:flex"
-            title={t("search.listHide")}
-            aria-label={t("search.listHide")}
-          >
-            {language === "ar" ? (
-              <ChevronRight className="size-3.5" aria-hidden />
-            ) : (
-              <ChevronLeft className="size-3.5" aria-hidden />
-            )}
-          </button>
         </div>
 
         <section className="absolute inset-0 min-h-0 lg:relative lg:order-last">
+          {/* A tab on the map's edge beside the list: straddling the edge, the list covered it. */}
+          {!listHidden && (
+            <button
+              type="button"
+              onClick={toggleList}
+              className="absolute top-1/2 start-0 z-10 hidden -translate-y-1/2 items-center rounded-e-lg border border-s-0 border-line bg-surface-elevated px-1 py-3 text-ink-muted shadow lg:flex"
+              title={t("search.listHide")}
+              aria-label={t("search.listHide")}
+            >
+              {language === "ar" ? (
+                <ChevronRight className="size-4" aria-hidden />
+              ) : (
+                <ChevronLeft className="size-4" aria-hidden />
+              )}
+            </button>
+          )}
           {listHidden && (
             <button
               type="button"

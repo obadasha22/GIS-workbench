@@ -177,9 +177,7 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
         (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
       SELECT u.id, 'invitation_accepted', NULL, u.role, 'pending', 'active', $2::text FROM u
     ) SELECT ${USER_COLUMNS} FROM u`;
-    const [row] = await c
-      .get("db")
-      .query(APPROVE_SQL, [id.data, admin.id, input.version]);
+    const [row] = await c.get("db").query(APPROVE_SQL, [id.data, admin.id, input.version]);
     // Claimed by another admin meanwhile, or the person is no longer pending.
     if (!row) return fail(c, "conflict", 409);
     return c.json(userSchema.parse(row));
@@ -201,14 +199,15 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     return c.json(invitationSchema.parse(row.record));
   });
 
+  // Only an invitation this account accepted: the email is not proven, so matching on it would
+  // show someone else's invitation to whoever signs up with that address.
   app.get("/me/invitation", access("account"), async (c) => {
     const user = caller(c);
-    if (!user.email) return c.json(null);
     const [row] = await c.get("db").query<{ record: unknown }>(
       `SELECT ${invitationRecord("i")} AS record
        FROM realestate.invitations i
-       WHERE i.email = $1 ORDER BY i.created_at DESC, i.id DESC LIMIT 1`,
-      [user.email],
+       WHERE i.accepted_by = $1 ORDER BY i.accepted_at DESC, i.id DESC LIMIT 1`,
+      [user.id],
     );
     return c.json(row ? invitationSchema.parse(row.record) : null);
   });

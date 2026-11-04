@@ -14,24 +14,40 @@ ALTER TABLE realestate.invitations ADD CONSTRAINT invitations_status_check CHECK
 );
 
 -- `awaiting_approval` also has an accepting user, so the old accepted-only pairing no longer
--- holds. Replaced together with the revoked pairing, whose constraint name may follow it.
+-- holds; a staff invitation the admin rejects is `revoked` and keeps who accepted it.
+-- Replaced together with the revoked pairing, whose constraint name may follow it.
 ALTER TABLE realestate.invitations
   DROP CONSTRAINT IF EXISTS invitations_check,
   DROP CONSTRAINT IF EXISTS invitations_check1,
   ADD CONSTRAINT invitations_accepted_check CHECK (
-    (status IN ('accepted', 'awaiting_approval')) =
-      (accepted_by IS NOT NULL AND accepted_at IS NOT NULL)
+    CASE
+      WHEN status IN ('accepted', 'awaiting_approval')
+        THEN accepted_by IS NOT NULL AND accepted_at IS NOT NULL
+      WHEN status = 'revoked' THEN (accepted_by IS NULL) = (accepted_at IS NULL)
+      ELSE accepted_by IS NULL AND accepted_at IS NULL
+    END
   ),
   ADD CONSTRAINT invitations_revoked_check CHECK ((status = 'revoked') = (revoked_at IS NOT NULL));
 
--- 2. The follow-up mark on realestate.contact_reveals. The tap itself stays append-only; the
--- table-level trigger is dropped because the mark is the one field staff may write, and only
--- through POST /contact-reveals/follow-up.
+-- 2. The follow-up mark on realestate.contact_reveals. The tap itself stays append-only: the
+-- trigger now lets an update touch the two mark columns only, and still refuses deletes.
 ALTER TABLE realestate.contact_reveals
   ADD COLUMN followed_up_at timestamptz,
   ADD COLUMN followed_up_by text REFERENCES realestate.users(id);
 
+CREATE FUNCTION realestate.contact_reveals_mark_only() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' OR NEW.id <> OLD.id OR NEW.listing_id <> OLD.listing_id
+     OR NEW.viewer_id <> OLD.viewer_id OR NEW.revealed_at <> OLD.revealed_at THEN
+    RAISE EXCEPTION 'append_only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION realestate.contact_reveals_mark_only() FROM PUBLIC;
 DROP TRIGGER IF EXISTS contact_reveals_append_only ON realestate.contact_reveals;
+CREATE TRIGGER contact_reveals_append_only BEFORE UPDATE OR DELETE
+  ON realestate.contact_reveals FOR EACH ROW EXECUTE FUNCTION realestate.contact_reveals_mark_only();
 CREATE INDEX contact_reveals_open_idx ON realestate.contact_reveals(listing_id, viewer_id)
   WHERE followed_up_at IS NULL;
 COMMIT;

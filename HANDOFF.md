@@ -3,14 +3,15 @@
 ## Current state — 2026-11-04 (Asia/Damascus)
 
 Branch: `obada/ux-production` (from `p3/g1-fixes-qg85x2`). Not pushed, deployed or migrated.
-The UX production plan is implemented packet by packet: UX-1 … UX-12 and UX-14 … UX-16 are done,
-and UX-13 (Turnstile) works as soon as the owner sets `TURNSTILE_SECRET` and
-`VITE_TURNSTILE_SITE_KEY`; without them the sign-up check is off. UX-17 is incomplete — the E2E
-additions and the 375/390/430/1280 px screenshots still need a browser session — and UX-18 stays
-the owner's list. Migration 006 was written and reviewed but is unexecuted: Docker is down, so
-the database suite (including `insights.db.test.ts`) did not run here.
+The UX production plan is done: UX-1 … UX-17, built by Freebuff (record 53) and reviewed and
+fixed by Claude Code (record 54). UX-13 (Turnstile) works once the owner sets
+`TURNSTILE_SECRET` and `VITE_TURNSTILE_SITE_KEY`; UX-16 (backup) once the GitHub secrets
+exist. UX-18 stays the owner's list. Migration 006 passed the database suite on PGlite +
+PostGIS but is not applied to any Neon branch.
 
 Latest record:
+[Review of the UX production packets: fixes and UX-17](docs/handoffs/2026-11-04-54-ux-review.md).
+Record 53:
 [UX production packets on `obada/ux-production`](docs/handoffs/2026-11-04-53-ux-production.md).
 
 ## Pilot preview state — 2026-11-03 (historical, record 52)

@@ -28,7 +28,10 @@ const LIST_REVEALS = `WITH f AS (
         'listingId', p.listing_id,
         'listingTitle', json_build_object('ar', l.title_ar, 'en', l.title_en),
         'viewerId', p.viewer_id, 'viewerName', u.display_name,
-        'viewerPhone', u.phone, 'viewerEmail', u.email,
+        -- Approving a join request does not copy its phone to the account, so fall back to it.
+        'viewerPhone', COALESCE(u.phone, (SELECT r.phone FROM realestate.access_requests r
+          WHERE r.user_id = u.id ORDER BY r.created_at DESC LIMIT 1)),
+        'viewerEmail', u.email,
         'firstRevealedAt', ${iso("p.first_at")}, 'lastRevealedAt', ${iso("p.last_at")},
         'reveals', p.taps, 'followedUpAt', ${iso("p.followed_up_at")},
         'followedUpBy', p.followed_up_by)
@@ -72,15 +75,18 @@ export function insightRoutes(app: Hono<V1Env>, access: Access) {
   app.get("/contact-reveals", access("staff_read"), async (c) => {
     const query = readQuery(c, ["listingId", "state", "page"]);
     const listing = query?.listingId === undefined ? null : idSchema.safeParse(query.listingId);
-    const state = query?.state === undefined ? null : contactRevealStateSchema.safeParse(query.state);
+    const state =
+      query?.state === undefined ? null : contactRevealStateSchema.safeParse(query.state);
     const page = pageNumber(query?.page);
     if (!query || listing?.success === false || state?.success === false || !page)
       return fail(c, "invalid_input", 400);
-    const [row] = await c.get("db").query<{ total: number; items: unknown[] }>(LIST_REVEALS, [
-      listing?.data ?? null,
-      state?.data ?? null,
-      (page - 1) * PAGE_SIZE,
-    ]);
+    const [row] = await c
+      .get("db")
+      .query<{ total: number; items: unknown[] }>(LIST_REVEALS, [
+        listing?.data ?? null,
+        state?.data ?? null,
+        (page - 1) * PAGE_SIZE,
+      ]);
     return c.json({
       items: row?.items ?? [],
       total: row?.total ?? 0,
@@ -93,9 +99,7 @@ export function insightRoutes(app: Hono<V1Env>, access: Access) {
     const body = await c.req.json().catch(() => null);
     const input = contactFollowUpInputSchema.safeParse(body);
     if (!input.success) return fail(c, "invalid_input", 400);
-    await c
-      .get("db")
-      .query(FOLLOW_UP, [input.data.listingId, input.data.viewerId, caller(c).id]);
+    await c.get("db").query(FOLLOW_UP, [input.data.listingId, input.data.viewerId, caller(c).id]);
     return c.body(null, 204);
   });
 

@@ -54,6 +54,14 @@ beforeEach(async () => {
      VALUES ($1, $2, now() - interval '2 days'), ($1, $2, now())`,
     [listingId, VIEWER],
   );
+  // The client's phone lives on their join request, not on the account.
+  await pool.query(
+    `INSERT INTO realestate.access_requests
+       (id, user_id, email, kind, display_name, phone, reason, status, version)
+     VALUES (gen_random_uuid(), $1, $2, 'member', 'Sample member 1', '+963944000111',
+       'Looking for land to invest in', 'withdrawn', 1)`,
+    [VIEWER, `${VIEWER}@example.org`],
+  );
 });
 afterAll(async () => {
   await pool.end();
@@ -73,7 +81,16 @@ describe("interested clients", () => {
       followedUpAt: null,
     });
     expect(page.items[0]!.lastRevealedAt > page.items[0]!.firstRevealedAt).toBe(true);
-    expect(page.items[0]!.viewerPhone).toBeTruthy();
+    expect(page.items[0]!.viewerPhone).toBe("+963944000111");
+  });
+
+  it("keeps the taps append-only apart from the mark", async () => {
+    await expect(pool.query(`DELETE FROM realestate.contact_reveals`)).rejects.toThrow(
+      "append_only",
+    );
+    await expect(
+      pool.query(`UPDATE realestate.contact_reveals SET revealed_at = now()`),
+    ).rejects.toThrow("append_only");
   });
 
   it("hides the list from agents, and the mark from observers", async () => {
