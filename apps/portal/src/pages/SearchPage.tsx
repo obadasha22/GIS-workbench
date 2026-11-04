@@ -538,6 +538,7 @@ export default function SearchPage() {
             sheetHeight={sheetHeight}
             search={location.search}
             focus={focus}
+            cards={result?.items}
           />
         </section>
       </div>

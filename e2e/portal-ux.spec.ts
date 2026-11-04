@@ -153,3 +153,31 @@ test.describe("place search", () => {
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("المزة");
   });
 });
+
+// UX-22: a desktop pointer resting on a listing shows its card; touch keeps the tap card.
+test.describe("hover card", () => {
+  test.skip(({ isMobile }) => isMobile, "hover cards are for fine pointers");
+
+  test("resting on a listing on the map shows its card, and leaving hides it", async ({ page }) => {
+    await signIn(page, "?ownerKind=waqf");
+    const map = page.getByTestId("results-map");
+    await expect(map).toHaveAttribute("data-outlines", "1");
+    // The map fits the one result, its outline in the middle.
+    await page.waitForTimeout(1500);
+    const box = (await map.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x - 6, y);
+    await page.mouse.move(x, y, { steps: 3 });
+    const card = page.getByTestId("hover-card");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("وقف");
+    await page.mouse.move(box.x + 12, box.y + box.height - 12, { steps: 3 });
+    await expect(card).toHaveCount(0);
+    // A click still opens the mini card, and the hover card stays away while it is open.
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+    await expect(page.getByTestId("mini-card")).toBeVisible();
+    await expect(card).toHaveCount(0);
+  });
+});

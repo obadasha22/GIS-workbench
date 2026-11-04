@@ -1,4 +1,4 @@
-import type { ListingPin, ListingShape } from "@damascus/shared";
+import type { ListingCard, ListingPin, ListingShape } from "@damascus/shared";
 import { Legend } from "@damascus/ui";
 import type { FeatureCollection, Geometry, Point } from "geojson";
 import {
@@ -21,6 +21,8 @@ import {
   registerBasemapProtocol,
   START_BBOX,
 } from "./basemap";
+import { useAreaName } from "../lib/areas";
+import HoverCard, { useHoverListing } from "./HoverCard";
 import MiniCard from "./MiniCard";
 import { tagFill } from "./tag-color";
 import { hashFromView, viewFromHash } from "./view-hash";
@@ -45,7 +47,12 @@ export type ResultsMapProps = {
   search: string;
   /** A place chosen in the search box: the map flies there and marks it for a moment. */
   focus?: PlaceFocus | null;
+  /** The list page's cards: a hovered pin among them needs no request for its hover card. */
+  cards?: ListingCard[];
 };
+
+/** How long the pointer rests on a tag, dot or outline before its card shows. */
+const HOVER_DELAY_MS = 200;
 
 export type PlaceFocus = {
   /** A new key for each choice, so choosing the same place again flies again. */
@@ -182,6 +189,7 @@ export default function ResultsMap(props: ResultsMapProps) {
     sheetHeight,
     search,
     focus,
+    cards = [],
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -195,6 +203,10 @@ export default function ResultsMap(props: ResultsMapProps) {
   // After flying to a chosen area, the next pins do not move the map when they lie inside it
   // (even while the flight is still on its way).
   const focusedArea = useRef<LngLatBounds | null>(null);
+  // The hover card: desktop pointers only, after a short rest on one listing.
+  const [hoverAt, setHoverAt] = useState<{ id: string; x: number; y: number } | null>(null);
+  const hoverListing = useHoverListing(hoverAt?.id ?? null, cards);
+  const areaName = useAreaName(i18n.language);
   const handlers = useRef({ onHover, onSelect, onSearchArea });
   handlers.current = { onHover, onSelect, onSearchArea };
 
@@ -314,7 +326,16 @@ export default function ResultsMap(props: ResultsMapProps) {
           history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
         });
         // Only a move the user made offers "Search this area"; fitBounds has no event.
+        // A pointer that can rest on a pin (not a finger): only then do hover cards show.
+        const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+        let resting: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
+        const stopHover = () => {
+          if (resting) clearTimeout(resting.timer);
+          resting = null;
+          setHoverAt(null);
+        };
         instance.on("movestart", (event) => {
+          stopHover();
           const cause = "originalEvent" in event ? event.originalEvent : undefined;
           if (!cause || cause.type === "resize") return;
           setMoved(true);
@@ -347,6 +368,14 @@ export default function ResultsMap(props: ResultsMapProps) {
           instance.on("mouseleave", layer, () => {
             instance!.getCanvas().style.cursor = "";
             handlers.current.onHover(null);
+            stopHover();
+          });
+          instance.on("mousemove", layer, (event) => {
+            const id = event.features?.[0]?.properties?.id as string | undefined;
+            if (!fine || !id || resting?.id === id) return;
+            stopHover();
+            const { x, y } = event.point;
+            resting = { id, timer: setTimeout(() => setHoverAt({ id, x, y }), HOVER_DELAY_MS) };
           });
         }
         instance.on("click", "pin-clusters", async (event) => {
@@ -565,6 +594,17 @@ export default function ResultsMap(props: ResultsMapProps) {
           {t("map.legend")}
         </button>
       </div>
+      {hoverAt && hoverListing && hoverAt.id !== selected && container.current && (
+        <HoverCard
+          listing={hoverListing}
+          point={hoverAt}
+          bounds={{
+            width: container.current.clientWidth,
+            height: container.current.clientHeight,
+          }}
+          areaName={areaName(hoverListing.adminArea)}
+        />
+      )}
       {selected && <MiniCard id={selected} search={search} onClose={() => onSelect(null)} />}
     </div>
   );

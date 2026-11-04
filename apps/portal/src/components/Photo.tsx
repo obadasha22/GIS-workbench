@@ -1,5 +1,7 @@
 import type { ListingCategory } from "@damascus/shared";
 import { Building2, Factory, House, LandPlot, Trees, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { mediaUrl } from "../lib/media";
 
 // Categories the team adds in the back office fall back to a plain plot.
 const ICONS: Record<string, LucideIcon> = {
@@ -20,16 +22,31 @@ const TINTS: Record<string, string> = {
 };
 
 /**
- * Stand-in for the cover photo: the sample data has no media yet. Phase 3 shows
- * `MEDIA_BASE_URL` + `coverKey` here when a listing has one.
+ * The listing's cover photo from the public media address, or a stand-in in the category's
+ * tint when there is none (no cover, no media address, or the image fails to load).
  */
 export default function Photo({
   category,
+  coverKey,
   className = "",
 }: {
   category: ListingCategory;
+  coverKey?: string | null;
   className?: string;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = coverKey && failed !== coverKey ? mediaUrl(coverKey) : null;
+  if (src)
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(coverKey!)}
+        className={`bg-surface object-cover ${className}`}
+      />
+    );
   const Icon = ICONS[category] ?? LandPlot;
   return (
     <div
