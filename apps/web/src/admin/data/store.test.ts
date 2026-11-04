@@ -167,12 +167,23 @@ describe("admin pages by role", () => {
     expect(pagesFor(sampleUser("member"))).toEqual([]);
     expect(pagesFor(sampleUser("agent"))).toEqual(["listings"]);
     // The observer reads what staff read, and reviews nothing.
-    expect(pagesFor(sampleUser("observer"))).toEqual(["listings", "parcels", "categories"]);
-    expect(pagesFor(sampleUser("editor"))).toEqual(["listings", "parcels", "categories"]);
+    expect(pagesFor(sampleUser("observer"))).toEqual([
+      "listings",
+      "parcels",
+      "interested",
+      "categories",
+    ]);
+    expect(pagesFor(sampleUser("editor"))).toEqual([
+      "listings",
+      "parcels",
+      "interested",
+      "categories",
+    ]);
     expect(pagesFor(sampleUser("supervisor"))).toEqual([
       "listings",
       "parcels",
       "review",
+      "interested",
       "requests",
       "invitations",
       "categories",
@@ -181,6 +192,7 @@ describe("admin pages by role", () => {
       "listings",
       "parcels",
       "review",
+      "interested",
       "requests",
       "invitations",
       "categories",

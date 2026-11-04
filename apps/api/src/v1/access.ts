@@ -6,11 +6,13 @@ import {
   agencySchema,
   idSchema,
   invitationCreatedSchema,
+  invitationDecisionSchema,
   invitationInputSchema,
   invitationPreviewSchema,
   invitationSchema,
   INVITATION_DAYS,
   INVITER_ROLES,
+  STAFF_ROLES,
   RATE_LIMITS,
   userEventSchema,
   userIdSchema,
@@ -24,6 +26,8 @@ import { USER_COLUMNS } from "./users";
 import { iso } from "../db";
 
 const PAGE_SIZE = 20;
+// The roles an admin must approve after the person accepts (UX-9).
+const STAFF_ROLE_SQL = STAFF_ROLES.map((role) => `'${role}'`).join(",");
 
 export function generateToken(): string {
   const bytes = new Uint8Array(32);
@@ -74,10 +78,11 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     const tokenHash = await sha256Hex(token);
     const [inv] = await c.get("db").query<{
       email: string;
+      role: string;
       status: string;
       inviterActive: boolean;
     }>(
-      `SELECT i.email,
+      `SELECT i.email, i.role,
          CASE WHEN i.status = 'open' AND i.expires_at <= now() THEN 'expired' ELSE i.status END AS status,
          (u.status = 'active') AS "inviterActive"
        FROM realestate.invitations i
@@ -88,6 +93,29 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     if (!inv || inv.status !== "open" || !inv.inviterActive)
       return fail(c, "invitation_invalid", 410);
     if (email !== inv.email) return fail(c, "access_denied", 403);
+
+    // A staff invitation never activates the account: an admin approves it first (UX-9).
+    if ((STAFF_ROLES as readonly string[]).includes(inv.role)) {
+      const ACCEPT_STAFF_SQL = `WITH inv AS (
+        UPDATE realestate.invitations i
+        SET status = 'awaiting_approval', accepted_by = $1::text, accepted_at = now(),
+            version = i.version + 1
+        FROM realestate.users inviter
+        WHERE i.token_hash = $2 AND i.status = 'open' AND i.expires_at > now()
+          AND i.email = $3::text AND i.role IN (${STAFF_ROLE_SQL})
+          AND inviter.id = i.invited_by AND inviter.status = 'active'
+          AND EXISTS (SELECT 1 FROM realestate.users me
+                      WHERE me.id = $1::text AND me.status = 'pending')
+        RETURNING i.id
+      ), u AS (
+        SELECT * FROM realestate.users me
+        WHERE me.id = $1::text AND me.status = 'pending'
+          AND EXISTS (SELECT 1 FROM inv)
+      ) SELECT ${USER_COLUMNS} FROM u`;
+      const [pending] = await c.get("db").query(ACCEPT_STAFF_SQL, [user.id, tokenHash, email]);
+      if (!pending) return fail(c, "invitation_invalid", 410);
+      return c.json(userSchema.parse(pending));
+    }
 
     // Every rule again in the one statement: a data-modifying CTE runs whether or not another
     // reads it, so each write hangs on `inv` having claimed the invitation.
@@ -122,6 +150,67 @@ export function accessRoutes(app: Hono<V1Env>, access: Access) {
     const [updated] = await c.get("db").query(ACCEPT_SQL, [user.id, tokenHash, email]);
     if (!updated) return fail(c, "invitation_invalid", 410);
     return c.json(userSchema.parse(updated));
+  });
+
+  // The admin's yes: activates the pending account with the invitation's role and agency.
+  app.post("/invitations/:id/approve", access("admin"), async (c) => {
+    const admin = caller(c);
+    const id = idSchema.safeParse(c.req.param("id"));
+    const input = await readBody(c, invitationDecisionSchema);
+    if (!id.success || !input) return fail(c, "invalid_input", 400);
+    const APPROVE_SQL = `WITH inv AS (
+      UPDATE realestate.invitations i
+      SET status = 'accepted', version = i.version + 1
+      WHERE i.id = $1 AND i.status = 'awaiting_approval' AND i.version = $3::int
+        AND i.role IN (${STAFF_ROLE_SQL}) AND i.accepted_by IS NOT NULL
+        AND EXISTS (SELECT 1 FROM realestate.users p
+                    WHERE p.id = i.accepted_by AND p.status = 'pending')
+      RETURNING i.role, i.agency_id, i.accepted_by
+    ), u AS (
+      UPDATE realestate.users target
+      SET role = inv.role, agency_id = inv.agency_id, status = 'active',
+          updated_at = now(), version = target.version + 1
+      FROM inv WHERE target.id = inv.accepted_by
+      RETURNING target.*
+    ), evt AS (
+      INSERT INTO realestate.user_events
+        (user_id, kind, from_role, to_role, from_status, to_status, actor_id)
+      SELECT u.id, 'invitation_accepted', NULL, u.role, 'pending', 'active', $2::text FROM u
+    ) SELECT ${USER_COLUMNS} FROM u`;
+    const [row] = await c
+      .get("db")
+      .query(APPROVE_SQL, [id.data, admin.id, input.version]);
+    // Claimed by another admin meanwhile, or the person is no longer pending.
+    if (!row) return fail(c, "conflict", 409);
+    return c.json(userSchema.parse(row));
+  });
+
+  // The admin's no: the invitation closes and the account stays pending.
+  app.post("/invitations/:id/reject", access("admin"), async (c) => {
+    const id = idSchema.safeParse(c.req.param("id"));
+    const input = await readBody(c, invitationDecisionSchema);
+    if (!id.success || !input) return fail(c, "invalid_input", 400);
+    const [row] = await c.get("db").query<{ record: unknown }>(
+      `UPDATE realestate.invitations
+       SET status = 'revoked', revoked_at = now(), version = version + 1
+       WHERE id = $1 AND status = 'awaiting_approval' AND version = $2
+       RETURNING ${invitationRecord("realestate.invitations")} AS record`,
+      [id.data, input.version],
+    );
+    if (!row) return fail(c, "conflict", 409);
+    return c.json(invitationSchema.parse(row.record));
+  });
+
+  app.get("/me/invitation", access("account"), async (c) => {
+    const user = caller(c);
+    if (!user.email) return c.json(null);
+    const [row] = await c.get("db").query<{ record: unknown }>(
+      `SELECT ${invitationRecord("i")} AS record
+       FROM realestate.invitations i
+       WHERE i.email = $1 ORDER BY i.created_at DESC, i.id DESC LIMIT 1`,
+      [user.email],
+    );
+    return c.json(row ? invitationSchema.parse(row.record) : null);
   });
 
   app.post("/access-requests", access("account"), async (c) => {

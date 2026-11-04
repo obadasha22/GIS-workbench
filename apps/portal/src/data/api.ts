@@ -9,6 +9,7 @@ import {
   listingSearchResultSchema,
   type AccessRequest,
   type AccessRequestInput,
+  type Invitation,
   type InvitationPreview,
   type ListingMap,
   type ListingPublic,
@@ -149,6 +150,11 @@ export class ApiPortalData implements PortalData {
     await this.request<void>("/me/access-request", {
       method: "DELETE",
     });
+  }
+
+  /** `GET /me/invitation`: the latest invitation sent to this account's address. */
+  async myInvitation(): Promise<Invitation | null> {
+    return this.request<Invitation | null>("/me/invitation");
   }
 
   async invitationPreview(token: string): Promise<InvitationPreview> {

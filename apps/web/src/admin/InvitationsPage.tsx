@@ -28,6 +28,7 @@ function InvitationsList() {
   const [showCreate, setShowCreate] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<InvitationCreated | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const invitations = useLoad((back) => back.invitations(), []).data ?? [];
   const agencies = useLoad((back) => back.agencies(), []).data ?? [];
@@ -43,6 +44,20 @@ function InvitationsList() {
       // ignore
     } finally {
       setRevokingId(null);
+    }
+  }
+
+  // A staff invitation waits for an admin; the version stops a second decision.
+  async function decide(inv: Invitation, approve: boolean) {
+    setDecidingId(inv.id);
+    try {
+      if (approve) await data.approveInvitation(inv.id, inv.version);
+      else await data.rejectInvitation(inv.id, inv.version);
+      changed();
+    } catch {
+      // ignore
+    } finally {
+      setDecidingId(null);
     }
   }
 
@@ -63,6 +78,9 @@ function InvitationsList() {
           >
             <option value="">{t("admin.invitations.allStatuses")}</option>
             <option value="open">{t("admin.invitationStatuses.open")}</option>
+            <option value="awaiting_approval">
+              {t("admin.invitationStatuses.awaiting_approval")}
+            </option>
             <option value="accepted">{t("admin.invitationStatuses.accepted")}</option>
             <option value="revoked">{t("admin.invitationStatuses.revoked")}</option>
             <option value="expired">{t("admin.invitationStatuses.expired")}</option>
@@ -144,6 +162,24 @@ function InvitationsList() {
                           ? t("admin.invitations.revoking")
                           : t("admin.invitations.revoke")}
                       </Button>
+                    )}
+                    {inv.status === "awaiting_approval" && user?.role === "admin" && (
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          tone="primary"
+                          onClick={() => void decide(inv, true)}
+                          disabled={decidingId === inv.id}
+                        >
+                          {t("admin.invitations.approve")}
+                        </Button>
+                        <Button
+                          tone="danger"
+                          onClick={() => void decide(inv, false)}
+                          disabled={decidingId === inv.id}
+                        >
+                          {t("admin.invitations.reject")}
+                        </Button>
+                      </div>
                     )}
                   </td>
                 </tr>

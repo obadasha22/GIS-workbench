@@ -9,6 +9,7 @@ import { fail, stateError, triggerError } from "./errors";
 import { accessRoutes } from "./access";
 import { catalogCache, catalogRoutes, loadCatalog } from "./catalog";
 import { contactRoutes } from "./contact";
+import { insightRoutes } from "./insights";
 import { listingRoutes } from "./listings";
 import { manageAdminRoutes } from "./manage-admin";
 import { manageHistoryRoutes } from "./manage-history";
@@ -163,6 +164,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
   meRoutes(app, access);
   accessRoutes(app, access);
   contactRoutes(app, access);
+  insightRoutes(app, access);
   manageListingRoutes(app, access);
   manageProjectRoutes(app, access);
   manageParcelRoutes(app, access);

@@ -5,6 +5,7 @@ export const ADMIN_PAGES = [
   { path: "listings", level: "back_office_read" },
   { path: "parcels", level: "staff_read" },
   { path: "review", level: "supervisor" },
+  { path: "interested", level: "staff_read" },
   { path: "requests", level: "supervisor" },
   { path: "invitations", level: "supervisor" },
   { path: "categories", level: "staff_read" },

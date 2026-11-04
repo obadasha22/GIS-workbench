@@ -58,6 +58,9 @@ import {
   userEventSchema,
   userSchema,
   type AccessLevel,
+  type ContactRevealsPage,
+  type ContactRevealState,
+  type Dashboard,
   type AccessRequest,
   type AccessRequestDecision,
   type AccessRequestStatus,
@@ -199,6 +202,16 @@ export interface BackOffice {
   invitations(): Promise<Invitation[]>;
   createInvitation(body: InvitationInput): Promise<InvitationCreated>;
   revokeInvitation(id: string): Promise<void>;
+  /** `POST /invitations/:id/approve`: activates the pending account (admin only). */
+  approveInvitation(id: string, version: number): Promise<User>;
+  rejectInvitation(id: string, version: number): Promise<Invitation>;
+  contactReveals(filter?: {
+    listingId?: string;
+    state?: ContactRevealState;
+  }): Promise<ContactRevealsPage>;
+  followUpReveal(listingId: string, viewerId: string): Promise<void>;
+  /** `GET /dashboard`: the counts the home page links to. */
+  dashboard(): Promise<Dashboard>;
   accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]>;
   decideAccessRequest(id: string, body: AccessRequestDecision): Promise<AccessRequest>;
   agencies(): Promise<Agency[]>;
@@ -1024,6 +1037,7 @@ export class SampleBackOffice implements BackOffice {
       acceptedBy: null,
       acceptedAt: null,
       revokedAt: null,
+      version: 1,
       createdAt: now,
     };
     this.tables.invitations.push(inv);
@@ -1037,7 +1051,80 @@ export class SampleBackOffice implements BackOffice {
     const inv = this.found(this.tables.invitations, id);
     inv.status = "revoked";
     inv.revokedAt = this.now();
+    inv.version += 1;
     this.persist();
+  }
+
+  /** POST /invitations/:id/approve (admin): activates the pending account. */
+  async approveInvitation(id: string, version: number): Promise<User> {
+    this.require("admin");
+    const inv = this.found(this.tables.invitations, id);
+    if (inv.status !== "awaiting_approval" || inv.version !== version)
+      throw new BackOfficeError("conflict");
+    const person = this.tables.users.find((u) => u.id === inv.acceptedBy);
+    if (!person || person.status !== "pending") throw new BackOfficeError("conflict");
+    const now = this.now();
+    person.role = inv.role;
+    person.agencyId = inv.agencyId;
+    person.status = "active";
+    person.version += 1;
+    person.updatedAt = now;
+    inv.status = "accepted";
+    inv.version += 1;
+    this.persist();
+    return person;
+  }
+
+  /** POST /invitations/:id/reject (admin): the account stays pending. */
+  async rejectInvitation(id: string, version: number): Promise<Invitation> {
+    this.require("admin");
+    const inv = this.found(this.tables.invitations, id);
+    if (inv.status !== "awaiting_approval" || inv.version !== version)
+      throw new BackOfficeError("conflict");
+    inv.status = "revoked";
+    inv.revokedAt = this.now();
+    inv.version += 1;
+    this.persist();
+    return inv;
+  }
+
+  /** GET /contact-reveals: the sample data holds no taps. */
+  async contactReveals(): Promise<ContactRevealsPage> {
+    this.require("staff_read");
+    return { items: [], total: 0, page: 1, pageSize: 20 };
+  }
+
+  async followUpReveal(): Promise<void> {
+    this.require("editor");
+  }
+
+  /** GET /dashboard */
+  async dashboard(): Promise<Dashboard> {
+    const user = this.require("back_office_read");
+    const all = user.role !== "agent";
+    const mine = (authorId: string) => all || authorId === user.id;
+    const staff = user.role === "admin" || user.role === "supervisor";
+    const now = this.clock().getTime();
+    return {
+      joinRequests: staff
+        ? this.tables.accessRequests.filter((r) => r.status === "pending").length
+        : 0,
+      listingsInReview: this.tables.listings.filter(
+        (l) => l.status === "in_review" && mine(l.authorId),
+      ).length,
+      invitationsAwaiting:
+        user.role === "admin"
+          ? this.tables.invitations.filter((i) => i.status === "awaiting_approval").length
+          : 0,
+      offersClosingSoon: this.tables.listings.filter((l) => {
+        if (!["active", "under_offer"].includes(l.status) || !mine(l.authorId)) return false;
+        if (!l.offerDeadline) return false;
+        const at = new Date(l.offerDeadline).getTime();
+        return at >= now && at < now + 7 * 86_400_000;
+      }).length,
+      interestedOpen: 0,
+      pendingAccounts: 0,
+    };
   }
 
   /** GET /manage/access-requests (supervisor+) */

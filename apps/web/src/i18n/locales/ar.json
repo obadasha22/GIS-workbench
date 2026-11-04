@@ -412,6 +412,7 @@
       "listings": "الإعلانات",
       "parcels": "القطع",
       "review": "المراجعة",
+      "interested": "المهتمون",
       "requests": "طلبات الانضمام",
       "invitations": "الدعوات",
       "users": "المستخدمون",
@@ -440,7 +441,14 @@
       "listings": "الإعلانات",
       "drafts": "مسودات",
       "inReview": "بانتظار المراجعة",
-      "parcels": "القطع"
+      "parcels": "القطع",
+      "joinRequests": "طلبات انضمام بانتظار القرار",
+      "listingsInReview": "إعلانات بانتظار المراجعة",
+      "invitationsAwaiting": "دعوات بانتظار موافقة المدير",
+      "offersClosingSoon": "عروض ينتهي تقديمها خلال 7 أيام",
+      "interestedOpen": "عملاء لم تُتابَع طلباتهم",
+      "pendingAccounts": "حسابات معلّقة منذ أكثر من 30 يوماً",
+      "nothingWaiting": "لا شيء بانتظارك"
     },
     "errors": {
       "invalid_input": "بعض الحقول ناقصة أو غير صحيحة.",
@@ -485,6 +493,7 @@
     },
     "invitationStatuses": {
       "open": "مفتوحة",
+      "awaiting_approval": "بانتظار الموافقة",
       "accepted": "مقبولة",
       "revoked": "ملغاة",
       "expired": "منتهية"
@@ -528,7 +537,26 @@
       "loadingHistory": "جارٍ تحميل السجل…",
       "noHistory": "لا توجد أحداث مسجلة بعد",
       "searchPlaceholder": "البحث بالاسم أو البريد…",
-      "cannotEditSelf": "لا يمكن تعديل صلاحيات حسابك"
+      "cannotEditSelf": "لا يمكن تعديل صلاحيات حسابك",
+      "emailUnverified": "البريد غير مُتحقَّق منه",
+      "callFirst": "اتصل بالرقم قبل الموافقة"
+    },
+    "interested": {
+      "subtitle": "كل ضغطة على الهاتف أو واتساب، مجموعة لكل إعلان وعميل",
+      "filterState": "تصفية حسب المتابعة",
+      "open": "لم تُتابَع",
+      "done": "تُوبعت",
+      "all": "الكل",
+      "client": "العميل",
+      "listing": "الإعلان",
+      "taps": "الضغطات",
+      "lastTap": "آخر ضغطة",
+      "actions": "إجراءات",
+      "mark": "تمت المتابعة",
+      "marking": "جارٍ الحفظ…",
+      "followedUp": "تُوبعت في {{date}}",
+      "callHint": "اتصل بالعميل",
+      "empty": "لا شيء هنا"
     },
     "invitations": {
       "subtitle": "دعوة فريق عمل، وكلاء، وأعضاء جدد",
@@ -547,6 +575,8 @@
       "actions": "إجراءات",
       "revoke": "إلغاء",
       "revoking": "جارٍ الإلغاء…",
+      "approve": "موافقة",
+      "reject": "رفض",
       "noInvitations": "لا توجد دعوات",
       "note": "ملاحظة",
       "notePlaceholder": "ملاحظة اختيارية للسجلات",
@@ -565,6 +595,8 @@
       "reject": "رفض",
       "cannotDecideSelf": "لا يمكن البت في طلبك الخاص",
       "noRequests": "لا توجد طلبات",
+      "emailUnverified": "البريد غير مُتحقَّق منه",
+      "callFirst": "اتصل بالرقم قبل الموافقة",
       "approveTitle": "الموافقة على طلب {{name}}",
       "rejectTitle": "رفض طلب {{name}}",
       "assignedRole": "الدور الممنوح",
@@ -594,6 +626,7 @@
       "applyShape": "اعتماد زوايا GPS كشكل للعقار"
     },
     "status": {
+      "awaiting_approval": "بانتظار الموافقة",
       "draft": "مسودة",
       "in_review": "قيد المراجعة",
       "published": "منشورة",

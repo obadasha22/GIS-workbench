@@ -412,6 +412,7 @@
       "listings": "Listings",
       "parcels": "Parcels",
       "review": "Review",
+      "interested": "Interested clients",
       "requests": "Access requests",
       "invitations": "Invitations",
       "users": "Users",
@@ -440,7 +441,14 @@
       "listings": "Listings",
       "drafts": "Drafts",
       "inReview": "Waiting for review",
-      "parcels": "Parcels"
+      "parcels": "Parcels",
+      "joinRequests": "Join requests waiting",
+      "listingsInReview": "Listings in review",
+      "invitationsAwaiting": "Invitations waiting for an admin",
+      "offersClosingSoon": "Offers closing within 7 days",
+      "interestedOpen": "Interested clients not followed up",
+      "pendingAccounts": "Accounts pending over 30 days",
+      "nothingWaiting": "Nothing waiting"
     },
     "errors": {
       "invalid_input": "Some fields are missing or invalid.",
@@ -485,6 +493,7 @@
     },
     "invitationStatuses": {
       "open": "Open",
+      "awaiting_approval": "Awaiting approval",
       "accepted": "Accepted",
       "revoked": "Revoked",
       "expired": "Expired"
@@ -528,7 +537,26 @@
       "loadingHistory": "Loading history…",
       "noHistory": "No events recorded yet",
       "searchPlaceholder": "Search by name or email…",
-      "cannotEditSelf": "Cannot modify own access"
+      "cannotEditSelf": "Cannot modify own access",
+      "emailUnverified": "Email not verified",
+      "callFirst": "Call before approving"
+    },
+    "interested": {
+      "subtitle": "Every call or WhatsApp tap, grouped per listing and client",
+      "filterState": "Filter by follow-up",
+      "open": "Not followed up",
+      "done": "Followed up",
+      "all": "All",
+      "client": "Client",
+      "listing": "Listing",
+      "taps": "Taps",
+      "lastTap": "Last tap",
+      "actions": "Actions",
+      "mark": "Followed up",
+      "marking": "Saving…",
+      "followedUp": "Followed up on {{date}}",
+      "callHint": "Call the client",
+      "empty": "Nothing here"
     },
     "invitations": {
       "subtitle": "Invite new staff, agents, and members",
@@ -547,6 +575,8 @@
       "actions": "Actions",
       "revoke": "Revoke",
       "revoking": "Revoking…",
+      "approve": "Approve",
+      "reject": "Reject",
       "noInvitations": "No invitations found",
       "note": "Note",
       "notePlaceholder": "Optional note for records",
@@ -565,6 +595,8 @@
       "reject": "Reject",
       "cannotDecideSelf": "Cannot decide own request",
       "noRequests": "No requests found",
+      "emailUnverified": "Email not verified",
+      "callFirst": "Call before approving",
       "approveTitle": "Approve request from {{name}}",
       "rejectTitle": "Reject request from {{name}}",
       "assignedRole": "Assigned role",
@@ -594,6 +626,7 @@
       "applyShape": "Apply GPS corners as parcel shape"
     },
     "status": {
+      "awaiting_approval": "Awaiting approval",
       "draft": "Draft",
       "in_review": "In review",
       "published": "Published",

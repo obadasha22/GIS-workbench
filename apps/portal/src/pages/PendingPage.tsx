@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { Clock, LogOut, ShieldAlert } from "lucide-react";
-import type { AccessRequest } from "@damascus/shared";
+import type { AccessRequest, Invitation } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
 
 export default function PendingPage() {
@@ -12,6 +12,7 @@ export default function PendingPage() {
   const blocked = status === "blocked";
 
   const [req, setReq] = useState<AccessRequest | null>(null);
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,15 @@ export default function PendingPage() {
       })
       .finally(() => {
         if (live) setLoading(false);
+      });
+    // A staff invitation accepted by this account waits for an admin's yes.
+    api
+      .myInvitation()
+      .then((data) => {
+        if (live) setInvitation(data);
+      })
+      .catch(() => {
+        // The notice is optional: the rest of the page still works.
       });
     return () => {
       live = false;
@@ -79,7 +89,9 @@ export default function PendingPage() {
         <p className="mt-2 text-xs leading-relaxed text-ink-muted">
           {blocked
             ? t("pending.blockedDescription")
-            : t(req ? "pending.description" : "pending.noRequest")}
+            : invitation?.status === "awaiting_approval"
+              ? t("pending.awaitingApproval")
+              : t(req ? "pending.description" : "pending.noRequest")}
         </p>
 
         {error && (

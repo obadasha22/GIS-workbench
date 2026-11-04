@@ -12,15 +12,16 @@ import {
 import { partyKindSchema, rightTypeSchema, SHARES_TOTAL } from "./parcel";
 import { listingSearchQuerySchema } from "./search";
 
-// admin: everything, including users, invitations, roles, suspensions and the exchange rate.
-// supervisor: publishes, returns and retires records; approves access requests and ID checks;
-//   invites agents and members.
+// admin: everything, including users, invitations, roles, suspensions and the exchange rate;
+//   the only role that approves a staff invitation.
+// supervisor: publishes, returns and retires records; approves access requests; invites agents
+//   and clients.
 // editor: creates and changes parcels, rights, units, listings and projects as drafts and sends
 //   them to review; never publishes.
-// observer: reads what staff read, and the dashboards; never writes or sees owner names.
-// agent: own listings and projects (always reviewed), own inquiries; browses like a member.
-// member: browses, reveals contacts, sends inquiries, keeps favourites and saved searches; owner
-//   names only after an ID check (logged).
+// observer: reads what staff read, and the dashboard; never writes or sees owner names.
+// agent: a licensed agent's own land and listings (always reviewed); browses like a client.
+// member: a client who browses and taps phone or WhatsApp; the tap is logged. v4 keeps no
+//   favourites, saved searches, notifications, inquiries or ID checks.
 export const USER_ROLES = ["admin", "supervisor", "editor", "observer", "agent", "member"] as const;
 export const userRoleSchema = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof userRoleSchema>;
@@ -99,7 +100,15 @@ export const INVITER_ROLES: Record<"admin" | "supervisor", readonly UserRole[]> 
   supervisor: ["agent", "member"] as const,
 } as const;
 
-export const INVITATION_STATUSES = ["open", "accepted", "revoked", "expired"] as const;
+// `awaiting_approval`: a staff invitation the person accepted; an admin must still approve it
+// before the account becomes active (UX-9). Agents and clients still activate on acceptance.
+export const INVITATION_STATUSES = [
+  "open",
+  "accepted",
+  "awaiting_approval",
+  "revoked",
+  "expired",
+] as const;
 export const invitationStatusSchema = z.enum(INVITATION_STATUSES);
 export type InvitationStatus = z.infer<typeof invitationStatusSchema>;
 
@@ -125,6 +134,8 @@ const invitationFields = z.object({
   acceptedBy: orNull(userIdSchema),
   acceptedAt: orNull(dateTimeSchema),
   revokedAt: orNull(dateTimeSchema),
+  // Bumped by every status change, so an approval cannot be applied twice.
+  version: z.number().int().min(1),
   createdAt: dateTimeSchema,
 });
 export const invitationSchema = invitationFields.strict();
@@ -136,6 +147,12 @@ export const invitationCreatedSchema = invitationFields
   })
   .strict();
 export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
+
+/** The approve and reject bodies: the invitation version the admin saw. */
+export const invitationDecisionSchema = z
+  .object({ version: z.number().int().min(1) })
+  .strict();
+export type InvitationDecision = z.infer<typeof invitationDecisionSchema>;
 
 export const invitationPreviewSchema = z
   .object({

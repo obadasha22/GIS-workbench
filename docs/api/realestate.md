@@ -274,15 +274,21 @@ agent_trace`, `approximate = true`, `confidence = low` and status `draft`; a tak
 | Method | Path                                    | Access           | Request                       | Response                                                                |
 | ------ | --------------------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
 | GET    | `/invitations/:token`                   | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
-| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; the signed-in email must equal the invitation's           |
+| POST   | `/invitations/:token/accept`            | account          | none                          | `userSchema`; a staff role waits as `pending` for an admin, else active |
+| GET    | `/me/invitation`                        | account          | none                          | `invitationSchema` or `null`; the latest for this email                 |
 | POST   | `/access-requests`                      | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
 | GET    | `/me/access-request`                    | account          | none                          | `accessRequestSchema` or `null`                                         |
 | DELETE | `/me/access-request`                    | account          | none                          | 204 (withdraws a pending request)                                       |
 | GET    | `/manage/invitations?status=&page=`     | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
 | POST   | `/manage/invitations`                   | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
 | POST   | `/manage/invitations/:id/revoke`        | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
+| POST   | `/invitations/:id/approve`              | admin            | `invitationDecisionSchema`    | `userSchema`; activates `pending` with the invitation's role; 409 twice |
+| POST   | `/invitations/:id/reject`               | admin            | `invitationDecisionSchema`    | `invitationSchema`; revoked, the account stays pending                   |
 | GET    | `/manage/access-requests?status=&page=` | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
 | POST   | `/manage/access-requests/:id/decision`  | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
+| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read    | none                          | `contactRevealsPageSchema`; one row per listing and client              |
+| POST   | `/contact-reveals/follow-up`            | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless              |
+| GET    | `/dashboard`                            | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings      |
 | GET    | `/manage/users/:id/events`              | admin            | none                          | `{ events: userEventSchema[] }`                                         |
 | GET    | `/manage/agencies`                      | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
 | GET    | `/manage/projects?page=`                | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |

@@ -5,6 +5,10 @@ import {
   settingSchema,
   type CatalogOrder,
   type CatalogList,
+  type ContactRevealGroup,
+  type ContactRevealsPage,
+  type ContactRevealState,
+  type Dashboard,
   type CatalogItemCreate,
   type CatalogItemUpdate,
   type SettingKey,
@@ -129,6 +133,8 @@ export class ApiBackOffice implements BackOffice {
   async me(): Promise<User> {
     return this.request<User>("/me");
   }
+
+  // The `verified` access level is unused in v4 (no ID checks); V4-9 removes it with its routes.
 
   async listings(status?: ListingStatus): Promise<Listing[]> {
     const q = status ? `?status=${encodeURIComponent(status)}` : "";
@@ -325,6 +331,42 @@ export class ApiBackOffice implements BackOffice {
     await this.request<void>(`/manage/invitations/${encodeURIComponent(id)}/revoke`, {
       method: "POST",
     });
+  }
+
+  async approveInvitation(id: string, version: number): Promise<User> {
+    return this.request<User>(`/invitations/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+  }
+
+  async rejectInvitation(id: string, version: number): Promise<Invitation> {
+    return this.request<Invitation>(`/invitations/${encodeURIComponent(id)}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+  }
+
+  async contactReveals(filter?: {
+    listingId?: string;
+    state?: ContactRevealState;
+  }): Promise<ContactRevealsPage> {
+    const params = new URLSearchParams();
+    if (filter?.listingId) params.set("listingId", filter.listingId);
+    if (filter?.state) params.set("state", filter.state);
+    const qs = params.toString();
+    return this.request<ContactRevealsPage>(`/contact-reveals${qs ? `?${qs}` : ""}`);
+  }
+
+  async followUpReveal(listingId: string, viewerId: string): Promise<void> {
+    await this.request<void>("/contact-reveals/follow-up", {
+      method: "POST",
+      body: JSON.stringify({ listingId, viewerId }),
+    });
+  }
+
+  async dashboard(): Promise<Dashboard> {
+    return this.request<Dashboard>("/dashboard");
   }
 
   async accessRequests(status?: AccessRequestStatus): Promise<AccessRequest[]> {

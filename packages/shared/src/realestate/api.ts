@@ -52,6 +52,7 @@ export const ACCESS_LEVELS = [
   "public",
   "account",
   "member",
+  // V4-9 removes this level: v4 has no ID checks. Kept until the routes that use it go.
   "verified",
   "back_office_read",
   "agent",

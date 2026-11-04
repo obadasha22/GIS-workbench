@@ -144,7 +144,8 @@ export function invitationRecord(i: string): string {
     'status', CASE WHEN ${i}.status = 'open' AND ${i}.expires_at <= now() THEN 'expired' ELSE ${i}.status END,
     'invitedBy', ${i}.invited_by, 'expiresAt', ${iso(`${i}.expires_at`)},
     'acceptedBy', ${i}.accepted_by, 'acceptedAt', ${iso(`${i}.accepted_at`)},
-    'revokedAt', ${iso(`${i}.revoked_at`)}, 'createdAt', ${iso(`${i}.created_at`)})`;
+    'revokedAt', ${iso(`${i}.revoked_at`)}, 'version', ${i}.version,
+    'createdAt', ${iso(`${i}.created_at`)})`;
 }
 
 /** `accessRequestSchema`. */

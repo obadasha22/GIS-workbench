@@ -285,6 +285,7 @@
     "withdrawFailed": "Failed to withdraw request.",
     "title": "Account under review",
     "description": "Your access request has been received and is being reviewed by a data supervisor.",
+    "awaitingApproval": "You accepted the invitation. Your role waits for an administrator's approval before the account is activated.",
     "submittedAt": "Submitted on {{date}}",
     "checking": "Checking status…",
     "checkStatus": "Check status",

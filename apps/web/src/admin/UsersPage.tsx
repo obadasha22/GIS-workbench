@@ -122,8 +122,31 @@ function UsersList() {
             <tbody className="divide-y divide-line">
               {users.map((user) => (
                 <tr key={user.id} className="hover:bg-surface/50">
-                  <td className="px-4 py-3 font-medium text-ink">{user.displayName}</td>
-                  <td className="px-4 py-3 text-ink-muted">{user.email ?? "—"}</td>
+                  <td className="px-4 py-3 font-medium text-ink">
+                    {user.displayName}
+                    {user.phone && (
+                      <a
+                        href={`tel:${user.phone}`}
+                        className="mt-0.5 block text-[11px] font-normal text-primary"
+                        dir="ltr"
+                        title={t("admin.users.callFirst")}
+                      >
+                        {user.phone}
+                      </a>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-ink-muted">
+                    {user.email ? (
+                      <>
+                        <span dir="ltr">{user.email}</span>{" "}
+                        <span className="rounded bg-warn-subtle px-1.5 py-0.5 text-[10px] text-warn">
+                          {t("admin.users.emailUnverified")}
+                        </span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {user.role ? (
                       <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">
