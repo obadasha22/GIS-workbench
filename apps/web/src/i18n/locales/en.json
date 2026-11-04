@@ -130,7 +130,13 @@
     "hideLayer": "Hide layer",
     "deleted": "Feature deleted. You can undo this change.",
     "undone": "Change undone.",
-    "redone": "Change redone."
+    "redone": "Change redone.",
+    "reference": {
+      "layer": "Named areas",
+      "readOnly": "View only",
+      "opacity": "Opacity",
+      "dunums": "dunums"
+    }
   },
   "setup": {
     "title": "Project setup needed",
@@ -695,7 +701,25 @@
       "hidden": "Hidden from clients",
       "hiddenHint": "Only a supervisor hides or shows an area.",
       "hiddenBadge": "Hidden",
-      "saved": "Area saved."
+      "saved": "Area saved.",
+      "style": {
+        "title": "Map style",
+        "hint": "The area is drawn this way on the team map and the clients' map.",
+        "color": "Colour",
+        "preset": "Colour {{color}}",
+        "fill": "Fill",
+        "outline": "Outline",
+        "outlines": {
+          "solid": "Solid",
+          "dashed": "Dashed",
+          "dotted": "Dotted",
+          "none": "None"
+        },
+        "width": "Outline width",
+        "label": "Show the name on the map",
+        "kindDefault": "Use the kind's style",
+        "usesKind": "Uses its kind's style."
+      }
     },
     "choose": "Choose…",
     "rights": {

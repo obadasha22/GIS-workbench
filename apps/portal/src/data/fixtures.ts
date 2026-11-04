@@ -404,6 +404,7 @@ export const SAMPLE_NAMED_AREAS: NamedAreaPublic[] = [
     id: "30000000-0000-4000-8000-000000000001",
     name: { ar: "منطقة مسماة تجريبية", en: "Sample named area" },
     kind: "development",
+    style: null,
     geometry: {
       type: "MultiPolygon",
       coordinates: [
@@ -420,6 +421,7 @@ export const SAMPLE_NAMED_AREAS: NamedAreaPublic[] = [
     },
     label: [36.247, 33.5],
     bbox: [36.244, 33.4975, 36.25, 33.5025],
+    area: 308_000,
   },
 ];
 

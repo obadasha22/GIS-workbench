@@ -199,7 +199,12 @@
     "drawDone": "Done",
     "drawCancel": "Cancel drawing",
     "full": "Full screen",
-    "fullExit": "Exit full screen"
+    "fullExit": "Exit full screen",
+    "namedArea": {
+      "dunums": "dunums",
+      "squareMeters": "m²",
+      "close": "Close"
+    }
   },
   "landing": {
     "title": "GIS",

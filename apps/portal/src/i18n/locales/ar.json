@@ -199,7 +199,12 @@
     "drawDone": "تم",
     "drawCancel": "إلغاء الرسم",
     "full": "ملء الشاشة",
-    "fullExit": "الخروج من ملء الشاشة"
+    "fullExit": "الخروج من ملء الشاشة",
+    "namedArea": {
+      "dunums": "دونم",
+      "squareMeters": "م²",
+      "close": "إغلاق"
+    }
   },
   "landing": {
     "title": "GIS",

@@ -64,8 +64,38 @@ type Draft = {
   properties: MapFeature["properties"];
 };
 
-/** `reference`: read-only outlines under your drawings, such as the team's named areas. */
+/** How the reference layer shows in this browser. */
+type ReferenceView = { visible: boolean; opacity: number };
+const REFERENCE_VIEW_KEY = "gis-reference-layer";
+function savedReferenceView(): ReferenceView {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REFERENCE_VIEW_KEY) ?? "null") as unknown;
+    if (
+      saved &&
+      typeof saved === "object" &&
+      typeof (saved as ReferenceView).visible === "boolean" &&
+      typeof (saved as ReferenceView).opacity === "number"
+    ) {
+      const { visible, opacity } = saved as ReferenceView;
+      return { visible, opacity: Math.min(1, Math.max(0.1, opacity)) };
+    }
+  } catch {
+    // Blocked or broken storage: the default below.
+  }
+  return { visible: true, opacity: 1 };
+}
+
+/** `reference`: a read-only layer under your drawings, such as the team's named areas. */
 export default function MapWorkspace({ reference }: { reference?: ReferenceArea[] }) {
+  const [referenceView, setReferenceView] = useState(savedReferenceView);
+  function changeReferenceView(next: ReferenceView) {
+    setReferenceView(next);
+    try {
+      localStorage.setItem(REFERENCE_VIEW_KEY, JSON.stringify(next));
+    } catch {
+      // Kept for this visit only.
+    }
+  }
   const { t, i18n } = useTranslation();
   const canvas = useRef<MapHandle>(null);
   const [data, setData] = useState<MapData | null>(null);
@@ -537,6 +567,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           ref={canvas}
           features={visible}
           reference={reference}
+          referenceOpacity={referenceView.visible ? referenceView.opacity : 0}
           layers={layers}
           selected={selected}
           editing={draft?.version ? draft.id : null}
@@ -611,6 +642,13 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       {data && (
         <WorkspacePanel
           ref={panel}
+          referenceLayer={
+            reference && {
+              count: reference.length,
+              ...referenceView,
+              onChange: changeReferenceView,
+            }
+          }
           data={data}
           selectedId={selected}
           busy={busy || !ready}

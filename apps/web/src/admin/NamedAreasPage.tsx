@@ -3,16 +3,22 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Pencil, Plus } from "lucide-react";
 import {
   NAMED_AREA_KINDS,
+  NAMED_AREA_MAX_FILL,
+  NAMED_AREA_OUTLINES,
+  namedAreaStyle,
   type AreaGeometry,
   type Layer,
   type MapFeature,
   type NamedArea,
   type NamedAreaKind,
+  type NamedAreaOutline,
+  type NamedAreaStyle,
 } from "@damascus/shared";
 import MapCanvas, { type MapHandle } from "../map/MapCanvas";
 import MapControls from "../components/MapControls";
 import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
+import { referenceAreas } from "./reference-areas";
 import { errorCode, useCan, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass } from "./ui";
 
@@ -45,6 +51,8 @@ type Draft = {
   version: number;
   name: { ar: string; en: string };
   kind: NamedAreaKind;
+  /** null: the kind's style. */
+  style: NamedAreaStyle | null;
   hidden: boolean;
   geometry: AreaGeometry | null;
   saved?: NamedArea;
@@ -56,6 +64,7 @@ function newDraft(): Draft {
     version: 0,
     name: { ar: "", en: "" },
     kind: "development",
+    style: null,
     hidden: false,
     geometry: null,
   };
@@ -67,6 +76,7 @@ function fromArea(area: NamedArea): Draft {
     version: area.version,
     name: { ...area.name },
     kind: area.kind,
+    style: area.style ?? null,
     hidden: area.hidden,
     geometry: area.geometry,
     saved: area,
@@ -112,7 +122,31 @@ function NamedAreasEditor() {
 
   const en = i18n.language.startsWith("en");
   const label = (a: Pick<NamedArea, "name">) => (en ? a.name.en : a.name.ar);
-  const features = useMemo(() => areaFeatures(areas, label), [areas, en]);
+  // Every area in its style, the open one as it is being edited, so the map previews it.
+  const reference = useMemo(() => {
+    const shown = areas
+      .filter((area) => !(reshaping && area.id === draft?.id))
+      .map((area) =>
+        area.id === draft?.id
+          ? { ...area, name: draft.name, kind: draft.kind, style: draft.style }
+          : area,
+      );
+    if (draft && !draft.saved && draft.geometry && !reshaping)
+      shown.push({
+        id: draft.id,
+        name: draft.name,
+        kind: draft.kind,
+        style: draft.style,
+        geometry: draft.geometry,
+        hidden: false,
+        version: 0,
+        createdAt: "",
+        updatedAt: "",
+        createdBy: "",
+        updatedBy: "",
+      });
+    return referenceAreas(shown, i18n.language, t);
+  }, [areas, draft, reshaping, i18n.language, t]);
   const Back = i18n.dir() === "rtl" ? ArrowRight : ArrowLeft;
 
   function open(area: NamedArea) {
@@ -145,7 +179,7 @@ function NamedAreasEditor() {
     const name = { ar: draft.name.ar.trim(), en: draft.name.en.trim() };
     setBusy(true);
     try {
-      const fields = { name, kind: draft.kind, geometry: draft.geometry };
+      const fields = { name, kind: draft.kind, style: draft.style, geometry: draft.geometry };
       const saved = draft.saved
         ? await data.updateNamedArea(draft.id, {
             ...fields,
@@ -173,6 +207,7 @@ function NamedAreasEditor() {
       draft.name.ar !== saved.name.ar ||
       draft.name.en !== saved.name.en ||
       draft.kind !== saved.kind ||
+      JSON.stringify(draft.style) !== JSON.stringify(saved.style ?? null) ||
       draft.hidden !== saved.hidden ||
       draft.geometry !== saved.geometry),
   );
@@ -211,12 +246,15 @@ function NamedAreasEditor() {
                     onClick={() => open(area)}
                     className="flex w-full items-center justify-between gap-2 py-2.5 text-start hover:text-primary"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-ink">
-                        {label(area)}
-                      </span>
-                      <span className="block truncate text-xs text-ink-muted">
-                        {t(`admin.areas.kinds.${area.kind}`)} · {en ? area.name.ar : area.name.en}
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <StyleSwatch style={namedAreaStyle(area)} muted={area.hidden} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-ink">
+                          {label(area)}
+                        </span>
+                        <span className="block truncate text-xs text-ink-muted">
+                          {t(`admin.areas.kinds.${area.kind}`)} · {en ? area.name.ar : area.name.en}
+                        </span>
                       </span>
                     </span>
                     {area.hidden && <HiddenBadge />}
@@ -301,6 +339,12 @@ function NamedAreasEditor() {
                 ))}
               </select>
             </Field>
+            <StyleEditor
+              style={draft.style}
+              kind={draft.kind}
+              disabled={!canEdit}
+              onChange={(style) => setDraft({ ...draft, style })}
+            />
             {saved && (
               <label className="flex items-start gap-2 text-sm text-ink">
                 <input
@@ -339,14 +383,17 @@ function NamedAreasEditor() {
       <div className="gis-map-plain relative h-[60svh] min-h-[360px] shrink-0 md:h-auto md:flex-1">
         <MapCanvas
           ref={canvas}
-          features={features}
+          features={[]}
           layers={areaLayers}
-          selected={draft?.saved?.id ?? null}
-          editing={reshaping ? (draft?.id ?? null) : null}
-          onSelect={(id) => {
+          reference={reference}
+          referenceSelected={draft?.id ?? null}
+          onReference={(id) => {
             const area = areas.find((a) => a.id === id);
             if (area && !unsaved) open(area);
           }}
+          selected={null}
+          editing={reshaping ? (draft?.id ?? null) : null}
+          onSelect={() => {}}
           onCreated={(geometry) => {
             if (geometry.type === "Polygon") setDraft((d) => (d ? { ...d, geometry } : d));
           }}
@@ -361,7 +408,7 @@ function NamedAreasEditor() {
             onFitFeatures={() => canvas.current?.fitFeatures()}
             onHome={() => canvas.current?.home()}
             onToggleBoundaries={(v) => canvas.current?.boundaries(v)}
-            hasFeatures={features.length > 0}
+            hasFeatures={areas.length > 0}
             disabled={!ready}
           />
         </div>
@@ -376,5 +423,155 @@ function HiddenBadge() {
     <span className="inline-block shrink-0 rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-faint">
       {t("admin.areas.hiddenBadge")}
     </span>
+  );
+}
+
+/** Quick colours that read well over the basemap; any other comes from the colour picker. */
+const PRESETS = ["#7c3aed", "#0e7490", "#b45309", "#be123c", "#15803d", "#1d4ed8", "#334155"];
+
+/** A small sample of a style: its fill, and its outline's colour and line style. */
+function StyleSwatch({ style, muted = false }: { style: NamedAreaStyle; muted?: boolean }) {
+  const color = muted ? "#94a3b8" : style.color;
+  const outline = muted ? "dashed" : style.outline;
+  const alpha = Math.round(style.fill * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block size-4 shrink-0 rounded-[3px]"
+      style={{
+        background: `${color}${alpha}`,
+        border:
+          outline === "none"
+            ? "1px solid transparent"
+            : `${Math.min(style.width, 3)}px ${outline} ${color}`,
+      }}
+    />
+  );
+}
+
+/** How the area is drawn on both maps; any change starts from the kind's style. */
+function StyleEditor({
+  style,
+  kind,
+  disabled,
+  onChange,
+}: {
+  style: NamedAreaStyle | null;
+  kind: NamedAreaKind;
+  disabled: boolean;
+  onChange(style: NamedAreaStyle | null): void;
+}) {
+  const { t, i18n } = useTranslation();
+  const current = namedAreaStyle({ kind, style });
+  const set = (change: Partial<NamedAreaStyle>) => onChange({ ...current, ...change });
+  const percent = new Intl.NumberFormat(i18n.language, { style: "percent" });
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  return (
+    <fieldset
+      className="space-y-3 rounded-xl border border-line p-3"
+      disabled={disabled}
+      data-testid="area-style"
+    >
+      <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-ink">
+        <StyleSwatch style={current} />
+        {t("admin.areas.style.title")}
+      </legend>
+      <p className="text-xs text-ink-muted">{t("admin.areas.style.hint")}</p>
+      <div>
+        <span className="mb-1 block text-xs font-medium text-ink-muted">
+          {t("admin.areas.style.color")}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {PRESETS.map((color) => {
+            const chosen = current.color.toLowerCase() === color;
+            return (
+              <button
+                key={color}
+                type="button"
+                onClick={() => set({ color })}
+                aria-label={t("admin.areas.style.preset", { color })}
+                aria-pressed={chosen}
+                className={`size-7 rounded-full border-2 ${chosen ? "border-ink" : "border-surface-elevated"} shadow-sm disabled:opacity-50`}
+                style={{ background: color }}
+              />
+            );
+          })}
+          <input
+            type="color"
+            value={current.color}
+            onChange={(e) => set({ color: e.target.value })}
+            aria-label={t("admin.areas.style.color")}
+            className="h-7 w-10 cursor-pointer rounded border border-line bg-surface p-0.5 disabled:opacity-50"
+          />
+        </div>
+      </div>
+      <label className="block text-xs font-medium text-ink-muted">
+        <span className="mb-1 flex justify-between gap-2">
+          <span>{t("admin.areas.style.fill")}</span>
+          <span className="tabular-nums">{percent.format(current.fill)}</span>
+        </span>
+        <input
+          type="range"
+          min="0"
+          max={NAMED_AREA_MAX_FILL * 100}
+          step="5"
+          value={Math.round(current.fill * 100)}
+          onChange={(e) => set({ fill: Number(e.target.value) / 100 })}
+          className="w-full accent-primary"
+        />
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t("admin.areas.style.outline")}>
+          <select
+            className={inputClass}
+            value={current.outline}
+            onChange={(e) => set({ outline: e.target.value as NamedAreaOutline })}
+          >
+            {NAMED_AREA_OUTLINES.map((outline) => (
+              <option key={outline} value={outline}>
+                {t(`admin.areas.style.outlines.${outline}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <label className="block text-xs font-medium text-ink-muted">
+          <span className="mb-1 flex justify-between gap-2">
+            <span>{t("admin.areas.style.width")}</span>
+            <span className="tabular-nums">{number.format(current.width)}</span>
+          </span>
+          <input
+            type="range"
+            min="1"
+            max="6"
+            step="0.5"
+            value={current.width}
+            disabled={current.outline === "none"}
+            onChange={(e) => set({ width: Number(e.target.value) })}
+            className="mt-2 w-full accent-primary disabled:opacity-40"
+          />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={current.label}
+          onChange={(e) => set({ label: e.target.checked })}
+        />
+        {t("admin.areas.style.label")}
+      </label>
+      {style ? (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+        >
+          {t("admin.areas.style.kindDefault")}
+        </button>
+      ) : (
+        <p className="text-xs text-ink-muted">{t("admin.areas.style.usesKind")}</p>
+      )}
+    </fieldset>
   );
 }

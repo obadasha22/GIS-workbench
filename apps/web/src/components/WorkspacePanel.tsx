@@ -23,6 +23,7 @@ import {
   Redo2,
   Printer,
   X,
+  MapPinned,
 } from "lucide-react";
 import {
   foldName,
@@ -73,6 +74,14 @@ interface WorkspacePanelProps {
   hiddenLayers: string[];
   activeLayer: string;
   canvas: React.RefObject<MapHandle | null>;
+  /** A read-only layer from elsewhere, such as the team's named areas: shown or not, and how
+   *  strongly. Its style is set where it is edited. */
+  referenceLayer?: {
+    count: number;
+    visible: boolean;
+    opacity: number;
+    onChange: (view: { visible: boolean; opacity: number }) => void;
+  };
   onSelectFeature: (id: string | null) => void;
   onToggleLayerHidden: (layerId: string) => void;
   onChangeActiveLayer: (layerId: string) => void;
@@ -130,6 +139,7 @@ export default function WorkspacePanel({
   hiddenLayers,
   activeLayer,
   canvas,
+  referenceLayer,
   onSelectFeature,
   onToggleLayerHidden,
   onChangeActiveLayer,
@@ -627,6 +637,68 @@ export default function WorkspacePanel({
                   );
                 })}
               </div>
+
+              {referenceLayer && (
+                <div
+                  data-testid="reference-layer"
+                  className="space-y-2 rounded-xl border border-line/60 bg-surface/50 p-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        referenceLayer.onChange({
+                          ...referenceLayer,
+                          visible: !referenceLayer.visible,
+                        })
+                      }
+                      title={t(referenceLayer.visible ? "map.hideLayer" : "map.showLayer")}
+                      aria-label={t(referenceLayer.visible ? "map.hideLayer" : "map.showLayer")}
+                      aria-pressed={referenceLayer.visible}
+                      className="p-0.5 text-ink-muted hover:text-ink"
+                    >
+                      {referenceLayer.visible ? (
+                        <Eye className="size-3.5 text-primary" />
+                      ) : (
+                        <EyeOff className="size-3.5 text-ink-faint" />
+                      )}
+                    </button>
+                    <MapPinned className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <span className="truncate text-xs font-medium text-ink">
+                      {t("map.reference.layer")}
+                    </span>
+                    <span className="rounded-full border border-line/40 bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                      {referenceLayer.count}
+                    </span>
+                    <span className="ms-auto shrink-0 text-[10px] text-ink-muted">
+                      {t("map.reference.readOnly")}
+                    </span>
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-ink-muted">
+                    <span className="shrink-0">{t("map.reference.opacity")}</span>
+                    <input
+                      type="range"
+                      min="10"
+                      max="100"
+                      step="5"
+                      disabled={!referenceLayer.visible}
+                      value={Math.round(referenceLayer.opacity * 100)}
+                      onChange={(e) =>
+                        referenceLayer.onChange({
+                          ...referenceLayer,
+                          opacity: Number(e.target.value) / 100,
+                        })
+                      }
+                      className="min-w-0 flex-1 accent-primary disabled:opacity-40"
+                    />
+                    <span className="w-9 shrink-0 text-end tabular-nums">
+                      {new Intl.NumberFormat(i18n.language, { style: "percent" }).format(
+                        referenceLayer.opacity,
+                      )}
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {/* Drawing layer selector */}
               {layers.length > 0 && (

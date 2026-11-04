@@ -30,7 +30,14 @@ import {
   TerraDrawFreehandMode,
 } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
-import { geometrySchema, type Geometry, type MapFeature, type Layer } from "@damascus/shared";
+import area from "@turf/area";
+import {
+  geometrySchema,
+  type Geometry,
+  type MapFeature,
+  type Layer,
+  type NamedAreaStyle,
+} from "@damascus/shared";
 import { useTranslation } from "react-i18next";
 import type { i18n as I18n } from "i18next";
 import type { Geometry as GeoJSONGeometry, LineString, Polygon } from "geojson";
@@ -138,19 +145,48 @@ export interface MapHandle {
   clearPlace(): void;
 }
 
-/** A read-only outline with its name, such as a named area the team drew. */
+/** A read-only area drawn with its own style, such as a named area the team drew. */
 export type ReferenceArea = {
   id: string;
   name: string;
+  /** What it is, for its card, such as "Development". */
+  kind: string;
   geometry: GeoJSONGeometry;
-  /** Drawn fainter, such as an area hidden from members. */
+  style: NamedAreaStyle;
+  /** Drawn grey and dashed, such as an area hidden from members. */
   muted?: boolean;
 };
 
+/** The reference layers, from the bottom: the fill, one outline layer per line style, names. */
+const REFERENCE_OUTLINES: [NamedAreaStyle["outline"], number[] | null][] = [
+  ["solid", null],
+  ["dashed", [3, 2]],
+  ["dotted", [0.1, 2]],
+];
+const referenceLayers = ["reference-fill", ...REFERENCE_OUTLINES.map(([o]) => `reference-${o}`)];
+
+/** A reference area's card: its name, what it is and its size. */
+function referenceCard(reference: ReferenceArea, i18n: I18n) {
+  const square = area({ type: "Feature", geometry: reference.geometry, properties: {} });
+  const format = (value: number) =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(value);
+  const size = [
+    `${format(square)} ${i18n.t("tools.squareMeters")}`,
+    `${format(square / 1000)} ${i18n.t("map.reference.dunums")}`,
+  ];
+  return { title: reference.name, details: [reference.kind, size.join(" · ")] };
+}
+
 type Props = {
   features: MapFeature[];
-  /** Outlines drawn under your own features; they are never selected or edited. */
+  /** Areas drawn under your own features; they are never edited here. */
   reference?: ReferenceArea[];
+  /** How strongly the reference areas show, 0 (hidden) to 1 (their own style). */
+  referenceOpacity?: number;
+  /** The reference area shown as chosen, with a wider outline. */
+  referenceSelected?: string | null;
+  /** A click on a reference area. Without it, the click opens the area's card. */
+  onReference?(id: string): void;
   layers: Layer[];
   selected: string | null;
   editing: string | null;
@@ -385,6 +421,17 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         current.current.features.forEach((feature) =>
           vertices(feature.geometry).forEach((point) => bounds.extend(point)),
         );
+        // Without features of your own, the reference areas, such as on the areas page.
+        if (bounds.isEmpty())
+          current.current.reference?.forEach(({ geometry: g }) => {
+            const polygons =
+              g.type === "Polygon"
+                ? [g.coordinates]
+                : g.type === "MultiPolygon"
+                  ? g.coordinates
+                  : [];
+            polygons.forEach((rings) => rings[0]?.forEach((p) => bounds.extend([p[0]!, p[1]!])));
+          });
         if (bounds.isEmpty()) return;
         homed.current = false;
         map.current?.fitBounds(bounds, { padding: 60, maxZoom: 17, duration: 0 });
@@ -784,15 +831,25 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             data: { type: "FeatureCollection", features: [] },
           });
           instance.addLayer({
-            id: "reference-line",
-            type: "line",
+            id: "reference-fill",
+            type: "fill",
             source: referenceId,
-            paint: {
-              "line-color": ["case", ["get", "muted"], "#94a3b8", "#475569"],
-              "line-width": 1.5,
-              "line-dasharray": [3, 2],
-            },
+            paint: { "fill-color": ["get", "color"], "fill-opacity": ["get", "fill"] },
           });
+          for (const [outline, dash] of REFERENCE_OUTLINES)
+            instance.addLayer({
+              id: `reference-${outline}`,
+              type: "line",
+              source: referenceId,
+              filter: ["==", ["get", "outline"], outline],
+              layout: { "line-cap": outline === "dotted" ? "round" : "butt" },
+              paint: {
+                "line-color": ["get", "color"],
+                "line-width": ["get", "width"],
+                "line-opacity": ["get", "opacity"],
+                ...(dash ? { "line-dasharray": dash } : {}),
+              },
+            });
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -844,10 +901,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "reference-labels",
             type: "symbol",
             source: referenceId,
+            filter: ["get", "label"],
             layout: featureLabel,
             paint: {
               ...featureLabelPaint,
-              "text-color": ["case", ["get", "muted"], "#64748b", "#475569"],
+              "text-color": ["get", "color"],
+              "text-opacity": ["get", "opacity"],
             },
           });
           instance.addLayer({
@@ -963,6 +1022,15 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               current.current.onSelect(item.properties.id);
               return;
             }
+            const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+            const hit = instance.queryRenderedFeatures(event.point, { layers: referenceLayers })[0];
+            const reference = current.current.reference?.find((a) => a.id === hit?.properties.id);
+            if (reference) {
+              clearIdentified();
+              if (current.current.onReference) current.current.onReference(reference.id);
+              else showCard(point, referenceCard(reference, i18n));
+              return;
+            }
             // Anything else: say what the basemap shows there, or close the last card.
             const { x, y } = event.point;
             const found = identify(
@@ -979,9 +1047,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               i18n.language,
             );
             clearIdentified();
-            if (!found) return;
-            const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
-            const card = identifyCard(found, point, i18n);
+            if (found) showCard(point, identifyCard(found, point, i18n));
+          });
+          // A card at a point: what the basemap or a reference area shows there.
+          function showCard(point: [number, number], card: { title: string; details: string[] }) {
+            if (!instance) return;
             const popup = new Popup({
               maxWidth: "280px",
               focusAfterOpen: false,
@@ -1001,7 +1071,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             });
             identified.current = popup;
             setIdentifiedTitle(card.title);
-          });
+          }
           setFailed(false);
           setReady(true);
           current.current.onReady(true);
@@ -1071,16 +1141,34 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   useEffect(() => {
     const data = map.current?.getSource<GeoJSONSource>(referenceId);
     if (!ready || !data) return;
+    const opacity = props.referenceOpacity ?? 1;
     data.setData({
       type: "FeatureCollection",
-      features: (props.reference ?? []).map((area) => ({
-        type: "Feature",
-        id: area.id,
-        geometry: area.geometry,
-        properties: { id: area.id, name: area.name, muted: Boolean(area.muted) },
-      })),
+      features:
+        opacity <= 0
+          ? []
+          : (props.reference ?? []).map((reference) => {
+              const style: NamedAreaStyle = reference.muted
+                ? { ...reference.style, color: "#94a3b8", outline: "dashed" }
+                : reference.style;
+              const chosen = reference.id === props.referenceSelected;
+              return {
+                type: "Feature",
+                geometry: reference.geometry,
+                properties: {
+                  id: reference.id,
+                  name: reference.name,
+                  color: style.color,
+                  fill: style.fill * opacity,
+                  outline: style.outline,
+                  width: style.width + (chosen ? 2 : 0),
+                  opacity,
+                  label: style.label,
+                },
+              };
+            }),
     });
-  }, [props.reference, ready]);
+  }, [props.reference, props.referenceOpacity, props.referenceSelected, ready]);
   useEffect(() => {
     const feature = current.current.features.find((f) => f.id === props.selected);
     if (!feature || !ready) return;
@@ -1099,6 +1187,23 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       duration: reducedMotion() ? 0 : 500,
     });
   }, [props.selected, ready]);
+  // A chosen reference area is brought into view, as a chosen feature is.
+  useEffect(() => {
+    const reference = current.current.reference?.find((a) => a.id === props.referenceSelected);
+    if (!reference || !ready) return;
+    const g = reference.geometry;
+    const polygons =
+      g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    const bounds = new LngLatBounds();
+    polygons.forEach((rings) => rings[0]?.forEach((p) => bounds.extend([p[0]!, p[1]!])));
+    if (bounds.isEmpty()) return;
+    homed.current = false;
+    map.current?.fitBounds(bounds, {
+      padding: 80,
+      maxZoom: 16,
+      duration: reducedMotion() ? 0 : 500,
+    });
+  }, [props.referenceSelected, ready]);
   useEffect(() => {
     if (map.current) applyInset(map.current, inset, homed.current);
   }, [inset.top, inset.right, inset.bottom, inset.left]);

@@ -586,6 +586,7 @@ export class SampleBackOffice implements BackOffice {
       ...input,
       ...meta,
       geometry: asMulti(input.geometry),
+      style: input.style ?? null,
       hidden: false,
     }));
     this.persist();
@@ -602,6 +603,8 @@ export class SampleBackOffice implements BackOffice {
       ...input,
       ...meta,
       geometry: asMulti(input.geometry),
+      // Left out, the stored style stays, as in the API.
+      style: input.style === undefined ? (current.style ?? null) : input.style,
     }));
     this.persist();
     return structuredClone(area);

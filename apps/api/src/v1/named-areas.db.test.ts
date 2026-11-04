@@ -151,6 +151,41 @@ describe("named areas", () => {
     expect(staff.areas.map((a) => [a.id, a.hidden])).toEqual([[AREA_ID, true]]);
   });
 
+  it("keeps an area's style (migration 008): set, kept when left out, reset with null", async () => {
+    const style = { color: "#be123c", fill: 0.3, outline: "dashed", width: 3, label: false };
+    const res = await call(EDITOR, "POST", "/manage/named-areas", { ...created, style });
+    expect(res.status).toBe(201);
+    expect(namedAreaSchema.parse(res.body).style).toEqual(style);
+    const members = namedAreasSchema.parse((await call(MEMBER, "GET", "/named-areas")).body);
+    expect(members.areas[0]!.style).toEqual(style);
+    // About 370 m by 330 m.
+    expect(members.areas[0]!.area).toBeGreaterThan(110_000);
+    expect(members.areas[0]!.area).toBeLessThan(140_000);
+
+    // update() has no style field: the stored one stays.
+    const renamed = await call(
+      EDITOR,
+      "PUT",
+      `/manage/named-areas/${AREA_ID}`,
+      update(1, { name: { ar: "اسم", en: "Name" } }),
+    );
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ version: 2, style });
+
+    const reset = await call(EDITOR, "PUT", `/manage/named-areas/${AREA_ID}`, {
+      ...update(2),
+      style: null,
+    });
+    expect(reset.status).toBe(200);
+    expect(reset.body).toMatchObject({ version: 3, style: null });
+
+    const bad = await call(EDITOR, "PUT", `/manage/named-areas/${AREA_ID}`, {
+      ...update(3),
+      style: { ...style, fill: 0.9 },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it("keeps members out of the manage routes", async () => {
     expect((await call(MEMBER, "POST", "/manage/named-areas", created)).status).toBe(403);
     expect((await call(MEMBER, "GET", "/manage/named-areas")).status).toBe(403);

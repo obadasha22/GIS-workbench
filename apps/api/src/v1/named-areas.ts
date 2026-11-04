@@ -25,6 +25,7 @@ export const NAMED_AREAS_TTL_SECONDS = 300;
 export function namedAreaRecord(a: string): string {
   return `json_build_object('id', ${a}.id,
     'name', json_build_object('ar', ${a}.name_ar, 'en', ${a}.name_en), 'kind', ${a}.kind,
+    'style', ${a}.style,
     'geometry', ST_AsGeoJSON(${a}.geometry)::json, 'hidden', ${a}.hidden_at IS NOT NULL,
     'version', ${a}.version, 'createdAt', ${iso(`${a}.created_at`)},
     'updatedAt', ${iso(`${a}.updated_at`)}, 'createdBy', ${a}.created_by,
@@ -34,9 +35,11 @@ export function namedAreaRecord(a: string): string {
 // About 2 m at Damascus: enough for an outline drawn over a development, far lighter to send.
 const PUBLIC_AREAS = `SELECT COALESCE(json_agg(json_build_object('id', a.id,
     'name', json_build_object('ar', a.name_ar, 'en', a.name_en), 'kind', a.kind,
+    'style', a.style,
     'geometry', ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(a.geometry, 0.00002)), 6)::json,
     'label', json_build_array(round(ST_X(a.label_point)::numeric, 6),
       round(ST_Y(a.label_point)::numeric, 6)),
+    'area', round(ST_Area(a.geometry::geography)),
     'bbox', json_build_array(ST_XMin(a.geometry), ST_YMin(a.geometry), ST_XMax(a.geometry),
       ST_YMax(a.geometry))) ORDER BY a.name_ar, a.id), '[]'::json) AS areas
   FROM realestate.named_areas a WHERE a.hidden_at IS NULL`;
@@ -46,12 +49,16 @@ const MANAGE_AREAS = `SELECT COALESCE(json_agg((${namedAreaRecord("a")})
   FROM realestate.named_areas a`;
 
 function fieldValues(p: Params, input: Omit<NamedAreaCreate, "id">) {
-  return {
+  const values: Record<string, string> = {
     name_ar: `${p.add(input.name.ar)}::text`,
     name_en: `${p.add(input.name.en)}::text`,
     kind: `${p.add(input.kind)}::text`,
     geometry: `ST_Multi(${geometry(p, input.geometry)})`,
   };
+  // Left out, an update keeps the stored style; null goes back to the kind's.
+  if (input.style !== undefined)
+    values.style = input.style ? `${p.add(JSON.stringify(input.style))}::jsonb` : "NULL::jsonb";
+  return values;
 }
 
 export function namedAreaRoutes(app: Hono<V1Env>, access: Access) {

@@ -3,8 +3,11 @@ import {
   type ListingCard,
   type ListingPin,
   type ListingShape,
+  namedAreaStyle,
+  type NamedAreaOutline,
   type NamedAreaPublic,
 } from "@damascus/shared";
+import type { i18n as I18n } from "i18next";
 import { Legend } from "@damascus/ui";
 import type { FeatureCollection, Geometry, Point } from "geojson";
 import {
@@ -15,6 +18,8 @@ import {
   Map as MapLibreMap,
   Marker,
   NavigationControl,
+  type LayerSpecification,
+  Popup,
   type SymbolLayerSpecification,
 } from "maplibre-gl";
 import { Check, Maximize2, Minimize2, PenLine, X } from "lucide-react";
@@ -62,7 +67,7 @@ export type ResultsMapProps = {
   onPolygon?: (ring: [number, number][]) => void;
   /** Drawing starts: on phones the page lowers the results sheet so the map is free. */
   onDrawStart?: () => void;
-  /** The named areas the team drew: a thin dashed outline and their name, not clickable. */
+  /** The named areas the team drew, in the style the team chose; a click shows their card. */
   namedAreas?: NamedAreaPublic[];
 };
 
@@ -116,7 +121,32 @@ const ownerColor = (kind: string) => catalogColor("owner_kind", kind) ?? OTHER_O
 const SELECTABLE = ["pin-prices", "pin-prices-active", "shape-fill", "shape-dots"];
 /** Named areas show from this zoom, where a development's outline is big enough to read. */
 const NAMED_MIN_ZOOM = 12;
-const NAMED_COLOR = "#475569";
+/** One outline layer per line style; line dashes cannot change from one area to the next. */
+const NAMED_OUTLINES: [NamedAreaOutline, number[] | null][] = [
+  ["solid", null],
+  ["dashed", [3, 2]],
+  ["dotted", [0.1, 2]],
+];
+const NAMED_LAYERS = ["named-fill", ...NAMED_OUTLINES.map(([outline]) => `named-${outline}`)];
+
+/** A named area's card: its name, what it is and its size; text only. */
+function namedAreaCard(area: NamedAreaPublic, name: string, i18n: I18n) {
+  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format;
+  const card = document.createElement("div");
+  card.className = "named-area-card";
+  const title = document.createElement("strong");
+  title.textContent = name;
+  const kind = document.createElement("span");
+  kind.textContent = i18n.t(`places.kinds.${area.kind}`);
+  const size = document.createElement("span");
+  size.textContent = [
+    `${format(area.area)} ${i18n.t("map.namedArea.squareMeters")}`,
+    `${format(area.area / 1000)} ${i18n.t("map.namedArea.dunums")}`,
+  ].join(" · ");
+  card.append(title, kind, size);
+  for (const child of card.children) child.setAttribute("dir", "auto");
+  return card;
+}
 const NO_AREAS: NamedAreaPublic[] = [];
 
 /**
@@ -249,6 +279,9 @@ export default function ResultsMap(props: ResultsMapProps) {
   drawingRef.current = drawing;
   // The points as clicked, ahead of the next render (two quick clicks both count).
   const draftRef = useRef<[number, number][]>([]);
+  const namedRef = useRef(namedAreas);
+  namedRef.current = namedAreas;
+  const areaCard = useRef<Popup | null>(null);
   const handlers = useRef({ onHover, onSelect, onSearchArea, onPolygon });
   handlers.current = { onHover, onSelect, onSearchArea, onPolygon };
   const finishRef = useRef<() => void>(() => undefined);
@@ -284,17 +317,25 @@ export default function ResultsMap(props: ResultsMapProps) {
         style.layers.push(
           // Named areas, under everything else; pins win over their names where they meet.
           {
-            id: "named-line",
+            id: "named-fill",
+            type: "fill",
+            source: "named",
+            minzoom: NAMED_MIN_ZOOM,
+            paint: { "fill-color": ["get", "color"], "fill-opacity": ["get", "fill"] },
+          },
+          ...NAMED_OUTLINES.map(([outline, dash]): LayerSpecification => ({
+            id: `named-${outline}`,
             type: "line",
             source: "named",
             minzoom: NAMED_MIN_ZOOM,
+            filter: ["==", ["get", "outline"], outline],
+            layout: { "line-cap": outline === "dotted" ? "round" : "butt" },
             paint: {
-              "line-color": NAMED_COLOR,
-              "line-width": 1.5,
-              "line-dasharray": [3, 2],
-              "line-opacity": 0.9,
+              "line-color": ["get", "color"],
+              "line-width": ["get", "width"],
+              ...(dash ? { "line-dasharray": dash } : {}),
             },
-          },
+          })),
           {
             id: "named-label",
             type: "symbol",
@@ -306,8 +347,9 @@ export default function ResultsMap(props: ResultsMapProps) {
               "text-size": 12,
               "text-max-width": 8,
             },
+            filter: ["get", "label"],
             paint: {
-              "text-color": NAMED_COLOR,
+              "text-color": ["get", "color"],
               "text-halo-color": "#ffffff",
               "text-halo-width": 1.5,
             },
@@ -531,7 +573,33 @@ export default function ResultsMap(props: ResultsMapProps) {
           const hits = instance!.queryRenderedFeatures(event.point, {
             layers: [...SELECTABLE, "pin-clusters"],
           });
-          if (hits.length === 0) handlers.current.onSelect(null);
+          if (hits.length > 0) return;
+          handlers.current.onSelect(null);
+          // Away from the pins, a named area shows its card.
+          areaCard.current?.remove();
+          const hit = instance!.queryRenderedFeatures(event.point, { layers: NAMED_LAYERS })[0];
+          const area = namedRef.current.find((a) => a.id === hit?.properties.id);
+          if (!area) return;
+          const name = i18n.language.startsWith("en") ? area.name.en : area.name.ar;
+          const popup = new Popup({
+            maxWidth: "260px",
+            focusAfterOpen: false,
+            className: "named-area-popup",
+          })
+            .setLngLat(event.lngLat)
+            .setDOMContent(namedAreaCard(area, name, i18n))
+            .addTo(instance!);
+          popup
+            .getElement()
+            ?.querySelector(".maplibregl-popup-close-button")
+            ?.setAttribute("aria-label", i18n.t("map.namedArea.close"));
+          areaCard.current = popup;
+        });
+        instance.on("mouseenter", "named-fill", () => {
+          if (!drawingRef.current) instance!.getCanvas().style.cursor = "pointer";
+        });
+        instance.on("mouseleave", "named-fill", () => {
+          if (!drawingRef.current) instance!.getCanvas().style.cursor = "";
         });
         instance.on("dblclick", (event) => {
           if (!drawingRef.current) return;
@@ -726,18 +794,32 @@ export default function ResultsMap(props: ResultsMapProps) {
     const en = i18n.language.startsWith("en");
     instance.getSource<GeoJSONSource>("named")?.setData({
       type: "FeatureCollection",
-      features: namedAreas.map((area) => ({
-        type: "Feature",
-        geometry: area.geometry,
-        properties: { id: area.id },
-      })),
+      features: namedAreas.map((area) => {
+        const style = namedAreaStyle(area);
+        return {
+          type: "Feature",
+          geometry: area.geometry,
+          properties: {
+            id: area.id,
+            color: style.color,
+            fill: style.fill,
+            outline: style.outline,
+            width: style.width,
+          },
+        };
+      }),
     });
     instance.getSource<GeoJSONSource>("named-labels")?.setData({
       type: "FeatureCollection",
       features: namedAreas.map((area) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: area.label },
-        properties: { id: area.id, name: en ? area.name.en : area.name.ar },
+        properties: {
+          id: area.id,
+          name: en ? area.name.en : area.name.ar,
+          color: namedAreaStyle(area).color,
+          label: namedAreaStyle(area).label,
+        },
       })),
     });
   }, [namedAreas, ready, i18n.language]);

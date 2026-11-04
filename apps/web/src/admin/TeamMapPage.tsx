@@ -1,27 +1,20 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import HomePage from "../pages/HomePage";
-import type { ReferenceArea } from "../map/MapCanvas";
+import { referenceAreas } from "./reference-areas";
 import { useLoad } from "./session";
 
 /**
- * The team map: the browser workspace, with the named areas from /admin/areas drawn under it as
- * dashed outlines (hidden ones fainter). They are edited on their own page, never here.
+ * The team map: the browser workspace, with the named areas from /admin/areas drawn under it in
+ * their own style (hidden ones grey). They are a read-only layer here, edited on their own page.
  */
 export default function TeamMapPage() {
-  const { i18n } = useTranslation();
-  const en = i18n.language.startsWith("en");
+  const { t, i18n } = useTranslation();
   // A failed read leaves the map without them; the areas page shows the error.
   const loaded = useLoad((back) => back.namedAreas(), []);
-  const reference = useMemo<ReferenceArea[]>(
-    () =>
-      (loaded.data ?? []).map((area) => ({
-        id: area.id,
-        name: en ? area.name.en : area.name.ar,
-        geometry: area.geometry,
-        muted: area.hidden,
-      })),
-    [loaded.data, en],
+  const reference = useMemo(
+    () => referenceAreas(loaded.data ?? [], i18n.language, t),
+    [loaded.data, i18n.language, t],
   );
   return <HomePage reference={reference} />;
 }
