@@ -35,8 +35,7 @@ Next:
 2. Check the new map signed in, on a desktop and a real iPhone, including Marota City on
    `/admin/map`. Signed-in pages were not checked on the live site.
 3. Give Marota City its style at `/admin/areas` and check it on both maps, signed in.
-4. Deploy `obada/saae-map` (record 69) to the preview and push it to `main`, with the owner's
-   yes.
+4. Check the SAAE map styling signed in on the preview (record 70).
 5. Enter real listings.
 
 Pushing to `main`, deploying and live SQL each need the owner's yes.
@@ -55,8 +54,13 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[SAAE map styling live on the pilot preview and in main](docs/handoffs/2026-11-04-70-saae-map-live.md).
+On the owner's "Deploy and push": the preview Worker runs `55ac7f6b`, built from `cca603b`, and
+`main` holds records 69–70.
+
+Record 69:
 [Team buildings drawn like the map's own, SAAE first in the credits](docs/handoffs/2026-11-04-69-saae-map.md).
-On `obada/saae-map` (not pushed, not deployed): team buildings use the basemap's building style
+On `obada/saae-map`: team buildings use the basemap's building style
 on both maps; "© SAAE" leads the credits, which fold into the "i" button; cards no longer show
 "Source: OpenStreetMap". The licensed credits stay, as the licences require.
 
