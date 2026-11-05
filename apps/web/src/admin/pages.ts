@@ -25,3 +25,19 @@ export function pageLevel(page: AdminPage): AccessLevel {
 export function pagesFor(user: User | null): AdminPage[] {
   return ADMIN_PAGES.filter((page) => user && hasAccess(user, page.level)).map((p) => p.path);
 }
+
+/** Menu groups, in order. "map" is the team map, which needs staff_read. */
+export const MENU_GROUPS = [
+  { id: "listings", entries: ["listings", "review", "interested"] },
+  { id: "mapData", entries: ["map", "parcels", "areas"] },
+  { id: "people", entries: ["requests", "invitations", "access", "users"] },
+  { id: "setup", entries: ["categories", "settings"] },
+] as const satisfies readonly { id: string; entries: readonly ("map" | AdminPage)[] }[];
+
+/** The menu entries a user's role opens, in menu order. */
+export function entriesFor(user: User | null): ("map" | AdminPage)[] {
+  const pages = pagesFor(user);
+  return MENU_GROUPS.flatMap((g) => g.entries).filter((entry) =>
+    entry === "map" ? !!user && hasAccess(user, "staff_read") : pages.includes(entry),
+  );
+}

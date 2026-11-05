@@ -271,46 +271,47 @@ rights only (not deleted, not ended).
 
 ## Back office (`/manage`)
 
-| Method | Path                                        | Access           | Request                                | Response                                                                          |
-| ------ | ------------------------------------------- | ---------------- | -------------------------------------- | --------------------------------------------------------------------------------- |
-| GET    | `/manage/listings?status=&page=`            | back_office_read | none                                   | `pageOf(listingSchema)`; agents see their own                                     |
-| GET    | `/manage/listings/:id`                      | back_office_read | none                                   | `listingSchema` + `{ media: mediaSchema[] }`                                      |
-| PUT    | `/manage/listings/:id`                      | agent            | `listingInputSchema`                   | `listingSchema`                                                                   |
-| POST   | `/manage/listings/:id/status`               | agent            | `listingStatusChangeSchema`            | `listingSchema`; `LISTING_TRANSITIONS`                                            |
-| GET    | `/manage/listings/:id/inquiries`            | agent            | none                                   | `{ inquiries: inquirySchema[] }`                                                  |
-| PUT    | `/manage/inquiries/:id`                     | agent            | `inquiryUpdateSchema`                  | `inquirySchema`                                                                   |
-| POST   | `/manage/media`                             | agent            | file + `mediaInputSchema` (multipart)  | `mediaSchema`                                                                     |
-| PUT    | `/manage/media/:id`                         | agent            | `mediaUpdateSchema`                    | `mediaSchema`                                                                     |
-| DELETE | `/manage/media/:id`                         | agent            | none                                   | 204                                                                               |
-| GET    | `/manage/media/:id/file`                    | agent            | none                                   | the file of a staff-only item, from the private bucket                            |
-| GET    | `/manage/units?buildingSourceId=`           | back_office_read | none                                   | `{ units: buildingUnitSchema[] }`                                                 |
-| PUT    | `/manage/units/:id`                         | agent            | `buildingUnitInputSchema`              | `buildingUnitSchema`                                                              |
-| PUT    | `/manage/projects/:id`                      | agent            | `projectInputSchema`                   | `projectSchema`                                                                   |
-| PUT    | `/manage/projects/:id/units/:unitId`        | agent            | `projectUnitInputSchema`               | `projectUnitSchema`                                                               |
-| DELETE | `/manage/projects/:id/units/:unitId`        | agent            | none                                   | 204                                                                               |
-| GET    | `/manage/parcels?bbox=&status=`             | staff_read       | none                                   | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
-| GET    | `/manage/parcels/:id`                       | staff_read       | none                                   | `parcelSchema`                                                                    |
-| GET    | `/manage/parcels/selectable?bbox=`          | agent            | none                                   | `{ parcels: selectableParcelSchema[] (≤ 1000), truncated }`; see below            |
-| POST   | `/manage/parcels`                           | agent            | `agentParcelInputSchema`               | 201 `parcelSchema` (`agent_trace`, draft); `outside_region`, `parcel_overlap`     |
-| PUT    | `/manage/parcels/:id`                       | editor           | `parcelInputSchema`                    | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
-| POST   | `/manage/parcels/:id/status`                | editor           | `parcelStatusChangeSchema`             | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
-| GET    | `/manage/parcels/:id/rights`                | editor           | none                                   | `{ rights: rightSchema[], parties: partySchema[] }`                               |
-| PUT    | `/manage/rights/:id`                        | editor           | `rightInputSchema`                     | `rightSchema`; `shares_exceeded`                                                  |
-| DELETE | `/manage/rights/:id`                        | editor           | none                                   | 204                                                                               |
-| GET    | `/manage/parties?q=`                        | editor           | none                                   | `{ parties: partySchema[] (≤ 50) }`                                               |
-| PUT    | `/manage/parties/:id`                       | editor           | `partyInputSchema`                     | `partySchema`                                                                     |
-| GET    | `/manage/history/:entityType/:id`           | staff_read       | none                                   | `historySchema`; a party or a right needs `editor`                                |
-| GET    | `/manage/review`                            | supervisor       | none                                   | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
-| GET    | `/manage/id-verifications?status=`          | supervisor       | none                                   | `pageOf(idVerificationSchema)`                                                    |
-| GET    | `/manage/id-verifications/:id/documents/:n` | supervisor       | none                                   | the image, from the private bucket                                                |
-| POST   | `/manage/id-verifications/:id/decision`     | supervisor       | `idVerificationDecisionSchema`         | `idVerificationSchema`; never one's own                                           |
-| GET    | `/manage/users?role=&q=`                    | admin            | none                                   | `pageOf(userSchema)`                                                              |
-| PUT    | `/manage/users/:id/access`                  | admin            | `userAccessChangeSchema`               | `userSchema`                                                                      |
-| PUT    | `/manage/agencies/:id`                      | admin            | `agencyInputSchema`                    | `agencySchema`                                                                    |
-| GET    | `/manage/owner-views?parcelId=&viewerId=`   | admin            | none                                   | `pageOf(ownerNameViewSchema)`                                                     |
-| PUT    | `/manage/fx-rates/:day`                     | admin            | `fxRateInputSchema`                    | `fxRateSchema`; refreshes `price_usd`                                             |
-| GET    | `/manage/settings`                          | admin            | none                                   | `{ settings: settingSchema[] }`                                                   |
-| PUT    | `/manage/settings/:key`                     | admin            | `settingInputSchema` (version 0 = new) | `settingSchema`; `conflict` on a stale version                                    |
+| Method | Path                                          | Access           | Request                                | Response                                                                          |
+| ------ | --------------------------------------------- | ---------------- | -------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/manage/listings?status=&q=&category=&page=` | back_office_read | none                                   | `pageOf(listingRowSchema)`: each listing with its `cover`; agents see their own   |
+| GET    | `/manage/listings/:id`                        | back_office_read | none                                   | `listingSchema` + `{ media: mediaSchema[] }`                                      |
+| PUT    | `/manage/listings/:id`                        | agent            | `listingInputSchema`                   | `listingSchema`                                                                   |
+| POST   | `/manage/listings/:id/status`                 | agent            | `listingStatusChangeSchema`            | `listingSchema`; `LISTING_TRANSITIONS`                                            |
+| GET    | `/manage/listings/:id/inquiries`              | agent            | none                                   | `{ inquiries: inquirySchema[] }`                                                  |
+| PUT    | `/manage/inquiries/:id`                       | agent            | `inquiryUpdateSchema`                  | `inquirySchema`                                                                   |
+| POST   | `/manage/media`                               | agent            | file + `mediaInputSchema` (multipart)  | `mediaSchema`                                                                     |
+| PUT    | `/manage/media/:id`                           | agent            | `mediaUpdateSchema`                    | `mediaSchema`                                                                     |
+| DELETE | `/manage/media/:id`                           | agent            | none                                   | 204                                                                               |
+| GET    | `/manage/media/:id/file`                      | agent            | none                                   | the file of a staff-only item, from the private bucket                            |
+| GET    | `/manage/units?buildingSourceId=`             | back_office_read | none                                   | `{ units: buildingUnitSchema[] }`                                                 |
+| PUT    | `/manage/units/:id`                           | agent            | `buildingUnitInputSchema`              | `buildingUnitSchema`                                                              |
+| PUT    | `/manage/projects/:id`                        | agent            | `projectInputSchema`                   | `projectSchema`                                                                   |
+| PUT    | `/manage/projects/:id/units/:unitId`          | agent            | `projectUnitInputSchema`               | `projectUnitSchema`                                                               |
+| DELETE | `/manage/projects/:id/units/:unitId`          | agent            | none                                   | 204                                                                               |
+| GET    | `/manage/parcels?bbox=&status=`               | staff_read       | none                                   | `{ parcels: parcelSchema[] (≤ 1000), truncated }`                                 |
+| GET    | `/manage/parcels/:id`                         | staff_read       | none                                   | `parcelSchema`                                                                    |
+| GET    | `/manage/parcels/:id/media`                   | staff_read       | none                                   | `{ media: mediaSchema[] }` in gallery order, staff-only included                  |
+| GET    | `/manage/parcels/selectable?bbox=`            | agent            | none                                   | `{ parcels: selectableParcelSchema[] (≤ 1000), truncated }`; see below            |
+| POST   | `/manage/parcels`                             | agent            | `agentParcelInputSchema`               | 201 `parcelSchema` (`agent_trace`, draft); `outside_region`, `parcel_overlap`     |
+| PUT    | `/manage/parcels/:id`                         | editor           | `parcelInputSchema`                    | `parcelSchema`; `outside_region`, `parcel_overlap`                                |
+| POST   | `/manage/parcels/:id/status`                  | editor           | `parcelStatusChangeSchema`             | `parcelSchema`; `PARCEL_TRANSITIONS`                                              |
+| GET    | `/manage/parcels/:id/rights`                  | editor           | none                                   | `{ rights: rightSchema[], parties: partySchema[] }`                               |
+| PUT    | `/manage/rights/:id`                          | editor           | `rightInputSchema`                     | `rightSchema`; `shares_exceeded`                                                  |
+| DELETE | `/manage/rights/:id`                          | editor           | none                                   | 204                                                                               |
+| GET    | `/manage/parties?q=`                          | editor           | none                                   | `{ parties: partySchema[] (≤ 50) }`                                               |
+| PUT    | `/manage/parties/:id`                         | editor           | `partyInputSchema`                     | `partySchema`                                                                     |
+| GET    | `/manage/history/:entityType/:id`             | staff_read       | none                                   | `historySchema`; a party or a right needs `editor`                                |
+| GET    | `/manage/review`                              | supervisor       | none                                   | `{ listings: listingSchema[], parcels: parcelSchema[] }`, in review, oldest first |
+| GET    | `/manage/id-verifications?status=`            | supervisor       | none                                   | `pageOf(idVerificationSchema)`                                                    |
+| GET    | `/manage/id-verifications/:id/documents/:n`   | supervisor       | none                                   | the image, from the private bucket                                                |
+| POST   | `/manage/id-verifications/:id/decision`       | supervisor       | `idVerificationDecisionSchema`         | `idVerificationSchema`; never one's own                                           |
+| GET    | `/manage/users?role=&q=`                      | admin            | none                                   | `pageOf(userSchema)`                                                              |
+| PUT    | `/manage/users/:id/access`                    | admin            | `userAccessChangeSchema`               | `userSchema`                                                                      |
+| PUT    | `/manage/agencies/:id`                        | admin            | `agencyInputSchema`                    | `agencySchema`                                                                    |
+| GET    | `/manage/owner-views?parcelId=&viewerId=`     | admin            | none                                   | `pageOf(ownerNameViewSchema)`                                                     |
+| PUT    | `/manage/fx-rates/:day`                       | admin            | `fxRateInputSchema`                    | `fxRateSchema`; refreshes `price_usd`                                             |
+| GET    | `/manage/settings`                            | admin            | none                                   | `{ settings: settingSchema[] }`                                                   |
+| PUT    | `/manage/settings/:key`                       | admin            | `settingInputSchema` (version 0 = new) | `settingSchema`; `conflict` on a stale version                                    |
 
 ### The agent's land (V4-6)
 
@@ -403,6 +404,9 @@ file type from its first bytes, never from the declared type.
 - `PUT /manage/media/:id` changes only the caption and the gallery position (`0` is the cover)
   of a stored item, with the `version` last read; it never creates one. Changing a public
   item follows the same rules as adding one.
+- `GET /manage/listings`: `q` (up to 100 characters) matches the folded title and description
+  (`search_folded`), `category` one listing category. `cover` is the listing's first public
+  photo (`mediaSchema`, lowest `position`) or `null`, for the list's thumbnail.
 - `GET /manage/media/:id/file` streams a staff-only item to whoever may reach its owner, with
   `private, no-store`. A public item answers `404` there: it is read from `MEDIA_BASE_URL` +
   `key`, which costs no Worker request.

@@ -17,7 +17,7 @@ import { useCatalog } from "../lib/catalog";
 import { useFormat } from "./format";
 import { areaM2, pointOnSurface } from "./geometry";
 import { buildListingInput, dealTypesOf, newListingForm, type ListingForm } from "./listing-form";
-import ListingPhotos from "./ListingPhotos";
+import PhotoGallery from "./PhotoGallery";
 import { MINE, outlineFeatures, PUBLISHED } from "./outline-map";
 import OfferFields from "./OfferFields";
 import { errorCode, useLoad, useSession } from "./session";
@@ -374,7 +374,7 @@ export default function AgentListingWizard() {
 
       {step === 2 && stored && (
         <div className="space-y-4">
-          <ListingPhotos listing={stored} />
+          <PhotoGallery owner={{ type: "listing", id: stored.id }} />
           <div className="space-y-2 rounded-xl border border-line p-3">
             <h2 className="text-sm font-semibold text-ink">{t("admin.agentFlow.document")}</h2>
             <p className="text-xs text-ink-muted">{t("admin.agentFlow.documentHint")}</p>

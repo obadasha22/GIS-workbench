@@ -489,7 +489,31 @@
       "offersClosingSoon": "Offers closing within 7 days",
       "interestedOpen": "Interested clients not followed up",
       "pendingAccounts": "Accounts pending over 30 days",
-      "nothingWaiting": "Nothing waiting"
+      "nothingWaiting": "Nothing waiting",
+      "actions": {
+        "newListing": "New listing",
+        "drawMap": "Draw on the map",
+        "newParcel": "New parcel",
+        "invite": "Invite",
+        "clientAccess": "Client access"
+      },
+      "sections": {
+        "actions": "Shortcuts",
+        "waiting": "Waiting for you",
+        "recent": "Latest listings"
+      },
+      "allListings": "All listings",
+      "customize": {
+        "title": "Customize your back office",
+        "sections": "Home sections",
+        "menu": "Menu",
+        "menuHint": "Pin what you use most to the top of the menu and hide what you don't need. Saved in this browser only.",
+        "pin": "Pin {{page}}",
+        "unpin": "Unpin {{page}}",
+        "hide": "Hide {{page}}",
+        "show": "Show {{page}}",
+        "reset": "Restore the default layout"
+      }
     },
     "errors": {
       "invalid_input": "Some fields are missing or invalid.",
@@ -840,19 +864,28 @@
       "partySearch": "Search owner bodies",
       "noParty": "Not linked yet",
       "partyHint": "Clients see this name. The reviewer links it if you leave it empty.",
-      "privateHint": "A private owner is never named to clients."
+      "privateHint": "A private owner is never named to clients.",
+      "search": "Search titles and descriptions",
+      "categoryFilter": "Category",
+      "allCategories": "All categories",
+      "noMatch": "No listings match."
     },
     "photos": {
       "title": "Photos",
       "add": "Add photos",
-      "hint": "Photos are shrunk in the browser before upload. The first photo is the cover.",
-      "afterSave": "Save the listing first, then add photos.",
+      "hint": "Photos are shrunk in the browser before upload. The first photo is the cover; drag or use the arrows to reorder.",
       "cover": "Cover",
       "earlier": "Move photo earlier",
       "later": "Move photo later",
       "delete": "Delete photo",
       "deleteConfirm": "Delete this photo?",
-      "unreadable": "The photo could not be read."
+      "unreadable": "The photo could not be read.",
+      "drop": "Drop photos here or tap to choose",
+      "uploading": "Uploading {{done}} of {{total}}…",
+      "queued": "The photos upload when the listing is first saved.",
+      "none": "No photos yet.",
+      "makeCover": "Make it the cover",
+      "remove": "Remove photo"
     },
     "review": {
       "listings": "Listings",
@@ -1009,6 +1042,15 @@
       "changes": "Changes from the package: {{count}}",
       "noChanges": "Same as the package",
       "expired": "Ended: the default package applies"
+    },
+    "menu": {
+      "pinned": "Pinned",
+      "groups": {
+        "listings": "Listings",
+        "mapData": "Map and land",
+        "people": "Clients and team",
+        "setup": "Setup"
+      }
     }
   }
 }

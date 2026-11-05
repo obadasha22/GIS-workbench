@@ -54,6 +54,18 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Photos that work, and a simpler back office](docs/handoffs/2026-11-05-75-admin-photos-simpler.md).
+On branch `obada/admin-simple` (not pushed, not deployed, no migration):
+
+- The back office photo links and reordering called API routes that did not exist; fixed.
+- New listings take photos before the first save, and parcels have photos.
+- The listings list has covers, search and a category filter.
+- The menu is grouped, and home is a work page.
+- Each person can pin or hide pages and choose home sections.
+
+Next: deploy to the preview (owner's yes) and upload a real photo signed in.
+
+Previous record:
 [Client access packages, live and in main](docs/handoffs/2026-11-05-74-client-access-live.md).
 On the owner's "Yes, all three": migration 011 is applied on `pilot-v1`, the preview Worker
 runs `388abc2e`, built from `01d5ee9`, and `main` holds records 73–74. Next: as the admin,

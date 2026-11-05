@@ -27,7 +27,8 @@ import {
   type ListingForm,
 } from "./listing-form";
 import AgentListingWizard from "./AgentListingWizard";
-import ListingPhotos from "./ListingPhotos";
+import PhotoGallery, { photoError, PhotoQueue } from "./PhotoGallery";
+import { uploadPhotos } from "./photos";
 import OfferFields from "./OfferFields";
 import { errorCode, useLoad, useSession } from "./session";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
@@ -85,6 +86,8 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
   );
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Photos picked before the first save; uploaded right after it.
+  const [queued, setQueued] = useState<File[]>([]);
   const projects = useLoad((back) => back.projects(), []).data ?? [];
   const today = new Date().toISOString().slice(0, 10);
   const { input, invalid } = buildListingInput(form, stored, today);
@@ -141,6 +144,15 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
       const listingId = id ?? crypto.randomUUID();
       const saved = await data.putListing(listingId, input);
       changed();
+      if (!id && queued.length) {
+        try {
+          await uploadPhotos(data, { type: "listing", id: saved.id }, queued, 0);
+        } catch (error) {
+          // The listing is saved; its page shows the photos that made it, to add the rest.
+          alert(photoError(t, error));
+        }
+        changed();
+      }
       if (!id) navigate(`/admin/listings/${saved.id}`, { replace: true });
       else setMessage({ tone: "ok", text: t("admin.listings.saved") });
     } catch (error) {
@@ -400,9 +412,9 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
       </div>
 
       {stored ? (
-        <ListingPhotos listing={stored} />
+        <PhotoGallery owner={{ type: "listing", id: stored.id }} />
       ) : (
-        <p className="text-xs text-ink-muted">{t("admin.photos.afterSave")}</p>
+        <PhotoQueue files={queued} onChange={setQueued} />
       )}
     </section>
   );

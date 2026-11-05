@@ -1,3 +1,5 @@
+import type { BackOffice } from "./data/store";
+
 // Photos are shrunk in the browser before upload (plan: about 200 KB WebP each), so R2 and the
 // portal never carry camera-sized files.
 
@@ -46,4 +48,39 @@ function encode(canvas: HTMLCanvasElement, type: string, quality: number): Promi
       quality,
     ),
   );
+}
+
+/** Photos one listing or parcel can hold (the API's MEDIA_PER_OWNER). */
+export const MEDIA_PER_GALLERY = 100;
+
+/**
+ * Shrinks and uploads `files` in order after the `start` photos already stored, reporting each
+ * one done. Stops at MEDIA_PER_GALLERY; an unreadable file throws "encode_failed".
+ */
+export async function uploadPhotos(
+  data: Pick<BackOffice, "uploadMedia">,
+  owner: { type: "listing" | "parcel"; id: string },
+  files: File[],
+  start: number,
+  progress?: (done: number) => void,
+): Promise<void> {
+  let position = start;
+  for (const [done, file] of files.entries()) {
+    if (position >= MEDIA_PER_GALLERY) break;
+    const photo = await shrinkPhoto(file).catch(() => {
+      throw new Error("encode_failed");
+    });
+    await data.uploadMedia(
+      photo.blob,
+      {
+        ownerType: owner.type,
+        ownerId: owner.id,
+        kind: "photo",
+        position: position++,
+        visibility: "public",
+      },
+      { width: photo.width, height: photo.height },
+    );
+    progress?.(done + 1);
+  }
 }

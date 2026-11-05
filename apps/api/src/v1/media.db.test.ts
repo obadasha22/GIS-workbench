@@ -265,6 +265,55 @@ describe("DELETE /manage/media/:id", () => {
   });
 });
 
+describe("PUT /manage/media/:id", () => {
+  async function stored(user: string, input = photo()) {
+    const { body } = await upload(user, "/manage/media", png(10, 10), input);
+    return body as { id: string; version: number };
+  }
+
+  it("moves a photo with history, checks the version and sends the agent's listing to review", async () => {
+    const media = await stored(SUPERVISOR);
+    const move = { position: 3, caption: null, version: media.version };
+    expect((await call(OTHER_AGENT, "PUT", `/manage/media/${media.id}`, move)).status).toBe(404);
+    const moved = await call(AGENT, "PUT", `/manage/media/${media.id}`, move);
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ position: 3, version: media.version + 1 });
+    expect((await history("media", media.id)).map((h) => h.actor_id)).toEqual([SUPERVISOR, AGENT]);
+    expect(await listing(ACTIVE)).toEqual({ status: "in_review", version: 2 });
+    expect((await call(AGENT, "PUT", `/manage/media/${media.id}`, move)).body).toEqual({
+      error: "conflict",
+    });
+  });
+
+  it("reorders a parcel's photos for data entry, and lists them for staff", async () => {
+    const first = await stored(EDITOR, photo(PARCEL, { ownerType: "parcel" }));
+    const second = await stored(EDITOR, photo(PARCEL, { ownerType: "parcel", position: 1 }));
+    const move = { position: 0, caption: null, version: second.version };
+    expect((await call(AGENT, "PUT", `/manage/media/${second.id}`, move)).status).toBe(404);
+    expect((await call(EDITOR, "PUT", `/manage/media/${second.id}`, move)).status).toBe(200);
+    expect((await call(AGENT, "GET", `/manage/parcels/${PARCEL}/media`)).status).toBe(403);
+    const read = await call(EDITOR, "GET", `/manage/parcels/${PARCEL}/media`);
+    expect((read.body as { media: { id: string }[] }).media.map((m) => m.id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    expect((await call(EDITOR, "GET", `/manage/parcels/${id(599)}/media`)).status).toBe(404);
+  });
+
+  it("keeps a closed listing's gallery and refuses bad input", async () => {
+    const media = await stored(SUPERVISOR);
+    expect(
+      (await call(AGENT, "PUT", `/manage/media/${media.id}`, { position: 100, version: 1 })).status,
+    ).toBe(400);
+    await pool.query("UPDATE realestate.listings SET status = 'closed' WHERE id = $1", [ACTIVE]);
+    const closed = await call(SUPERVISOR, "PUT", `/manage/media/${media.id}`, {
+      position: 1,
+      caption: null,
+      version: media.version,
+    });
+    expect(closed.body).toEqual({ error: "invalid_transition" });
+  });
+});
+
 describe("ID images", () => {
   it("are uploaded by the user and shown to reviewers from the private bucket", async () => {
     const front = png(640, 400);

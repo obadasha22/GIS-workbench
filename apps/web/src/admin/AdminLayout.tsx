@@ -19,12 +19,14 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { hasAccess, type AccessLevel } from "@damascus/shared";
+import type { AccessLevel } from "@damascus/shared";
 import { devUsers, SessionProvider, useCan, useSession } from "./session";
-import { pageLevel, pagesFor, type AdminPage } from "./pages";
+import { entriesFor, MENU_GROUPS, pageLevel, type AdminPage } from "./pages";
+import { useAdminPrefs, type AdminPrefs, type MenuEntry } from "./prefs";
 import { API_MODE } from "../lib/auth";
 
-const icons: Record<AdminPage, typeof Megaphone> = {
+const icons: Record<MenuEntry, typeof Megaphone> = {
+  map: Map,
   listings: Megaphone,
   parcels: LandPlot,
   areas: MapPinned,
@@ -50,10 +52,13 @@ function AdminFrame() {
   const { t } = useTranslation();
   const { user, loading, signOut } = useSession();
   const location = useLocation();
+  const [prefs] = useAdminPrefs(user?.id);
+  const current = location.pathname.split("/")[2] ?? "";
+  const menu = arrangeMenu(entriesFor(user), prefs, current);
 
   useEffect(() => {
     const segment = location.pathname.split("/")[2];
-    if (segment && segment in icons) {
+    if (segment && segment in icons && segment !== "map") {
       document.title = `${t(`admin.nav.${segment}`)} — ${t("shortName")}`;
     } else {
       document.title = t("admin.title");
@@ -114,21 +119,21 @@ function AdminFrame() {
           <Globe className="size-4" aria-hidden="true" />
           {t("admin.nav.clientMap")}
         </a>
-        {user && hasAccess(user, "staff_read") && (
-          <NavLink to="/admin/map" className={link}>
-            <Map className="size-4" aria-hidden="true" />
-            {t("admin.nav.map")}
-          </NavLink>
+        {/* Pinned entries first, then the groups; hidden ones only while open (home lists all). */}
+        {menu.pinned.length > 0 && (
+          <MenuGroup title={t("admin.menu.pinned")}>
+            {menu.pinned.map((entry) => (
+              <MenuLink key={entry} entry={entry} className={link} />
+            ))}
+          </MenuGroup>
         )}
-        {pagesFor(user).map((page) => {
-          const Icon = icons[page];
-          return (
-            <NavLink key={page} to={`/admin/${page}`} className={link}>
-              <Icon className="size-4" aria-hidden="true" />
-              {t(`admin.nav.${page}`)}
-            </NavLink>
-          );
-        })}
+        {menu.groups.map((group) => (
+          <MenuGroup key={group.id} title={t(`admin.menu.groups.${group.id}`)}>
+            {group.entries.map((entry) => (
+              <MenuLink key={entry} entry={entry} className={link} />
+            ))}
+          </MenuGroup>
+        ))}
 
         {API_MODE && user && (
           <button
@@ -167,6 +172,50 @@ function AdminFrame() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The menu for the entries a role opens: pinned ones in their own group, hidden ones left out
+ * unless open now. Groups with nothing left are dropped.
+ */
+export function arrangeMenu(entries: MenuEntry[], prefs: AdminPrefs, current: string) {
+  const shown = (entry: MenuEntry) => !prefs.hidden.includes(entry) || entry === current;
+  const pinned = prefs.pinned.filter((entry) => entries.includes(entry) && shown(entry));
+  const groups = MENU_GROUPS.map((group) => ({
+    id: group.id,
+    entries: group.entries.filter(
+      (entry) => entries.includes(entry) && shown(entry) && !pinned.includes(entry),
+    ),
+  })).filter((group) => group.entries.length > 0);
+  return { pinned, groups };
+}
+
+function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={title} className="contents md:block md:pt-2">
+      <span className="hidden px-3 pb-1 text-[11px] font-semibold text-ink-faint md:block">
+        {title}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function MenuLink({
+  entry,
+  className,
+}: {
+  entry: MenuEntry;
+  className: (state: { isActive: boolean }) => string;
+}) {
+  const { t } = useTranslation();
+  const Icon = icons[entry];
+  return (
+    <NavLink to={`/admin/${entry}`} className={className}>
+      <Icon className="size-4" aria-hidden="true" />
+      {t(`admin.nav.${entry}`)}
+    </NavLink>
   );
 }
 

@@ -1,4 +1,6 @@
 import {
+  foldName,
+  type ListingRow,
   catalogItemCreateSchema,
   catalogItemUpdateSchema,
   isFixedList,
@@ -192,6 +194,14 @@ export function sampleTables(): Tables {
   };
 }
 
+/** Narrows the listing list: words of the title or description, and one category. */
+export type ListingFilter = { q?: string; category?: string };
+
+/** The text a listing search matches, as the API's `search_folded`. */
+function listingText(l: Listing): string {
+  return [l.title.ar, l.title.en, l.description.ar, l.description.en].filter(Boolean).join(" ");
+}
+
 export interface BackOffice {
   me(): Promise<User>;
   /** `GET /catalog`: the code lists (sample mode: the edited seed). */
@@ -209,7 +219,8 @@ export interface BackOffice {
   createNamedArea(body: NamedAreaCreate): Promise<NamedArea>;
   /** Changing `hidden` takes a supervisor. */
   updateNamedArea(id: string, body: NamedAreaUpdate): Promise<NamedArea>;
-  listings(status?: ListingStatus): Promise<Listing[]>;
+  /** Newest first, with each listing's cover photo; `q` searches titles and descriptions. */
+  listings(status?: ListingStatus, filter?: ListingFilter): Promise<ListingRow[]>;
   parcels(): Promise<Parcel[]>;
   parcel(id: string): Promise<Parcel>;
   putParcel(id: string, body: ParcelInput): Promise<Parcel>;
@@ -240,6 +251,8 @@ export interface BackOffice {
   updateMedia(id: string, body: MediaUpdate): Promise<Media>;
   deleteMedia(id: string): Promise<void>;
   mediaUrl(media: Media): string | undefined;
+  /** `GET /manage/parcels/:id/media`: the parcel's gallery in order (staff). */
+  parcelMedia(id: string): Promise<Media[]>;
 
   // Management routes
   users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]>;
@@ -653,13 +666,29 @@ export class SampleBackOffice implements BackOffice {
     return this.require("account");
   }
 
-  /** GET /manage/listings?status= (agents see their own). Newest first. */
-  async listings(status?: ListingStatus): Promise<Listing[]> {
+  /** GET /manage/listings?status=&q=&category= (agents see their own). Newest first. */
+  async listings(status?: ListingStatus, filter: ListingFilter = {}): Promise<ListingRow[]> {
     const user = this.require("back_office_read");
+    const q = foldName(filter.q?.trim() ?? "");
     return this.tables.listings
       .filter((l) => hasAccess(user, "staff_read") || l.authorId === user.id)
       .filter((l) => !status || l.status === status)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .filter((l) => !filter.category || l.category === filter.category)
+      .filter((l) => !q || foldName(listingText(l)).includes(q))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((l) => ({
+        ...l,
+        cover:
+          this.media
+            .filter(
+              (m) =>
+                m.ownerType === "listing" &&
+                m.ownerId === l.id &&
+                m.kind === "photo" &&
+                m.visibility === "public",
+            )
+            .sort((a, b) => a.position - b.position)[0] ?? null,
+      }));
   }
 
   /** GET /manage/parcels. Newest first. */
@@ -977,6 +1006,15 @@ export class SampleBackOffice implements BackOffice {
     return this.tables.projects;
   }
 
+  /** GET /manage/parcels/:id/media */
+  async parcelMedia(id: string): Promise<Media[]> {
+    this.require("staff_read");
+    this.found(this.tables.parcels, id);
+    return this.media
+      .filter((m) => m.ownerType === "parcel" && m.ownerId === id)
+      .sort((a, b) => a.position - b.position);
+  }
+
   /** POST /manage/media: one shrunk file with its owner and gallery place. */
   async uploadMedia(
     file: Blob,
@@ -986,6 +1024,11 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const input = parse(mediaInputSchema, body);
     if (input.ownerType === "listing") this.ownListing(user, input.ownerId);
+    // Parcels are for data entry and up, as on the API.
+    if (input.ownerType === "parcel") {
+      this.require("editor");
+      this.found(this.tables.parcels, input.ownerId);
+    }
     if (file.size > MEDIA_MAX_BYTES[input.kind]) throw new BackOfficeError("payload_too_large");
     const id = crypto.randomUUID();
     const contentType = file.type as Media["contentType"];
@@ -1008,6 +1051,7 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const media = this.found(this.media, id);
     if (media.ownerType === "listing") this.ownListing(user, media.ownerId);
+    if (media.ownerType === "parcel") this.require("editor");
     return this.write(this.media, "media", id, body.version, user, (meta) => ({
       ...media,
       ...meta,
@@ -1021,6 +1065,7 @@ export class SampleBackOffice implements BackOffice {
     const user = this.require("agent");
     const media = this.found(this.media, id);
     if (media.ownerType === "listing") this.ownListing(user, media.ownerId);
+    if (media.ownerType === "parcel") this.require("editor");
     this.media = this.media.filter((m) => m.id !== id);
     const url = this.files.get(id);
     if (url) URL.revokeObjectURL(url);

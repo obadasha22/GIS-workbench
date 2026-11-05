@@ -4,6 +4,7 @@ import listingsFile from "@damascus/shared/fixtures/listings.json";
 import {
   historySchema,
   inquirySchema,
+  listingRowSchema,
   listingSchema,
   mediaSchema,
   notificationSchema,
@@ -295,7 +296,7 @@ describe("listing owners", () => {
 });
 
 describe("GET /manage/listings", () => {
-  const page = pageOf(listingSchema);
+  const page = pageOf(listingRowSchema);
 
   it("shows agents their own listings and staff all, newest first", async () => {
     const own = page.parse((await call(AGENT, "GET", "/manage/listings")).body);
@@ -312,6 +313,39 @@ describe("GET /manage/listings", () => {
     const beyond = page.parse((await call(AGENT, "GET", "/manage/listings?page=2")).body);
     expect(beyond).toMatchObject({ total: 7, page: 2, items: [] });
     expect((await call(OTHER_AGENT, "GET", "/manage/listings")).body).toMatchObject({ total: 0 });
+  });
+
+  it("searches titles, filters a category and carries the first public photo as the cover", async () => {
+    const insert = (n: number, position: number, visibility: string, key: string) =>
+      pool.query(
+        `INSERT INTO realestate.media (id, owner_type, owner_id, kind, position, visibility, key,
+           content_type, bytes, created_by, updated_by)
+         VALUES ($1, 'listing', $2, 'photo', $3, $4, $5, 'image/webp', 2048, $6, $6)`,
+        [uuid(n), id(501), position, visibility, key, AGENT],
+      );
+    await insert(60, 1, "public", "listing/second.webp");
+    await insert(61, 0, "staff", "staff/listing/inside.webp");
+    await insert(62, 2, "public", "listing/third.webp");
+    const all = page.parse((await call(EDITOR, "GET", "/manage/listings")).body);
+    const first = all.items.find((l) => l.id === id(501))!;
+    expect(first.cover).toMatchObject({ id: uuid(60), key: "listing/second.webp" });
+    expect(all.items.filter((l) => l.id !== id(501)).every((l) => l.cover === null)).toBe(true);
+
+    const word = first.title.ar.split(" ")[0]!;
+    const found = page.parse(
+      (await call(EDITOR, "GET", `/manage/listings?q=${encodeURIComponent(` ${word} `)}`)).body,
+    );
+    expect(found.items.map((l) => l.id)).toContain(id(501));
+    expect(found.total).toBeLessThanOrEqual(all.total);
+    const none = page.parse((await call(EDITOR, "GET", "/manage/listings?q=zzqqxx")).body);
+    expect(none.total).toBe(0);
+
+    const kind = page.parse(
+      (await call(EDITOR, "GET", `/manage/listings?category=${first.category}`)).body,
+    );
+    expect(kind.items.length).toBeGreaterThan(0);
+    expect(kind.items.every((l) => l.category === first.category)).toBe(true);
+    expect((await call(EDITOR, "GET", "/manage/listings?colour=red")).status).toBe(400);
   });
 
   it("reads one listing with all its media, staff-only included", async () => {

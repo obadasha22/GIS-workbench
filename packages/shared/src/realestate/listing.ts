@@ -178,20 +178,18 @@ export const listingInputSchema = listingFields
   .extend({ version: inputVersionSchema })
   .strict()
   .superRefine(listingRules);
-export const listingSchema = listingFields
-  .extend({
-    ...recordMeta,
-    status: listingStatusSchema,
-    // The agent or data-entry user who owns the listing.
-    authorId: userIdSchema,
-    publishedAt: orNull(dateTimeSchema),
-    // Price in USD for sorting and filtering, per month for rent; set by the server from the
-    // latest exchange rate. null when the price is on request or no rate exists.
-    priceUsd: orNull(z.number().int().min(0)),
-    adminArea: orNull(pcodeSchema),
-  })
-  .strict()
-  .superRefine(listingRules);
+const listingRecordFields = listingFields.extend({
+  ...recordMeta,
+  status: listingStatusSchema,
+  // The agent or data-entry user who owns the listing.
+  authorId: userIdSchema,
+  publishedAt: orNull(dateTimeSchema),
+  // Price in USD for sorting and filtering, per month for rent; set by the server from the
+  // latest exchange rate. null when the price is on request or no rate exists.
+  priceUsd: orNull(z.number().int().min(0)),
+  adminArea: orNull(pcodeSchema),
+});
+export const listingSchema = listingRecordFields.strict().superRefine(listingRules);
 export type ListingInput = z.input<typeof listingInputSchema>;
 export type Listing = z.infer<typeof listingSchema>;
 
@@ -268,6 +266,13 @@ export const mediaPublicSchema = z
 export type MediaInput = z.input<typeof mediaInputSchema>;
 export type MediaUpdate = z.input<typeof mediaUpdateSchema>;
 export type Media = z.infer<typeof mediaSchema>;
+
+/** A row of the back office's listing list: the listing and its cover, the first public photo. */
+export const listingRowSchema = listingRecordFields
+  .extend({ cover: orNull(mediaSchema) })
+  .strict()
+  .superRefine(listingRules);
+export type ListingRow = z.infer<typeof listingRowSchema>;
 export type MediaPublic = z.infer<typeof mediaPublicSchema>;
 
 export const PROJECT_STAGES = ["planned", "under_construction", "completed", "on_hold"] as const;

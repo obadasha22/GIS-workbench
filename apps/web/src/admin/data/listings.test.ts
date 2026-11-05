@@ -93,4 +93,50 @@ describe("listing writes", () => {
       }),
     ).rejects.toThrow("payload_too_large");
   });
+
+  it("lists listings with their cover, by words and category", async () => {
+    const { data } = testBackOffice("agent");
+    await data.putListing(id, input());
+    const upload = (position: number, visibility: "public" | "staff") =>
+      data.uploadMedia(new Blob([new Uint8Array(10)], { type: "image/webp" }), {
+        ownerType: "listing",
+        ownerId: id,
+        kind: "photo",
+        position,
+        visibility,
+      });
+    await upload(0, "staff");
+    const cover = await upload(1, "public");
+    const [row] = await data.listings(undefined, { q: "  شقه للبيع " });
+    expect(row).toMatchObject({ id, cover: { id: cover.id } });
+    expect(await data.listings(undefined, { q: "no such words" })).toEqual([]);
+    expect(
+      (await data.listings(undefined, { category: "residential" })).every(
+        (l) => l.category === "residential",
+      ),
+    ).toBe(true);
+    expect(await data.listings(undefined, { category: "commercial" })).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+  });
+
+  it("keeps parcel photos to data entry and up", async () => {
+    const { data, as } = testBackOffice("agent");
+    const parcel = sampleTables().parcels[0]!.id;
+    const photo = {
+      ownerType: "parcel" as const,
+      ownerId: parcel,
+      kind: "photo" as const,
+      position: 0,
+      visibility: "public" as const,
+    };
+    const file = new Blob([new Uint8Array(10)], { type: "image/webp" });
+    await expect(data.uploadMedia(file, photo)).rejects.toThrow("access_denied");
+    as("editor");
+    const stored = await data.uploadMedia(file, photo);
+    expect((await data.parcelMedia(parcel)).map((m) => m.id)).toEqual([stored.id]);
+    as("observer");
+    expect(await data.parcelMedia(parcel)).toHaveLength(1);
+    await expect(data.deleteMedia(stored.id)).rejects.toThrow("access_denied");
+  });
 });

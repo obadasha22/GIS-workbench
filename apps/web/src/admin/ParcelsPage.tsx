@@ -21,6 +21,7 @@ import { errorCode, useCan, useLoad, useSession } from "./session";
 import { useFormat } from "./format";
 import { Button, Field, FormMessage, inputClass, StatusBadge } from "./ui";
 import ParcelRights from "./ParcelRights";
+import PhotoGallery from "./PhotoGallery";
 import GpsCornerTracker from "./GpsCornerTracker";
 
 export default function ParcelsPage() {
@@ -347,6 +348,10 @@ function ParcelsEditor() {
             </div>
             {/* Rights name owners, which the observer never sees. */}
             {saved && seesOwners && <ParcelRights parcel={saved} />}
+            {/* Data entry and up add photos; viewers see them. */}
+            {saved && (
+              <PhotoGallery owner={{ type: "parcel", id: saved.id }} readOnly={!seesOwners} />
+            )}
           </div>
         )}
       </aside>

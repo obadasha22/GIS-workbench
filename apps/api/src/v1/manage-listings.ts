@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import {
   canTransition,
+  foldName,
   hasAccess,
   idSchema,
   inquiryUpdateSchema,
@@ -24,6 +25,7 @@ import {
   geometry,
   insertFromValues,
   listingRecord,
+  mediaRecord,
   mediaRecords,
   setFromValues,
   valuesCte,
@@ -36,12 +38,19 @@ import { Params } from "./sql";
 
 const PRICE_USD = priceUsdSql("v.price_amount", "v.price_currency", "v.rent_period");
 
+// $4 is the folded search text ('' = all) and $5 a category. Each item carries its cover: the
+// first public photo, for the list's thumbnail.
 const LIST_LISTINGS = `WITH f AS (
     SELECT * FROM realestate.listings l
     WHERE ($1::text IS NULL OR l.status = $1::text) AND ($2::text IS NULL OR l.author_id = $2::text)
+      AND strpos(l.search_folded, $4::text) > 0 AND ($5::text IS NULL OR l.category = $5::text)
   ) SELECT (SELECT count(*)::int FROM f) AS total,
     COALESCE((SELECT json_agg(x.record ORDER BY x.updated_at DESC, x.id) FROM (
-      SELECT f.id, f.updated_at, ${listingRecord("f")} AS record FROM f
+      SELECT f.id, f.updated_at, (${listingRecord("f")})::jsonb || jsonb_build_object('cover',
+        (SELECT ${mediaRecord("m")} FROM realestate.media m
+          WHERE m.owner_type = 'listing' AND m.owner_id = f.id AND m.deleted_at IS NULL
+            AND m.kind = 'photo' AND m.visibility = 'public'
+          ORDER BY m.position, m.created_at LIMIT 1)) AS record FROM f
       ORDER BY f.updated_at DESC, f.id LIMIT ${PAGE_SIZE} OFFSET $3::int
     ) x), '[]'::json) AS items`;
 
@@ -109,16 +118,27 @@ async function ownerMatches(
 
 export function manageListingRoutes(app: Hono<V1Env>, access: Access) {
   app.get("/manage/listings", access("back_office_read"), async (c) => {
-    const query = readQuery(c, ["status", "page"]);
+    const query = readQuery(c, ["status", "page", "q", "category"]);
     const status = query?.status === undefined ? null : listingStatusSchema.safeParse(query.status);
     const page = pageNumber(query?.page);
-    if (!query || status?.success === false || !page) return fail(c, "invalid_input", 400);
+    const q = query?.q ?? "";
+    const category = query?.category ?? null;
+    if (
+      !query ||
+      status?.success === false ||
+      !page ||
+      q.length > 100 ||
+      (category?.length ?? 0) > 64
+    )
+      return fail(c, "invalid_input", 400);
     const [row] = await c
       .get("db")
       .query<{ total: number; items: unknown[] }>(LIST_LISTINGS, [
         status?.data ?? null,
         ownOnly(caller(c)),
         (page - 1) * PAGE_SIZE,
+        foldName(q.trim()),
+        category,
       ]);
     return c.json({ items: row?.items ?? [], total: row?.total ?? 0, page, pageSize: PAGE_SIZE });
   });

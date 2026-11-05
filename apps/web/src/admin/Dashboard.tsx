@@ -1,12 +1,90 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { hasAccess, type Dashboard as Counts } from "@damascus/shared";
+import {
+  Eye,
+  EyeOff,
+  ImageOff,
+  LandPlot,
+  Mail,
+  Map,
+  Pin,
+  PinOff,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
+import { hasAccess, type AccessLevel, type Dashboard as Counts } from "@damascus/shared";
 import { API_MODE } from "../lib/auth";
 import { useFormat } from "./format";
+import { entriesFor } from "./pages";
+import {
+  DEFAULT_PREFS,
+  HOME_SECTIONS,
+  toggle,
+  useAdminPrefs,
+  type HomeSection,
+  type MenuEntry,
+} from "./prefs";
 import { useLoad, useSession } from "./session";
+import { StatusBadge } from "./ui";
 
-/** /admin: one card per action that waits, and nothing else. Zero counts stay off the page. */
+const ACTIONS: { key: string; to: string; level: AccessLevel; icon: typeof Plus }[] = [
+  { key: "newListing", to: "/admin/listings/new", level: "agent", icon: Plus },
+  { key: "drawMap", to: "/admin/map", level: "editor", icon: Map },
+  { key: "newParcel", to: "/admin/parcels", level: "editor", icon: LandPlot },
+  { key: "invite", to: "/admin/invitations", level: "supervisor", icon: Mail },
+  { key: "clientAccess", to: "/admin/access", level: "supervisor", icon: ShieldCheck },
+];
+const RECENT = 5;
+
+/**
+ * /admin: the day's work. Quick actions, what waits (zero counts stay off), the latest listings
+ * with their covers, and a panel where each person shapes their own menu and home.
+ */
 export default function Dashboard() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const [prefs] = useAdminPrefs(user?.id);
+  if (!user) return null;
+  const on = (section: HomeSection) => !prefs.homeOff.includes(section);
+  const actions = ACTIONS.filter((action) => hasAccess(user, action.level));
+  return (
+    <section className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+      <div>
+        <h1 className="text-lg font-bold text-ink">
+          {t("admin.home.welcome", { name: t(`admin.roles.${user.role}`) })}
+        </h1>
+        {/* Sample mode only: on the API the data is real and shared. */}
+        {!API_MODE && <p className="mt-1 text-sm text-ink-muted">{t("admin.sampleData")}</p>}
+      </div>
+      {on("actions") && actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {actions.map(({ key, to, icon: Icon }, index) => (
+            <Link
+              key={key}
+              to={to}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${
+                index === 0
+                  ? "bg-primary text-white hover:bg-primary-strong"
+                  : "border border-line bg-surface-elevated text-ink hover:border-primary"
+              }`}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {t(`admin.home.actions.${key}`)}
+            </Link>
+          ))}
+        </div>
+      )}
+      {on("waiting") && <Waiting />}
+      {on("recent") && <Recent />}
+      <Customize />
+    </section>
+  );
+}
+
+function Waiting() {
   const { t } = useTranslation();
   const { user } = useSession();
   const format = useFormat();
@@ -25,20 +103,15 @@ export default function Dashboard() {
   ];
   const waiting = cards.filter((card) => (data?.[card.key] ?? 0) > 0);
   return (
-    <section className="mx-auto max-w-4xl p-4 md:p-6">
-      <h1 className="text-lg font-bold text-ink">
-        {t("admin.home.welcome", { name: t(`admin.roles.${user.role}`) })}
-      </h1>
-      {/* Sample mode only: on the API the data is real and shared. */}
-      {!API_MODE && <p className="mt-1 text-sm text-ink-muted">{t("admin.sampleData")}</p>}
+    <HomeBlock title={t("admin.home.sections.waiting")}>
       {!data ? (
-        <p className="mt-4 text-sm text-ink-muted">{t("admin.loading")}</p>
+        <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
       ) : waiting.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
           {t("admin.home.nothingWaiting")}
         </p>
       ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {waiting.map((card) => (
             <Link
               key={card.key}
@@ -53,6 +126,185 @@ export default function Dashboard() {
           ))}
         </div>
       )}
-    </section>
+    </HomeBlock>
+  );
+}
+
+function Recent() {
+  const { t } = useTranslation();
+  const { data } = useSession();
+  const format = useFormat();
+  const listings = useLoad((back) => back.listings(), []).data?.slice(0, RECENT);
+  return (
+    <HomeBlock
+      title={t("admin.home.sections.recent")}
+      more={{ to: "/admin/listings", label: t("admin.home.allListings") }}
+    >
+      {!listings ? (
+        <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
+      ) : listings.length === 0 ? (
+        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+          {t("admin.listings.none")}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {listings.map((listing) => {
+            const cover = listing.cover ? data.mediaUrl(listing.cover) : undefined;
+            return (
+              <li key={listing.id}>
+                <Link
+                  to={`/admin/listings/${listing.id}`}
+                  className="block overflow-hidden rounded-xl border border-line bg-surface-elevated transition-colors hover:border-primary"
+                >
+                  <span className="relative flex aspect-[4/3] items-center justify-center bg-surface">
+                    {cover ? (
+                      <img src={cover} alt="" loading="lazy" className="size-full object-cover" />
+                    ) : (
+                      <ImageOff className="size-5 text-ink-faint" aria-hidden="true" />
+                    )}
+                    <span className="absolute end-1.5 top-1.5">
+                      <StatusBadge status={listing.status} />
+                    </span>
+                  </span>
+                  <span className="block p-2">
+                    <span className="block truncate text-xs font-medium text-ink">
+                      {listing.title.ar}
+                    </span>
+                    <span className="block truncate text-[11px] text-ink-muted">
+                      {listing.price
+                        ? format.money(listing.price.amount, listing.price.currency)
+                        : t("admin.listings.onRequest")}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </HomeBlock>
+  );
+}
+
+/** Each person's own layout, kept in this browser: home sections, and pinned or hidden pages. */
+function Customize() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const [prefs, update] = useAdminPrefs(user?.id);
+  const entries = entriesFor(user);
+  const button =
+    "flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink";
+  const pin = (entry: MenuEntry) => update((p) => ({ ...p, pinned: toggle(p.pinned, entry) }));
+  const hide = (entry: MenuEntry) =>
+    update((p) => ({
+      ...p,
+      hidden: toggle(p.hidden, entry),
+      // A hidden page is not kept pinned.
+      pinned: p.pinned.filter((e) => e !== entry),
+    }));
+  return (
+    <details className="group rounded-xl border border-line bg-surface-elevated">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold text-ink">
+        <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
+        {t("admin.home.customize.title")}
+      </summary>
+      <div className="space-y-5 border-t border-line p-4">
+        <fieldset>
+          <legend className="text-xs font-semibold text-ink-muted">
+            {t("admin.home.customize.sections")}
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+            {HOME_SECTIONS.map((section) => (
+              <label key={section} className="flex items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={!prefs.homeOff.includes(section)}
+                  onChange={() => update((p) => ({ ...p, homeOff: toggle(p.homeOff, section) }))}
+                  className="size-4 accent-[var(--color-primary)]"
+                />
+                {t(`admin.home.sections.${section}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <p className="text-xs font-semibold text-ink-muted">{t("admin.home.customize.menu")}</p>
+          <p className="mt-0.5 text-xs text-ink-faint">{t("admin.home.customize.menuHint")}</p>
+          <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+            {entries.map((entry) => {
+              const pinned = prefs.pinned.includes(entry);
+              const hidden = prefs.hidden.includes(entry);
+              const pinLabel = t(`admin.home.customize.${pinned ? "unpin" : "pin"}`, {
+                page: t(`admin.nav.${entry}`),
+              });
+              const hideLabel = t(`admin.home.customize.${hidden ? "show" : "hide"}`, {
+                page: t(`admin.nav.${entry}`),
+              });
+              return (
+                <li key={entry} className="flex items-center gap-2 px-2 py-1">
+                  <Link
+                    to={`/admin/${entry}`}
+                    className={`min-w-0 flex-1 truncate text-sm hover:text-primary ${
+                      hidden ? "text-ink-faint line-through" : "text-ink"
+                    }`}
+                  >
+                    {t(`admin.nav.${entry}`)}
+                  </Link>
+                  <button
+                    type="button"
+                    title={pinLabel}
+                    aria-label={pinLabel}
+                    aria-pressed={pinned}
+                    disabled={hidden}
+                    onClick={() => pin(entry)}
+                    className={`${button} disabled:opacity-30 ${pinned ? "text-primary" : ""}`}
+                  >
+                    {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    title={hideLabel}
+                    aria-label={hideLabel}
+                    aria-pressed={hidden}
+                    onClick={() => hide(entry)}
+                    className={button}
+                  >
+                    {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <button
+          type="button"
+          onClick={() => update(() => DEFAULT_PREFS)}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-ink-muted hover:bg-surface hover:text-ink"
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" />
+          {t("admin.home.customize.reset")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+function HomeBlock(props: {
+  title: string;
+  more?: { to: string; label: string };
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-bold text-ink">{props.title}</h2>
+        {props.more && (
+          <Link to={props.more.to} className="text-xs font-medium text-primary hover:underline">
+            {props.more.label}
+          </Link>
+        )}
+      </div>
+      {props.children}
+    </div>
   );
 }

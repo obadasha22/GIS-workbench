@@ -1,14 +1,21 @@
 import type { Context, Hono } from "hono";
-import { hasAccess, idSchema, MEDIA_MAX_BYTES, mediaInputSchema } from "@damascus/shared";
+import {
+  hasAccess,
+  idSchema,
+  MEDIA_MAX_BYTES,
+  mediaInputSchema,
+  mediaUpdateSchema,
+} from "@damascus/shared";
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
 import { EXTENSIONS, ID_IMAGE_TYPES, imageSize, KIND_TYPES, sniff } from "./files";
-import { caller, ownOnly } from "./input";
+import { caller, ownOnly, readBody } from "./input";
 import {
   deleted,
   insertFromValues,
   listingRecord,
   mediaRecord,
+  mediaRecords,
   valuesCte,
   withHistory,
 } from "./records";
@@ -195,6 +202,62 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     if (row.status === "closed") return fail(c, "invalid_transition", 409);
     // Otherwise the owner already has MEDIA_PER_OWNER items.
     return fail(c, "invalid_input", 400);
+  });
+
+  // A parcel's gallery, staff-only media included; parcels have no other read with media.
+  app.get("/manage/parcels/:id/media", access("staff_read"), async (c) => {
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) return fail(c, "invalid_input", 400);
+    const [row] = await c.get("db").query<{ found: boolean; media: unknown[] }>(
+      `SELECT EXISTS (SELECT 1 FROM realestate.parcels WHERE id = $1::uuid) AS found,
+        ${mediaRecords("parcel", "$1::uuid")} AS media`,
+      [id.data],
+    );
+    return row?.found ? c.json({ media: row.media }) : fail(c, "not_found", 404);
+  });
+
+  // Caption and gallery place only; the cover is position 0. A public item of an agent's live
+  // listing sends it back to review, as an upload does.
+  app.put("/manage/media/:id", access("agent"), async (c) => {
+    const user = caller(c);
+    const id = idSchema.safeParse(c.req.param("id"));
+    const input = await readBody(c, mediaUpdateSchema);
+    if (!id.success || !input) return fail(c, "invalid_input", 400);
+    const p = new Params();
+    const actor = `${p.add(user.id)}::text`;
+    const own = `${p.add(ownOnly(user))}::text`;
+    const back = `${p.add(!hasAccess(user, "supervisor"))}::boolean`;
+    const sql = `${withHistory(
+      "media",
+      [
+        `o AS (SELECT m.id, m.version, l.id AS listing_id, l.status AS listing_status
+          FROM realestate.media m
+          LEFT JOIN realestate.listings l ON m.owner_type = 'listing' AND l.id = m.owner_id
+          LEFT JOIN realestate.projects pr ON m.owner_type = 'project' AND pr.id = m.owner_id
+          WHERE m.id = ${p.add(id.data)}::uuid AND m.deleted_at IS NULL
+            AND (${own} IS NULL OR l.author_id = ${own} OR pr.created_by = ${own}))`,
+        `w AS (UPDATE realestate.media m SET position = ${p.add(input.position)}::smallint,
+            caption_ar = ${p.add(input.caption?.ar ?? null)}::text,
+            caption_en = ${p.add(input.caption?.en ?? null)}::text,
+            version = m.version + 1, updated_at = now(), updated_by = ${actor}
+          FROM o WHERE m.id = o.id AND m.version = ${p.add(input.version)}::int
+            AND o.listing_status IS DISTINCT FROM 'closed'
+          RETURNING m.*)`,
+      ],
+      mediaRecord,
+      actor,
+    )},
+      ${reviewAgain(back, actor)}
+      SELECT (SELECT record FROM j) AS record, o.listing_status AS status,
+        EXISTS (SELECT 1 FROM o) AS found
+      FROM (SELECT 1) one LEFT JOIN o ON true`;
+    const [row] = await c
+      .get("db")
+      .query<{ record: unknown; status: string | null; found: boolean }>(sql, p.values);
+    if (row?.record) return c.json(row.record);
+    if (!row?.found) return fail(c, "not_found", 404);
+    if (row.status === "closed") return fail(c, "invalid_transition", 409);
+    return fail(c, "conflict", 409);
   });
 
   app.delete("/manage/media/:id", access("agent"), async (c) => {

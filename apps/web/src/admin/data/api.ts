@@ -34,6 +34,7 @@ import type {
   InvitationInput,
   Listing,
   ListingInput,
+  ListingRow,
   ListingStatus,
   ListingStatusChange,
   Media,
@@ -60,6 +61,7 @@ import {
   type ClientAccess,
   type EntityType,
   type ErrorCode,
+  type ListingFilter,
   type MediaUpdate,
 } from "./store";
 
@@ -67,6 +69,11 @@ export class ApiBackOffice implements BackOffice {
   constructor(
     private readonly baseUrl: string = "/api/v1",
     private readonly getToken: () => string | null | Promise<string | null> = () => null,
+    // The public bucket's address, set at build time (scripts/build-preview.mjs).
+    private readonly mediaBase: string = String(import.meta.env.VITE_MEDIA_BASE_URL ?? "").replace(
+      /\/+$/,
+      "",
+    ),
   ) {}
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -164,10 +171,14 @@ export class ApiBackOffice implements BackOffice {
 
   // The `verified` access level is unused in v4 (no ID checks); V4-9 removes it with its routes.
 
-  async listings(status?: ListingStatus): Promise<Listing[]> {
-    const q = status ? `?status=${encodeURIComponent(status)}` : "";
-    const res = await this.request<{ items: Listing[]; total: number } | Listing[]>(
-      `/manage/listings${q}`,
+  async listings(status?: ListingStatus, filter: ListingFilter = {}): Promise<ListingRow[]> {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (filter.q?.trim()) params.set("q", filter.q.trim());
+    if (filter.category) params.set("category", filter.category);
+    const qs = params.toString();
+    const res = await this.request<{ items: ListingRow[]; total: number } | ListingRow[]>(
+      `/manage/listings${qs ? `?${qs}` : ""}`,
     );
     return Array.isArray(res) ? res : (res?.items ?? []);
   }
@@ -311,8 +322,19 @@ export class ApiBackOffice implements BackOffice {
     });
   }
 
+  async parcelMedia(id: string): Promise<Media[]> {
+    const res = await this.request<{ media: Media[] }>(
+      `/manage/parcels/${encodeURIComponent(id)}/media`,
+    );
+    return res?.media ?? [];
+  }
+
+  /** Public media come straight from the public bucket; staff-only files through the API. */
   mediaUrl(media: Media): string | undefined {
-    return `${this.baseUrl}/media/${encodeURIComponent(media.id)}`;
+    if (media.visibility === "staff")
+      return `${this.baseUrl}/manage/media/${encodeURIComponent(media.id)}/file`;
+    if (!this.mediaBase) return undefined;
+    return `${this.mediaBase}/${media.key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
   async users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]> {

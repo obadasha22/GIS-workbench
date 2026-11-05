@@ -5,6 +5,22 @@ import { BackOfficeError } from "./store";
 describe("ApiBackOffice", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("shows public photos from the media address and staff files through the API", () => {
+    const api = new ApiBackOffice("/api/v1", () => null, "https://media.example.test/media");
+    const media = {
+      id: "00000000-0000-4000-8000-000000000001",
+      key: "listing/abc/photo one.webp",
+      visibility: "public",
+    } as Parameters<ApiBackOffice["mediaUrl"]>[0];
+    expect(api.mediaUrl(media)).toBe(
+      "https://media.example.test/media/listing/abc/photo%20one.webp",
+    );
+    expect(api.mediaUrl({ ...media, visibility: "staff" })).toBe(
+      `/api/v1/manage/media/${media.id}/file`,
+    );
+    expect(new ApiBackOffice("/api/v1", () => null, "").mediaUrl(media)).toBeUndefined();
+  });
+
   it("reports network failure as service availability rather than invalid input", async () => {
     const fetcher = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetcher);
@@ -69,6 +85,12 @@ describe("ApiBackOffice", () => {
     await api.listings("in_review");
     expect(fetchSpy).toHaveBeenCalledWith(
       "/api/v1/manage/listings?status=in_review",
+      expect.anything(),
+    );
+
+    await api.listings("active", { q: " مزة ", category: "residential" });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/api/v1/manage/listings?status=active&q=${encodeURIComponent("مزة")}&category=residential`,
       expect.anything(),
     );
 
