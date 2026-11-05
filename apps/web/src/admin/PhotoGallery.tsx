@@ -107,7 +107,9 @@ export default function PhotoGallery({
               dragged === index ? "border-primary opacity-60" : "border-line"
             } ${readOnly ? "" : "cursor-grab"}`}
           >
-            <Thumb src={data.mediaUrl(photo)} cover={index === 0} />
+            <Thumb cover={index === 0}>
+              <MediaImage key={photo.id} media={photo} />
+            </Thumb>
             {!readOnly && (
               <div className="flex items-center justify-between p-1">
                 <span className="flex">
@@ -173,7 +175,9 @@ export function PhotoQueue({ files, onChange }: { files: File[]; onChange(files:
             key={urls[index]}
             className="overflow-hidden rounded-lg border border-line bg-surface-elevated"
           >
-            <Thumb src={urls[index]} cover={index === 0} />
+            <Thumb cover={index === 0}>
+              <img src={urls[index]} alt="" draggable={false} className="size-full object-cover" />
+            </Thumb>
             <div className="flex justify-end p-1">
               <IconButton
                 label={t("admin.photos.remove")}
@@ -258,11 +262,40 @@ function PhotoSection(props: {
   );
 }
 
-function Thumb({ src, cover }: { src: string | undefined; cover: boolean }) {
+/**
+ * A stored photo: its small copy first, then the photo itself (photos uploaded before small
+ * copies existed have none), then nothing. Give it `key={media.id}` where the photo can change.
+ */
+export function MediaImage({
+  media,
+  className = "size-full object-cover",
+}: {
+  media: Media;
+  className?: string;
+}) {
+  const { data } = useSession();
+  const [full, setFull] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const src = data.mediaUrl(media, full ? undefined : "small");
+  if (!src || broken) return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => (full ? setBroken(true) : setFull(true))}
+      className={className}
+    />
+  );
+}
+
+function Thumb({ cover, children }: { cover: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="relative aspect-[4/3] bg-surface">
-      {src && <img src={src} alt="" draggable={false} className="size-full object-cover" />}
+      {children}
       {cover && (
         <span className="absolute start-1.5 top-1.5 rounded-full bg-primary px-2 py-0.5 text-[11px] text-white">
           {t("admin.photos.cover")}

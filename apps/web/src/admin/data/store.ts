@@ -243,14 +243,17 @@ export interface BackOffice {
     id: string,
   ): Promise<{ history: HistoryEntry[]; events: StatusEvent[] }>;
   projects(): Promise<Project[]>;
+  /** `thumb` is a public photo's small copy, stored beside it (`thumbKey`). */
   uploadMedia(
     file: Blob,
     body: MediaInput,
     size?: { width: number; height: number } | null,
+    thumb?: Blob | null,
   ): Promise<Media>;
   updateMedia(id: string, body: MediaUpdate): Promise<Media>;
   deleteMedia(id: string): Promise<void>;
-  mediaUrl(media: Media): string | undefined;
+  /** Where to show a file; `small` is a photo's small copy, which may not exist (older photos). */
+  mediaUrl(media: Media, size?: "small"): string | undefined;
   /** `GET /manage/parcels/:id/media`: the parcel's gallery in order (staff). */
   parcelMedia(id: string): Promise<Media[]>;
 
@@ -330,6 +333,8 @@ export class SampleBackOffice implements BackOffice {
   // Uploads stay in memory for this visit: records and object URLs of the shrunk files.
   private media: Media[] = [];
   private files = new Map<string, string>();
+  // Small copies of sample photos, by media id.
+  private thumbs = new Map<string, string>();
 
   constructor(
     protected readonly currentUser: () => User | null,
@@ -1020,6 +1025,7 @@ export class SampleBackOffice implements BackOffice {
     file: Blob,
     body: MediaInput,
     size: { width: number; height: number } | null = null,
+    thumb: Blob | null = null,
   ): Promise<Media> {
     const user = this.require("agent");
     const input = parse(mediaInputSchema, body);
@@ -1043,6 +1049,7 @@ export class SampleBackOffice implements BackOffice {
       height: size?.height ?? null,
     }));
     this.files.set(id, URL.createObjectURL(file));
+    if (thumb) this.thumbs.set(id, URL.createObjectURL(thumb));
     return saved;
   }
 
@@ -1070,11 +1077,14 @@ export class SampleBackOffice implements BackOffice {
     const url = this.files.get(id);
     if (url) URL.revokeObjectURL(url);
     this.files.delete(id);
+    const small = this.thumbs.get(id);
+    if (small) URL.revokeObjectURL(small);
+    this.thumbs.delete(id);
   }
 
   /** Where to show an uploaded file; MEDIA_BASE_URL + key once R2 serves it. */
-  mediaUrl(media: Media): string | undefined {
-    return this.files.get(media.id);
+  mediaUrl(media: Media, size?: "small"): string | undefined {
+    return (size && this.thumbs.get(media.id)) || this.files.get(media.id);
   }
 
   /** GET /manage/users (admin only) */

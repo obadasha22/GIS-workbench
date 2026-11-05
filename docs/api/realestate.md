@@ -396,6 +396,11 @@ file type from its first bytes, never from the declared type.
   must suit the kind and the size `MEDIA_MAX_BYTES[kind]`; width and height are read from
   image headers (`null` for PDF and video). At most 100 media per owner. Public media go to
   the public bucket, staff media to the private one.
+- A public `photo` may carry a third part, `thumb`: its small copy, of the same type, at most
+  `THUMB_LONGEST_SIDE` (480) px across and `THUMB_MAX_BYTES`. It is stored beside the photo at
+  `thumbKey(key)` (`…/id-480.webp`) and deleted with it. Lists, cards and the map show it and fall back
+  to the photo when it is missing. Public files are stored with `MEDIA_CACHE_CONTROL` (a
+  year, immutable), since a key never changes hands.
 - Media reach: a listing's media belong to its author and editor and up, a project's to
   its creator and editor and up, a parcel's to editor and up. When an agent adds or
   deletes a public item of an `active` or `under_offer` listing, the listing goes back to

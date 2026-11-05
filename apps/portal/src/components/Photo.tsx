@@ -1,6 +1,7 @@
 import type { ListingCategory } from "@damascus/shared";
 import { Building2, Factory, House, LandPlot, Trees, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { thumbKey } from "@damascus/shared";
 import { mediaUrl } from "../lib/media";
 
 // Categories the team adds in the back office fall back to a plain plot.
@@ -22,8 +23,9 @@ const TINTS: Record<string, string> = {
 };
 
 /**
- * The listing's cover photo from the public media address, or a stand-in in the category's
- * tint when there is none (no cover, no media address, or the image fails to load).
+ * The listing's cover photo from the public media address, as its small copy (about 25 KB; the
+ * photo itself when an older photo has none), or a stand-in in the category's tint when there is
+ * none (no cover, no media address, or the image fails to load).
  */
 export default function Photo({
   category,
@@ -34,8 +36,12 @@ export default function Photo({
   coverKey?: string | null;
   className?: string;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const src = coverKey && failed !== coverKey ? mediaUrl(coverKey) : null;
+  // Keys that failed: the small copy first, then the photo.
+  const [failed, setFailed] = useState<string[]>([]);
+  const key = coverKey
+    ? [thumbKey(coverKey), coverKey].find((k) => !failed.includes(k))
+    : undefined;
+  const src = key ? mediaUrl(key) : null;
   if (src)
     return (
       <img
@@ -43,7 +49,7 @@ export default function Photo({
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(coverKey!)}
+        onError={() => setFailed((keys) => [...keys, key!])}
         className={`bg-surface object-cover ${className}`}
       />
     );

@@ -18,6 +18,7 @@ import {
 import { hasAccess, type AccessLevel, type Dashboard as Counts } from "@damascus/shared";
 import { API_MODE } from "../lib/auth";
 import { useFormat } from "./format";
+import { MediaImage } from "./PhotoGallery";
 import { entriesFor } from "./pages";
 import {
   DEFAULT_PREFS,
@@ -132,7 +133,6 @@ function Waiting() {
 
 function Recent() {
   const { t } = useTranslation();
-  const { data } = useSession();
   const format = useFormat();
   const listings = useLoad((back) => back.listings(), []).data?.slice(0, RECENT);
   return (
@@ -149,7 +149,6 @@ function Recent() {
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {listings.map((listing) => {
-            const cover = listing.cover ? data.mediaUrl(listing.cover) : undefined;
             return (
               <li key={listing.id}>
                 <Link
@@ -157,8 +156,8 @@ function Recent() {
                   className="block overflow-hidden rounded-xl border border-line bg-surface-elevated transition-colors hover:border-primary"
                 >
                   <span className="relative flex aspect-[4/3] items-center justify-center bg-surface">
-                    {cover ? (
-                      <img src={cover} alt="" loading="lazy" className="size-full object-cover" />
+                    {listing.cover ? (
+                      <MediaImage key={listing.cover.id} media={listing.cover} />
                     ) : (
                       <ImageOff className="size-5 text-ink-faint" aria-hidden="true" />
                     )}

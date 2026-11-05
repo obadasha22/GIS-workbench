@@ -1,3 +1,4 @@
+import { THUMB_LONGEST_SIDE } from "@damascus/shared";
 import type { BackOffice } from "./data/store";
 
 // Photos are shrunk in the browser before upload (plan: about 200 KB WebP each), so R2 and the
@@ -17,25 +18,49 @@ export function fitWithin(width: number, height: number, longest = PHOTO_LONGEST
   };
 }
 
+/** The small copy lists, cards and the map show: about 25 KB. */
+const THUMB_TARGET_BYTES = 30_000;
+
 /**
- * The photo as WebP at most PHOTO_LONGEST_SIDE across, at the best quality near TARGET_BYTES.
- * Browsers that cannot write WebP (older Safari) get JPEG, which the contract also accepts.
+ * The photo as WebP at most PHOTO_LONGEST_SIDE across, at the best quality near TARGET_BYTES,
+ * and its small copy at most THUMB_LONGEST_SIDE across, of the same type. Browsers that cannot
+ * write WebP (older Safari) get JPEG, which the contract also accepts.
  */
 export async function shrinkPhoto(
   file: Blob,
-): Promise<{ blob: Blob; width: number; height: number }> {
+): Promise<{ blob: Blob; width: number; height: number; thumb: Blob }> {
   const bitmap = await createImageBitmap(file);
-  const { width, height } = fitWithin(bitmap.width, bitmap.height);
+  try {
+    const full = await encodeWithin(bitmap, PHOTO_LONGEST_SIDE, TARGET_BYTES);
+    const small = await encodeWithin(
+      bitmap,
+      THUMB_LONGEST_SIDE,
+      THUMB_TARGET_BYTES,
+      full.blob.type,
+    );
+    return { ...full, thumb: small.blob };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** Draws `bitmap` within `longest` and encodes it at the best quality near `target` bytes. */
+async function encodeWithin(
+  bitmap: ImageBitmap,
+  longest: number,
+  target: number,
+  type?: string,
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, longest);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
   let blob: Blob | null = null;
   for (const quality of QUALITIES) {
-    blob = await encode(canvas, "image/webp", quality);
-    if (blob.type !== "image/webp") blob = await encode(canvas, "image/jpeg", quality);
-    if (blob.size <= TARGET_BYTES) break;
+    blob = await encode(canvas, type ?? "image/webp", quality);
+    if (!type && blob.type !== "image/webp") blob = await encode(canvas, "image/jpeg", quality);
+    if (blob.size <= target) break;
   }
   return { blob: blob!, width, height };
 }
@@ -80,6 +105,7 @@ export async function uploadPhotos(
         visibility: "public",
       },
       { width: photo.width, height: photo.height },
+      photo.thumb,
     );
     progress?.(done + 1);
   }

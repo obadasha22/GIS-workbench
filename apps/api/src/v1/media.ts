@@ -5,6 +5,10 @@ import {
   MEDIA_MAX_BYTES,
   mediaInputSchema,
   mediaUpdateSchema,
+  MEDIA_CACHE_CONTROL,
+  THUMB_LONGEST_SIDE,
+  THUMB_MAX_BYTES,
+  thumbKey,
 } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
 import { fail } from "./errors";
@@ -30,7 +34,7 @@ export type Bucket = {
   put(
     key: string,
     value: Uint8Array,
-    options: { httpMetadata: { contentType: string } },
+    options: { httpMetadata: { contentType: string; cacheControl?: string } },
   ): Promise<unknown>;
   get(
     key: string,
@@ -49,19 +53,25 @@ export const MEDIA_PER_OWNER = 100;
 const FORM_OVERHEAD = 64 * 1024;
 /** Body limits of the upload routes; every other route keeps 128 KB. */
 export const UPLOAD_LIMITS: [path: string, bytes: number][] = [
-  ["/manage/media", Math.max(...Object.values(MEDIA_MAX_BYTES)) + FORM_OVERHEAD],
+  ["/manage/media", Math.max(...Object.values(MEDIA_MAX_BYTES)) + THUMB_MAX_BYTES + FORM_OVERHEAD],
   ["/uploads/id", ID_IMAGE_MAX_BYTES + FORM_OVERHEAD],
 ];
 
 const KEY = /^[a-z0-9][a-z0-9/_.-]{0,199}$/;
 
-/** The `file` part of a multipart body and the other parts as text; null when there is none. */
+/**
+ * The `file` part of a multipart body, an optional `thumb` part (a photo's small copy) and the
+ * other parts as text; null when there is no file.
+ */
 async function readForm(c: Context) {
   const form = await c.req.formData().catch(() => null);
   const file = form?.get("file");
   if (!form || !file || typeof file === "string") return null;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return bytes.length ? { bytes, text: (name: string) => form.get(name) } : null;
+  const thumb = form.get("thumb");
+  const thumbBytes =
+    thumb && typeof thumb !== "string" ? new Uint8Array(await thumb.arrayBuffer()) : null;
+  return bytes.length ? { bytes, thumb: thumbBytes, text: (name: string) => form.get(name) } : null;
 }
 
 /** UTC time as YYYYMMDDHHMMSS, so ID image keys sort by upload time. */
@@ -129,6 +139,16 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     const type = sniff(form.bytes);
     if (!type || !KIND_TYPES[media.kind].includes(type)) return fail(c, "invalid_input", 400);
     const staff = media.visibility === "staff";
+    // A public photo may bring its small copy, of the same type and at most THUMB_LONGEST_SIDE.
+    const thumb = form.thumb;
+    if (thumb) {
+      if (media.kind !== "photo" || staff || sniff(thumb) !== type)
+        return fail(c, "invalid_input", 400);
+      if (thumb.length > THUMB_MAX_BYTES) return fail(c, "payload_too_large", 413);
+      const small = imageSize(thumb, type);
+      if (!small || Math.max(small.width, small.height) > THUMB_LONGEST_SIDE)
+        return fail(c, "invalid_input", 400);
+    }
     const bucket = staff ? c.env.PRIVATE_MEDIA : c.env.MEDIA;
     if (!bucket) return fail(c, "setup_required", 503);
 
@@ -187,17 +207,25 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
         EXISTS (SELECT 1 FROM o) AS found
       FROM (SELECT 1) one LEFT JOIN o ON true`;
 
-    // The file goes first, so a stored row always has its object; a refused row removes it.
-    await bucket.put(key, form.bytes, { httpMetadata: { contentType: type } });
+    // The files go first, so a stored row always has its object; a refused row removes them.
+    // Keys never change hands, so public files may be cached for a year.
+    const httpMetadata = {
+      contentType: type,
+      ...(staff ? {} : { cacheControl: MEDIA_CACHE_CONTROL }),
+    };
+    const keys = thumb ? [key, thumbKey(key)] : [key];
+    const removeFiles = () => Promise.all(keys.map((k) => bucket.delete(k).catch(() => undefined)));
     let row: { record: unknown; status: string | null; found: boolean } | undefined;
     try {
+      await bucket.put(key, form.bytes, { httpMetadata });
+      if (thumb) await bucket.put(thumbKey(key), thumb, { httpMetadata });
       [row] = await c.get("db").query<NonNullable<typeof row>>(sql, p.values);
     } catch (error) {
-      await bucket.delete(key).catch(() => undefined);
+      await removeFiles();
       throw error;
     }
     if (row?.record) return c.json(row.record);
-    await bucket.delete(key).catch(() => undefined);
+    await removeFiles();
     if (!row?.found) return fail(c, "not_found", 404);
     if (row.status === "closed") return fail(c, "invalid_transition", 409);
     // Otherwise the owner already has MEDIA_PER_OWNER items.
@@ -299,11 +327,13 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     if (!row?.found) return fail(c, "not_found", 404);
     if (!row.key && row.status === "closed") return fail(c, "invalid_transition", 409);
     // The row stays (soft delete, with history); the file goes, so a public link stops working.
+    // A public photo's small copy goes with it (it may not exist; deleting nothing is fine).
     const bucket = row.visibility === "staff" ? c.env.PRIVATE_MEDIA : c.env.MEDIA;
     if (row.key && bucket)
-      await bucket
-        .delete(row.key)
-        .catch(() => console.error(JSON.stringify({ event: "media_object_delete_failed" })));
+      for (const key of row.visibility === "staff" ? [row.key] : [row.key, thumbKey(row.key)])
+        await bucket
+          .delete(key)
+          .catch(() => console.error(JSON.stringify({ event: "media_object_delete_failed" })));
     return c.body(null, 204);
   });
 

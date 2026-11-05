@@ -18,6 +18,9 @@ describe("ApiBackOffice", () => {
     expect(api.mediaUrl({ ...media, visibility: "staff" })).toBe(
       `/api/v1/manage/media/${media.id}/file`,
     );
+    expect(api.mediaUrl({ ...media, kind: "photo" }, "small")).toBe(
+      "https://media.example.test/media/listing/abc/photo%20one-480.webp",
+    );
     expect(new ApiBackOffice("/api/v1", () => null, "").mediaUrl(media)).toBeUndefined();
   });
 
@@ -181,5 +184,27 @@ describe("ApiBackOffice", () => {
     const agencies = await api.agencies();
     expect(agencies).toHaveLength(1);
     expect(agencies[0]?.id).toBe("ag-1");
+  });
+
+  it("sends a photo's small copy as the thumb part", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const api = new ApiBackOffice("/api/v1", () => "token");
+    const thumb = new Blob([new Uint8Array(4)], { type: "image/webp" });
+    await api.uploadMedia(
+      new Blob([new Uint8Array(8)], { type: "image/webp" }),
+      {
+        ownerType: "listing",
+        ownerId: "00000000-0000-4000-8000-000000000501",
+        kind: "photo",
+        position: 0,
+        visibility: "public",
+      },
+      null,
+      thumb,
+    );
+    const form = (fetchSpy.mock.calls[0]![1] as RequestInit).body as FormData;
+    expect((form.get("thumb") as Blob).size).toBe(4);
+    expect((form.get("file") as Blob).size).toBe(8);
   });
 });

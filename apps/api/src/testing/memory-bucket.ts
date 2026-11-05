@@ -3,10 +3,13 @@ import type { Bucket } from "../v1/media";
 // An R2 bucket in memory for the tests: keys in order, like R2's listing. Never used by the
 // Worker.
 export function memoryBucket() {
-  const objects = new Map<string, { bytes: Uint8Array<ArrayBuffer>; contentType: string }>();
+  const objects = new Map<
+    string,
+    { bytes: Uint8Array<ArrayBuffer>; contentType: string; cacheControl?: string }
+  >();
   const bucket: Bucket = {
     put: async (key, value, options) => {
-      objects.set(key, { bytes: value.slice(), contentType: options.httpMetadata.contentType });
+      objects.set(key, { bytes: value.slice(), ...options.httpMetadata });
     },
     get: async (key) => {
       const object = objects.get(key);

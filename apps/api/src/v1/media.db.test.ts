@@ -1,6 +1,12 @@
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { listingPublicSchema, listingSchema, mediaSchema } from "@damascus/shared";
+import {
+  listingPublicSchema,
+  listingSchema,
+  MEDIA_CACHE_CONTROL,
+  mediaSchema,
+  thumbKey,
+} from "@damascus/shared";
 import { jpeg, pdf, png, webp } from "../testing/files";
 import { memoryBucket } from "../testing/memory-bucket";
 import { pgDb } from "../testing/pg-db";
@@ -262,6 +268,44 @@ describe("DELETE /manage/media/:id", () => {
     });
     expect(pub.objects.has(media.key)).toBe(true);
     expect((await call(AGENT, "DELETE", `/manage/media/${id(599)}`)).status).toBe(404);
+  });
+});
+
+describe("photo small copies", () => {
+  async function withThumb(file: Uint8Array, thumb: Uint8Array, input: unknown = photo()) {
+    const form = new FormData();
+    form.append("file", new Blob([file as Uint8Array<ArrayBuffer>]));
+    form.append("thumb", new Blob([thumb as Uint8Array<ArrayBuffer>]));
+    form.append("input", JSON.stringify(input));
+    const res = await routes.request(
+      "/manage/media",
+      { method: "POST", headers: { Authorization: `Bearer ${SUPERVISOR}` }, body: form },
+      env(),
+    );
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  }
+
+  it("stores the small copy beside the photo, both cached for a year, and deletes both", async () => {
+    const { status, body } = await withThumb(webp(1600, 1200), webp(480, 360));
+    expect(status).toBe(200);
+    const key = String(body.key);
+    const small = thumbKey(key);
+    expect(small).toBe(key.replace(/\.webp$/, "-480.webp"));
+    expect(pub.objects.get(key)?.cacheControl).toBe(MEDIA_CACHE_CONTROL);
+    expect(pub.objects.get(small)).toMatchObject({
+      contentType: "image/webp",
+      cacheControl: MEDIA_CACHE_CONTROL,
+    });
+    expect((await call(SUPERVISOR, "DELETE", `/manage/media/${String(body.id)}`)).status).toBe(204);
+    expect(pub.objects.size).toBe(0);
+  });
+
+  it("refuses a small copy that is too large, of another type or for a staff file", async () => {
+    expect((await withThumb(webp(1600, 1200), webp(800, 600))).status).toBe(400);
+    expect((await withThumb(webp(1600, 1200), png(480, 360))).status).toBe(400);
+    const doc = photo(ACTIVE, { kind: "document", visibility: "staff" });
+    expect((await withThumb(pdf(), webp(480, 360), doc)).status).toBe(400);
+    expect(pub.objects.size + priv.objects.size).toBe(0);
   });
 });
 

@@ -17,6 +17,8 @@ import {
   listingSearchResultSchema,
   mediaInputSchema,
   mediaUpdateSchema,
+  MEDIA_CACHE_CONTROL,
+  thumbKey,
   ownershipShares,
   PARCEL_TRANSITIONS,
   parcelInputSchema,
@@ -638,5 +640,13 @@ describe("workflow and access", () => {
       idVerificationDecisionSchema.safeParse({ ...decision, rejectionReason: "unreadable" })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("photo small copies", () => {
+  it("sit beside the photo with the same extension", () => {
+    expect(thumbKey("listing/a1/b2.webp")).toBe("listing/a1/b2-480.webp");
+    expect(thumbKey("parcel/a1/b2.jpg")).toBe("parcel/a1/b2-480.jpg");
+    expect(MEDIA_CACHE_CONTROL).toContain("immutable");
   });
 });

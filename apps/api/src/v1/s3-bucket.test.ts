@@ -61,9 +61,10 @@ describe("s3Bucket", () => {
     const store = fakeStore();
     const bucket = s3Bucket(settings, "media", store.send)!;
     await bucket.put("listing/a/1.webp", new Uint8Array([1, 2, 3]), {
-      httpMetadata: { contentType: "image/webp" },
+      httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=60" },
     });
     const put = store.requests[0]!;
+    expect(put.headers.get("Cache-Control")).toBe("public, max-age=60");
     expect(put.url).toBe("https://br-test.storage.example.test/media/listing/a/1.webp");
     expect(put.headers.get("Authorization")).toMatch(
       /^AWS4-HMAC-SHA256 Credential=test-key\/\d{8}\/eu-central-1\/s3\/aws4_request/,

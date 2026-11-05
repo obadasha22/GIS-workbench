@@ -1,5 +1,6 @@
 import {
   apiErrorSchema,
+  thumbKey,
   catalogItemSchema,
   catalogListPageSchema,
   namedAreaListSchema,
@@ -298,9 +299,11 @@ export class ApiBackOffice implements BackOffice {
     file: Blob,
     body: MediaInput,
     _size: { width: number; height: number } | null = null,
+    thumb: Blob | null = null,
   ): Promise<Media> {
     const form = new FormData();
     form.append("file", file);
+    if (thumb) form.append("thumb", thumb);
     form.append("input", JSON.stringify(body));
 
     return this.request<Media>("/manage/media", {
@@ -330,11 +333,12 @@ export class ApiBackOffice implements BackOffice {
   }
 
   /** Public media come straight from the public bucket; staff-only files through the API. */
-  mediaUrl(media: Media): string | undefined {
+  mediaUrl(media: Media, size?: "small"): string | undefined {
     if (media.visibility === "staff")
       return `${this.baseUrl}/manage/media/${encodeURIComponent(media.id)}/file`;
     if (!this.mediaBase) return undefined;
-    return `${this.mediaBase}/${media.key.split("/").map(encodeURIComponent).join("/")}`;
+    const key = size && media.kind === "photo" ? thumbKey(media.key) : media.key;
+    return `${this.mediaBase}/${key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
   async users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]> {

@@ -52,7 +52,13 @@ export function s3Bucket(
       const response = await call(objectUrl(key), {
         method: "PUT",
         body: value.slice(),
-        headers: { "Content-Type": options.httpMetadata.contentType },
+        headers: {
+          "Content-Type": options.httpMetadata.contentType,
+          // Stored with the object and sent back on every read of it.
+          ...(options.httpMetadata.cacheControl
+            ? { "Cache-Control": options.httpMetadata.cacheControl }
+            : {}),
+        },
       });
       if (!response.ok) throw failed("put", response);
     },

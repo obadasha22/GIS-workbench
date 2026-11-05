@@ -218,6 +218,20 @@ export const MEDIA_MAX_BYTES: Record<(typeof MEDIA_KINDS)[number], number> = {
   video: 50_000_000,
 };
 
+/** Longest side, in pixels, of a photo's small copy, which lists, cards and the map show. */
+export const THUMB_LONGEST_SIDE = 480;
+/** Upload limit of the small copy, in bytes (about 25 KB as WebP). */
+export const THUMB_MAX_BYTES = 100_000;
+/** Public media never change under a key, so browsers may keep them for a year. */
+export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
+/**
+ * Key of a photo's small copy, stored beside it: `listing/x/id.webp` → `listing/x/id-480.webp`.
+ * Photos uploaded without one have none; viewers fall back to the photo itself.
+ */
+export function thumbKey(key: string): string {
+  return key.replace(/(\.[a-z0-9]+)$/, `-${THUMB_LONGEST_SIDE}$1`);
+}
+
 const mediaFields = z.object({
   ownerType: z.enum(MEDIA_OWNERS),
   ownerId: idSchema,

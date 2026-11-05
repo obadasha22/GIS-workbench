@@ -6,7 +6,8 @@ import { catalogCodes, LISTING_STATUSES, type ListingStatus } from "@damascus/sh
 import { useCatalog } from "../lib/catalog";
 import { RequireAccess } from "./AdminLayout";
 import { useFormat } from "./format";
-import { useLoad, useSession } from "./session";
+import { MediaImage } from "./PhotoGallery";
+import { useLoad } from "./session";
 import { inputClass, StatusBadge } from "./ui";
 
 /** /admin/listings: the user's listings (all of them for staff), with search and filters. */
@@ -22,7 +23,6 @@ function ListingList() {
   const { t } = useTranslation();
   const format = useFormat();
   const catalog = useCatalog();
-  const { data } = useSession();
   const [status, setStatus] = useState<ListingStatus | "">("");
   const [category, setCategory] = useState("");
   const [typed, setTyped] = useState("");
@@ -106,7 +106,6 @@ function ListingList() {
           </li>
         )}
         {listings?.map((listing) => {
-          const cover = listing.cover ? data.mediaUrl(listing.cover) : undefined;
           return (
             <li key={listing.id}>
               <Link
@@ -114,8 +113,8 @@ function ListingList() {
                 className="flex items-center gap-3 p-3 hover:bg-surface"
               >
                 <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface">
-                  {cover ? (
-                    <img src={cover} alt="" loading="lazy" className="size-full object-cover" />
+                  {listing.cover ? (
+                    <MediaImage key={listing.cover.id} media={listing.cover} />
                   ) : (
                     <ImageOff
                       className="size-5 text-ink-faint"

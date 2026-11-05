@@ -54,6 +54,11 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Small photo copies and a year-long cache](docs/handoffs/2026-11-05-76-photo-small-copies.md).
+Each photo now also gets a 480 px copy of about 25 KB, which lists, cards and the map load. Public
+files are cached for a year. Same branch, not pushed, not deployed, no migration.
+
+Record before:
 [Photos that work, and a simpler back office](docs/handoffs/2026-11-05-75-admin-photos-simpler.md).
 On branch `obada/admin-simple` (not pushed, not deployed, no migration):
 
