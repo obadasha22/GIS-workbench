@@ -545,7 +545,9 @@
       "parcel_unavailable": "This parcel cannot be used: choose a published parcel or an outline you drew.",
       "package_in_use": "Clients still follow this package. Move them to another one first.",
       "default_required": "There is always one default package. Make another package the default instead.",
-      "not_a_client": "Access packages apply to clients only."
+      "not_a_client": "Access packages apply to clients only.",
+      "second_admin_required": "Nobody becomes an admin here: create an admin invitation for a second admin to approve.",
+      "already_member": "This email has an active account. Change its role on the Users page."
     },
     "save": "Save",
     "cancel": "Cancel",
@@ -609,7 +611,8 @@
       "emailUnverified": "Email not verified",
       "callFirst": "Call before approving",
       "clientAccess": "Client access",
-      "clientAccessTitle": "What {{name}} sees"
+      "clientAccessTitle": "What {{name}} sees",
+      "adminByInvitation": "To make someone an admin: an admin invitation that a second admin approves."
     },
     "interested": {
       "subtitle": "Every call or WhatsApp tap, grouped per listing and client",
@@ -629,13 +632,13 @@
       "empty": "Nothing here"
     },
     "invitations": {
-      "subtitle": "Invite new staff, agents, and members",
+      "subtitle": "One link per person: create it and share it; whoever opens it creates their account and joins with the chosen role.",
       "filterStatus": "Filter by status",
       "allStatuses": "All statuses",
       "new": "New invitation",
-      "newTitle": "Send an invitation",
-      "createdTitle": "Invitation created successfully",
-      "createdHint": "Share this invitation link with the recipient:",
+      "newTitle": "New invitation",
+      "createdTitle": "The link is ready",
+      "createdHint": "Share it with the person you invited. It is shown once; if it gets lost, make a new link.",
       "copyLink": "Copy link",
       "email": "Email",
       "role": "Role",
@@ -650,7 +653,18 @@
       "noInvitations": "No invitations found",
       "note": "Note",
       "notePlaceholder": "Optional note for records",
-      "send": "Send invitation"
+      "send": "Create link",
+      "newHint": "The email is only a label. The link is the key, so share it with the person themselves.",
+      "createdWaiting": "Admin invitation: the link works once a second admin approves it. You can share it now.",
+      "copied": "Copied",
+      "whatsapp": "WhatsApp",
+      "shareText": "You're invited to join GIS. Open the link and create your account: {{url}}",
+      "newLink": "New link",
+      "waitingSecond": "Waiting for another admin",
+      "adminHint": "An admin invitation needs a second admin's approval before the link works.",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{pages}}"
     },
     "requests": {
       "subtitle": "Review and decide on access requests",

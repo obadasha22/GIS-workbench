@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { Clock, LogOut, ShieldAlert } from "lucide-react";
-import type { AccessRequest, Invitation } from "@damascus/shared";
+import { Clock, LogOut } from "lucide-react";
+import type { AccessRequest } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
 
 export default function PendingPage() {
@@ -12,7 +12,6 @@ export default function PendingPage() {
   const blocked = status === "blocked";
 
   const [req, setReq] = useState<AccessRequest | null>(null);
-  const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,15 +28,6 @@ export default function PendingPage() {
       })
       .finally(() => {
         if (live) setLoading(false);
-      });
-    // A staff invitation accepted by this account waits for an admin's yes.
-    api
-      .myInvitation()
-      .then((data) => {
-        if (live) setInvitation(data);
-      })
-      .catch(() => {
-        // The notice is optional: the rest of the page still works.
       });
     return () => {
       live = false;
@@ -76,6 +66,18 @@ export default function PendingPage() {
     }
   }
 
+  // What the person can do next: wait, or ask (again) after a rejection or a withdrawal.
+  const waiting = req?.status === "pending";
+  const rejected = req?.status === "rejected";
+  const canAsk = !blocked && !loading && !waiting;
+  const message = blocked
+    ? "pending.blockedDescription"
+    : waiting
+      ? "pending.description"
+      : rejected
+        ? "pending.rejected"
+        : "pending.noRequest";
+
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
       <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 text-center shadow-sm">
@@ -84,15 +86,11 @@ export default function PendingPage() {
         </div>
 
         <h1 className="mt-4 text-xl font-bold text-ink">
-          {t(blocked ? "pending.blockedTitle" : "pending.title")}
+          {t(
+            blocked ? "pending.blockedTitle" : waiting ? "pending.title" : "pending.noAccessTitle",
+          )}
         </h1>
-        <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-          {blocked
-            ? t("pending.blockedDescription")
-            : invitation?.status === "awaiting_approval"
-              ? t("pending.awaitingApproval")
-              : t(req ? "pending.description" : "pending.noRequest")}
-        </p>
+        <p className="mt-2 text-xs leading-relaxed text-ink-muted">{t(message)}</p>
 
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
@@ -100,7 +98,13 @@ export default function PendingPage() {
           </div>
         )}
 
-        {req && (
+        {rejected && req?.rejectionReason && (
+          <p className="mt-3 rounded-xl border border-line bg-surface p-3 text-start text-xs text-ink">
+            {t("pending.rejectionReason")}: {req?.rejectionReason}
+          </p>
+        )}
+
+        {waiting && req && (
           <div className="mt-5 rounded-xl border border-line bg-surface p-3.5 text-start text-xs">
             <div className="flex items-center justify-between font-medium text-ink">
               <span>{req.displayName}</span>
@@ -126,12 +130,12 @@ export default function PendingPage() {
         )}
 
         <div className="mt-6 flex flex-col gap-2">
-          {!blocked && !loading && !req && (
+          {canAsk && (
             <Link
               to="/request-access"
               className="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90"
             >
-              {t("landing.requestAccess")}
+              {t(rejected ? "pending.askAgain" : "landing.requestAccess")}
             </Link>
           )}
           <button
@@ -143,7 +147,7 @@ export default function PendingPage() {
             {busy ? t("pending.checking") : t("pending.checkStatus")}
           </button>
 
-          {req && req.status === "pending" && (
+          {waiting && (
             <button
               type="button"
               onClick={handleWithdraw}

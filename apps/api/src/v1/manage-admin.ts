@@ -31,15 +31,16 @@ const CHANGE_ACCESS = `WITH cur AS (SELECT id, role, status, email FROM realesta
   u AS (
     UPDATE realestate.users SET role = $2::text, status = $3::text, agency_id = $4::uuid,
       agent_verified = $5::boolean, version = version + 1, updated_at = now()
-    WHERE id = $1::text AND version = $6::int RETURNING *
+    WHERE id = $1::text AND version = $6::int AND ($2::text <> 'admin' OR role = 'admin')
+    RETURNING *
   ), e AS (
     INSERT INTO realestate.user_events
       (user_id, kind, from_role, to_role, from_status, to_status, reason, actor_id)
     SELECT u.id, 'access_changed', cur.role, u.role, cur.status, u.status, $7::text, $8::text
     FROM u, cur
   ), rev AS (
-    UPDATE realestate.invitations SET status = 'revoked', revoked_at = now()
-    WHERE status = 'open' AND (invited_by = $1::text OR email = (SELECT email FROM cur))
+    UPDATE realestate.invitations SET status = 'revoked', revoked_at = now(), version = version + 1
+    WHERE status IN ('open', 'awaiting_approval') AND (invited_by = $1::text OR email = (SELECT email FROM cur))
       AND $3::text IN ('suspended', 'closed') AND EXISTS (SELECT 1 FROM u)
   ) SELECT (SELECT row_to_json(x) FROM (SELECT ${USER_COLUMNS} FROM u) x) AS record,
     EXISTS (SELECT 1 FROM cur) AS found`;
@@ -111,6 +112,16 @@ export function manageAdminRoutes(app: Hono<V1Env>, access: Access) {
       return fail(c, "invalid_input", 400);
     // An admin never changes their own access, so one admin always remains.
     if (id.data === user.id) return fail(c, "self_review", 403);
+    // Nobody becomes an admin here: only an admin invitation, approved by a second admin, does
+    // (migration 012). The statement checks it again.
+    if (input.role === "admin") {
+      const [target] = await c
+        .get("db")
+        .query<{ role: string | null }>(`SELECT role FROM realestate.users WHERE id = $1`, [
+          id.data,
+        ]);
+      if (target && target.role !== "admin") return fail(c, "second_admin_required", 403);
+    }
     const [row] = await c
       .get("db")
       .query<{ record: unknown; found: boolean }>(CHANGE_ACCESS, [

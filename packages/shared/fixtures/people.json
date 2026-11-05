@@ -131,6 +131,8 @@
       "acceptedBy": null,
       "acceptedAt": null,
       "revokedAt": null,
+      "approvedBy": null,
+      "approvedAt": null,
       "version": 1,
       "createdAt": "2026-10-25T08:00:00Z"
     },
@@ -146,6 +148,8 @@
       "acceptedBy": null,
       "acceptedAt": null,
       "revokedAt": "2026-10-26T10:00:00Z",
+      "approvedBy": null,
+      "approvedAt": null,
       "version": 1,
       "createdAt": "2026-10-25T08:00:00Z"
     }

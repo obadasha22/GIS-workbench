@@ -174,8 +174,8 @@ describe("ApiBackOffice", () => {
     expect(events[0]?.id).toBe(1);
 
     const invitations = await api.invitations();
-    expect(invitations).toHaveLength(1);
-    expect(invitations[0]?.id).toBe("inv-1");
+    expect(invitations.items).toHaveLength(1);
+    expect(invitations.items[0]?.id).toBe("inv-1");
 
     const requests = await api.accessRequests();
     expect(requests).toHaveLength(1);

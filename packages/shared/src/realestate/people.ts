@@ -101,8 +101,10 @@ export const INVITER_ROLES: Record<"admin" | "supervisor", readonly UserRole[]> 
   supervisor: ["agent", "member"] as const,
 } as const;
 
-// `awaiting_approval`: a staff invitation the person accepted; an admin must still approve it
-// before the account becomes active (UX-9). Agents and clients still activate on acceptance.
+// The link is the key: whoever opens it and accepts gets the role, and the email is a label for
+// the team (emails are not verified on this platform). Every invitation works as soon as it is
+// made, except an admin invitation: `awaiting_approval` until a second, different admin approves
+// it (migration 012). With no other active admin it works at once.
 export const INVITATION_STATUSES = [
   "open",
   "accepted",
@@ -119,9 +121,11 @@ export const invitationInputSchema = z
     role: userRoleSchema,
     agencyId: orNull(idSchema),
     note: orNull(z.string().trim().min(1).max(300)),
+    /** A client's access (migration 011), applied on acceptance; left out: the default. */
+    access: userAccessInputSchema.omit({ version: true }).nullish(),
   })
   .strict();
-export type InvitationInput = z.infer<typeof invitationInputSchema>;
+export type InvitationInput = z.input<typeof invitationInputSchema>;
 
 const invitationFields = z.object({
   id: idSchema,
@@ -135,6 +139,9 @@ const invitationFields = z.object({
   acceptedBy: orNull(userIdSchema),
   acceptedAt: orNull(dateTimeSchema),
   revokedAt: orNull(dateTimeSchema),
+  // The second admin who approved an admin invitation.
+  approvedBy: orNull(userIdSchema),
+  approvedAt: orNull(dateTimeSchema),
   // Bumped by every status change, so an approval cannot be applied twice.
   version: z.number().int().min(1),
   createdAt: dateTimeSchema,
@@ -153,8 +160,21 @@ export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
 export const invitationDecisionSchema = z.object({ version: z.number().int().min(1) }).strict();
 export type InvitationDecision = z.infer<typeof invitationDecisionSchema>;
 
+/** GET /manage/invitations: newest first, filtered and paged on the server. */
+export const invitationsPageSchema = z
+  .object({
+    items: z.array(invitationSchema),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type InvitationsPage = z.infer<typeof invitationsPageSchema>;
+
+/** What the link shows to whoever holds it; the email is the one the team typed. */
 export const invitationPreviewSchema = z
   .object({
+    email: z.email().max(254),
     role: userRoleSchema,
     inviterName: z.string().min(1).max(100),
     expiresAt: dateTimeSchema,

@@ -102,15 +102,15 @@ afterAll(async () => {
 });
 
 describe("invitations", () => {
-  it("previews without the email, and refuses unknown tokens", async () => {
+  it("previews with the label email, and refuses unknown tokens", async () => {
     const created = await invited();
     const preview = await call(null, "GET", `/invitations/${created.token}`);
     expect(preview.status).toBe(200);
     expect(invitationPreviewSchema.parse(preview.body)).toMatchObject({
+      email: NEWCOMER_EMAIL,
       role: "member",
       status: "open",
     });
-    expect(JSON.stringify(preview.body)).not.toContain(NEWCOMER_EMAIL);
     expect(await call(null, "GET", "/invitations/nope")).toEqual(
       errorOf("invitation_invalid", 410),
     );
@@ -126,7 +126,7 @@ describe("invitations", () => {
     expect(rows[0].token_hash).not.toBe(created.token);
   });
 
-  it("lets a supervisor invite only agents and members, one open invitation per email", async () => {
+  it("lets a supervisor invite only agents and members, one live invitation per email", async () => {
     expect(await invite(token(SUPERVISOR), { role: "editor" })).toEqual(
       errorOf("access_denied", 403),
     );
@@ -135,9 +135,21 @@ describe("invitations", () => {
     expect(await invite(token(MEMBER))).toEqual(errorOf("access_denied", 403));
   });
 
-  it("accepts once, makes the user active and logs it", async () => {
+  it("refuses an invitation for an email whose account is already active", async () => {
+    await pool.query(`UPDATE realestate.users SET email = $2 WHERE id = $1`, [
+      MEMBER,
+      "active-member@example.org",
+    ]);
+    expect(await invite(token(SUPERVISOR), { email: "active-member@example.org" })).toEqual(
+      errorOf("already_member", 409),
+    );
+  });
+
+  it("accepts once, with any email, makes the user active and logs it", async () => {
     const created = await invited();
-    const accepted = await call(AS_NEWCOMER, "POST", `/invitations/${created.token}/accept`);
+    // The link is the key: the email is only the team's label.
+    const asOther = token(NEWCOMER, "a-different-address@example.org");
+    const accepted = await call(asOther, "POST", `/invitations/${created.token}/accept`);
     expect(accepted.status).toBe(200);
     expect(userSchema.parse(accepted.body)).toMatchObject({ role: "member", status: "active" });
     expect(await events(NEWCOMER)).toEqual([
@@ -148,9 +160,9 @@ describe("invitations", () => {
         actor_id: SUPERVISOR,
       },
     ]);
-    // Active now, so a second try is a conflict; another pending user finds it used.
+    // Used now: nobody else can take it.
     expect(await call(AS_NEWCOMER, "POST", `/invitations/${created.token}/accept`)).toEqual(
-      errorOf("conflict", 409),
+      errorOf("invitation_invalid", 410),
     );
     const other = token("test-newcomer-2", NEWCOMER_EMAIL);
     expect(await call(other, "POST", `/invitations/${created.token}/accept`)).toEqual(
@@ -158,14 +170,10 @@ describe("invitations", () => {
     );
   });
 
-  it("refuses another email, no email and a revoked or expired invitation", async () => {
+  it("refuses a revoked or expired invitation, and an active account", async () => {
     const created = await invited();
     const path = `/invitations/${created.token}/accept`;
-    expect(await call(token(NEWCOMER, "other@example.org"), "POST", path)).toEqual(
-      errorOf("access_denied", 403),
-    );
-    expect(await call(token(NEWCOMER, ""), "POST", path)).toEqual(errorOf("access_denied", 403));
-    expect((await userRow(NEWCOMER)).status).toBe("pending");
+    expect(await call(token(MEMBER), "POST", path)).toEqual(errorOf("already_member", 409));
 
     await pool.query(
       `UPDATE realestate.invitations SET expires_at = now() - interval '1 s' WHERE id = $1`,
@@ -183,6 +191,63 @@ describe("invitations", () => {
     expect((await call(token(SUPERVISOR), "POST", revoke)).status).toBe(200);
     expect(await call(AS_NEWCOMER, "POST", path)).toEqual(errorOf("invitation_invalid", 410));
     expect((await userRow(NEWCOMER)).status).toBe("pending");
+  });
+
+  it("gives a lost or lapsed invitation a new link; the old one stops working", async () => {
+    const created = await invited();
+    await pool.query(
+      `UPDATE realestate.invitations SET expires_at = now() - interval '1 s' WHERE id = $1`,
+      [created.id],
+    );
+    const renew = `/manage/invitations/${created.id}/renew`;
+    expect(await call(token(OTHER_SUPERVISOR), "POST", renew)).toEqual(errorOf("not_found", 404));
+    const renewed = await call(token(SUPERVISOR), "POST", renew);
+    expect(renewed.status).toBe(200);
+    const fresh = invitationCreatedSchema.parse(renewed.body);
+    expect(fresh).toMatchObject({ id: created.id, status: "open" });
+    expect(fresh.token).not.toBe(created.token);
+
+    expect(await call(AS_NEWCOMER, "POST", `/invitations/${created.token}/accept`)).toEqual(
+      errorOf("invitation_invalid", 410),
+    );
+    expect((await call(AS_NEWCOMER, "POST", `/invitations/${fresh.token}/accept`)).status).toBe(
+      200,
+    );
+    // Used: no more new links.
+    expect(await call(token(SUPERVISOR), "POST", renew)).toEqual(errorOf("not_found", 404));
+  });
+
+  it("lets a new invitation replace a lapsed one for the same email", async () => {
+    const first = await invited();
+    await pool.query(
+      `UPDATE realestate.invitations SET expires_at = now() - interval '1 s' WHERE id = $1`,
+      [first.id],
+    );
+    expect((await invite(token(SUPERVISOR))).status).toBe(201);
+  });
+
+  it("carries a client's access package to the account", async () => {
+    const [pkg] = (
+      await pool.query(`SELECT id FROM realestate.access_packages WHERE is_default LIMIT 1`)
+    ).rows;
+    const created = await invited(token(SUPERVISOR), {
+      access: { packageId: pkg.id, overrides: null, until: "2027-01-31" },
+    });
+    expect(
+      await invite(token(ADMIN), {
+        email: "agent-with-package@example.org",
+        role: "agent",
+        access: { packageId: pkg.id, overrides: null, until: null },
+      }),
+    ).toEqual(errorOf("invalid_input", 400));
+    expect((await call(AS_NEWCOMER, "POST", `/invitations/${created.token}/accept`)).status).toBe(
+      200,
+    );
+    const { rows } = await pool.query(
+      `SELECT package_id, access_until::text AS until FROM realestate.users WHERE id = $1`,
+      [NEWCOMER],
+    );
+    expect(rows[0]).toEqual({ package_id: pkg.id, until: "2027-01-31" });
   });
 
   it("closes the doors of a suspended inviter, but not on a stale request", async () => {
@@ -232,97 +297,99 @@ describe("invitations", () => {
     expect(await ids(token(ADMIN))).toEqual(expect.arrayContaining([mine.id, theirs.id]));
     expect(await ids(token(ADMIN), "?status=expired")).toContain(theirs.id);
     expect(await ids(token(ADMIN), "?status=expired")).not.toContain(mine.id);
+    expect(await call(token(ADMIN), "GET", "/manage/invitations?status=nope")).toEqual(
+      errorOf("invalid_input", 400),
+    );
+    expect(await call(token(ADMIN), "GET", "/manage/invitations?page=abc")).toEqual(
+      errorOf("invalid_input", 400),
+    );
+    expect(await call(token(ADMIN), "GET", "/manage/access-requests?status=nope")).toEqual(
+      errorOf("invalid_input", 400),
+    );
   });
 });
 
-describe("a staff invitation waits for an admin", () => {
-  const STAFF = "test-staff-1";
-  const STAFF_EMAIL = "staff-newcomer@example.org";
-  const asStaff = token(STAFF, STAFF_EMAIL);
-
-  // A pending account with the invited address, as a first sign-in would create it.
-  const pendingStaff = () =>
+describe("only a second admin makes someone an admin", () => {
+  const ADMIN_2 = "test-admin-2";
+  const secondAdmin = () =>
     pool.query(
-      `INSERT INTO realestate.users (id, role, status, display_name, email)
-       VALUES ($1, NULL, 'pending', 'Staff Newcomer', $2)`,
-      [STAFF, STAFF_EMAIL],
+      `INSERT INTO realestate.users (id, role, status, display_name)
+       VALUES ($1, 'admin', 'active', 'Admin 2')`,
+      [ADMIN_2],
     );
-  const invitation = async (id: string) =>
-    (
-      await pool.query(
-        `SELECT status, version, accepted_by FROM realestate.invitations WHERE id = $1`,
-        [id],
-      )
-    ).rows[0];
+  const approve = (auth: string, id: string, version: number) =>
+    call(auth, "POST", `/invitations/${id}/approve`, { version });
 
-  it("activates the account only when an admin approves it", async () => {
-    await pendingStaff();
-    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "editor" });
-    const accepted = await call(asStaff, "POST", `/invitations/${created.token}/accept`);
-    expect(accepted.status).toBe(200);
-    expect(userSchema.parse(accepted.body)).toMatchObject({ role: null, status: "pending" });
-    expect(await invitation(created.id)).toMatchObject({
-      status: "awaiting_approval",
-      version: 2,
-      accepted_by: STAFF,
-    });
-    expect((await userRow(STAFF)).status).toBe("pending");
+  it("works at once for other staff roles", async () => {
+    const created = await invited(token(ADMIN), { role: "editor" });
+    expect(created.status).toBe("open");
+    const accepted = await call(AS_NEWCOMER, "POST", `/invitations/${created.token}/accept`);
+    expect(userSchema.parse(accepted.body)).toMatchObject({ role: "editor", status: "active" });
+  });
 
-    // Only an admin decides, and only on the version the screen showed.
-    expect(
-      await call(token(SUPERVISOR), "POST", `/invitations/${created.id}/approve`, { version: 2 }),
-    ).toEqual(errorOf("access_denied", 403));
-    expect(
-      await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, { version: 1 }),
-    ).toEqual(errorOf("conflict", 409));
+  it("holds an admin invitation until a different admin approves it", async () => {
+    await secondAdmin();
+    const created = await invited(token(ADMIN), { role: "admin" });
+    expect(created).toMatchObject({ status: "awaiting_approval", version: 1 });
+    const accept = `/invitations/${created.token}/accept`;
+    expect(await call(AS_NEWCOMER, "POST", accept)).toEqual(errorOf("invitation_invalid", 410));
 
-    const approved = await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, {
-      version: 2,
-    });
+    expect(await approve(token(ADMIN), created.id, 1)).toEqual(errorOf("self_review", 403));
+    expect(await approve(token(SUPERVISOR), created.id, 1)).toEqual(errorOf("access_denied", 403));
+    expect(await approve(token(ADMIN_2), created.id, 9)).toEqual(errorOf("conflict", 409));
+    const approved = await approve(token(ADMIN_2), created.id, 1);
     expect(approved.status).toBe(200);
-    expect(userSchema.parse(approved.body)).toMatchObject({ role: "editor", status: "active" });
-    expect(await events(STAFF)).toEqual([
-      {
-        kind: "invitation_accepted",
-        to_role: "editor",
-        to_status: "active",
-        actor_id: ADMIN,
-      },
-    ]);
-    expect(await invitation(created.id)).toMatchObject({ status: "accepted", version: 3 });
-    // A second approval finds nothing left to claim.
-    expect(
-      await call(token(ADMIN), "POST", `/invitations/${created.id}/approve`, { version: 3 }),
-    ).toEqual(errorOf("conflict", 409));
+    expect(approved.body).toMatchObject({ status: "open", approvedBy: ADMIN_2, version: 2 });
+    expect(await approve(token(ADMIN_2), created.id, 2)).toEqual(errorOf("conflict", 409));
+
+    const accepted = await call(AS_NEWCOMER, "POST", accept);
+    expect(userSchema.parse(accepted.body)).toMatchObject({ role: "admin", status: "active" });
   });
 
-  it("rejects the invitation and leaves the account pending", async () => {
-    await pendingStaff();
-    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "observer" });
-    expect((await call(asStaff, "POST", `/invitations/${created.token}/accept`)).status).toBe(200);
-    const rejected = await call(token(ADMIN), "POST", `/invitations/${created.id}/reject`, {
-      version: 2,
+  it("lets the second admin reject it", async () => {
+    await secondAdmin();
+    const created = await invited(token(ADMIN), { role: "admin" });
+    const rejected = await call(token(ADMIN_2), "POST", `/invitations/${created.id}/reject`, {
+      version: 1,
     });
-    expect(rejected.status).toBe(200);
     expect((rejected.body as { status: string }).status).toBe("revoked");
-    expect((await userRow(STAFF)).status).toBe("pending");
-    expect(await events(STAFF)).toEqual([]);
   });
 
-  it("shows the account only an invitation it accepted, not one matching its email", async () => {
-    await pendingStaff();
-    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "editor" });
-    expect((await call(asStaff, "GET", "/me/invitation")).body).toBeNull();
-    await call(asStaff, "POST", `/invitations/${created.token}/accept`);
-    const mine = await call(asStaff, "GET", "/me/invitation");
-    expect(mine.body).toMatchObject({ id: created.id, status: "awaiting_approval" });
+  it("works at once when there is no other active admin", async () => {
+    const created = await invited(token(ADMIN), { role: "admin" });
+    expect(created.status).toBe("open");
   });
 
-  it("still activates an agent on acceptance", async () => {
-    await pendingStaff();
-    const created = await invited(token(ADMIN), { email: STAFF_EMAIL, role: "agent" });
-    const accepted = await call(asStaff, "POST", `/invitations/${created.token}/accept`);
-    expect(userSchema.parse(accepted.body)).toMatchObject({ role: "agent", status: "active" });
+  it("promotes an active account through an admin invitation only", async () => {
+    await secondAdmin();
+    await pool.query(`UPDATE realestate.users SET email = $2 WHERE id = $1`, [
+      SUPERVISOR,
+      "sup@example.org",
+    ]);
+    const created = await invited(token(ADMIN), { email: "sup@example.org", role: "admin" });
+    expect((await approve(token(ADMIN_2), created.id, 1)).status).toBe(200);
+    const accepted = await call(token(SUPERVISOR), "POST", `/invitations/${created.token}/accept`);
+    expect(userSchema.parse(accepted.body)).toMatchObject({ role: "admin", status: "active" });
+    expect((await events(SUPERVISOR)).at(-1)).toMatchObject({
+      kind: "invitation_accepted",
+      to_role: "admin",
+    });
+  });
+
+  it("refuses making an admin on the users page", async () => {
+    const { rows } = await pool.query(`SELECT version FROM realestate.users WHERE id = $1`, [
+      SUPERVISOR,
+    ]);
+    const res = await call(token(ADMIN), "PUT", `/manage/users/${SUPERVISOR}/access`, {
+      role: "admin",
+      status: "active",
+      agencyId: null,
+      agentVerified: false,
+      reason: null,
+      version: rows[0].version,
+    });
+    expect(res).toEqual(errorOf("second_admin_required", 403));
+    expect((await userRow(SUPERVISOR)).role).toBe("supervisor");
   });
 });
 

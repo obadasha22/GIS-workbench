@@ -300,12 +300,18 @@ function AccessModal({
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
             >
-              {USER_ROLES.map((r) => (
+              {/* Only an admin invitation another admin approved makes someone an admin. */}
+              {USER_ROLES.filter((r) => r !== "admin" || user.role === "admin").map((r) => (
                 <option key={r} value={r}>
                   {t(`admin.roles.${r}`)}
                 </option>
               ))}
             </select>
+            {user.role !== "admin" && (
+              <span className="mt-1 block text-[11px] text-ink-muted">
+                {t("admin.users.adminByInvitation")}
+              </span>
+            )}
           </Field>
 
           <Field label={t("admin.users.status")}>

@@ -1,16 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import type { AccessRequestKind } from "@damascus/shared";
+import AccountFields, { accountReady, emptyAccount } from "../components/AccountFields";
 import { usePortalSession } from "../data/session";
+import { signUp } from "../lib/auth";
 
+/**
+ * The door for someone without an invitation: one screen that creates the account and sends
+ * the request together. A signed-in pending account (say, after a rejection) only sends the
+ * request.
+ */
 export default function RequestAccessPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { api, status } = usePortalSession();
+  const { api, status, user, refreshUser } = usePortalSession();
 
+  const [account, setAccount] = useState(emptyAccount);
+  const [challenge, setChallenge] = useState(0);
   const [kind, setKind] = useState<AccessRequestKind>("member");
-  const [displayName, setDisplayName] = useState("");
+  const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [phone, setPhone] = useState("+963");
   const [reason, setReason] = useState("");
   const [agencyName, setAgencyName] = useState("");
@@ -18,11 +27,18 @@ export default function RequestAccessPage() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasAccount, setHasAccount] = useState(false);
 
-  // The request carries the signed-in, verified email, so the account comes first.
-  if (status === "unauthenticated")
-    return <Navigate to="/sign-in?mode=signUp&next=/request-access" replace />;
+  // The account's name, once it has loaded.
+  useEffect(() => {
+    if (user?.displayName) setDisplayName((current) => current || user.displayName);
+  }, [user?.displayName]);
+
+  if (status === "loading") return null;
   if (status === "authenticated") return <Navigate to="/" replace />;
+  if (status === "blocked") return <Navigate to="/pending" replace />;
+  const signedOut = status === "unauthenticated";
+  const name = signedOut ? account.name : displayName;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,10 +53,34 @@ export default function RequestAccessPage() {
 
     setBusy(true);
     setError(null);
+    setHasAccount(false);
     try {
+      if (signedOut) {
+        const failed = await signUp(
+          account.email,
+          account.password,
+          account.name,
+          account.turnstileToken,
+        );
+        setAccount((current) => ({ ...current, turnstileToken: null }));
+        setChallenge((count) => count + 1);
+        if (failed) {
+          setHasAccount(failed === "user_already_exists" || failed === "email_exists");
+          setError(t(`auth.errors.${failed}`, { defaultValue: t("auth.errors.failed") }));
+          return;
+        }
+        // From here the page shows the signed-in form, with everything typed kept.
+        setDisplayName(account.name);
+        const created = await refreshUser();
+        if (!created) {
+          setError(t("auth.errors.account_unavailable"));
+          return;
+        }
+        if (created.status !== "pending") return;
+      }
       await api.submitAccessRequest({
         kind,
-        displayName: displayName.trim(),
+        displayName: name.trim(),
         phone: phone.trim(),
         reason: reason.trim(),
         agencyName: kind === "agent" ? agencyName.trim() : null,
@@ -57,6 +97,11 @@ export default function RequestAccessPage() {
     }
   }
 
+  const ready =
+    (signedOut ? accountReady(account, true) : displayName.trim() !== "") &&
+    phone.trim() !== "" &&
+    reason.trim().length >= 10;
+
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
       <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm">
@@ -66,10 +111,28 @@ export default function RequestAccessPage() {
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
             {error}
+            {hasAccount && (
+              <>
+                {" "}
+                <Link to="/sign-in?next=/request-access" className="font-semibold underline">
+                  {t("auth.signInButton")}
+                </Link>
+              </>
+            )}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
+          {signedOut && (
+            <AccountFields
+              values={account}
+              onChange={(patch) => setAccount((current) => ({ ...current, ...patch }))}
+              newAccount
+              disabled={busy}
+              challenge={challenge}
+            />
+          )}
+
           <div>
             <label className="block font-medium text-ink">{t("accessRequest.kindLabel")}</label>
             <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -98,18 +161,20 @@ export default function RequestAccessPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block font-medium text-ink">{t("accessRequest.nameLabel")}</label>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder={t("accessRequest.namePlaceholder")}
-              className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
-              required
-              maxLength={100}
-            />
-          </div>
+          {!signedOut && (
+            <div>
+              <label className="block font-medium text-ink">{t("accessRequest.nameLabel")}</label>
+              <input
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder={t("accessRequest.namePlaceholder")}
+                className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
+                required
+                maxLength={100}
+              />
+            </div>
+          )}
 
           <div>
             <label className="block font-medium text-ink">{t("accessRequest.phoneLabel")}</label>
@@ -171,7 +236,7 @@ export default function RequestAccessPage() {
 
           <button
             type="submit"
-            disabled={busy || !displayName.trim() || !phone.trim() || reason.trim().length < 10}
+            disabled={busy || !ready}
             className="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-50"
           >
             {busy ? t("accessRequest.submitting") : t("accessRequest.submitButton")}

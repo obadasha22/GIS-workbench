@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import Turnstile, { TURNSTILE_ENABLED } from "../components/Turnstile";
 import { sampleUsers, usePortalSession } from "../data/session";
-import { API_MODE, resetPassword, safeNext, sendResetCode, signIn, signUp } from "../lib/auth";
+import { API_MODE, resetPassword, safeNext, sendResetCode, signIn } from "../lib/auth";
 
-type Mode = "signIn" | "signUp" | "forgot" | "reset";
+// New accounts start on /request-access (or on an invitation link), never here.
+type Mode = "signIn" | "forgot" | "reset";
 const PASSWORD_MIN = 8;
 const field =
   "mt-1.5 w-full rounded-xl border border-line bg-surface p-2.5 text-sm text-ink outline-none focus:border-primary";
@@ -20,17 +20,11 @@ export default function SignInPage() {
   const { user, status, refreshUser, useSample } = usePortalSession();
   const next = safeNext(searchParams.get("next"));
 
-  const [mode, setMode] = useState<Mode>(
-    searchParams.get("mode") === "signUp" ? "signUp" : "signIn",
-  );
-  const [name, setName] = useState("");
+  const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  // A Turnstile token works once, so a retry remounts the widget (UX-13).
-  const [challenge, setChallenge] = useState(0);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -69,15 +63,6 @@ export default function SignInPage() {
   }
 
   const submitSignIn = () => step(async () => enter(await signIn(email, password)));
-  // New accounts start pending; the effect above sends them to /pending until approved.
-  const submitSignUp = () =>
-    step(async () => {
-      const failed = await signUp(email, password, name.trim(), turnstileToken);
-      setTurnstileToken(null);
-      setChallenge((count) => count + 1);
-      await enter(failed);
-    });
-
   const submitForgot = () =>
     step(async () => {
       const failed = await sendResetCode(email);
@@ -98,18 +83,15 @@ export default function SignInPage() {
 
   const submit = {
     signIn: submitSignIn,
-    signUp: submitSignUp,
     forgot: submitForgot,
     reset: submitReset,
   }[mode];
-  const needsPassword = mode === "signIn" || mode === "signUp" || mode === "reset";
+  const needsPassword = mode === "signIn" || mode === "reset";
   const needsCode = mode === "reset";
   const ready =
     email.trim() !== "" &&
     (!needsPassword || password.length >= (mode === "signIn" ? 1 : PASSWORD_MIN)) &&
-    (mode !== "signUp" || !API_MODE || !TURNSTILE_ENABLED || turnstileToken !== null) &&
-    (!needsCode || code.trim() !== "") &&
-    (mode !== "signUp" || name.trim() !== "");
+    (!needsCode || code.trim() !== "");
 
   const go = (target: Mode) => {
     setMode(target);
@@ -162,22 +144,6 @@ export default function SignInPage() {
         }}
         className="mt-5 space-y-4"
       >
-        {mode === "signUp" && (
-          <label className="block text-xs font-medium text-ink">
-            {t("auth.name")}
-            <input
-              type="text"
-              autoComplete="name"
-              required
-              minLength={1}
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={busy}
-              className={field}
-            />
-          </label>
-        )}
         <label className="block text-xs font-medium text-ink">
           {t("auth.email")}
           <input
@@ -228,10 +194,6 @@ export default function SignInPage() {
           </label>
         )}
 
-        {mode === "signUp" && API_MODE && (
-          <Turnstile key={challenge} onToken={setTurnstileToken} />
-        )}
-
         <button type="submit" disabled={busy || !ready} className={primary}>
           {busy ? t("auth.working") : t(`auth.${mode}Button`)}
         </button>
@@ -247,11 +209,6 @@ export default function SignInPage() {
             </p>
             <p>
               {t("auth.noAccountPrompt")}{" "}
-              <button type="button" className={textLink} onClick={() => go("signUp")}>
-                {t("auth.signUpLink")}
-              </button>
-            </p>
-            <p>
               <Link to="/request-access" className={textLink}>
                 {t("auth.requestAccessLink")}
               </Link>

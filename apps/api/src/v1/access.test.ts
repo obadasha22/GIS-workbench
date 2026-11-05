@@ -106,6 +106,7 @@ describe("access & invitation routes", () => {
       if (sql.includes("realestate.invitations i")) {
         return [
           {
+            email: "invitee@example.test",
             role: "agent",
             inviterName: "Admin",
             expiresAt: "2026-11-05T08:00:00.000Z",
@@ -119,6 +120,7 @@ describe("access & invitation routes", () => {
     const res = await send("GET", "/invitations/valid-token", undefined, "");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
+      email: "invitee@example.test",
       role: "agent",
       inviterName: "Admin",
       expiresAt: "2026-11-05T08:00:00.000Z",
@@ -131,7 +133,7 @@ describe("access & invitation routes", () => {
     expect(notFound.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
-  it("accepts an invitation when email matches signed-in user", async () => {
+  it("accepts an invitation with any email: the link is the key", async () => {
     const { send } = setupTest(pendingUser, async (sql) => {
       if (
         sql.includes("FROM realestate.invitations i") &&
@@ -140,7 +142,7 @@ describe("access & invitation routes", () => {
         return [
           {
             id: "00000000-0000-4000-8000-000000000901",
-            email: "pending@example.test",
+            email: "someone-else@example.test",
             role: "agent",
             agencyId: null,
             status: "open",
@@ -170,8 +172,8 @@ describe("access & invitation routes", () => {
     expect(body.status).toBe("active");
   });
 
-  it("refuses invitation accept if email does not match", async () => {
-    const { send } = setupTest(pendingUser, async (sql) => {
+  it("refuses an active account unless the invitation makes them an admin", async () => {
+    const { send } = setupTest(adminUser, async (sql) => {
       if (
         sql.includes("FROM realestate.invitations i") &&
         sql.includes("JOIN realestate.users u")
@@ -193,8 +195,8 @@ describe("access & invitation routes", () => {
     });
 
     const res = await send("POST", "/invitations/test-token/accept");
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "access_denied" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "already_member" });
   });
 
   it("submits an access request for pending user and prevents duplicates", async () => {

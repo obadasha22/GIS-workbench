@@ -329,28 +329,28 @@ agent_trace`, `approximate = true`, `confidence = low` and status `draft`; a tak
 
 ### Access routes
 
-| Method | Path                                       | Access           | Request                       | Response                                                                |
-| ------ | ------------------------------------------ | ---------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| GET    | `/invitations/:token`                      | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                         |
-| POST   | `/invitations/:token/accept`               | account          | none                          | `userSchema`; a staff role waits as `pending` for an admin, else active |
-| GET    | `/me/invitation`                           | account          | none                          | `invitationSchema` or `null`; the latest for this email                 |
-| POST   | `/access-requests`                         | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests` |
-| GET    | `/me/access-request`                       | account          | none                          | `accessRequestSchema` or `null`                                         |
-| DELETE | `/me/access-request`                       | account          | none                          | 204 (withdraws a pending request)                                       |
-| GET    | `/manage/invitations?status=&page=`        | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                 |
-| POST   | `/manage/invitations`                      | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`   |
-| POST   | `/manage/invitations/:id/revoke`           | supervisor       | none                          | `invitationSchema`; the inviter or the admin                            |
-| POST   | `/invitations/:id/approve`                 | admin            | `invitationDecisionSchema`    | `userSchema`; activates `pending` with the invitation's role; 409 twice |
-| POST   | `/invitations/:id/reject`                  | admin            | `invitationDecisionSchema`    | `invitationSchema`; revoked, the account stays pending                  |
-| GET    | `/manage/access-requests?status=&page=`    | supervisor       | none                          | `pageOf(accessRequestSchema)`                                           |
-| POST   | `/manage/access-requests/:id/decision`     | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                  |
-| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read       | none                          | `contactRevealsPageSchema`; one row per listing and client              |
-| POST   | `/contact-reveals/follow-up`               | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless              |
-| GET    | `/dashboard`                               | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings      |
-| GET    | `/manage/users/:id/events`                 | admin            | none                          | `{ events: userEventSchema[] }`                                         |
-| GET    | `/manage/agencies`                         | supervisor       | none                          | `{ agencies: agencySchema[] }`                                          |
-| GET    | `/manage/projects?page=`                   | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                           |
-| GET    | `/manage/projects/:id`                     | back_office_read | none                          | `projectSchema` + `{ units: projectUnitSchema[] }`                      |
+| Method | Path                                       | Access           | Request                       | Response                                                                                        |
+| ------ | ------------------------------------------ | ---------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET    | `/invitations/:token`                      | public           | none                          | `invitationPreviewSchema`; `invitation_invalid`                                                 |
+| POST   | `/invitations/:token/accept`               | account          | none                          | `userSchema`; any email; `already_member` for an active account                                 |
+| POST   | `/access-requests`                         | account          | `accessRequestInputSchema`    | `accessRequestSchema`; pending users only; `RATE_LIMITS.accessRequests`                         |
+| GET    | `/me/access-request`                       | account          | none                          | `accessRequestSchema` or `null`                                                                 |
+| DELETE | `/me/access-request`                       | account          | none                          | 204 (withdraws a pending request)                                                               |
+| GET    | `/manage/invitations?status=&page=`        | supervisor       | none                          | `pageOf(invitationSchema)`; a supervisor sees their own                                         |
+| POST   | `/manage/invitations`                      | supervisor       | `invitationInputSchema`       | `invitationCreatedSchema`; `INVITER_ROLES`; `RATE_LIMITS.invitations`                           |
+| POST   | `/manage/invitations/:id/renew`            | supervisor       | none                          | `invitationCreatedSchema`; a new token and lifetime; the inviter or the admin                   |
+| POST   | `/manage/invitations/:id/revoke`           | supervisor       | none                          | `invitationSchema`; the inviter or the admin                                                    |
+| POST   | `/invitations/:id/approve`                 | admin            | `invitationDecisionSchema`    | `invitationSchema`; a second admin opens an admin invitation; never the inviter (`self_review`) |
+| POST   | `/invitations/:id/reject`                  | admin            | `invitationDecisionSchema`    | `invitationSchema`; the waiting admin invitation is revoked                                     |
+| GET    | `/manage/access-requests?status=&page=`    | supervisor       | none                          | `pageOf(accessRequestSchema)`                                                                   |
+| POST   | `/manage/access-requests/:id/decision`     | supervisor       | `accessRequestDecisionSchema` | `accessRequestSchema`; never one's own (`self_review`)                                          |
+| GET    | `/contact-reveals?listingId=&state=&page=` | staff_read       | none                          | `contactRevealsPageSchema`; one row per listing and client                                      |
+| POST   | `/contact-reveals/follow-up`               | editor           | `contactFollowUpInputSchema`  | 204; marks every tap of the pair, repeating it is harmless                                      |
+| GET    | `/dashboard`                               | back_office_read | none                          | `dashboardSchema`; an agent's counts cover only their own listings                              |
+| GET    | `/manage/users/:id/events`                 | admin            | none                          | `{ events: userEventSchema[] }`                                                                 |
+| GET    | `/manage/agencies`                         | supervisor       | none                          | `{ agencies: agencySchema[] }`                                                                  |
+| GET    | `/manage/projects?page=`                   | back_office_read | none                          | `pageOf(projectSchema)`; agents see their own                                                   |
+| GET    | `/manage/projects/:id`                     | back_office_read | none                          | `projectSchema` + `{ units: projectUnitSchema[] }`                                              |
 
 Back-office rules:
 
@@ -366,16 +366,25 @@ Back-office rules:
 - `PUT /manage/users/:id/access` changes the role and status (a reason is needed to suspend or
   close) and writes one `access_changed` row in `user_events` with the old and new values. Only
   an agent has an agency or the agent check (`invalid_input`). No admin changes their own
-  access (`self_review`), so one admin always remains.
+  access (`self_review`), so one admin always remains. It never makes someone an admin
+  (`second_admin_required`): only an admin invitation does.
 - Accepting an invitation or approving a request sets the role and `active` and writes
   `user_events`; so does every other access decision. Nobody decides their own case: their own
   access, ID check or access request (`self_review`).
-- Invitations: the admin invites any role, a supervisor only `agent` and `member`
-  (`INVITER_ROLES`). Each is for one email and one role, works once and expires after
-  `INVITATION_DAYS` (7). The token is 32 random bytes (base64url), returned once; only its
-  SHA-256 is stored. No email is sent: the inviter copies the link and sends it.
-- Access requests: the person signs in first, so the request carries the account's email (not
-  verified by Neon Auth on this platform: the team's approval is the check), then sends one
+- Invitations (migration 012): the admin invites any role, a supervisor only `agent` and
+  `member` (`INVITER_ROLES`). The link is the key: whoever opens it and accepts gets the role,
+  whatever their email, since emails are not verified on this platform; the email is the
+  team's label. Each works once and expires after `INVITATION_DAYS` (7); one live invitation
+  per email, none for an email whose account is already active (`already_member`). The token
+  is 32 random bytes (base64url), returned once; only its SHA-256 is stored, so a lost link is
+  replaced with `renew`, which also revives a lapsed one. No email is sent: the inviter copies
+  the link or opens WhatsApp with it. A client invitation may carry the client's access
+  package. An admin invitation is `awaiting_approval` until a second, different admin approves
+  it (none needed when no other admin is active); an active account accepts only an admin
+  invitation, which is how anyone becomes an admin. Other roles work at once.
+- Access requests: `/request-access` creates the account and sends the request in one screen,
+  so the request carries the account's email (not verified by Neon Auth on this platform: the
+  team's approval is the check). After a rejection the person may ask again. One
   request (`agent` needs `agencyName`). One pending request per user. A supervisor
   approves it as `agent` or `member`, or rejects it with a reason.
 - Approval sets `published_at` and notifies the author (`listing_approved`); sending back sets

@@ -10,6 +10,8 @@ export const API_ERRORS = [
   "verification_required", // 403: owner names need an approved ID check
   "not_approved", // 403: signed in, but the account is pending, suspended or closed
   "self_review", // 403: approving or deciding one's own record, request or ID check
+  "second_admin_required", // 403: only an invitation another admin approved makes someone an admin
+  "already_member", // 409: the invited email already belongs to an active account
   "not_found", // 404
   "conflict", // 409: version is not the stored version
   "invalid_transition", // 409: status change not allowed for this actor

@@ -33,6 +33,8 @@ import type {
   Invitation,
   InvitationCreated,
   InvitationInput,
+  InvitationStatus,
+  InvitationsPage,
   Listing,
   ListingInput,
   ListingRow,
@@ -367,11 +369,15 @@ export class ApiBackOffice implements BackOffice {
     return Array.isArray(res) ? res : (res?.events ?? []);
   }
 
-  async invitations(): Promise<Invitation[]> {
-    const res = await this.request<{ items: Invitation[]; total: number } | Invitation[]>(
-      "/manage/invitations",
-    );
-    return Array.isArray(res) ? res : (res?.items ?? []);
+  async invitations(filter?: {
+    status?: InvitationStatus;
+    page?: number;
+  }): Promise<InvitationsPage> {
+    const params = new URLSearchParams();
+    if (filter?.status) params.set("status", filter.status);
+    if (filter?.page && filter.page > 1) params.set("page", String(filter.page));
+    const qs = params.toString();
+    return this.request<InvitationsPage>(`/manage/invitations${qs ? `?${qs}` : ""}`);
   }
 
   async createInvitation(body: InvitationInput): Promise<InvitationCreated> {
@@ -381,14 +387,20 @@ export class ApiBackOffice implements BackOffice {
     });
   }
 
+  async renewInvitation(id: string): Promise<InvitationCreated> {
+    return this.request<InvitationCreated>(`/manage/invitations/${encodeURIComponent(id)}/renew`, {
+      method: "POST",
+    });
+  }
+
   async revokeInvitation(id: string): Promise<void> {
     await this.request<void>(`/manage/invitations/${encodeURIComponent(id)}/revoke`, {
       method: "POST",
     });
   }
 
-  async approveInvitation(id: string, version: number): Promise<User> {
-    return this.request<User>(`/invitations/${encodeURIComponent(id)}/approve`, {
+  async approveInvitation(id: string, version: number): Promise<Invitation> {
+    return this.request<Invitation>(`/invitations/${encodeURIComponent(id)}/approve`, {
       method: "POST",
       body: JSON.stringify({ version }),
     });

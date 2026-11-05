@@ -54,6 +54,15 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Simpler, stronger sign-in and invitations](docs/handoffs/2026-11-05-78-access-simple.md).
+Branch `obada/access-simple`, on top of records 75–77, not pushed. The invitation link is the
+key: there is no email match, and a lost or lapsed link gets a "New link". Making someone an
+admin needs a second, different admin; other roles work at once. Request access is one screen,
+and a rejected person can ask again. It needs migration 012 on `pilot-v1` (the owner's yes)
+before any deploy. Next: apply 012, deploy the preview, and walk an invitation and a request
+signed in.
+
+Record before:
 [Photos and the simpler back office, live on the preview](docs/handoffs/2026-11-05-77-photos-preview-live.md).
 On the owner's "Yes, deploy preview", the preview Worker runs `5d3e9fa8`, built from `c6e9750`
 (records 75–76). No migration. Not in `main`. Next: sign in, upload a real photo, check the

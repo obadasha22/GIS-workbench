@@ -87,6 +87,8 @@ import {
   type Invitation,
   type InvitationCreated,
   type InvitationInput,
+  type InvitationStatus,
+  type InvitationsPage,
   type Listing,
   type ListingInput,
   type ListingStatus,
@@ -112,6 +114,14 @@ import {
 } from "@damascus/shared";
 import type { Catalog } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
+
+/** An open or waiting invitation past its date shows as expired, as the API derives it. */
+function liveInvitationStatus(inv: Invitation): InvitationStatus {
+  return (inv.status === "open" || inv.status === "awaiting_approval") &&
+    inv.expiresAt <= new Date().toISOString()
+    ? "expired"
+    : inv.status;
+}
 
 // The back office's data layer. Until the API is deployed (Phase 3) it runs the `/manage`
 // routes of docs/api/realestate.md against the fictional sample data in
@@ -261,11 +271,14 @@ export interface BackOffice {
   users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]>;
   changeUserAccess(id: string, body: UserAccessChange): Promise<User>;
   userEvents(id: string): Promise<UserEvent[]>;
-  invitations(): Promise<Invitation[]>;
+  /** `GET /manage/invitations`: newest first, filtered and paged on the server. */
+  invitations(filter?: { status?: InvitationStatus; page?: number }): Promise<InvitationsPage>;
   createInvitation(body: InvitationInput): Promise<InvitationCreated>;
+  /** `POST /manage/invitations/:id/renew`: a fresh link; the old one stops working. */
+  renewInvitation(id: string): Promise<InvitationCreated>;
   revokeInvitation(id: string): Promise<void>;
-  /** `POST /invitations/:id/approve`: activates the pending account (admin only). */
-  approveInvitation(id: string, version: number): Promise<User>;
+  /** `POST /invitations/:id/approve`: a second admin lets an admin invitation's link work. */
+  approveInvitation(id: string, version: number): Promise<Invitation>;
   rejectInvitation(id: string, version: number): Promise<Invitation>;
   contactReveals(filter?: {
     listingId?: string;
@@ -1109,6 +1122,8 @@ export class SampleBackOffice implements BackOffice {
     const input = parse(userAccessChangeSchema, body);
     const user = this.found(this.tables.users, id);
     if (user.version !== input.version) throw new BackOfficeError("conflict");
+    if (input.role === "admin" && user.role !== "admin")
+      throw new BackOfficeError("second_admin_required");
     const now = this.now();
     const updated: User = {
       ...user,
@@ -1154,10 +1169,25 @@ export class SampleBackOffice implements BackOffice {
     return this.tables.userEvents.filter((e) => e.userId === id).sort((a, b) => b.id - a.id);
   }
 
-  /** GET /manage/invitations (supervisor+) */
-  async invitations(): Promise<Invitation[]> {
-    this.require("supervisor");
-    return [...this.tables.invitations].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  /** GET /manage/invitations (supervisor+): a supervisor sees their own. */
+  async invitations(filter?: {
+    status?: InvitationStatus;
+    page?: number;
+  }): Promise<InvitationsPage> {
+    const caller = this.require("supervisor");
+    const page = filter?.page ?? 1;
+    const all = this.tables.invitations
+      .filter((i) => caller.role === "admin" || i.invitedBy === caller.id)
+      .map((i) => ({ ...i, status: liveInvitationStatus(i) }))
+      .filter((i) => !filter?.status || i.status === filter.status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pageSize = 20;
+    return {
+      items: all.slice((page - 1) * pageSize, page * pageSize),
+      total: all.length,
+      page,
+      pageSize,
+    };
   }
 
   /** POST /manage/invitations (supervisor can invite agent/member; admin can invite any role) */
@@ -1171,10 +1201,20 @@ export class SampleBackOffice implements BackOffice {
     if (input.agencyId && input.role !== "agent") {
       throw new BackOfficeError("invalid_input");
     }
-    const open = this.tables.invitations.find(
-      (i) => i.email === input.email && i.status === "open",
+    if (input.access && input.role !== "member") throw new BackOfficeError("invalid_input");
+    const member = this.tables.users.find((u) => u.email === input.email && u.status === "active");
+    if (member && (input.role !== "admin" || member.role === "admin"))
+      throw new BackOfficeError("already_member");
+    const live = this.tables.invitations.find(
+      (i) =>
+        i.email === input.email &&
+        (liveInvitationStatus(i) === "open" || liveInvitationStatus(i) === "awaiting_approval"),
     );
-    if (open) throw new BackOfficeError("conflict");
+    if (live) throw new BackOfficeError("conflict");
+    // An admin invitation waits for another active admin, if there is one.
+    const secondAdmin = this.tables.users.some(
+      (u) => u.role === "admin" && u.status === "active" && u.id !== caller.id,
+    );
     const now = this.now();
     const token = crypto.randomUUID();
     const id = crypto.randomUUID();
@@ -1185,18 +1225,35 @@ export class SampleBackOffice implements BackOffice {
       role: input.role,
       agencyId: input.agencyId,
       note: input.note,
-      status: "open",
+      status: input.role === "admin" && secondAdmin ? "awaiting_approval" : "open",
       invitedBy: caller.id,
       expiresAt,
       acceptedBy: null,
       acceptedAt: null,
       revokedAt: null,
+      approvedBy: null,
+      approvedAt: null,
       version: 1,
       createdAt: now,
     };
     this.tables.invitations.push(inv);
     this.persist();
     return { ...inv, token };
+  }
+
+  /** POST /manage/invitations/:id/renew (supervisor+): a fresh link and lifetime. */
+  async renewInvitation(id: string): Promise<InvitationCreated> {
+    const caller = this.require("supervisor");
+    const inv = this.found(this.tables.invitations, id);
+    if (caller.role !== "admin" && inv.invitedBy !== caller.id)
+      throw new BackOfficeError("not_found");
+    if (inv.status === "accepted" || inv.status === "revoked")
+      throw new BackOfficeError("not_found");
+    if (inv.status !== "awaiting_approval") inv.status = "open";
+    inv.expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+    inv.version += 1;
+    this.persist();
+    return { ...inv, token: crypto.randomUUID() };
   }
 
   /** POST /manage/invitations/:id/revoke (supervisor+) */
@@ -1209,27 +1266,22 @@ export class SampleBackOffice implements BackOffice {
     this.persist();
   }
 
-  /** POST /invitations/:id/approve (admin): activates the pending account. */
-  async approveInvitation(id: string, version: number): Promise<User> {
-    this.require("admin");
+  /** POST /invitations/:id/approve (admin): never the admin who made it. */
+  async approveInvitation(id: string, version: number): Promise<Invitation> {
+    const caller = this.require("admin");
     const inv = this.found(this.tables.invitations, id);
-    if (inv.status !== "awaiting_approval" || inv.version !== version)
+    if (inv.invitedBy === caller.id) throw new BackOfficeError("self_review");
+    if (liveInvitationStatus(inv) !== "awaiting_approval" || inv.version !== version)
       throw new BackOfficeError("conflict");
-    const person = this.tables.users.find((u) => u.id === inv.acceptedBy);
-    if (!person || person.status !== "pending") throw new BackOfficeError("conflict");
-    const now = this.now();
-    person.role = inv.role;
-    person.agencyId = inv.agencyId;
-    person.status = "active";
-    person.version += 1;
-    person.updatedAt = now;
-    inv.status = "accepted";
+    inv.status = "open";
+    inv.approvedBy = caller.id;
+    inv.approvedAt = this.now();
     inv.version += 1;
     this.persist();
-    return person;
+    return inv;
   }
 
-  /** POST /invitations/:id/reject (admin): the account stays pending. */
+  /** POST /invitations/:id/reject (admin): the admin invitation closes. */
   async rejectInvitation(id: string, version: number): Promise<Invitation> {
     this.require("admin");
     const inv = this.found(this.tables.invitations, id);

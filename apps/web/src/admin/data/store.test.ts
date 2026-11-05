@@ -70,9 +70,6 @@ describe("sample back office", () => {
 
   it("handles invitations with role restrictions", async () => {
     const { data, as } = testBackOffice("supervisor");
-    const list = await data.invitations();
-    expect(list.length).toBeGreaterThan(0);
-
     const created = await data.createInvitation({
       email: "new-member@example.org",
       role: "member",
@@ -81,6 +78,24 @@ describe("sample back office", () => {
     });
     expect(created.token).toBeDefined();
     expect(created.status).toBe("open");
+    // A supervisor sees their own invitations only.
+    const list = await data.invitations();
+    expect(list.items.map((i) => i.id)).toEqual([created.id]);
+
+    // An active account needs no invitation.
+    await expect(
+      data.createInvitation({
+        email: "sample-member-1@example.org",
+        role: "member",
+        agencyId: null,
+        note: null,
+      }),
+    ).rejects.toMatchObject({ code: "already_member" });
+
+    // A fresh link keeps the invitation and changes the token.
+    const renewed = await data.renewInvitation(created.id);
+    expect(renewed.id).toBe(created.id);
+    expect(renewed.token).not.toBe(created.token);
 
     // Supervisor cannot invite admin or editor
     await expect(
@@ -104,8 +119,21 @@ describe("sample back office", () => {
 
     // Revoking
     await data.revokeInvitation(editorInv.id);
-    const updatedList = await data.invitations();
-    expect(updatedList.find((i) => i.id === editorInv.id)?.status).toBe("revoked");
+    const updatedList = await data.invitations({ status: "revoked" });
+    expect(updatedList.items.find((i) => i.id === editorInv.id)?.status).toBe("revoked");
+
+    // Nobody becomes an admin on the Users page.
+    const member = (await data.users()).find((u) => u.id === "sample-member-1")!;
+    await expect(
+      data.changeUserAccess(member.id, {
+        role: "admin",
+        status: "active",
+        agencyId: null,
+        agentVerified: false,
+        reason: null,
+        version: member.version,
+      }),
+    ).rejects.toMatchObject({ code: "second_admin_required" });
   });
 
   it("approves and rejects access requests", async () => {

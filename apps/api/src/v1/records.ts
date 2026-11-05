@@ -139,14 +139,20 @@ export function agencyRecord(a: string): string {
     'licenseNo', ${a}.license_no, 'phone', ${a}.phone, 'verified', ${a}.verified)`;
 }
 
+/** An invitation's status with lapsed open or waiting ones shown as `expired`. */
+export function invitationStatus(i: string): string {
+  return `(CASE WHEN ${i}.status IN ('open', 'awaiting_approval') AND ${i}.expires_at <= now()
+    THEN 'expired' ELSE ${i}.status END)`;
+}
+
 /** `invitationSchema`. */
 export function invitationRecord(i: string): string {
   return `json_build_object('id', ${i}.id, 'email', ${i}.email, 'role', ${i}.role,
-    'agencyId', ${i}.agency_id, 'note', ${i}.note,
-    'status', CASE WHEN ${i}.status = 'open' AND ${i}.expires_at <= now() THEN 'expired' ELSE ${i}.status END,
+    'agencyId', ${i}.agency_id, 'note', ${i}.note, 'status', ${invitationStatus(i)},
     'invitedBy', ${i}.invited_by, 'expiresAt', ${iso(`${i}.expires_at`)},
     'acceptedBy', ${i}.accepted_by, 'acceptedAt', ${iso(`${i}.accepted_at`)},
-    'revokedAt', ${iso(`${i}.revoked_at`)}, 'version', ${i}.version,
+    'revokedAt', ${iso(`${i}.revoked_at`)}, 'approvedBy', ${i}.approved_by,
+    'approvedAt', ${iso(`${i}.approved_at`)}, 'version', ${i}.version,
     'createdAt', ${iso(`${i}.created_at`)})`;
 }
 
