@@ -54,6 +54,12 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Photos and the simpler back office, live on the preview](docs/handoffs/2026-11-05-77-photos-preview-live.md).
+On the owner's "Yes, deploy preview", the preview Worker runs `5d3e9fa8`, built from `c6e9750`
+(records 75–76). No migration. Not in `main`. Next: sign in, upload a real photo, check the
+thumbnail and the cache header.
+
+Record before:
 [Small photo copies and a year-long cache](docs/handoffs/2026-11-05-76-photo-small-copies.md).
 Each photo now also gets a 480 px copy of about 25 KB, which lists, cards and the map load. Public
 files are cached for a year. Same branch, not pushed, not deployed, no migration.
