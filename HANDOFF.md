@@ -54,6 +54,12 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Simpler sign-in and invitations, live on the preview](docs/handoffs/2026-11-05-79-access-preview-live.md).
+On the owner's "Yes, apply and deploy", migration 012 is applied on `pilot-v1` and the preview
+Worker runs `72bbdeb3`, built from `8907382` (record 78). Not in `main`. Next: create a client
+invitation, open it signed out on a phone, join, and try "New link"; send one request.
+
+Record before:
 [Simpler, stronger sign-in and invitations](docs/handoffs/2026-11-05-78-access-simple.md).
 Branch `obada/access-simple`, on top of records 75–77, not pushed. The invitation link is the
 key: there is no email match, and a lost or lapsed link gets a "New link". Making someone an
