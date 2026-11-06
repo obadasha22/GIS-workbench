@@ -1,0 +1,818 @@
+{
+  "apartment": [
+    {
+      "file": "c_parcel-2.jpg",
+      "thumb": "c_parcel-2-480.jpg",
+      "bytes": 250527,
+      "width": 1280,
+      "height": 857,
+      "source": "https://commons.wikimedia.org/wiki/File:Urban_Landscape_and_Scenes_of_Everyday_Life,_Damascus_(%D8%AF%D9%85%D8%B4%D9%82),_Syria_-_View_looking_northeast_to_Mount_Qasioun_-_PHBZ024_2016_0036_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    },
+    {
+      "file": "c_apartment2-0.jpg",
+      "thumb": "c_apartment2-0-480.jpg",
+      "bytes": 266049,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Kafarsouseh_Skyline.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Wesamt"
+    }
+  ],
+  "studio": [
+    {
+      "file": "c_apartment2-1.jpg",
+      "thumb": "c_apartment2-1-480.jpg",
+      "bytes": 226824,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Kafarsouseh1.jpg",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Wesamt"
+    },
+    {
+      "file": "c_parcel-3.jpg",
+      "thumb": "c_parcel-3-480.jpg",
+      "bytes": 272526,
+      "width": 1280,
+      "height": 857,
+      "source": "https://commons.wikimedia.org/wiki/File:Urban_Landscape_and_Scenes_of_Everyday_Life,_Damascus_(%D8%AF%D9%85%D8%B4%D9%82),_Syria_-_View_looking_northeast_to_Mount_Qasioun_-_PHBZ024_2016_0037_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    }
+  ],
+  "duplex": [
+    {
+      "file": "duplex-3.jpg",
+      "thumb": "duplex-3-480.jpg",
+      "bytes": 158540,
+      "width": 1024,
+      "height": 685,
+      "source": "https://www.flickr.com/photos/48264958@N00/2041176343",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "BillBl"
+    },
+    {
+      "file": "duplex-1.jpg",
+      "thumb": "duplex-1-480.jpg",
+      "bytes": 231577,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/13891036@N07/3903760424",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "krebsmaus07"
+    }
+  ],
+  "villa": [
+    {
+      "file": "c_chalet-4.jpg",
+      "thumb": "c_chalet-4-480.jpg",
+      "bytes": 298801,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:%D8%B3%D9%87%D9%84_%D8%A7%D9%84%D8%B2%D8%A8%D8%AF%D8%A7%D9%86%D9%8A.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Laithmahfouz"
+    },
+    {
+      "file": "c_parcel-1.jpg",
+      "thumb": "c_parcel-1-480.jpg",
+      "bytes": 460070,
+      "width": 1280,
+      "height": 853,
+      "source": "https://commons.wikimedia.org/wiki/File:View_of_Mount_Qasioun_from_Damascus_Orchards.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Mohamad Emad Basha"
+    }
+  ],
+  "chalet": [
+    {
+      "file": "c_chalet-0.jpg",
+      "thumb": "c_chalet-0-480.jpg",
+      "bytes": 323678,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Bloudan_Jerjanieh.jpg",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Wesamt / Wesamt at en.wikipedia"
+    },
+    {
+      "file": "chalet-5.jpg",
+      "thumb": "chalet-5-480.jpg",
+      "bytes": 164494,
+      "width": 1024,
+      "height": 650,
+      "source": "https://www.flickr.com/photos/194670927@N08/51846209488",
+      "license": "pdm",
+      "licenseVersion": "1.0",
+      "creator": "farahhalima55"
+    }
+  ],
+  "courtyard_house": [
+    {
+      "file": "courtyard_house-4.jpg",
+      "thumb": "courtyard_house-4-480.jpg",
+      "bytes": 187522,
+      "width": 1024,
+      "height": 766,
+      "source": "https://www.flickr.com/photos/58789412@N00/4115539410",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Verity Cridland"
+    },
+    {
+      "file": "courtyard_house-5.jpg",
+      "thumb": "courtyard_house-5-480.jpg",
+      "bytes": 125318,
+      "width": 1024,
+      "height": 766,
+      "source": "https://www.flickr.com/photos/58789412@N00/4114768559",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Verity Cridland"
+    }
+  ],
+  "residential_building": [
+    {
+      "file": "c_parcel-4.jpg",
+      "thumb": "c_parcel-4-480.jpg",
+      "bytes": 261834,
+      "width": 1280,
+      "height": 848,
+      "source": "https://commons.wikimedia.org/wiki/File:Urban_Landscape_and_Scenes_of_Everyday_Life,_Damascus_(%D8%AF%D9%85%D8%B4%D9%82),_Syria_-_View_looking_northeast_to_Mount_Qasioun_-_PHBZ024_2016_0038_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    },
+    {
+      "file": "c_residential_project-3.jpg",
+      "thumb": "c_residential_project-3-480.jpg",
+      "bytes": 269075,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Project_Dummar2.JPG",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Tfoz257"
+    }
+  ],
+  "clinic": [
+    {
+      "file": "clinic-3.jpg",
+      "thumb": "clinic-3-480.jpg",
+      "bytes": 214600,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/154650255@N03/38674732222",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "liakada-web"
+    },
+    {
+      "file": "clinic-5.jpg",
+      "thumb": "clinic-5-480.jpg",
+      "bytes": 198334,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/154650255@N03/26931091569",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "liakada-web"
+    }
+  ],
+  "commercial_building": [
+    {
+      "file": "c_office-4.jpg",
+      "thumb": "c_office-4-480.jpg",
+      "bytes": 316546,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Barada_River_and_Four_Seasons_Hotel_in_Damascus.jpg",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Schumeru"
+    },
+    {
+      "file": "c_office-2.jpg",
+      "thumb": "c_office-2-480.jpg",
+      "bytes": 194747,
+      "width": 1280,
+      "height": 817,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Four_Seasons_Hotel_from_west_3022.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Dosseman"
+    }
+  ],
+  "factory": [
+    {
+      "file": "c_warehouse-1.jpg",
+      "thumb": "c_warehouse-1-480.jpg",
+      "bytes": 156602,
+      "width": 1170,
+      "height": 1087,
+      "source": "https://commons.wikimedia.org/wiki/File:A_warehouse_of_pipes_manufactured_at_a_factory_in_the_Dumaira_region_of_the_Syrian_Arab_Republic,_1973.jpg",
+      "license": "pdm",
+      "licenseVersion": null,
+      "creator": "Unknown authorUnknown author"
+    },
+    {
+      "file": "workshop-0.jpg",
+      "thumb": "workshop-0-480.jpg",
+      "bytes": 63691,
+      "width": 1023,
+      "height": 682,
+      "source": "https://www.flickr.com/photos/18259771@N00/4245147593",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Paul Keller"
+    }
+  ],
+  "hotel": [
+    {
+      "file": "c_office-0.jpg",
+      "thumb": "c_office-0-480.jpg",
+      "bytes": 308376,
+      "width": 1280,
+      "height": 852,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Four_Seasons_Hotel_7844.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Dosseman"
+    },
+    {
+      "file": "tourism_facility-4.jpg",
+      "thumb": "tourism_facility-4-480.jpg",
+      "bytes": 205319,
+      "width": 1024,
+      "height": 805,
+      "source": "https://www.flickr.com/photos/26085795@N02/4763161039",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "jemasmith"
+    }
+  ],
+  "office": [
+    {
+      "file": "c_office-1.jpg",
+      "thumb": "c_office-1-480.jpg",
+      "bytes": 296423,
+      "width": 1280,
+      "height": 853,
+      "source": "https://commons.wikimedia.org/wiki/File:Four_Seasons_Hotel_Damascus_7852.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Dosseman"
+    },
+    {
+      "file": "c_office-5.jpg",
+      "thumb": "c_office-5-480.jpg",
+      "bytes": 189456,
+      "width": 1280,
+      "height": 850,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_For-Seasons_hotel1.jpg",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Lazhar Neftien"
+    }
+  ],
+  "shop": [
+    {
+      "file": "shop-4.jpg",
+      "thumb": "shop-4-480.jpg",
+      "bytes": 196457,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/48600082269@N01/48688256",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "upyernoz"
+    },
+    {
+      "file": "shop-0.jpg",
+      "thumb": "shop-0-480.jpg",
+      "bytes": 190417,
+      "width": 1023,
+      "height": 685,
+      "source": "https://www.flickr.com/photos/18259771@N00/450604106",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Paul Keller"
+    }
+  ],
+  "showroom": [
+    {
+      "file": "commercial_project-2.jpg",
+      "thumb": "commercial_project-2-480.jpg",
+      "bytes": 212900,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/72155957@N00/5347785033",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "varunshiv"
+    },
+    {
+      "file": "shop-3.jpg",
+      "thumb": "shop-3-480.jpg",
+      "bytes": 168730,
+      "width": 1024,
+      "height": 680,
+      "source": "https://www.flickr.com/photos/32628328@N00/3678578711",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "paalia"
+    }
+  ],
+  "warehouse": [
+    {
+      "file": "c_warehouse-1.jpg",
+      "thumb": "c_warehouse-1-480.jpg",
+      "bytes": 156602,
+      "width": 1170,
+      "height": 1087,
+      "source": "https://commons.wikimedia.org/wiki/File:A_warehouse_of_pipes_manufactured_at_a_factory_in_the_Dumaira_region_of_the_Syrian_Arab_Republic,_1973.jpg",
+      "license": "pdm",
+      "licenseVersion": null,
+      "creator": "Unknown authorUnknown author"
+    },
+    {
+      "file": "factory-4.jpg",
+      "thumb": "factory-4-480.jpg",
+      "bytes": 98241,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/53849189@N03/22744184295",
+      "license": "by-sa",
+      "licenseVersion": "2.0",
+      "creator": "Anth0ny Gale"
+    }
+  ],
+  "workshop": [
+    {
+      "file": "c_warehouse-0.jpg",
+      "thumb": "c_warehouse-0-480.jpg",
+      "bytes": 383313,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Shophouse,_Warehouse,_Aleppo,_Syria.jpg",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "creator": "Vyacheslav Argenberg"
+    },
+    {
+      "file": "workshop-0.jpg",
+      "thumb": "workshop-0-480.jpg",
+      "bytes": 63691,
+      "width": 1023,
+      "height": 682,
+      "source": "https://www.flickr.com/photos/18259771@N00/4245147593",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Paul Keller"
+    }
+  ],
+  "industrial_facility": [
+    {
+      "file": "workshop-0.jpg",
+      "thumb": "workshop-0-480.jpg",
+      "bytes": 63691,
+      "width": 1023,
+      "height": 682,
+      "source": "https://www.flickr.com/photos/18259771@N00/4245147593",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Paul Keller"
+    },
+    {
+      "file": "c_warehouse-0.jpg",
+      "thumb": "c_warehouse-0-480.jpg",
+      "bytes": 383313,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Shophouse,_Warehouse,_Aleppo,_Syria.jpg",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "creator": "Vyacheslav Argenberg"
+    }
+  ],
+  "industrial_land": [
+    {
+      "file": "c_industrial_land-4.jpg",
+      "thumb": "c_industrial_land-4-480.jpg",
+      "bytes": 73066,
+      "width": 1080,
+      "height": 486,
+      "source": "https://commons.wikimedia.org/wiki/File:Wonderful_landscapes_in_the_countryside_of_Hama,_Syria.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Abdallahkasem"
+    },
+    {
+      "file": "farm-5.jpg",
+      "thumb": "farm-5-480.jpg",
+      "bytes": 118675,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/12680458@N08/4103532763",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "TyB"
+    }
+  ],
+  "agricultural_land": [
+    {
+      "file": "c_farm-5.jpg",
+      "thumb": "c_farm-5-480.jpg",
+      "bytes": 499110,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Water_valves_of_Al-Muzaynah_Dam_in_the_Bukeia_plain,_Umm_Haratayn_al-Gharbiyah,_Syria_-_July_2026_(0).jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Hayan Alhasan"
+    },
+    {
+      "file": "farm-2.jpg",
+      "thumb": "farm-2-480.jpg",
+      "bytes": 158409,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/78368745@N00/2177472389",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Ai@ce"
+    }
+  ],
+  "building_plot": [
+    {
+      "file": "c_farm-4.jpg",
+      "thumb": "c_farm-4-480.jpg",
+      "bytes": 392137,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Water_valves_of_Al-Muzaynah_Dam_in_the_Bukeia_plain,_Umm_Haratayn_al-Gharbiyah,_Syria_-_July_2026.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Hayan Alhasan"
+    },
+    {
+      "file": "industrial_facility-4.jpg",
+      "thumb": "industrial_facility-4-480.jpg",
+      "bytes": 142064,
+      "width": 1024,
+      "height": 807,
+      "source": "https://www.flickr.com/photos/94852245@N00/1486129880",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "seier+seier"
+    }
+  ],
+  "farm": [
+    {
+      "file": "c_farm-1.jpg",
+      "thumb": "c_farm-1-480.jpg",
+      "bytes": 416677,
+      "width": 1280,
+      "height": 840,
+      "source": "https://commons.wikimedia.org/wiki/File:Kalota,_Syria_-_Modern_farm_-_PHBZ024_2016_7746_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    },
+    {
+      "file": "c_farm-3.jpg",
+      "thumb": "c_farm-3-480.jpg",
+      "bytes": 375466,
+      "width": 1280,
+      "height": 840,
+      "source": "https://commons.wikimedia.org/wiki/File:Kalota,_Syria_-_Modern_farm_-_PHBZ024_2016_7748_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    }
+  ],
+  "industrial_plot": [
+    {
+      "file": "farm-2.jpg",
+      "thumb": "farm-2-480.jpg",
+      "bytes": 158409,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/78368745@N00/2177472389",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Ai@ce"
+    },
+    {
+      "file": "c_industrial_land-4.jpg",
+      "thumb": "c_industrial_land-4-480.jpg",
+      "bytes": 73066,
+      "width": 1080,
+      "height": 486,
+      "source": "https://commons.wikimedia.org/wiki/File:Wonderful_landscapes_in_the_countryside_of_Hama,_Syria.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Abdallahkasem"
+    }
+  ],
+  "orchard": [
+    {
+      "file": "orchard-5.jpg",
+      "thumb": "orchard-5-480.jpg",
+      "bytes": 232980,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/20606462@N00/150246980",
+      "license": "by-sa",
+      "licenseVersion": "2.0",
+      "creator": "Neil and Kathy Carey"
+    },
+    {
+      "file": "orchard-4.jpg",
+      "thumb": "orchard-4-480.jpg",
+      "bytes": 252364,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/12394349@N06/5494801597",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Bryn Pinzgauer"
+    }
+  ],
+  "mixed_use_building": [
+    {
+      "file": "mixed_use_building-3.jpg",
+      "thumb": "mixed_use_building-3-480.jpg",
+      "bytes": 186213,
+      "width": 1024,
+      "height": 681,
+      "source": "https://www.flickr.com/photos/27583456@N06/4883468899",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "liesvanrompaey"
+    },
+    {
+      "file": "c_commercial_building-0.jpg",
+      "thumb": "c_commercial_building-0-480.jpg",
+      "bytes": 312144,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:National_University_Hospital.jpg",
+      "license": "cc0",
+      "licenseVersion": null,
+      "creator": "Eiyad Mobarak"
+    }
+  ],
+  "mixed_use_land": [
+    {
+      "file": "mixed_use_land-1.jpg",
+      "thumb": "mixed_use_land-1-480.jpg",
+      "bytes": 197124,
+      "width": 1024,
+      "height": 581,
+      "source": "https://www.flickr.com/photos/44353614@N02/7420993078",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Человек с Урала"
+    },
+    {
+      "file": "c_parcel-0.jpg",
+      "thumb": "c_parcel-0-480.jpg",
+      "bytes": 303550,
+      "width": 1280,
+      "height": 645,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Jabal_Qasioun_3121-3123mod.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "JYB Devot"
+    }
+  ],
+  "agricultural_project": [
+    {
+      "file": "c_agricultural_project-0.jpg",
+      "thumb": "c_agricultural_project-0-480.jpg",
+      "bytes": 229888,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Flooded_strawberry_greenhouse_in_Umm_Haratayn_al-Gharbiya_January_2026.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Hayan Alhasan"
+    },
+    {
+      "file": "c_farm-4.jpg",
+      "thumb": "c_farm-4-480.jpg",
+      "bytes": 392137,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Water_valves_of_Al-Muzaynah_Dam_in_the_Bukeia_plain,_Umm_Haratayn_al-Gharbiyah,_Syria_-_July_2026.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Hayan Alhasan"
+    }
+  ],
+  "commercial_project": [
+    {
+      "file": "commercial_project-2.jpg",
+      "thumb": "commercial_project-2-480.jpg",
+      "bytes": 212900,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/72155957@N00/5347785033",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "varunshiv"
+    },
+    {
+      "file": "commercial_project-1.jpg",
+      "thumb": "commercial_project-1-480.jpg",
+      "bytes": 164410,
+      "width": 1024,
+      "height": 768,
+      "source": "https://www.flickr.com/photos/78368745@N00/2178253702",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Ai@ce"
+    }
+  ],
+  "industrial_project": [
+    {
+      "file": "c_residential_project-0.jpg",
+      "thumb": "c_residential_project-0-480.jpg",
+      "bytes": 277806,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Dummar_in_2019.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Wesamt"
+    },
+    {
+      "file": "c_investment_opportunity-0.jpg",
+      "thumb": "c_investment_opportunity-0-480.jpg",
+      "bytes": 293322,
+      "width": 1280,
+      "height": 852,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Al_Merjeh_or_Martyrs_Square_1559.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Dosseman"
+    }
+  ],
+  "investment_opportunity": [
+    {
+      "file": "c_investment_opportunity-0.jpg",
+      "thumb": "c_investment_opportunity-0-480.jpg",
+      "bytes": 293322,
+      "width": 1280,
+      "height": 852,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Al_Merjeh_or_Martyrs_Square_1559.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Dosseman"
+    },
+    {
+      "file": "c_office-4.jpg",
+      "thumb": "c_office-4-480.jpg",
+      "bytes": 316546,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Barada_River_and_Four_Seasons_Hotel_in_Damascus.jpg",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Schumeru"
+    }
+  ],
+  "residential_project": [
+    {
+      "file": "c_residential_project-2.jpg",
+      "thumb": "c_residential_project-2-480.jpg",
+      "bytes": 235393,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Project_Dummar1.JPG",
+      "license": "by-sa",
+      "licenseVersion": "3.0",
+      "creator": "Tfoz257"
+    },
+    {
+      "file": "c_residential_project-0.jpg",
+      "thumb": "c_residential_project-0-480.jpg",
+      "bytes": 277806,
+      "width": 1280,
+      "height": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Dummar_in_2019.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Wesamt"
+    }
+  ],
+  "tourism_project": [
+    {
+      "file": "tourism_land-4.jpg",
+      "thumb": "tourism_land-4-480.jpg",
+      "bytes": 148570,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/67769030@N07/6364696323",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Arian Zwegers"
+    },
+    {
+      "file": "industrial_project-1.jpg",
+      "thumb": "industrial_project-1-480.jpg",
+      "bytes": 179287,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/67769030@N07/6365219853",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Arian Zwegers"
+    }
+  ],
+  "tourism_facility": [
+    {
+      "file": "tourism_facility-4.jpg",
+      "thumb": "tourism_facility-4-480.jpg",
+      "bytes": 205319,
+      "width": 1024,
+      "height": 805,
+      "source": "https://www.flickr.com/photos/26085795@N02/4763161039",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "jemasmith"
+    },
+    {
+      "file": "tourism_facility-5.jpg",
+      "thumb": "tourism_facility-5-480.jpg",
+      "bytes": 121887,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/65023740@N00/4976304818",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Rain Rannu"
+    }
+  ],
+  "tourism_land": [
+    {
+      "file": "tourism_land-1.jpg",
+      "thumb": "tourism_land-1-480.jpg",
+      "bytes": 99085,
+      "width": 1024,
+      "height": 290,
+      "source": "https://www.flickr.com/photos/35854555@N04/5458634934",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Eusebius@Commons"
+    },
+    {
+      "file": "tourism_land-3.jpg",
+      "thumb": "tourism_land-3-480.jpg",
+      "bytes": 120630,
+      "width": 1024,
+      "height": 683,
+      "source": "https://www.flickr.com/photos/32726418@N06/6376781117",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "creator": "Abdulsalam Haykal"
+    }
+  ],
+  "parcel": [
+    {
+      "file": "c_parcel-0.jpg",
+      "thumb": "c_parcel-0-480.jpg",
+      "bytes": 303550,
+      "width": 1280,
+      "height": 645,
+      "source": "https://commons.wikimedia.org/wiki/File:Damascus_Jabal_Qasioun_3121-3123mod.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "JYB Devot"
+    },
+    {
+      "file": "c_parcel-5.jpg",
+      "thumb": "c_parcel-5-480.jpg",
+      "bytes": 231619,
+      "width": 1280,
+      "height": 853,
+      "source": "https://commons.wikimedia.org/wiki/File:Urban_Landscape_and_Scenes_of_Everyday_Life,_Damascus_(%D8%AF%D9%85%D8%B4%D9%82),_Syria_-_View_looking_northeast_to_Mount_Qasioun_-_PHBZ024_2016_0035_-_Dumbarton_Oaks.jpg",
+      "license": "by-sa",
+      "licenseVersion": "4.0",
+      "creator": "Frank Kidner"
+    }
+  ]
+}
