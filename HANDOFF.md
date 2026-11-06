@@ -54,10 +54,18 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Removable demo data with Damascus photos on the pilot](docs/handoffs/2026-11-06-80-demo-data.md).
+On 2026-11-06, on the owner's "Live pilot" choice, `pilot-v1` holds demo data: 37 listings,
+parcels, a project, `demo-*` users, areas, a team layer, a package, and 82 photos of Damascus and
+Syria. Ids start with `00000000-0000-4000-8000-`. The tooling is in `scripts/demo/`. **Remove
+the demo before real listings are entered** (`scripts/demo/README.md`; live SQL needs the owner's
+yes). The preview Worker still runs `72bbdeb3` (record 78).
+
+Record before:
 [Simpler sign-in and invitations, live on the preview](docs/handoffs/2026-11-05-79-access-preview-live.md).
 On the owner's "Yes, apply and deploy", migration 012 is applied on `pilot-v1` and the preview
-Worker runs `72bbdeb3`, built from `8907382` (record 78). Not in `main`. Next: create a client
-invitation, open it signed out on a phone, join, and try "New link"; send one request.
+Worker runs `72bbdeb3`, built from `8907382` (record 78). Next: create a client invitation, open
+it signed out on a phone, join, and try "New link"; send one request.
 
 Record before:
 [Simpler, stronger sign-in and invitations](docs/handoffs/2026-11-05-78-access-simple.md).
