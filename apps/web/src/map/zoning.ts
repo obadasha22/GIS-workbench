@@ -1,0 +1,290 @@
+import type { FeatureCollection } from "geojson";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascus/shared";
+
+// The zoning plan layer (مخطط تنظيمي) on the team map: islands, plots and buildings extracted
+// from the council's CAD file, read-only, with a card per plot or building. Staff only: the plans
+// come from GET /manage/zoning on the team map page. Drawn above the basemap's fills and under its
+// names, with the plot numbers on top.
+
+export const ZONING_SOURCE = "zoning";
+/** Every layer the switch shows and hides, bottom to top. */
+export const ZONING_LAYERS = [
+  "zoning-pavement",
+  "zoning-kerb",
+  "zoning-plot-fill",
+  "zoning-plot-line",
+  "zoning-plot-derived",
+  "zoning-building",
+  "zoning-building-line",
+  "zoning-island",
+  "zoning-labels",
+] as const;
+/** What a click picks, in this order: a building before its plot, a plot before the pavement. */
+export const ZONING_CLICKABLE = ["zoning-building", "zoning-plot-fill", "zoning-pavement"] as const;
+
+const COLORS = {
+  pavement: "#9e9e9e",
+  kerb: "#5f6368",
+  plot: "#cfe8cf",
+  plotLine: "#2e7d32",
+  derived: "#fde7c4",
+  derivedLine: "#a15c00",
+  building: "#f4a3a3",
+  buildingLine: "#b3261e",
+  island: "#d98c00",
+  label: "#5c0f0a",
+} as const;
+
+let plans: ZoningPlan[] = [];
+let visible = true;
+let activeMap: MapLibreMap | undefined;
+const listeners = new Set<() => void>();
+
+/** The plans' features, numbered so a click finds the full record (MapLibre flattens properties). */
+let indexed: { plan: ZoningPlan; feature: ZoningFeature }[] = [];
+
+export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
+  indexed = list.flatMap((plan) => plan.features.map((feature) => ({ plan, feature })));
+  return {
+    type: "FeatureCollection",
+    features: indexed.map(({ feature }, key) => {
+      const p = feature.properties;
+      return {
+        type: "Feature",
+        geometry: feature.geometry,
+        properties: {
+          key,
+          level: p.level,
+          derived: p.level === "plot" && p.derived,
+          label: p.level === "building" ? p.plot : "",
+        },
+      };
+    }),
+  };
+}
+
+function firstSymbolLayer(map: MapLibreMap): string | undefined {
+  return map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+}
+
+function addLayers(map: MapLibreMap): void {
+  if (map.getSource(ZONING_SOURCE)) return;
+  map.addSource(ZONING_SOURCE, { type: "geojson", data: zoningCollection(plans) });
+  const under = firstSymbolLayer(map);
+  const level = (name: string): ExpressionSpecification => ["==", ["get", "level"], name];
+  map.addLayer(
+    {
+      id: "zoning-pavement",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("pavement"),
+      paint: { "fill-color": COLORS.pavement, "fill-opacity": 0.4 },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-kerb",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: level("pavement"),
+      paint: { "line-color": COLORS.kerb, "line-width": 1.2, "line-dasharray": [3, 2] },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-plot-fill",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("plot"),
+      paint: {
+        "fill-color": ["case", ["get", "derived"], COLORS.derived, COLORS.plot],
+        "fill-opacity": 0.55,
+      },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-plot-line",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: ["all", level("plot"), ["!", ["get", "derived"]]],
+      paint: { "line-color": COLORS.plotLine, "line-width": 1.5 },
+    },
+    under,
+  );
+  // A plot whose boundary the CAD file does not draw: dashed, until the architect confirms it.
+  map.addLayer(
+    {
+      id: "zoning-plot-derived",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: ["all", level("plot"), ["get", "derived"]],
+      paint: { "line-color": COLORS.derivedLine, "line-width": 1.8, "line-dasharray": [3, 2] },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-building",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("building"),
+      paint: { "fill-color": COLORS.building, "fill-opacity": 0.85 },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-building-line",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: level("building"),
+      paint: { "line-color": COLORS.buildingLine, "line-width": 1.5 },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-island",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: level("island"),
+      paint: { "line-color": COLORS.island, "line-width": 2.5 },
+    },
+    under,
+  );
+  map.addLayer({
+    id: "zoning-labels",
+    type: "symbol",
+    source: ZONING_SOURCE,
+    filter: level("building"),
+    minzoom: 16,
+    layout: {
+      "text-field": ["get", "label"],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": 12,
+      "text-allow-overlap": false,
+    },
+    paint: { "text-color": COLORS.label, "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+  });
+}
+
+function applyVisibility(map: MapLibreMap): void {
+  const show = visible && plans.length > 0;
+  for (const id of ZONING_LAYERS)
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+}
+
+/** Registers a loaded map: adds the zoning layers (empty until plans arrive). */
+export function installZoning(map: MapLibreMap): () => void {
+  activeMap = map;
+  addLayers(map);
+  applyVisibility(map);
+  return () => {
+    if (activeMap === map) activeMap = undefined;
+  };
+}
+
+/** The plans to draw; `[]` takes them off the map (leaving the team map page). */
+export function setZoningPlans(list: ZoningPlan[]): void {
+  plans = list;
+  const source = activeMap?.getSource(ZONING_SOURCE) as GeoJSONSource | undefined;
+  source?.setData(zoningCollection(plans));
+  if (activeMap) applyVisibility(activeMap);
+  for (const listener of listeners) listener();
+}
+
+/** The layer switch (map-layers.ts). */
+export function setZoningVisible(map: MapLibreMap, show: boolean): void {
+  visible = show;
+  applyVisibility(map);
+}
+
+export function hasZoningPlans(): boolean {
+  return plans.length > 0;
+}
+
+export function subscribeZoning(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The record behind a clicked map feature, from its `key`. */
+export function zoningRecord(
+  key: unknown,
+): { plan: ZoningPlan; feature: ZoningFeature } | undefined {
+  return typeof key === "number" ? indexed[key] : undefined;
+}
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** The card for a plot, building or pavement: what it is, its sizes, its zone's rules, its status. */
+export function zoningCard(
+  record: { plan: ZoningPlan; feature: ZoningFeature },
+  t: Translate,
+  language: string,
+): { title: string; details: string[] } {
+  const en = language.startsWith("en");
+  const n = (value: number, digits = 1) =>
+    new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value);
+  const m2 = (value: number) => `${n(value, 0)} ${t("tools.squareMeters")}`;
+  const metres = t("map.zoning.metres");
+  const p = record.feature.properties;
+  const status = t(`map.zoning.status.${record.plan.status}`);
+  const plan = en ? record.plan.name.en : record.plan.name.ar;
+
+  if (p.level === "pavement" || p.level === "island")
+    return {
+      title: t(`map.zoning.${p.level}`),
+      details: [m2(p.area), plan, status],
+    };
+
+  const rule = record.plan.rules[p.zone];
+  const zone = rule ? `${p.zone} · ${en ? rule.name.en : rule.name.ar}` : p.zone;
+  const sides = `${n(p.sides[0])} × ${n(p.sides[1])} ${metres}`;
+
+  if (p.level === "building") {
+    const floors = p.floors ?? rule?.floors;
+    return {
+      title: t("map.zoning.buildingOf", { plot: p.plot }),
+      details: [
+        zone,
+        `${m2(p.area)} · ${sides}`,
+        t("map.zoning.coverage", { value: n(p.coverage) }),
+        ...(floors ? [t("map.zoning.floors", { value: n(floors, 0) })] : []),
+        ...(rule?.height ? [t("map.zoning.height", { value: n(rule.height, 2) })] : []),
+        status,
+      ],
+    };
+  }
+
+  const setbacks = Object.entries(p.setbacks).map(([key, value]) => {
+    const [side, kind] = key.split("|");
+    return t("map.zoning.setback", {
+      side: t(`map.zoning.sides.${side}`),
+      kind: t(`map.zoning.kinds.${kind}`),
+      value: n(value),
+    });
+  });
+  const short = setbackShortfalls(p.setbacks, rule);
+  return {
+    title: t("map.zoning.plot", { plot: p.plot }),
+    details: [
+      zone,
+      `${m2(p.area)} · ${sides}`,
+      ...setbacks,
+      ...short.map((s) =>
+        t("map.zoning.short", {
+          side: t(`map.zoning.sides.${s.side.split("|")[0]}`),
+          required: n(s.required),
+        }),
+      ),
+      ...(p.derived ? [t("map.zoning.derived")] : []),
+      status,
+    ],
+  };
+}

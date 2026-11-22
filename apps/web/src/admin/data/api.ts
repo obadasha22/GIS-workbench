@@ -57,7 +57,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@damascus/shared";
-import { catalogSchema, REGION_BBOX, type Catalog } from "@damascus/shared";
+import { catalogSchema, REGION_BBOX, zoningListSchema, type Catalog } from "@damascus/shared";
 import {
   BackOfficeError,
   type BackOffice,
@@ -148,6 +148,9 @@ export class ApiBackOffice implements BackOffice {
     );
   }
 
+  async zoning() {
+    return zoningListSchema.parse(await this.request<unknown>("/manage/zoning")).plans;
+  }
   async namedAreas() {
     return namedAreaListSchema.parse(await this.request<unknown>("/manage/named-areas")).areas;
   }

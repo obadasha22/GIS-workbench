@@ -1,0 +1,95 @@
+import { test, expect, type Page } from "@playwright/test";
+
+test.skip(Boolean(process.env.E2E_BASE_URL), "The sample roles exist only in sample mode.");
+
+// The zoning plan layer (plan 101, docs/zoning/RULEBOOK.md) on the team map, in sample mode:
+// staff see it with its switch, and a click on a building opens its card. Screenshots go to
+// the test's output folder for a person to look at.
+
+// The centre of building SA180 (packages/shared/data/zoning-plan-101.json). The map centres it in
+// the space beside the tools panel, so a click there lands on SA180 or a neighbour (SA178–SA182).
+const SA180 = "33.493438, 36.26965";
+
+async function openAt(page: Page, locale: "en" | "ar") {
+  await page.addInitScript((l) => {
+    localStorage.setItem("locale", l);
+    localStorage.setItem("admin.devUser", "sample-admin-1");
+  }, locale);
+  await page.goto("/admin/map");
+  const search = page.getByRole("combobox").first();
+  await search.fill(SA180);
+  // Coordinates come back as the first suggestion; choosing it goes there.
+  await page.getByRole("option").first().click();
+  // The map flies there and pins the point with a card; let it land, then close the card.
+  await page.waitForTimeout(3500);
+  await page.locator(".maplibregl-popup-close-button").first().click();
+  // Two steps in, where the plot numbers show.
+  const zoomIn = page.getByRole("button", { name: locale === "en" ? "Zoom in" : "تكبير" });
+  await zoomIn.click();
+  await page.waitForTimeout(600);
+  await zoomIn.click();
+  await page.waitForTimeout(2500);
+}
+
+/** Just beside the map's centre: the pin stands on the centre itself. */
+async function besideCentre(page: Page) {
+  const box = await page.locator("canvas.maplibregl-canvas").boundingBox();
+  if (!box) throw new Error("No map canvas");
+  return { x: box.x + box.width / 2 + 18, y: box.y + box.height / 2 + 6 };
+}
+
+test("staff see the zoning plan and a building's card", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "One desktop run is enough for the screenshots.");
+  await openAt(page, "en");
+
+  await page.getByTestId("layers-toggle").click();
+  const zoning = page.getByTestId("layer-zoning");
+  await expect(zoning).toBeChecked();
+  await expect(page.getByTestId("layer-satellite")).not.toBeChecked();
+  await page.getByTestId("layers-toggle").click();
+  await page.screenshot({ path: testInfo.outputPath("zoning-en.png") });
+
+  // Near the centre: one of the SA178–SA182 buildings.
+  const at = await besideCentre(page);
+  await page.mouse.click(at.x, at.y);
+  const card = page.locator(".gis-identify-popup");
+  await expect(card).toContainText(/Building on plot SA1[78]\d/);
+  await expect(card).toContainText("16 floors");
+  await expect(card).toContainText("Draft: awaiting the architect's review");
+  await page.screenshot({ path: testInfo.outputPath("zoning-card-en.png") });
+
+  // The switch takes the whole plan off the map.
+  await page.keyboard.press("Escape");
+  await page.getByTestId("layers-toggle").click();
+  await zoning.uncheck();
+  await page.getByTestId("layers-toggle").click();
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".gis-identify-popup").filter({ hasText: /plot SA\d/ })).toHaveCount(0);
+});
+
+test("the zoning card reads in Arabic", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "One desktop run is enough for the screenshots.");
+  await openAt(page, "ar");
+  const at = await besideCentre(page);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".gis-identify-popup")).toContainText(/بناء المقسم SA1[78]\d/);
+  await page.screenshot({ path: testInfo.outputPath("zoning-card-ar.png") });
+});
+
+// Esri imagery comes from the internet, so this one runs only when asked: E2E_SATELLITE=1.
+test("the satellite switch shows Esri imagery under the zoning plan", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    !process.env.E2E_SATELLITE || testInfo.project.name !== "chromium",
+    "Needs the internet.",
+  );
+  await openAt(page, "en");
+  await page.getByTestId("layers-toggle").click();
+  await page.getByTestId("layer-satellite").check();
+  await page.getByTestId("layers-toggle").click();
+  const tile = page.waitForResponse((r) => r.url().startsWith("https://server.arcgisonline.com/"));
+  expect((await tile).status()).toBe(200);
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: testInfo.outputPath("zoning-satellite-en.png") });
+});

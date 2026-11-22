@@ -72,6 +72,7 @@ import {
 } from "./basemap";
 import { runWhenVisible } from "./load-watchdog";
 import { installMapLayers, updateMapLayerLabels } from "./map-layers";
+import { installZoning, ZONING_CLICKABLE, zoningCard, zoningRecord } from "./zoning";
 import { installMapTheme } from "./map-theme";
 
 setWorkerUrl(workerUrl);
@@ -557,6 +558,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     let attribution: Element | null = null;
     let stopCreditsTimer: (() => void) | undefined;
     let stopMapLayers: (() => void) | undefined;
+    let stopZoning: (() => void) | undefined;
     let stopMapTheme: (() => void) | undefined;
     let loaded = false;
     const controller = new AbortController();
@@ -823,6 +825,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           stopWatchdog?.();
           loadDeferred();
           stopMapTheme = installMapTheme(instance);
+          // Before the layer switches, so the saved zoning switch finds its layers.
+          stopZoning = installZoning(instance);
           stopMapLayers = installMapLayers(instance, () => ({
             unit: i18n.t("map.basemapLayers.metres"),
             locale: i18n.language,
@@ -1082,6 +1086,19 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               return;
             }
             const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+            // The zoning plan (team map): the building, else the plot, else the pavement.
+            const zoningHits = instance.queryRenderedFeatures(event.point, {
+              layers: ZONING_CLICKABLE.filter((id) => instance?.getLayer(id)),
+            });
+            const zoningHit = ZONING_CLICKABLE.map((id) =>
+              zoningHits.find((h) => h.layer.id === id),
+            ).find(Boolean);
+            const zoned = zoningRecord(zoningHit?.properties.key);
+            if (zoned) {
+              clearIdentified();
+              showCard(point, zoningCard(zoned, i18n.t.bind(i18n), i18n.language));
+              return;
+            }
             const hit = instance.queryRenderedFeatures(event.point, { layers: referenceLayers })[0];
             const reference = current.current.reference?.find((a) => a.id === hit?.properties.id);
             if (reference) {
@@ -1150,6 +1167,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       credits?.disconnect();
       stopCreditsTimer?.();
       stopMapLayers?.();
+      stopZoning?.();
       stopMapTheme?.();
       draw.current?.stop();
       draw.current = null;

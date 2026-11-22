@@ -1,0 +1,138 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { zoningPlanSchema } from "@damascus/shared";
+import plan101 from "@damascus/shared/data/zoning-plan-101.json";
+import ar from "../i18n/locales/ar.json";
+import en from "../i18n/locales/en.json";
+import {
+  ZONING_LAYERS,
+  hasZoningPlans,
+  installZoning,
+  setZoningPlans,
+  setZoningVisible,
+  zoningCard,
+  zoningCollection,
+  zoningRecord,
+} from "./zoning";
+
+const plan = zoningPlanSchema.parse(plan101);
+
+/** A tiny i18next stand-in over the real locale files, so a missing key shows up as the key. */
+function translator(messages: unknown) {
+  return (key: string, options: Record<string, unknown> = {}) => {
+    let value: unknown = messages;
+    for (const part of key.split("."))
+      value = (value as Record<string, unknown> | undefined)?.[part];
+    if (typeof value !== "string") return key;
+    return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options[name]));
+  };
+}
+
+function fakeMap() {
+  const layers: { id: string }[] = [{ id: "water" }, { id: "place-labels" }];
+  const types: Record<string, string> = { water: "fill", "place-labels": "symbol" };
+  let data: unknown;
+  const map = {
+    getSource: vi.fn((id: string) =>
+      id === "zoning" && data ? { setData: (d: unknown) => (data = d) } : undefined,
+    ),
+    addSource: vi.fn((_id: string, spec: { data: unknown }) => (data = spec.data)),
+    addLayer: vi.fn((spec: { id: string; type: string }, before?: string) => {
+      const at = before ? layers.findIndex((l) => l.id === before) : layers.length;
+      layers.splice(at, 0, { id: spec.id });
+      types[spec.id] = spec.type;
+    }),
+    getLayer: (id: string) => layers.find((l) => l.id === id),
+    getStyle: () => ({ layers: layers.map((l) => ({ ...l, type: types[l.id] })) }),
+    setLayoutProperty: vi.fn(),
+  };
+  return { map: map as unknown as MapLibreMap, layers, raw: map, data: () => data };
+}
+
+describe("zoning layer", () => {
+  it("draws its fills under the basemap names and its plot numbers on top, hidden until plans arrive", () => {
+    const fake = fakeMap();
+    setZoningPlans([]);
+    installZoning(fake.map);
+    const ids = fake.layers.map((l) => l.id);
+    expect(ids.indexOf("zoning-building")).toBeLessThan(ids.indexOf("place-labels"));
+    expect(ids.at(-1)).toBe("zoning-labels");
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith("zoning-island", "visibility", "none");
+    expect(hasZoningPlans()).toBe(false);
+
+    setZoningPlans([plan]);
+    expect(hasZoningPlans()).toBe(true);
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(
+      "zoning-island",
+      "visibility",
+      "visible",
+    );
+    setZoningVisible(fake.map, false);
+    for (const id of ZONING_LAYERS)
+      expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
+    setZoningVisible(fake.map, true);
+    setZoningPlans([]);
+  });
+
+  it("keeps only what the map needs on each feature, and finds the full record by key", () => {
+    const collection = zoningCollection([plan]);
+    expect(collection.features).toHaveLength(plan.features.length);
+    const building = collection.features.find((f) => f.properties?.label === "SA183");
+    expect(building?.properties).toEqual({
+      key: expect.any(Number),
+      level: "building",
+      derived: false,
+      label: "SA183",
+    });
+    expect(zoningRecord(building?.properties?.key)?.feature.properties).toMatchObject({
+      level: "building",
+      plot: "SA183",
+    });
+    expect(zoningRecord("1")).toBeUndefined();
+    const y197 = collection.features.find(
+      (f) =>
+        f.properties?.level === "plot" &&
+        zoningRecord(f.properties.key)?.feature.properties.level === "plot" &&
+        (zoningRecord(f.properties.key)!.feature.properties as { plot: string }).plot === "Y197",
+    );
+    expect(y197?.properties?.derived).toBe(true);
+  });
+});
+
+describe("zoning cards", () => {
+  zoningCollection([plan]);
+  const find = (level: string, plot: string) =>
+    zoningRecord(
+      plan.features.findIndex(
+        (f) => f.properties.level === level && "plot" in f.properties && f.properties.plot === plot,
+      ),
+    )!;
+
+  it("describes a plot with its zone, size, setbacks and draft status, in Arabic", () => {
+    const card = zoningCard(find("plot", "SA183"), translator(ar), "ar");
+    expect(card.title).toBe("المقسم SA183");
+    expect(card.details[0]).toBe("SA · سكن عالي");
+    expect(card.details.some((d) => d.startsWith("الوجيبة الجنوبية (على الشارع)"))).toBe(true);
+    expect(card.details.at(-1)).toBe("مسودة: بانتظار مراجعة المهندس");
+    expect(card.details.join(" ")).not.toMatch(/map\.zoning/);
+  });
+
+  it("says a derived plot still needs confirming, in English", () => {
+    const card = zoningCard(find("plot", "Y197"), translator(en), "en");
+    expect(card.title).toBe("Plot Y197");
+    expect(card.details).toContain(
+      "Its boundary is not drawn in the CAD file; it is the rest of the island, to be confirmed",
+    );
+  });
+
+  it("gives a building its floors and its zone's height limit", () => {
+    const card = zoningCard(find("building", "SA186"), translator(en), "en");
+    expect(card.title).toBe("Building on plot SA186");
+    expect(card.details).toContain("16 floors");
+    expect(card.details).toContain("Height limit 55.65 m");
+    // H has no floor labels in the plan: the zone's rule gives 12.
+    expect(zoningCard(find("building", "H30"), translator(en), "en").details).toContain(
+      "12 floors",
+    );
+  });
+});

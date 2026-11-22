@@ -112,7 +112,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "@damascus/shared";
-import type { Catalog } from "@damascus/shared";
+import { zoningPlanSchema, type Catalog, type ZoningPlan } from "@damascus/shared";
 import { areaM2, overlappingParcels, pointOnSurface } from "../geometry";
 
 /** An open or waiting invitation past its date shows as expired, as the API derives it. */
@@ -226,6 +226,8 @@ export interface BackOffice {
   putSetting(key: SettingKey, body: SettingInput): Promise<Setting>;
   /** `GET /manage/named-areas`: hidden ones included, last changed first. */
   namedAreas(): Promise<NamedArea[]>;
+  /** `GET /manage/zoning`: the zoning plans extracted from CAD files (read-only). */
+  zoning(): Promise<ZoningPlan[]>;
   createNamedArea(body: NamedAreaCreate): Promise<NamedArea>;
   /** Changing `hidden` takes a supervisor. */
   updateNamedArea(id: string, body: NamedAreaUpdate): Promise<NamedArea>;
@@ -640,6 +642,15 @@ export class SampleBackOffice implements BackOffice {
     this.tables.settings = [...this.tables.settings.filter((x) => x.key !== key), record];
     this.persist();
     return structuredClone(record);
+  }
+
+  async zoning(): Promise<ZoningPlan[]> {
+    this.require("staff_read");
+    // Only a development build carries the plan in sample mode: the real one is served to staff
+    // by the API, and this import is dropped from production bundles with the branch.
+    if (!import.meta.env.DEV) return [];
+    const { default: plan } = await import("@damascus/shared/data/zoning-plan-101.json");
+    return [zoningPlanSchema.parse(plan)];
   }
 
   async namedAreas(): Promise<NamedArea[]> {

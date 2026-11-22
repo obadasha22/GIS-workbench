@@ -7,6 +7,7 @@ import {
   setMapLayer,
   subscribeMapLayers,
 } from "../map/map-layers";
+import { hasZoningPlans, subscribeZoning } from "../map/zoning";
 
 const PANEL_ID = "map-layers-panel";
 
@@ -16,6 +17,9 @@ export default function MapLayersMenu() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const layers = useSyncExternalStore(subscribeMapLayers, getMapLayerState);
+  // The zoning switch only where a zoning plan is loaded (the team map, for staff).
+  const zoning = useSyncExternalStore(subscribeZoning, hasZoningPlans);
+  const ids = MAP_LAYER_IDS.filter((id) => id !== "zoning" || zoning);
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +80,7 @@ export default function MapLayersMenu() {
             {t("map.basemapLayers.title")}
           </h2>
           <ul className="flex flex-col">
-            {MAP_LAYER_IDS.map((id, index) => (
+            {ids.map((id, index) => (
               <li key={id}>
                 {index > 0 && <div className="h-px w-full bg-line/60" aria-hidden="true" />}
                 <label className="flex cursor-pointer items-center gap-2.5 px-2 py-2 text-sm text-ink transition-colors hover:bg-surface-elevated">

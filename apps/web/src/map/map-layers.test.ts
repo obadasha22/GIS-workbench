@@ -23,10 +23,11 @@ const {
   loadMapLayerState,
   setMapLayer,
   subscribeMapLayers,
+  SATELLITE_TILES,
 } = await import("./map-layers");
 
 function fakeMap() {
-  const layers = new Set(["hillshade", "landcover-baseline", "building-3d", "drone"]);
+  const layers = new Set(["hillshade", "landcover-baseline", "building-3d", "drone", "water"]);
   const map = {
     getLayer: (id: string) => (layers.has(id) ? { id } : undefined),
     setLayoutProperty: vi.fn(),
@@ -47,26 +48,32 @@ afterEach(() => vi.restoreAllMocks());
 describe("map layers", () => {
   it("exposes the defaults and merges partial saved state", () => {
     expect(MAP_LAYER_IDS).toEqual([
+      "satellite",
       "drone",
       "terrain",
       "landcover",
       "contours",
       "buildings3d",
+      "zoning",
     ]);
     expect(DEFAULT_MAP_LAYERS).toEqual({
+      satellite: false,
       drone: false,
       terrain: true,
       landcover: true,
       contours: false,
       buildings3d: false,
+      zoning: true,
     });
     localStorage.setItem("gis.mapLayers", JSON.stringify({ terrain: false, contours: true }));
     expect(loadMapLayerState()).toEqual({
+      satellite: false,
       drone: false,
       terrain: false,
       landcover: true,
       contours: true,
       buildings3d: false,
+      zoning: true,
     });
     localStorage.setItem("gis.mapLayers", "not json");
     expect(loadMapLayerState()).toEqual(DEFAULT_MAP_LAYERS);
@@ -93,6 +100,30 @@ describe("map layers", () => {
     expect(fake.setLayoutProperty).toHaveBeenCalledWith("drone", "visibility", "visible");
     setMapLayer("drone", false);
     expect(fake.setLayoutProperty).toHaveBeenCalledWith("drone", "visibility", "none");
+  });
+
+  it("adds the Esri satellite only when first switched on, under the drone imagery", () => {
+    const fake = fakeMap();
+    const added: { source?: [string, unknown]; layer?: [unknown, unknown] } = {};
+    Object.assign(fake.map, {
+      getSource: () => undefined,
+      addSource: (id: string, spec: unknown) => (added.source = [id, spec]),
+      addLayer: (spec: unknown, before: unknown) => (added.layer = [spec, before]),
+      getStyle: () => ({ layers: [] }),
+    });
+    installMapLayers(fake.map, () => ({ unit: "m", locale: "en" }));
+    expect(added.source).toBeUndefined();
+    setMapLayer("satellite", true);
+    expect(added.source?.[0]).toBe("satellite");
+    expect(added.source?.[1]).toMatchObject({ type: "raster", tiles: [SATELLITE_TILES] });
+    expect(added.layer).toEqual([
+      expect.objectContaining({ id: "satellite", type: "raster" }),
+      "drone",
+    ]);
+    // The basemap's own fills step aside for the photo, and come back when it is off.
+    expect(fake.setLayoutProperty).toHaveBeenCalledWith("water", "visibility", "none");
+    setMapLayer("satellite", false);
+    expect(fake.setLayoutProperty).toHaveBeenCalledWith("water", "visibility", "visible");
   });
 
   it("skips visibility changes for missing layers", () => {

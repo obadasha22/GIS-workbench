@@ -56,11 +56,13 @@
     "layers": "Layers",
     "basemapLayers": {
       "title": "Map layers",
+      "satellite": "Satellite imagery (Esri)",
       "drone": "Drone imagery",
       "terrain": "Terrain shading",
       "landcover": "Land cover",
       "contours": "Contour lines",
       "buildings3d": "3D buildings",
+      "zoning": "Zoning plan",
       "metres": "m"
     },
     "features": "Features",
@@ -171,7 +173,35 @@
     "keepBrowserDrawings": "Dismiss",
     "owner": "© SAAE",
     "shapePublishedHint": "Clients see this shape on its own: its name and size, and a building's floors and use.",
-    "layerShown": "Its whole layer is shown to clients."
+    "layerShown": "Its whole layer is shown to clients.",
+    "zoning": {
+      "island": "Island (block)",
+      "pavement": "Pavement",
+      "plot": "Plot {{plot}}",
+      "buildingOf": "Building on plot {{plot}}",
+      "coverage": "Covers {{value}}% of the plot",
+      "floors": "{{value}} floors",
+      "height": "Height limit {{value}} m",
+      "setback": "Setback {{side}} ({{kind}}): {{value}} m",
+      "short": "Below the {{required}} m rule on the {{side}} side",
+      "derived": "Its boundary is not drawn in the CAD file; it is the rest of the island, to be confirmed",
+      "metres": "m",
+      "status": {
+        "draft": "Draft: awaiting the architect's review",
+        "reviewed": "Reviewed by the architect",
+        "approved": "Approved"
+      },
+      "sides": {
+        "north": "north",
+        "south": "south",
+        "east": "east",
+        "west": "west"
+      },
+      "kinds": {
+        "street": "street",
+        "neighbour": "neighbour"
+      }
+    }
   },
   "setup": {
     "title": "Project setup needed",

@@ -56,11 +56,13 @@
     "layers": "الطبقات",
     "basemapLayers": {
       "title": "طبقات الخريطة",
+      "satellite": "صور فضائية (Esri)",
       "drone": "صور مسيّرة",
       "terrain": "تظليل التضاريس",
       "landcover": "الغطاء الأرضي",
       "contours": "خطوط الكنتور",
       "buildings3d": "مبانٍ ثلاثية الأبعاد",
+      "zoning": "المخطط التنظيمي",
       "metres": "م"
     },
     "features": "العناصر",
@@ -171,7 +173,35 @@
     "keepBrowserDrawings": "إخفاء",
     "owner": "© SAAE",
     "shapePublishedHint": "يرى العملاء هذا الشكل وحده: اسمه ومساحته، وعدد طوابق المبنى واستخدامه.",
-    "layerShown": "طبقته كلها ظاهرة للعملاء."
+    "layerShown": "طبقته كلها ظاهرة للعملاء.",
+    "zoning": {
+      "island": "جزيرة",
+      "pavement": "رصيف",
+      "plot": "المقسم {{plot}}",
+      "buildingOf": "بناء المقسم {{plot}}",
+      "coverage": "يغطي {{value}}% من المقسم",
+      "floors": "{{value}} طابقاً",
+      "height": "الارتفاع الأقصى {{value}} م",
+      "setback": "الوجيبة {{side}} ({{kind}}): {{value}} م",
+      "short": "أقل من {{required}} م المطلوبة في الوجيبة {{side}}",
+      "derived": "حدّه غير مرسوم في ملف الأوتوكاد؛ استُنتج كباقي الجزيرة، ويحتاج تأكيداً",
+      "metres": "م",
+      "status": {
+        "draft": "مسودة: بانتظار مراجعة المهندس",
+        "reviewed": "راجعه المهندس",
+        "approved": "معتمد"
+      },
+      "sides": {
+        "north": "الشمالية",
+        "south": "الجنوبية",
+        "east": "الشرقية",
+        "west": "الغربية"
+      },
+      "kinds": {
+        "street": "على الشارع",
+        "neighbour": "مع الجار"
+      }
+    }
   },
   "setup": {
     "title": "المشروع يحتاج إعداداً",

@@ -69,8 +69,9 @@ rmSync(new URL("admin/robots.txt", apiDist), { force: true });
 if (mediaOrigin) {
   const headers = new URL("_headers", apiDist);
   const text = readFileSync(headers, "utf8");
+  // Every policy in the file: the site's and the staff console's (which adds Esri imagery).
   const patched = text.replace(
-    /img-src ([^;]*)/,
+    /img-src ([^;]*)/g,
     (_, sources) => `img-src ${sources} ${mediaOrigin}`,
   );
   if (patched === text) throw new Error("_headers has no img-src to extend");

@@ -1,23 +1,63 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
-export type MapLayerId = "drone" | "terrain" | "landcover" | "contours" | "buildings3d";
+import { setZoningVisible } from "./zoning";
+export type MapLayerId =
+  "satellite" | "drone" | "terrain" | "landcover" | "contours" | "buildings3d" | "zoning";
 export type MapLayerState = Record<MapLayerId, boolean>;
 
 export const MAP_LAYER_IDS: readonly MapLayerId[] = [
+  "satellite",
   "drone",
   "terrain",
   "landcover",
   "contours",
   "buildings3d",
+  "zoning",
 ];
 
 export const DEFAULT_MAP_LAYERS: MapLayerState = {
+  satellite: false,
   drone: false,
   terrain: true,
   landcover: true,
   contours: false,
   buildings3d: false,
+  zoning: true,
 };
+
+// Esri World Imagery, loaded from Esri while the switch is on (never stored), with its credit on
+// the map. The basemap's own fills above it hide so the photo shows; roads and names stay.
+export const SATELLITE_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const SATELLITE_ATTRIBUTION =
+  "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+const SATELLITE_COVERS = [
+  "water",
+  "aeroway_fill",
+  "road_area_pattern",
+  "building-shadow",
+  "building",
+];
+
+function ensureSatellite(map: MapLibreMap): void {
+  if (map.getLayer("satellite")) return;
+  if (!map.getSource("satellite"))
+    map.addSource("satellite", {
+      type: "raster",
+      tiles: [SATELLITE_TILES],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: SATELLITE_ATTRIBUTION,
+    });
+  // Over the land cover and terrain shading, under the drone imagery and everything drawn.
+  const before = map.getLayer("drone")
+    ? "drone"
+    : map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+  map.addLayer(
+    { id: "satellite", type: "raster", source: "satellite", paint: { "raster-fade-duration": 0 } },
+    before,
+  );
+}
 
 const STORAGE_KEY = "gis.mapLayers";
 const listeners = new Set<() => void>();
@@ -84,6 +124,15 @@ function applyMapLayer(
   previous: boolean,
 ): void {
   switch (id) {
+    case "satellite":
+      // Added on first use, so the map makes no request to Esri until someone asks for it.
+      if (visible) ensureSatellite(map);
+      setVisibility(map, "satellite", visible);
+      for (const cover of SATELLITE_COVERS) setVisibility(map, cover, !visible);
+      break;
+    case "zoning":
+      setZoningVisible(map, visible);
+      break;
     case "drone":
       setVisibility(map, "drone", visible);
       break;
