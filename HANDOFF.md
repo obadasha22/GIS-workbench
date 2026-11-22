@@ -54,6 +54,14 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Zoning plan 101 on the team map, and an Esri satellite switch](docs/handoffs/2026-11-22-81-zoning-plan.md).
+On 2026-11-22, on the owner's "push to Sheikh, then integrate to main", `main` was fast-forwarded
+to the branch `Sheikh`. The team map shows a read-only, staff-only zoning plan layer (plan 101,
+two islands, a **draft** for the architect's review) with a card per plot and building, and a
+satellite switch with Esri imagery under `/admin` only. Not deployed; Esri's licence is still
+open (brief section 6). The method for future CAD files is `docs/zoning/RULEBOOK.md`.
+
+Record before:
 [Removable demo data with Damascus photos on the pilot](docs/handoffs/2026-11-06-80-demo-data.md).
 On 2026-11-06, on the owner's "Live pilot" choice, `pilot-v1` holds demo data: 37 listings,
 parcels, a project, `demo-*` users, areas, a team layer, a package, and 82 photos of Damascus and
