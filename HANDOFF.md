@@ -54,6 +54,13 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Zoning plan over the basemap's buildings, and preview deploys](docs/handoffs/2026-11-23-82-zoning-clear-zone.md).
+On 2026-11-23 the preview was deployed twice on the owner's yes: `4124b78` (record 81, version
+`1576b9cf`), then the fix `3752ec5` (version `0c945b72`). The zoning plan now draws above the
+basemap's roads and buildings, over a clear zone that hides old shapes inside each island (it
+steps aside when the satellite is on). Next: green spaces as their own level, and the next island.
+
+Record before:
 [Zoning plan 101 on the team map, and an Esri satellite switch](docs/handoffs/2026-11-22-81-zoning-plan.md).
 On 2026-11-22, on the owner's "push to Sheikh, then integrate to main", `main` was fast-forwarded
 to the branch `Sheikh`. The team map shows a read-only, staff-only zoning plan layer (plan 101,
