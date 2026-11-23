@@ -63,6 +63,7 @@
       "contours": "Contour lines",
       "buildings3d": "3D buildings",
       "zoning": "Zoning plan",
+      "parks": "Parks and gardens",
       "metres": "m"
     },
     "features": "Features",
@@ -200,7 +201,14 @@
       "kinds": {
         "street": "street",
         "neighbour": "neighbour"
-      }
+      },
+      "parks": {
+        "central": "Central park",
+        "linear": "Linear park (along the highway)",
+        "garden": "Public garden",
+        "private": "Shared private garden (inside the plots)"
+      },
+      "hectares": "{{value}} ha"
     }
   },
   "setup": {

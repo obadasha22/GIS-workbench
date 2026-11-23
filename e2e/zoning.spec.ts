@@ -9,15 +9,17 @@ test.skip(Boolean(process.env.E2E_BASE_URL), "The sample roles exist only in sam
 // The centre of building SA180 (packages/shared/data/zoning-plan-101.json). The map centres it in
 // the space beside the tools panel, so a click there lands on SA180 or a neighbour (SA178–SA182).
 const SA180 = "33.493438, 36.26965";
+// Inside the plan's biggest central-park piece (about 1.5 ha).
+const CENTRAL_PARK = "33.492122, 36.265279";
 
-async function openAt(page: Page, locale: "en" | "ar") {
+async function openAt(page: Page, locale: "en" | "ar", place = SA180) {
   await page.addInitScript((l) => {
     localStorage.setItem("locale", l);
     localStorage.setItem("admin.devUser", "sample-admin-1");
   }, locale);
   await page.goto("/admin/map");
   const search = page.getByRole("combobox").first();
-  await search.fill(SA180);
+  await search.fill(place);
   // Coordinates come back as the first suggestion; choosing it goes there.
   await page.getByRole("option").first().click();
   // The map flies there and pins the point with a card; let it land, then close the card.
@@ -67,6 +69,30 @@ test("staff see the zoning plan and a building's card", async ({ page }, testInf
   await expect(page.locator(".gis-identify-popup").filter({ hasText: /plot SA\d/ })).toHaveCount(0);
 });
 
+test("parks have their own switch and card", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "One desktop run is enough for the screenshots.");
+  await openAt(page, "ar", CENTRAL_PARK);
+  await page.getByTestId("layers-toggle").click();
+  const parks = page.getByTestId("layer-parks");
+  await expect(parks).toBeChecked();
+  await page.getByTestId("layers-toggle").click();
+  await page.screenshot({ path: testInfo.outputPath("parks-ar.png") });
+
+  const at = await besideCentre(page);
+  await page.mouse.click(at.x, at.y);
+  const card = page.locator(".gis-identify-popup");
+  await expect(card).toContainText("الحديقة المركزية");
+  await expect(card).toContainText("مسودة: بانتظار مراجعة المهندس");
+  await page.screenshot({ path: testInfo.outputPath("parks-card-ar.png") });
+
+  await page.keyboard.press("Escape");
+  await page.getByTestId("layers-toggle").click();
+  await parks.uncheck();
+  await page.getByTestId("layers-toggle").click();
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".gis-identify-popup").filter({ hasText: "الحديقة" })).toHaveCount(0);
+});
+
 test("the zoning card reads in Arabic", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "One desktop run is enough for the screenshots.");
   await openAt(page, "ar");
@@ -92,4 +118,24 @@ test("the satellite switch shows Esri imagery under the zoning plan", async ({
   expect((await tile).status()).toBe(200);
   await page.waitForTimeout(4000);
   await page.screenshot({ path: testInfo.outputPath("zoning-satellite-en.png") });
+});
+
+test("the parks sit on the satellite photo", async ({ page }, testInfo) => {
+  test.skip(
+    !process.env.E2E_SATELLITE || testInfo.project.name !== "chromium",
+    "Needs the internet.",
+  );
+  await openAt(page, "en", CENTRAL_PARK);
+  await page.getByTestId("layers-toggle").click();
+  await page.getByTestId("layer-satellite").check();
+  await page.getByTestId("layers-toggle").click();
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: testInfo.outputPath("parks-satellite-en.png") });
+  // Two steps out: the whole plan's green spaces.
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await zoomOut.click();
+  await page.waitForTimeout(600);
+  await zoomOut.click();
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: testInfo.outputPath("parks-satellite-wide-en.png") });
 });

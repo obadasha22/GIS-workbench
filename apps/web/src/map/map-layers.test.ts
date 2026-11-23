@@ -55,6 +55,7 @@ describe("map layers", () => {
       "contours",
       "buildings3d",
       "zoning",
+      "parks",
     ]);
     expect(DEFAULT_MAP_LAYERS).toEqual({
       satellite: false,
@@ -64,6 +65,7 @@ describe("map layers", () => {
       contours: false,
       buildings3d: false,
       zoning: true,
+      parks: true,
     });
     localStorage.setItem("gis.mapLayers", JSON.stringify({ terrain: false, contours: true }));
     expect(loadMapLayerState()).toEqual({
@@ -74,6 +76,7 @@ describe("map layers", () => {
       contours: true,
       buildings3d: false,
       zoning: true,
+      parks: true,
     });
     localStorage.setItem("gis.mapLayers", "not json");
     expect(loadMapLayerState()).toEqual(DEFAULT_MAP_LAYERS);

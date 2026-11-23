@@ -7,7 +7,8 @@ import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascu
 // come from GET /manage/zoning on the team map page. Drawn above the basemap's roads and buildings
 // and under its names, over a "clear zone" (each island out to its kerb, in the map's land colour)
 // that hides what the basemap still shows there (old roads and buildings of a redeveloped area).
-// With the satellite on, the clear zone steps aside so the photo shows.
+// With the satellite on, the clear zone steps aside so the photo shows. The plan's parks and
+// gardens have their own switch ("parks"), with their own clear zone.
 
 export const ZONING_SOURCE = "zoning";
 /** Every layer the switch shows and hides, bottom to top. */
@@ -23,8 +24,34 @@ export const ZONING_LAYERS = [
   "zoning-island",
   "zoning-labels",
 ] as const;
-/** What a click picks, in this order: a building before its plot, a plot before the pavement. */
-export const ZONING_CLICKABLE = ["zoning-building", "zoning-plot-fill", "zoning-pavement"] as const;
+/** The parks switch's layers. */
+export const PARK_LAYERS = ["zoning-park-mask", "zoning-park", "zoning-park-line"] as const;
+/** Every layer, bottom to top. */
+const DRAW_ORDER = [
+  "zoning-park-mask",
+  "zoning-mask",
+  "zoning-pavement",
+  "zoning-kerb",
+  "zoning-plot-fill",
+  "zoning-park",
+  "zoning-park-line",
+  "zoning-plot-line",
+  "zoning-plot-derived",
+  "zoning-building",
+  "zoning-building-line",
+  "zoning-island",
+  "zoning-labels",
+] as const;
+/**
+ * What a click picks, in this order: a building before its plot, a plot before the private
+ * garden inside it, a park before the pavement.
+ */
+export const ZONING_CLICKABLE = [
+  "zoning-building",
+  "zoning-plot-fill",
+  "zoning-park",
+  "zoning-pavement",
+] as const;
 
 const COLORS = {
   pavement: "#9e9e9e",
@@ -37,10 +64,13 @@ const COLORS = {
   buildingLine: "#b3261e",
   island: "#d98c00",
   label: "#5c0f0a",
+  park: { central: "#2e7d32", linear: "#558b2f", garden: "#43a047", private: "#a5d6a7" },
+  parkLine: "#1b5e20",
 } as const;
 
 let plans: ZoningPlan[] = [];
 let visible = true;
+let parksVisible = true;
 let satellite = false;
 let activeMap: MapLibreMap | undefined;
 const listeners = new Set<() => void>();
@@ -61,19 +91,28 @@ export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
           key,
           level: p.level,
           derived: p.level === "plot" && p.derived,
+          kind: p.level === "park" ? p.kind : "",
           label: p.level === "building" ? p.plot : "",
         },
       };
     }),
   };
-  // The clear zone: each pavement's outer ring (the kerb), with no hole; not clickable.
-  for (const { feature } of indexed)
-    if (feature.properties.level === "pavement")
+  // The clear zones: each pavement's and each park's outer ring, with no hole; not clickable.
+  for (const { feature } of indexed) {
+    const level = feature.properties.level;
+    if (level === "pavement" || level === "park")
       collection.features.push({
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [feature.geometry.coordinates[0]!] },
-        properties: { key: -1, level: "mask", derived: false, label: "" },
+        properties: {
+          key: -1,
+          level: level === "park" ? "park-mask" : "mask",
+          derived: false,
+          kind: "",
+          label: "",
+        },
       });
+  }
   return collection;
 }
 
@@ -100,6 +139,16 @@ function addLayers(map: MapLibreMap): void {
   map.addSource(ZONING_SOURCE, { type: "geojson", data: zoningCollection(plans) });
   const under = insertionPoint(map);
   const level = (name: string): ExpressionSpecification => ["==", ["get", "level"], name];
+  map.addLayer(
+    {
+      id: "zoning-park-mask",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("park-mask"),
+      paint: { "fill-color": landColour(map), "fill-opacity": 1 },
+    },
+    under,
+  );
   map.addLayer(
     {
       id: "zoning-mask",
@@ -140,6 +189,39 @@ function addLayers(map: MapLibreMap): void {
         "fill-color": ["case", ["get", "derived"], COLORS.derived, COLORS.plot],
         "fill-opacity": 0.55,
       },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-park",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("park"),
+      paint: {
+        "fill-color": [
+          "match",
+          ["get", "kind"],
+          "central",
+          COLORS.park.central,
+          "linear",
+          COLORS.park.linear,
+          "private",
+          COLORS.park.private,
+          COLORS.park.garden,
+        ],
+        "fill-opacity": ["case", ["==", ["get", "kind"], "private"], 0.6, 0.7],
+      },
+    },
+    under,
+  );
+  map.addLayer(
+    {
+      id: "zoning-park-line",
+      type: "line",
+      source: ZONING_SOURCE,
+      filter: level("park"),
+      paint: { "line-color": COLORS.parkLine, "line-width": 0.8, "line-opacity": 0.6 },
     },
     under,
   );
@@ -211,9 +293,11 @@ function addLayers(map: MapLibreMap): void {
 }
 
 function applyVisibility(map: MapLibreMap): void {
-  const show = visible && plans.length > 0;
-  for (const id of ZONING_LAYERS) {
-    const on = show && !(id === "zoning-mask" && satellite);
+  const loaded = plans.length > 0;
+  for (const id of DRAW_ORDER) {
+    const parks = (PARK_LAYERS as readonly string[]).includes(id);
+    const mask = id === "zoning-mask" || id === "zoning-park-mask";
+    const on = loaded && (parks ? parksVisible : visible) && !(mask && satellite);
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   }
 }
@@ -240,6 +324,12 @@ export function setZoningPlans(list: ZoningPlan[]): void {
 /** The layer switch (map-layers.ts). */
 export function setZoningVisible(map: MapLibreMap, show: boolean): void {
   visible = show;
+  applyVisibility(map);
+}
+
+/** The parks switch (map-layers.ts). */
+export function setParksVisible(map: MapLibreMap, show: boolean): void {
+  parksVisible = show;
   applyVisibility(map);
 }
 
@@ -281,6 +371,18 @@ export function zoningCard(
   const p = record.feature.properties;
   const status = t(`map.zoning.status.${record.plan.status}`);
   const plan = en ? record.plan.name.en : record.plan.name.ar;
+
+  if (p.level === "park")
+    return {
+      title: t(`map.zoning.parks.${p.kind}`),
+      details: [
+        p.area >= 10000
+          ? `${m2(p.area)} · ${t("map.zoning.hectares", { value: n(p.area / 10000, 2) })}`
+          : m2(p.area),
+        plan,
+        status,
+      ],
+    };
 
   if (p.level === "pavement" || p.level === "island")
     return {

@@ -33,11 +33,11 @@ describe("zoning plan 101", () => {
   });
 
   it("keeps each island's plots adding up to the island", () => {
-    for (const island of plan.features.filter((f) => f.properties.level === "island")) {
+    for (const island of plan.features) {
+      if (island.properties.level !== "island") continue;
+      const id = island.properties.island;
       const total = plan.features
-        .filter(
-          (f) => f.properties.level === "plot" && f.properties.island === island.properties.island,
-        )
+        .filter((f) => f.properties.level === "plot" && f.properties.island === id)
         .reduce((sum, f) => sum + f.properties.area, 0);
       expect(Math.abs(total - island.properties.area)).toBeLessThan(0.001 * island.properties.area);
     }
@@ -64,11 +64,25 @@ describe("zoning plan 101", () => {
   it("lies in South-East Mezzeh", () => {
     for (const f of plan.features)
       for (const [lng, lat] of f.geometry.coordinates[0]!) {
-        expect(lng).toBeGreaterThan(36.26);
+        expect(lng).toBeGreaterThan(36.24);
         expect(lng).toBeLessThan(36.28);
-        expect(lat).toBeGreaterThan(33.49);
-        expect(lat).toBeLessThan(33.5);
+        expect(lat).toBeGreaterThan(33.485);
+        expect(lat).toBeLessThan(33.51);
       }
+  });
+
+  it("carries the plan's green spaces, every kind, with nothing overlapping", () => {
+    const parks = plan.features.flatMap((f) =>
+      f.properties.level === "park" ? [f.properties] : [],
+    );
+    const hectares = (kind: string) =>
+      parks.filter((p) => p.kind === kind).reduce((sum, p) => sum + p.area, 0) / 10000;
+    // Measured from the CAD file's green layers (extract_parks.py), kinds cut so none overlap.
+    expect(hectares("central")).toBeCloseTo(22.4, 0);
+    expect(hectares("linear")).toBeCloseTo(26, 0);
+    expect(hectares("garden")).toBeCloseTo(1.6, 0);
+    expect(hectares("private")).toBeCloseTo(27.7, 0);
+    expect(parks.every((p) => p.area >= 20)).toBe(true);
   });
 });
 

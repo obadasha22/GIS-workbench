@@ -1,8 +1,8 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
-import { setZoningSatellite, setZoningVisible } from "./zoning";
+import { setParksVisible, setZoningSatellite, setZoningVisible } from "./zoning";
 export type MapLayerId =
-  "satellite" | "drone" | "terrain" | "landcover" | "contours" | "buildings3d" | "zoning";
+  "satellite" | "drone" | "terrain" | "landcover" | "contours" | "buildings3d" | "zoning" | "parks";
 export type MapLayerState = Record<MapLayerId, boolean>;
 
 export const MAP_LAYER_IDS: readonly MapLayerId[] = [
@@ -13,6 +13,7 @@ export const MAP_LAYER_IDS: readonly MapLayerId[] = [
   "contours",
   "buildings3d",
   "zoning",
+  "parks",
 ];
 
 export const DEFAULT_MAP_LAYERS: MapLayerState = {
@@ -23,6 +24,7 @@ export const DEFAULT_MAP_LAYERS: MapLayerState = {
   contours: false,
   buildings3d: false,
   zoning: true,
+  parks: true,
 };
 
 // Esri World Imagery, loaded from Esri while the switch is on (never stored), with its credit on
@@ -133,6 +135,9 @@ function applyMapLayer(
       break;
     case "zoning":
       setZoningVisible(map, visible);
+      break;
+    case "parks":
+      setParksVisible(map, visible);
       break;
     case "drone":
       setVisibility(map, "drone", visible);

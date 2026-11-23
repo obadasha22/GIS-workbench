@@ -3,17 +3,18 @@ import { z } from "zod";
 // A zoning plan (مخطط تنظيمي) extracted from the council's CAD file, island by island
 // (docs/zoning/RULEBOOK.md). Three levels the team reviews: the island (جزيرة, the property line
 // of a block), its plots (مقاسم) and the building in each plot; plus the pavement between the
-// island and the kerb. Read-only on the maps: the CAD file stays the source.
+// island and the kerb; and the plan's green spaces (parks and gardens), across the whole plan.
+// Read-only on the maps: the CAD file stays the source.
 
 const position = z.tuple([z.number().min(-180).max(180), z.number().min(-85).max(85)]);
 const ring = z.array(position).min(4).max(2000);
-/** An outline, with at most one hole (the pavement is the kerb with the island cut out). */
+/** An outline and its holes (the pavement is the kerb with the island cut out; parks have paths). */
 const polygonSchema = z.object({
   type: z.literal("Polygon"),
-  coordinates: z.array(ring).min(1).max(2),
+  coordinates: z.array(ring).min(1).max(50),
 });
 
-export const ZONING_LEVELS = ["pavement", "island", "plot", "building"] as const;
+export const ZONING_LEVELS = ["pavement", "island", "plot", "building", "park"] as const;
 export type ZoningLevel = (typeof ZONING_LEVELS)[number];
 
 const zoneCode = z.string().regex(/^[A-Z]{1,3}$/);
@@ -24,6 +25,14 @@ const setbacks = z.record(
   z.string().regex(/^(north|south|east|west)\|(street|neighbour)$/),
   metres,
 );
+
+/**
+ * The plan's green spaces, one per CAD layer: the central park «حديقة مركزية», the linear park
+ * along the highway «sabara», public gardens «حدائق», and the shared private gardens inside
+ * plots «حدائق خاصة مشتركة».
+ */
+export const PARK_KINDS = ["central", "linear", "garden", "private"] as const;
+export type ParkKind = (typeof PARK_KINDS)[number];
 
 const common = { island: z.string().min(1).max(60), area: metres };
 export const zoningPropertiesSchema = z.discriminatedUnion("level", [
@@ -49,6 +58,7 @@ export const zoningPropertiesSchema = z.discriminatedUnion("level", [
     /** From the plan's floor labels, when it has one. */
     floors: z.number().int().min(1).max(100).nullable(),
   }),
+  z.object({ level: z.literal("park"), kind: z.enum(PARK_KINDS), area: metres }),
 ]);
 export type ZoningProperties = z.infer<typeof zoningPropertiesSchema>;
 

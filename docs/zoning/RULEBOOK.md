@@ -7,6 +7,7 @@ The method we follow for every مخطط تنظيمي that comes as AutoCAD. Writ
 - `packages/shared/data/zoning-plan-101.json`: the extracted islands (generated, do not edit by hand), checked by `zoningPlanSchema` (`packages/shared/src/zoning.ts`) and its tests.
 - `GET /api/v1/manage/zoning` (`apps/api/src/v1/zoning.ts`): staff only; the file is never a public static asset. In sample mode only a development build loads it.
 - The team map (`/admin/map`) draws it as the "Zoning plan" layer (`apps/web/src/map/zoning.ts`): pavement, island, plots (a derived plot dashed), buildings and their numbers; a click opens the plot's or building's card. The plan stays `draft` until the architect approves its islands.
+- The plan's green spaces have their own "Parks and gardens" switch (same file, same card): see §4b.
 - The satellite switch (Esri World Imagery) sits in the same layers menu, for the staff console only (`apps/web/public/_headers`).
 
 ## 1. Intake (once per file)
@@ -19,15 +20,16 @@ The method we follow for every مخطط تنظيمي that comes as AutoCAD. Writ
 
 Every council draws differently, so each file gets a filled-in layer map before anything is extracted. For plan 101:
 
-| Role           | Rule                                                       | Plan 101                                   |
-| -------------- | ---------------------------------------------------------- | ------------------------------------------ |
-| Island (جزيرة) | one closed shape per block, the property line              | «حد مقسم كامل»                             |
-| Kerb           | closed shape around the island, the road edge              | «poly rods»                                |
-| Plot (مقسم)    | closed shape on a layer whose name contains «حد»           | «s' حد سكن عالي», «H حد سكن متصل», …       |
-| Building       | closed shape on a zone layer without «حد», inside one plot | «SA سكن عالي», «H سكن متصل», «Landmark», … |
-| Plot number    | the visible numbering layer                                | «أرقام المقاسم بعد التعديل2»               |
-| Floors         | text inside the plot                                       | «floor nu» (hidden)                        |
-| Building rules | the legend table, one row per zone code                    | layer «منهاج الوجائب» + «Legend»           |
+| Role           | Rule                                                       | Plan 101                                               |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| Island (جزيرة) | one closed shape per block, the property line              | «حد مقسم كامل»                                         |
+| Kerb           | closed shape around the island, the road edge              | «poly rods»                                            |
+| Plot (مقسم)    | closed shape on a layer whose name contains «حد»           | «s' حد سكن عالي», «H حد سكن متصل», …                   |
+| Building       | closed shape on a zone layer without «حد», inside one plot | «SA سكن عالي», «H سكن متصل», «Landmark», …             |
+| Plot number    | the visible numbering layer                                | «أرقام المقاسم بعد التعديل2»                           |
+| Floors         | text inside the plot                                       | «floor nu» (hidden)                                    |
+| Building rules | the legend table, one row per zone code                    | layer «منهاج الوجائب» + «Legend»                       |
+| Green spaces   | one layer per kind: closed outlines and fill patterns      | «حديقة مركزية», «sabara», «حدائق», «حدائق خاصة مشتركة» |
 
 When a file has several numbering layers, use the one that matches the ground. Check it against independent data, such as OSM buildings named with plot numbers or council records. In plan 101 the visible numbering matched 19 of 22.
 
@@ -59,6 +61,18 @@ Plan 101 result: EPSG:22780 + shift of 33.5 m west and 27.5 m north; scale 0.999
 - **R8** The zone code is the letters of the plot number (SA, H, Y, …). It selects the legend row: floors, height, setbacks.
 - **R9** Setbacks are measured per side from the building to the plot line, and each side is marked street or neighbour.
 - **R10** Checks: the plots must add up to the island (within 0.1 %), and the pavement is kerb minus island.
+
+## 4b. Green spaces (once per file, the whole plan at once)
+
+Parks are not tied to islands, so they are extracted for the whole plan (`extract_parks.py`), with the same shift:
+
+- **G1** One kind per green layer (plan 101: central park «حديقة مركزية», linear park along the highway «sabara», public garden «حدائق», shared private garden inside plots «حدائق خاصة مشتركة»). Tree symbols and the parking layer are not parks.
+- **G2** A layer's closed outlines and its fill patterns (hatches, with their holes) are merged: often only one of the two covers a piece.
+- **G3** Where two kinds overlap, the higher one wins: central > linear > garden > private. So no ground is counted twice.
+- **G4** Pieces under 20 m² are dropped, and so are pieces more than 250 m from every island (stray copies drawn off the sheet).
+- **G5** Check each kind's total area against the drawing, and look at them on the satellite photo.
+
+Plan 101 result: central 22.4 ha, linear 26.0 ha, gardens 1.6 ha, private gardens 27.7 ha (295 pieces).
 
 ## 5. Flags
 

@@ -17,9 +17,9 @@ export default function MapLayersMenu() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const layers = useSyncExternalStore(subscribeMapLayers, getMapLayerState);
-  // The zoning switch only where a zoning plan is loaded (the team map, for staff).
+  // The zoning and parks switches only where a zoning plan is loaded (the team map, for staff).
   const zoning = useSyncExternalStore(subscribeZoning, hasZoningPlans);
-  const ids = MAP_LAYER_IDS.filter((id) => id !== "zoning" || zoning);
+  const ids = MAP_LAYER_IDS.filter((id) => (id !== "zoning" && id !== "parks") || zoning);
 
   useEffect(() => {
     if (!open) return;

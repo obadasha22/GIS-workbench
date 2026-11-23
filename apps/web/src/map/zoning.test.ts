@@ -5,9 +5,12 @@ import plan101 from "@damascus/shared/data/zoning-plan-101.json";
 import ar from "../i18n/locales/ar.json";
 import en from "../i18n/locales/en.json";
 import {
+  PARK_LAYERS,
+  ZONING_CLICKABLE,
   ZONING_LAYERS,
   hasZoningPlans,
   installZoning,
+  setParksVisible,
   setZoningPlans,
   setZoningSatellite,
   setZoningVisible,
@@ -78,8 +81,12 @@ describe("zoning layer", () => {
   it("keeps only what the map needs on each feature, and finds the full record by key", () => {
     const collection = zoningCollection([plan]);
     const pavements = plan.features.filter((f) => f.properties.level === "pavement").length;
-    // Every feature, plus one clear zone (the kerb's outline, not clickable) per pavement.
-    expect(collection.features).toHaveLength(plan.features.length + pavements);
+    const parks = plan.features.filter((f) => f.properties.level === "park").length;
+    // Every feature, plus one clear zone (the outline, not clickable) per pavement and per park.
+    expect(collection.features).toHaveLength(plan.features.length + pavements + parks);
+    expect(collection.features.filter((f) => f.properties?.level === "park-mask")).toHaveLength(
+      parks,
+    );
     const masks = collection.features.filter((f) => f.properties?.level === "mask");
     expect(masks).toHaveLength(pavements);
     for (const mask of masks) {
@@ -92,6 +99,7 @@ describe("zoning layer", () => {
       key: expect.any(Number),
       level: "building",
       derived: false,
+      kind: "",
       label: "SA183",
     });
     expect(zoningRecord(building?.properties?.key)?.feature.properties).toMatchObject({
@@ -106,6 +114,51 @@ describe("zoning layer", () => {
         (zoningRecord(f.properties.key)!.feature.properties as { plot: string }).plot === "Y197",
     );
     expect(y197?.properties?.derived).toBe(true);
+  });
+});
+
+describe("parks", () => {
+  it("have their own switch, and the zoning switch leaves them alone", () => {
+    const fake = fakeMap();
+    setZoningPlans([plan]);
+    installZoning(fake.map);
+    const ids = fake.layers.map((l) => l.id);
+    // Both clear zones under everything; private gardens over their plots, under the buildings.
+    expect(ids.indexOf("zoning-park-mask")).toBeLessThan(ids.indexOf("zoning-pavement"));
+    expect(ids.indexOf("zoning-park")).toBeGreaterThan(ids.indexOf("zoning-plot-fill"));
+    expect(ids.indexOf("zoning-park")).toBeLessThan(ids.indexOf("zoning-building"));
+
+    fake.raw.setLayoutProperty.mockClear();
+    setZoningVisible(fake.map, false);
+    for (const id of PARK_LAYERS)
+      expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "visible");
+    setZoningVisible(fake.map, true);
+
+    fake.raw.setLayoutProperty.mockClear();
+    setParksVisible(fake.map, false);
+    for (const id of PARK_LAYERS)
+      expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(id, "visibility", "none");
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(
+      "zoning-plot-fill",
+      "visibility",
+      "visible",
+    );
+    setParksVisible(fake.map, true);
+
+    setZoningSatellite(fake.map, true);
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(
+      "zoning-park-mask",
+      "visibility",
+      "none",
+    );
+    setZoningSatellite(fake.map, false);
+    setZoningPlans([]);
+  });
+
+  it("are clicked after a plot, so a plot's private garden does not hide the plot's card", () => {
+    expect(ZONING_CLICKABLE.indexOf("zoning-plot-fill")).toBeLessThan(
+      ZONING_CLICKABLE.indexOf("zoning-park"),
+    );
   });
 });
 
@@ -168,6 +221,20 @@ describe("zoning cards", () => {
     expect(card.title).toBe("Plot Y197");
     expect(card.details).toContain(
       "Its boundary is not drawn in the CAD file; it is the rest of the island, to be confirmed",
+    );
+  });
+
+  it("names a park's kind and gives its size", () => {
+    const biggest = plan.features
+      .map((f, i) => [f, i] as const)
+      .filter(([f]) => f.properties.level === "park" && f.properties.kind === "linear")
+      .sort(([a], [b]) => b.properties.area - a.properties.area)[0]!;
+    const card = zoningCard(zoningRecord(biggest[1])!, translator(ar), "ar");
+    expect(card.title).toBe("حديقة خطية (على طول الأوتوستراد)");
+    expect(card.details[0]).toMatch(/هكتار$/);
+    expect(card.details.at(-1)).toBe("مسودة: بانتظار مراجعة المهندس");
+    expect(zoningCard(zoningRecord(biggest[1])!, translator(en), "en").title).toBe(
+      "Linear park (along the highway)",
     );
   });
 
