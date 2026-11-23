@@ -61,6 +61,7 @@ Plan 101 result: EPSG:22780 + shift of 33.5 m west and 27.5 m north; scale 0.999
 - **R8** The zone code is the letters of the plot number (SA, H, Y, …). It selects the legend row: floors, height, setbacks.
 - **R9** Setbacks are measured per side from the building to the plot line, and each side is marked street or neighbour.
 - **R10** Checks: the plots must add up to the island (within 0.1 %), and the pavement is kerb minus island.
+- **R10b** The kerb is the smallest kerb ring around the whole island. When that ring runs on around a neighbouring island or parking bays, the pavement is cut 15 m from the island line (plan 101 draws at most 7.5 m) and the cut is flagged.
 
 ## 4b. Green spaces (once per file, the whole plan at once)
 

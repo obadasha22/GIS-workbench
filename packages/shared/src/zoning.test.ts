@@ -5,19 +5,25 @@ import { setbackShortfalls, zoningPlanSchema } from "./zoning";
 describe("zoning plan 101", () => {
   const plan = zoningPlanSchema.parse(plan101);
 
-  it("is a draft with its two extracted islands", () => {
+  it("is a draft with its three extracted islands", () => {
     expect(plan.status).toBe("draft");
     const islands = plan.features.filter((f) => f.properties.level === "island");
-    expect(islands).toHaveLength(2);
+    expect(islands).toHaveLength(3);
     const plots = plan.features.flatMap((f) =>
       f.properties.level === "plot" ? [f.properties.plot] : [],
     );
     expect(plots.sort()).toEqual(
       [
+        "B143",
+        "B144",
         "H30",
         "H31",
         "H32",
         "H33",
+        "H34",
+        "H35",
+        "H36",
+        "H37",
         "SA178",
         "SA179",
         "SA180",
@@ -51,6 +57,9 @@ describe("zoning plan 101", () => {
       if (p.properties.level === "plot") expect(plan.rules[p.properties.zone]).toBeDefined();
     expect(plan.rules.SA).toMatchObject({ floors: 16, height: 55.65, front: 6, side: 6, rear: 6 });
     expect(plan.rules.H).toMatchObject({ floors: 12, height: 42.05, front: 6 });
+    // B: the legend gives its setbacks as "as drawn in the plan", so no number to check against.
+    expect(plan.rules.B).toMatchObject({ floors: 16, height: 55.65 });
+    expect(plan.rules.B).not.toHaveProperty("front");
   });
 
   it("marks Y197's plot as derived and says so in the flags", () => {
@@ -82,7 +91,7 @@ describe("zoning plan 101", () => {
     expect(hectares("linear")).toBeCloseTo(26, 0);
     expect(hectares("garden")).toBeCloseTo(1.6, 0);
     // Private gardens only inside the islands extracted so far.
-    expect(hectares("private")).toBeCloseTo(2.4, 0);
+    expect(hectares("private")).toBeCloseTo(3.4, 0);
     expect(parks.every((p) => p.area >= 20)).toBe(true);
   });
 });

@@ -54,6 +54,12 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Third island of plan 101: B143–B144 / H34–H37](docs/handoffs/2026-11-23-85-zoning-island-b143.md).
+On 2026-11-23 record 84 was shipped (`main` `aafe11c`, preview version `9a2ca2a9`). A third
+island (six plots, new zone B) is in the zoning data, with a kerb rule for kerb rings shared
+with a neighbouring block. Branch `Sheikh`; not deployed.
+
+Record before:
 [Parks: private gardens only in extracted islands, one green](docs/handoffs/2026-11-23-84-zoning-parks-fix.md).
 On 2026-11-23 record 83 was shipped (`main` `ccfbab0`, preview version `bfc39fe5`). After the
 owner's look on the live preview, private gardens are kept only inside the extracted islands,
