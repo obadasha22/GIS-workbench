@@ -54,12 +54,10 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
-[Match the Marota supplement to plan 101](docs/handoffs/2026-11-23-86-marota-reference-match.md).
-This local branch is based on the third-island work in
-[record 85](docs/handoffs/2026-11-23-85-zoning-island-b143.md).
-On 2026-11-23 record 84 was shipped (`main` `aafe11c`, preview version `9a2ca2a9`). A third
-island (six plots, new zone B) is in the zoning data, with a kerb rule for kerb rings shared
-with a neighbouring block. Branch `Sheikh`; not deployed.
+[Marota alignment deployed to the GIS preview](docs/handoffs/2026-11-23-87-marota-alignment-preview.md).
+The preview runs `15ffcda` (Worker version `8d68c1de`), with the Marota registration and overlap
+fix from [record 86](docs/handoffs/2026-11-23-86-marota-reference-match.md). Its prior version
+already contained the third island from [record 85](docs/handoffs/2026-11-23-85-zoning-island-b143.md).
 
 Record before:
 [Parks: private gardens only in extracted islands, one green](docs/handoffs/2026-11-23-84-zoning-parks-fix.md).
