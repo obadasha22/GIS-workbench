@@ -62,6 +62,49 @@ describe("planning the writes for a shared map change", () => {
 describe("the shared map store", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("aligns an existing Marota import without writing it back on an unrelated change", async () => {
+    const imported = shape(LAYER, 4);
+    imported.properties = {
+      ...imported.properties,
+      المصدر: "المخطط التنظيمي الكامل (DWG)",
+      "مرجع CAD": "1263CB",
+      "حالة المطابقة": "إحداثيات المخطط بإسقاط Esri المعاير في الكتل التجريبية",
+    };
+    const data: MapData = {
+      role: "editor",
+      layers: [layer(LAYER)],
+      features: [imported],
+    };
+    const writes: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          writes.push(init);
+          const input = JSON.parse(String(init.body));
+          data.features = [{ ...imported, ...input, version: imported.version + 1 }];
+          return Response.json(data.features[0]);
+        }
+        return Response.json(data);
+      }),
+    );
+
+    const store = createSharedMap("/api/v1", () => "token");
+    const aligned = (await store.load()).features[0]!;
+    expect(aligned.geometry).not.toEqual(imported.geometry);
+    expect(aligned.properties["حالة المطابقة"]).toContain("101");
+    await store.replace(data);
+    expect(writes).toHaveLength(0);
+
+    await store.saveFeature(aligned.id, {
+      ...aligned,
+      properties: { ...aligned.properties, name: "Updated" },
+    });
+    expect(writes).toHaveLength(1);
+    expect((await store.load()).features[0]?.geometry).toEqual(aligned.geometry);
+    expect((await store.history("undo")).features[0]?.geometry).toEqual(aligned.geometry);
+  });
+
   it("undoes a new layer by deleting it on the server", async () => {
     const saved = layer(LAYER, 1);
     const data: MapData = { role: "editor", canPublish: false, layers: [], features: [] };

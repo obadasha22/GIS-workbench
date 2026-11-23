@@ -341,6 +341,10 @@ export function hasZoningPlans(): boolean {
   return plans.length > 0;
 }
 
+export function getZoningPlans(): readonly ZoningPlan[] {
+  return plans;
+}
+
 export function subscribeZoning(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

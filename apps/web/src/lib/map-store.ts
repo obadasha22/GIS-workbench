@@ -10,6 +10,7 @@ import {
   type MapFeature,
 } from "@damascus/shared";
 import { LocalMapError, localMap } from "./local-map";
+import { alignMarotaImport } from "./marota-registration";
 
 export type Snapshot = Pick<MapData, "layers" | "features">;
 
@@ -131,7 +132,8 @@ export function createSharedMap(
   };
 
   async function load() {
-    data = mapSchema.parse(await request("/manage/map"));
+    const loaded = mapSchema.parse(await request("/manage/map"));
+    data = { ...loaded, features: loaded.features.map(alignMarotaImport) };
     return data;
   }
   const putLayer = async (id: string, input: LayerInput) =>
@@ -140,14 +142,20 @@ export function createSharedMap(
     );
   const putFeature = async (id: string, input: FeatureInput) =>
     featureSchema.parse(
-      await request(`/manage/map/features/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+      await request(`/manage/map/features/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(alignMarotaImport(input)),
+      }),
     );
 
   /** Writes `next` over what the server last sent, then reads the result back. */
   async function apply(next: Snapshot) {
     const current = data ?? (await load());
     try {
-      for (const change of planChanges(current, next)) {
+      for (const change of planChanges(current, {
+        ...next,
+        features: next.features.map(alignMarotaImport),
+      })) {
         if (change.type === "saveLayer") await putLayer(change.id, change.input);
         else if (change.type === "saveFeature") await putFeature(change.id, change.input);
         else

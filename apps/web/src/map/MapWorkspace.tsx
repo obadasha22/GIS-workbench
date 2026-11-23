@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -42,6 +43,9 @@ import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
 import { requireRegion, type Padding } from "./spatial";
+import { getMapLayerState, subscribeMapLayers } from "./map-layers";
+import { marotaSupplement } from "./marota-supplement";
+import { getZoningPlans, subscribeZoning } from "./zoning";
 import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
@@ -340,9 +344,16 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
   const selectedFeature = features.find((f) => f.id === selected);
   const selectedLayer = layers.find((l) => l.id === selectedFeature?.layerId);
 
+  const mapLayers = useSyncExternalStore(subscribeMapLayers, getMapLayerState);
+  const zoningPlans = useSyncExternalStore(subscribeZoning, getZoningPlans);
   const visible = useMemo(
-    () => (data?.features ?? []).filter((f) => !hidden.includes(f.layerId)),
-    [data, hidden],
+    () =>
+      marotaSupplement(
+        (data?.features ?? []).filter((f) => !hidden.includes(f.layerId)),
+        zoningPlans,
+        mapLayers,
+      ),
+    [data, hidden, zoningPlans, mapLayers],
   );
 
   const busy = saving || loading;
