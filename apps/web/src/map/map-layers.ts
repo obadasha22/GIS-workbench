@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ContourLabels } from "./contours";
-import { setZoningVisible } from "./zoning";
+import { setZoningSatellite, setZoningVisible } from "./zoning";
 export type MapLayerId =
   "satellite" | "drone" | "terrain" | "landcover" | "contours" | "buildings3d" | "zoning";
 export type MapLayerState = Record<MapLayerId, boolean>;
@@ -129,6 +129,7 @@ function applyMapLayer(
       if (visible) ensureSatellite(map);
       setVisibility(map, "satellite", visible);
       for (const cover of SATELLITE_COVERS) setVisibility(map, cover, !visible);
+      setZoningSatellite(map, visible);
       break;
     case "zoning":
       setZoningVisible(map, visible);

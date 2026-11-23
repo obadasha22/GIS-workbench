@@ -4,12 +4,15 @@ import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascu
 
 // The zoning plan layer (مخطط تنظيمي) on the team map: islands, plots and buildings extracted
 // from the council's CAD file, read-only, with a card per plot or building. Staff only: the plans
-// come from GET /manage/zoning on the team map page. Drawn above the basemap's fills and under its
-// names, with the plot numbers on top.
+// come from GET /manage/zoning on the team map page. Drawn above the basemap's roads and buildings
+// and under its names, over a "clear zone" (each island out to its kerb, in the map's land colour)
+// that hides what the basemap still shows there (old roads and buildings of a redeveloped area).
+// With the satellite on, the clear zone steps aside so the photo shows.
 
 export const ZONING_SOURCE = "zoning";
 /** Every layer the switch shows and hides, bottom to top. */
 export const ZONING_LAYERS = [
+  "zoning-mask",
   "zoning-pavement",
   "zoning-kerb",
   "zoning-plot-fill",
@@ -38,6 +41,7 @@ const COLORS = {
 
 let plans: ZoningPlan[] = [];
 let visible = true;
+let satellite = false;
 let activeMap: MapLibreMap | undefined;
 const listeners = new Set<() => void>();
 
@@ -46,7 +50,7 @@ let indexed: { plan: ZoningPlan; feature: ZoningFeature }[] = [];
 
 export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
   indexed = list.flatMap((plan) => plan.features.map((feature) => ({ plan, feature })));
-  return {
+  const collection: FeatureCollection = {
     type: "FeatureCollection",
     features: indexed.map(({ feature }, key) => {
       const p = feature.properties;
@@ -62,17 +66,50 @@ export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
       };
     }),
   };
+  // The clear zone: each pavement's outer ring (the kerb), with no hole; not clickable.
+  for (const { feature } of indexed)
+    if (feature.properties.level === "pavement")
+      collection.features.push({
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: [feature.geometry.coordinates[0]!] },
+        properties: { key: -1, level: "mask", derived: false, label: "" },
+      });
+  return collection;
 }
 
-function firstSymbolLayer(map: MapLibreMap): string | undefined {
-  return map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+/** Just above the basemap's buildings (and the roads under them), else under its first names. */
+function insertionPoint(map: MapLibreMap): string | undefined {
+  const layers = map.getStyle().layers;
+  let lastBuilding = -1;
+  layers.forEach((layer, index) => {
+    if (layer.id.startsWith("building")) lastBuilding = index;
+  });
+  if (lastBuilding >= 0) return layers[lastBuilding + 1]?.id;
+  return layers.find((layer) => layer.type === "symbol")?.id;
+}
+
+function landColour(map: MapLibreMap): string {
+  const colour = map.getLayer("background")
+    ? map.getPaintProperty("background", "background-color")
+    : undefined;
+  return typeof colour === "string" ? colour : "#f2efe9";
 }
 
 function addLayers(map: MapLibreMap): void {
   if (map.getSource(ZONING_SOURCE)) return;
   map.addSource(ZONING_SOURCE, { type: "geojson", data: zoningCollection(plans) });
-  const under = firstSymbolLayer(map);
+  const under = insertionPoint(map);
   const level = (name: string): ExpressionSpecification => ["==", ["get", "level"], name];
+  map.addLayer(
+    {
+      id: "zoning-mask",
+      type: "fill",
+      source: ZONING_SOURCE,
+      filter: level("mask"),
+      paint: { "fill-color": landColour(map), "fill-opacity": 1 },
+    },
+    under,
+  );
   map.addLayer(
     {
       id: "zoning-pavement",
@@ -175,8 +212,10 @@ function addLayers(map: MapLibreMap): void {
 
 function applyVisibility(map: MapLibreMap): void {
   const show = visible && plans.length > 0;
-  for (const id of ZONING_LAYERS)
-    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+  for (const id of ZONING_LAYERS) {
+    const on = show && !(id === "zoning-mask" && satellite);
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  }
 }
 
 /** Registers a loaded map: adds the zoning layers (empty until plans arrive). */
@@ -201,6 +240,12 @@ export function setZoningPlans(list: ZoningPlan[]): void {
 /** The layer switch (map-layers.ts). */
 export function setZoningVisible(map: MapLibreMap, show: boolean): void {
   visible = show;
+  applyVisibility(map);
+}
+
+/** The satellite switch (map-layers.ts): the clear zone would hide the photo. */
+export function setZoningSatellite(map: MapLibreMap, on: boolean): void {
+  satellite = on;
   applyVisibility(map);
 }
 

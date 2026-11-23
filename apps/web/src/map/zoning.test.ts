@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { zoningPlanSchema } from "@damascus/shared";
 import plan101 from "@damascus/shared/data/zoning-plan-101.json";
@@ -9,6 +9,7 @@ import {
   hasZoningPlans,
   installZoning,
   setZoningPlans,
+  setZoningSatellite,
   setZoningVisible,
   zoningCard,
   zoningCollection,
@@ -76,7 +77,16 @@ describe("zoning layer", () => {
 
   it("keeps only what the map needs on each feature, and finds the full record by key", () => {
     const collection = zoningCollection([plan]);
-    expect(collection.features).toHaveLength(plan.features.length);
+    const pavements = plan.features.filter((f) => f.properties.level === "pavement").length;
+    // Every feature, plus one clear zone (the kerb's outline, not clickable) per pavement.
+    expect(collection.features).toHaveLength(plan.features.length + pavements);
+    const masks = collection.features.filter((f) => f.properties?.level === "mask");
+    expect(masks).toHaveLength(pavements);
+    for (const mask of masks) {
+      expect(mask.properties?.key).toBe(-1);
+      expect(zoningRecord(mask.properties?.key)).toBeUndefined();
+      expect(mask.geometry.type === "Polygon" && mask.geometry.coordinates).toHaveLength(1);
+    }
     const building = collection.features.find((f) => f.properties?.label === "SA183");
     expect(building?.properties).toEqual({
       key: expect.any(Number),
@@ -99,8 +109,44 @@ describe("zoning layer", () => {
   });
 });
 
+describe("zoning over the basemap", () => {
+  it("draws above the basemap's buildings and under its names, with the clear zone first", () => {
+    const fake = fakeMap();
+    fake.layers.splice(1, 0, { id: "building" }, { id: "building-3d" }, { id: "boundary_3" });
+    setZoningPlans([plan]);
+    installZoning(fake.map);
+    const ids = fake.layers.map((l) => l.id);
+    expect(ids.indexOf("zoning-mask")).toBeGreaterThan(ids.indexOf("building-3d"));
+    expect(ids.indexOf("zoning-mask")).toBeLessThan(ids.indexOf("zoning-pavement"));
+    expect(ids.indexOf("zoning-island")).toBeLessThan(ids.indexOf("boundary_3"));
+    setZoningPlans([]);
+  });
+
+  it("lets the satellite photo show through: the clear zone hides while it is on", () => {
+    const fake = fakeMap();
+    setZoningPlans([plan]);
+    installZoning(fake.map);
+    fake.raw.setLayoutProperty.mockClear();
+    setZoningSatellite(fake.map, true);
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith("zoning-mask", "visibility", "none");
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith(
+      "zoning-building",
+      "visibility",
+      "visible",
+    );
+    setZoningSatellite(fake.map, false);
+    expect(fake.raw.setLayoutProperty).toHaveBeenLastCalledWith(
+      "zoning-labels",
+      "visibility",
+      "visible",
+    );
+    expect(fake.raw.setLayoutProperty).toHaveBeenCalledWith("zoning-mask", "visibility", "visible");
+    setZoningPlans([]);
+  });
+});
+
 describe("zoning cards", () => {
-  zoningCollection([plan]);
+  beforeEach(() => void zoningCollection([plan]));
   const find = (level: string, plot: string) =>
     zoningRecord(
       plan.features.findIndex(
