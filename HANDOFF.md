@@ -54,17 +54,30 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Parks: private gardens only in extracted islands, one green](docs/handoffs/2026-11-23-84-zoning-parks-fix.md).
+On 2026-11-23 record 83 was shipped (`main` `ccfbab0`, preview version `bfc39fe5`). After the
+owner's look on the live preview, private gardens are kept only inside the extracted islands,
+slivers are dropped, and every public park is one green. Branch `Sheikh`; not deployed.
+
+Record before:
 [Parks and gardens of zoning plan 101 on the team map](docs/handoffs/2026-11-23-83-zoning-parks.md).
-On 2026-11-23 the plan's green spaces (central park, linear park, public and private gardens;
-295 pieces, about 78 ha) were added to the zoning data as a `park` level, with their own
-"Parks and gardens" switch and card on the team map. Branch `Sheikh`; not deployed.
+On 2026-11-23 the plan's green spaces were added to the zoning data as a `park` level, with
+their own "Parks and gardens" switch and card on the team map.
 
 Record before:
 [Zoning plan over the basemap's buildings, and preview deploys](docs/handoffs/2026-11-23-82-zoning-clear-zone.md).
 On 2026-11-23 the preview was deployed twice on the owner's yes: `4124b78` (record 81, version
 `1576b9cf`), then the fix `3752ec5` (version `0c945b72`). The zoning plan now draws above the
 basemap's roads and buildings, over a clear zone that hides old shapes inside each island (it
-steps aside when the satellite is on).
+steps aside when the satellite is on). Next: green spaces as their own level, and the next island.
+
+Record before:
+[Zoning plan 101 on the team map, and an Esri satellite switch](docs/handoffs/2026-11-22-81-zoning-plan.md).
+On 2026-11-22, on the owner's "push to Sheikh, then integrate to main", `main` was fast-forwarded
+to the branch `Sheikh`. The team map shows a read-only, staff-only zoning plan layer (plan 101,
+two islands, a **draft** for the architect's review) with a card per plot and building, and a
+satellite switch with Esri imagery under `/admin` only. Not deployed; Esri's licence is still
+open (brief section 6). The method for future CAD files is `docs/zoning/RULEBOOK.md`.
 
 Record before:
 [Removable demo data with Damascus photos on the pilot](docs/handoffs/2026-11-06-80-demo-data.md).

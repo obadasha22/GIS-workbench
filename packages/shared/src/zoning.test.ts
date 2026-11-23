@@ -81,7 +81,8 @@ describe("zoning plan 101", () => {
     expect(hectares("central")).toBeCloseTo(22.4, 0);
     expect(hectares("linear")).toBeCloseTo(26, 0);
     expect(hectares("garden")).toBeCloseTo(1.6, 0);
-    expect(hectares("private")).toBeCloseTo(27.7, 0);
+    // Private gardens only inside the islands extracted so far.
+    expect(hectares("private")).toBeCloseTo(2.4, 0);
     expect(parks.every((p) => p.area >= 20)).toBe(true);
   });
 });

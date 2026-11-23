@@ -64,7 +64,8 @@ const COLORS = {
   buildingLine: "#b3261e",
   island: "#d98c00",
   label: "#5c0f0a",
-  park: { central: "#2e7d32", linear: "#558b2f", garden: "#43a047", private: "#a5d6a7" },
+  park: "#2e8b3a",
+  privateGarden: "#a5d6a7",
   parkLine: "#1b5e20",
 } as const;
 
@@ -199,18 +200,15 @@ function addLayers(map: MapLibreMap): void {
       source: ZONING_SOURCE,
       filter: level("park"),
       paint: {
+        // One green for every public park (the card names its kind), so neighbouring pieces of
+        // different kinds do not read as a patchwork; private gardens lighter, inside their plots.
         "fill-color": [
-          "match",
-          ["get", "kind"],
-          "central",
-          COLORS.park.central,
-          "linear",
-          COLORS.park.linear,
-          "private",
-          COLORS.park.private,
-          COLORS.park.garden,
+          "case",
+          ["==", ["get", "kind"], "private"],
+          COLORS.privateGarden,
+          COLORS.park,
         ],
-        "fill-opacity": ["case", ["==", ["get", "kind"], "private"], 0.6, 0.7],
+        "fill-opacity": 0.55,
       },
     },
     under,
@@ -221,7 +219,7 @@ function addLayers(map: MapLibreMap): void {
       type: "line",
       source: ZONING_SOURCE,
       filter: level("park"),
-      paint: { "line-color": COLORS.parkLine, "line-width": 0.8, "line-opacity": 0.6 },
+      paint: { "line-color": COLORS.parkLine, "line-width": 1, "line-opacity": 0.9 },
     },
     under,
   );

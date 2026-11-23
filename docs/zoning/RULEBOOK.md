@@ -69,10 +69,11 @@ Parks are not tied to islands, so they are extracted for the whole plan (`extrac
 - **G1** One kind per green layer (plan 101: central park «حديقة مركزية», linear park along the highway «sabara», public garden «حدائق», shared private garden inside plots «حدائق خاصة مشتركة»). Tree symbols and the parking layer are not parks.
 - **G2** A layer's closed outlines and its fill patterns (hatches, with their holes) are merged: often only one of the two covers a piece.
 - **G3** Where two kinds overlap, the higher one wins: central > linear > garden > private. So no ground is counted twice.
-- **G4** Pieces under 20 m² are dropped, and so are pieces more than 250 m from every island (stray copies drawn off the sheet).
+- **G4** Pieces under 20 m² are dropped, and so are pieces more than 250 m from every island (stray copies drawn off the sheet) and slivers narrower than 1.5 m.
+- **G4b** Private gardens belong to plots: keep them only inside islands already extracted, so they never fill a block whose plots and buildings are not on the map yet.
 - **G5** Check each kind's total area against the drawing, and look at them on the satellite photo.
 
-Plan 101 result: central 22.4 ha, linear 26.0 ha, gardens 1.6 ha, private gardens 27.7 ha (295 pieces).
+Plan 101 result: central 22.4 ha, linear 26.0 ha, gardens 1.6 ha; private gardens 2.4 ha inside the two extracted islands (27.7 ha in the whole plan); 237 pieces.
 
 ## 5. Flags
 
