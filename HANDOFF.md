@@ -54,6 +54,16 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Team map import and history restore RBAC hardening](docs/handoffs/2026-11-24-92-gis-admin-rbac-fix.md).
+On branch `obada/gis-admin-foundation` (code commit `b442c54`), closes the two RBAC holes from Main
+Boss's audit: `POST /manage/map/import` now checks live `gis.layer_groups`, `gis.layers`, and
+`gis.features JOIN gis.layers` before its upsert CTE so non-supervisors cannot overwrite protected
+rows or alter `showToClients` fields; `POST /manage/map/history/:id/restore` now guards
+`review_status` and `showToClients` on layer restores and validates `layerId` UUIDs on feature
+restores. Verified with `pnpm typecheck`, `pnpm test` (464/464), `pnpm build`, and real Docker
+PostGIS `test:db` (230/230, including 13/13 in `team-map.db.test.ts`).
+
+Record before:
 [Unified GIS Pro & Admin Dashboard backend/contracts foundation](docs/handoffs/2026-11-24-91-gis-admin-foundation.md).
 On branch `obada/gis-admin-foundation` (off `origin/main` `195f208`, code commit `88a51aa`),
 unifies GP-01, GP-03, and the 6 approved Admin Dashboard Layer/Feature Management schema and API
