@@ -54,6 +54,17 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Pro foundation, world benchmark, and Admin Dashboard layers & features console v1](docs/handoffs/2026-11-24-94-gis-admin-layers-v1.md).
+On branch `obada/gis-admin-layers-v1` (bridged to `SAAE-Syria/GIS` and synced to
+`obadasha22/GIS-workbench` `main`; `SAAE-Syria/GIS` `main` remains at `32ffda5` pending owner
+approval to apply `013_gis_pro.sql` to Neon `pilot-v1`), unifies and locally verifies `GP-02`
+(Record 90), `GP-01`/`GP-03` + RBAC hardening (Records 91–92), the Admin Dashboard `/admin/layers`,
+`/admin/layers/:id`, and upgraded `/admin/map` UI (Record 93), and `docs/plans/world-class-gis-benchmark.md`.
+Verified locally with `pnpm typecheck`, `pnpm test` (474/474), `pnpm build`, `test:basemap`
+(61/61), `test:handoff` (9/9), and live desktop + `375 px` Arabic RTL browser checks (0 console
+errors), alongside 230/230 PostGIS DB tests on the locked backend.
+
+Record before:
 [Admin Dashboard layers governance console, feature manager, and upgraded team map UX](docs/handoffs/2026-11-24-93-admin-layers-features-ui.md).
 On branch `obada/admin-layers-ui` (off `origin/obada/gis-admin-foundation` `57de3a8`, code commit
 `94bd01d`), implements the three-part frontend strictly inside `apps/web/src/*`: typed
