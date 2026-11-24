@@ -147,8 +147,9 @@ On this branch, in the reviewer's Linux container (Node 22, pnpm 11.10):
   fallback, Cron), `src/v1/app.ts` mounts the route files in `src/v1/` (`access.ts`,
   `listings.ts`, `parcels.ts`, `me.ts`, `media.ts`, `contact.ts`, `manage-*.ts`, `users.ts`,
   `daily.ts`, `smart.ts`, `cache.ts`). Migrations `001`–`003` (files only; never applied to
-  Neon by an agent). `scripts/local-db.mjs` holds the list `MIGRATIONS`: **every new migration
-  is added there** or the database tests won't see it.
+  Neon by an agent). `apps/api/migrations` holds the migrations and the local database applies
+  the whole folder in order: **every new migration is numbered with the next one** or the
+  database tests won't see it.
 - Members' app: `apps/portal` at `/`. Data through `PortalData` (`src/data/types.ts`), with
   `ApiPortalData` (`src/data/api.ts`) and the sample implementation (`src/data/index.ts`);
   session in `src/data/session.tsx`; pages in `src/pages/`.

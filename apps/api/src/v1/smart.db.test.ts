@@ -1,7 +1,6 @@
-import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { listingSearchResultSchema } from "@damascus/shared";
-import { pgDb } from "../testing/pg-db";
+import { pgDb, testDbPool } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
 import { interpret, resetSmartSearch } from "./smart";
@@ -10,7 +9,7 @@ import { interpret, resetSmartSearch } from "./smart";
 // (`pnpm db:up`), with a fake Workers AI.
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
-const pool = new pg.Pool({ connectionString: url });
+const pool = testDbPool(url);
 const db = pgDb(pool);
 const routes = v1Routes({
   db: () => db,

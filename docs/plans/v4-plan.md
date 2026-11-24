@@ -108,7 +108,8 @@ contradicts this plan; or (Mode B) when a file you must change is not in the zip
   what a role can't do; the server is the guard.
 - SQL parameterized only. Every column you write exists in a migration; inserts follow
   foreign-key order; changes that belong together are one statement or one transaction, with
-  `version` checks (`409 conflict`). A new migration is added to `scripts/local-db.mjs`.
+  `version` checks (`409 conflict`). A new migration is a file in `apps/api/migrations` with
+  the next number; the local database applies the folder in order.
 - A new error code goes into `API_ERRORS`, the contract document and the Arabic and English
   error strings of **every** app that can show it.
 - Mobile first: 375–430 px, iPhone Safari (`100svh`, safe-area insets), logical CSS, touch
@@ -133,7 +134,8 @@ contradicts this plan; or (Mode B) when a file you must change is not in the zip
 7. Owner names leaking through read routes.
 8. A lockfile change without the matching `allowBuilds` entry.
 9. Machine paths in reports.
-10. A migration missing from `scripts/local-db.mjs`.
+10. A migration with the wrong number, or a stray file in `apps/api/migrations`: the local
+    database refuses the folder instead of applying half of it.
 
 ### 1.4 Fixed decisions (don't reopen)
 

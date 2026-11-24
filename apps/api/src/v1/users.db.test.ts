@@ -1,13 +1,12 @@
-import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { pgDb } from "../testing/pg-db";
+import { pgDb, testDbPool } from "../testing/pg-db";
 import { v1Routes } from "./app";
 import { triggerError } from "./errors";
 
 // Runs against the local PostGIS from `pnpm db:up` (migrations applied, geography loaded).
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
-const pool = new pg.Pool({ connectionString: url });
+const pool = testDbPool(url);
 const db = pgDb(pool);
 const env = { DATABASE_URL: url, NEON_AUTH_URL: "https://auth.example.test/auth", WEB_ORIGINS: "" };
 const verify = async (header: string | undefined) =>

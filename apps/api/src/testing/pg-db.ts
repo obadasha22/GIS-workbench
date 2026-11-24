@@ -1,5 +1,7 @@
+import pg from "pg";
 import type { Pool } from "pg";
 import type { Db, Row } from "../db";
+import { assertTestDbTarget } from "../../scripts/test-db-target.mjs";
 
 // The Db interface over node-postgres, for the database tests against a local PostGIS
 // (`pnpm -C apps/api db:up`). Never used by the Worker.
@@ -25,4 +27,11 @@ export function pgDb(pool: Pool): Db {
       }
     },
   };
+}
+
+// The pool a database test uses. The target is checked first, so a test run can never reach a
+// real database, not even before the first query.
+export function testDbPool(url: string | undefined): Pool {
+  assertTestDbTarget(url);
+  return new pg.Pool({ connectionString: url });
 }

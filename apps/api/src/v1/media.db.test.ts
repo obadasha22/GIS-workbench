@@ -1,4 +1,3 @@
-import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   listingPublicSchema,
@@ -9,7 +8,7 @@ import {
 } from "@damascus/shared";
 import { jpeg, pdf, png, webp } from "../testing/files";
 import { memoryBucket } from "../testing/memory-bucket";
-import { pgDb } from "../testing/pg-db";
+import { pgDb, testDbPool } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
 import { MEDIA_PER_OWNER } from "./media";
@@ -18,7 +17,7 @@ import { MEDIA_PER_OWNER } from "./media";
 // R2 buckets in memory.
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
-const pool = new pg.Pool({ connectionString: url });
+const pool = testDbPool(url);
 const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")
     ? { sub: header.slice(7), name: null, email: null, emailVerified: true }

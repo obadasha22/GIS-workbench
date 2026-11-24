@@ -339,6 +339,15 @@ run on 2026-11-01 (handoff record 42).
    The continuation run used `55432`; this is a local test setting, not a live Neon address.
    Before resetting an existing container, the helper checks its image and exact loopback
    binding and refuses mismatches. It does not silently replace or remove a container.
+   The migrations are not listed in the script: the helper reads `apps/api/migrations` and
+   applies every file in number order. It refuses a folder with a gap in the numbers, a
+   repeated number or a file that is not a migration, before it touches the database, and it
+   prints each file with its checksum so a change between runs is visible. Once the migrations
+   are applied it checks that the objects migrations 008–012 create are there.
+   The helper and the database tests share one guard: the URL must use `postgres://` or
+   `postgresql://` on a loopback host (`127.0.0.1`, `localhost`, `::1`) with the database
+   `gis_test`. Query parameters and fragments are rejected because the driver can otherwise
+   override the validated host or port.
 2. `pnpm build:preview`, then `wrangler dev --env preview` from a throwaway copy of
    `apps/api/wrangler.jsonc` **without** the `ai` binding and `account_id` (Workers AI always
    runs remotely and needs `CLOUDFLARE_API_TOKEN`). Check step 3's headers on

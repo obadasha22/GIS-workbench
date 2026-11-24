@@ -1,4 +1,3 @@
-import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   agencySchema,
@@ -9,7 +8,7 @@ import {
   teamContactSchema,
   userSchema,
 } from "@damascus/shared";
-import { pgDb } from "../testing/pg-db";
+import { pgDb, testDbPool } from "../testing/pg-db";
 import { SAMPLE_SYP_PER_USD, seedFixtures } from "../testing/seed";
 import { v1Routes } from "./app";
 import { damascusToday } from "./manage-admin";
@@ -18,7 +17,7 @@ import { damascusToday } from "./manage-admin";
 // sample data in the local PostGIS (`pnpm db:up`).
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
-const pool = new pg.Pool({ connectionString: url });
+const pool = testDbPool(url);
 const env = { DATABASE_URL: url, NEON_AUTH_URL: "https://auth.example.test/auth", WEB_ORIGINS: "" };
 const verify = async (header: string | undefined) =>
   header?.startsWith("Bearer ")

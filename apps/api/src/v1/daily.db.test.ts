@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { listingSchema, listingSearchQuerySchema } from "@damascus/shared";
-import { pgDb } from "../testing/pg-db";
+import { pgDb, testDbPool } from "../testing/pg-db";
 import { seedFixtures } from "../testing/seed";
 import { dailyJob } from "./daily";
 
@@ -9,7 +9,7 @@ import { dailyJob } from "./daily";
 // sample listing's last valid day is 2027-01-19; the published ones went live 2026-10-21.
 const url =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/gis_test";
-const pool = new pg.Pool({ connectionString: url });
+const pool = testDbPool(url);
 const db = pgDb(pool);
 
 const AGENT = "sample-agent-1";
