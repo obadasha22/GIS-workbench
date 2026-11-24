@@ -54,6 +54,19 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Admin Dashboard layers governance console, feature manager, and upgraded team map UX](docs/handoffs/2026-11-24-93-admin-layers-features-ui.md).
+On branch `obada/admin-layers-ui` (off `origin/obada/gis-admin-foundation` `57de3a8`, code commit
+`94bd01d`), implements the three-part frontend strictly inside `apps/web/src/*`: typed
+`/manage/map/*` client (`gis-layers.ts` + `!API_MODE` fallback) and `field-schema.ts` helpers,
+dedicated `/admin/layers` and `/admin/layers/:id` governance console with 4-tab
+`LayerSettingsDrawer` (metadata/governance, schema builder + auto-infer, symbology/thematic rules,
+history/restore), and upgraded `/admin/map` workspace (`?layer=&feature=` deep links, collapsible
+layer tree with quick opacity, `SchemaFieldsForm`, dockable bottom `AttributeTableDrawer`, HTTP 409
+`ConflictResolverModal`, and team-layer `zIndex`/`minZoom`/`maxZoom`/`colorBy`/outline styling in
+`MapCanvas.tsx`). Verified with `pnpm typecheck`, `pnpm test` (68 files / 474 tests, including
+187/187 in `apps/web`), and `pnpm build`.
+
+Record before:
 [Team map import and history restore RBAC hardening](docs/handoffs/2026-11-24-92-gis-admin-rbac-fix.md).
 On branch `obada/gis-admin-foundation` (code commit `b442c54`), closes the two RBAC holes from Main
 Boss's audit: `POST /manage/map/import` now checks live `gis.layer_groups`, `gis.layers`, and
