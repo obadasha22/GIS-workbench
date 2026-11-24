@@ -54,6 +54,17 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Pro GP-06 — hierarchical layer tree, thematic style editor, canvas hatch patterns, and inline Named Areas](docs/handoffs/2026-11-24-97-gis-wave3-layer-tree-styles.md).
+On branch `obada/gis-wave3-layer-tree-styles` (off `origin/main` `47f8284`, code commit `f540fa5`),
+wires `/manage/map/groups/:id` CRUD + supervisor-only `published` RBAC and `!API_MODE` localStorage
+fallback, adds collapsible Project Folders with zIndex drag/button reordering in `LayerTree.tsx`,
+adds `StyleEditor.tsx` with DPR-aware canvas hatch patterns (`hatch-patterns.ts`) and MapLibre
+`match`/`case` thematic rules + compact legend (`thematic-style.ts` & `MapCanvas.tsx`), and adds
+inline Named Areas quick-toggle, focus, and style/outline editing in `/admin/map`. Verified locally
+with `pnpm typecheck` (5/5), `pnpm --filter @damascus/web test` (233/233), `pnpm test` (526/526
+across 77 files), `pnpm run test:basemap` (61/61), and `pnpm build`.
+
+Record before:
 [Consolidated P1 Security + GIS Pro Wave 2 (GP-04 & GP-05) bridge](docs/handoffs/2026-11-24-96-gis-wave2-p1-security-consolidated.md).
 On branch `obada/gis-wave2-p1-security` (linearly consolidating P1 Security record 95 `e2e6c1e` +
 Wave 2 GP-04/GP-05 `78f23dc`; synced to `obadasha22/GIS-workbench` `main` and bridged to
