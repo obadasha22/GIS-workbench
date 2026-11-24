@@ -35,6 +35,7 @@ import area from "@turf/area";
 import {
   FLOOR_HEIGHT_METRES,
   buildingFloors,
+  geometryPositions,
   geometrySchema,
   type Geometry,
   type MapFeature,
@@ -119,7 +120,7 @@ const styleAttribution =
 /** The platform's own credit, first in the map credits. */
 const ownerCredit = (text: string) =>
   `<a href="https://aisyria.org" target="_blank" rel="noopener">${text}</a>`;
-export type DrawKind = Geometry["type"] | "Rectangle" | "Circle" | "Freehand";
+export type DrawKind = "Point" | "LineString" | "Polygon" | "Rectangle" | "Circle" | "Freehand";
 /** A search result to show: a pin at `point`, or the outline of an administrative area. */
 export type PlaceView = {
   point: [number, number];
@@ -381,11 +382,19 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         d.clear();
         draftId.current = null;
         if (feature) {
+          const { geometry } = feature;
+          if (
+            geometry.type !== "Point" &&
+            geometry.type !== "LineString" &&
+            geometry.type !== "Polygon"
+          ) {
+            throw new Error("invalid_geometry");
+          }
           const result = d.addFeatures([
             {
               type: "Feature",
               id: feature.id,
-              geometry: feature.geometry,
+              geometry,
               properties: {
                 mode: kind === "Point" ? "point" : kind === "LineString" ? "linestring" : "polygon",
               },
@@ -1041,25 +1050,27 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             drawing.current = false;
             queueMicrotask(() => {
               if (!disposed) {
+                const { data } = parsed;
                 const mode =
-                  parsed.data.type === "Point"
+                  data.type === "Point"
                     ? "point"
-                    : parsed.data.type === "LineString"
+                    : data.type === "LineString"
                       ? "linestring"
                       : "polygon";
                 if (
-                  d.getSnapshotFeature(id)?.properties.mode !== mode ||
-                  JSON.stringify(d.getSnapshotFeature(id)?.geometry) !== JSON.stringify(parsed.data)
+                  (data.type === "Point" ||
+                    data.type === "LineString" ||
+                    data.type === "Polygon") &&
+                  (d.getSnapshotFeature(id)?.properties.mode !== mode ||
+                    JSON.stringify(d.getSnapshotFeature(id)?.geometry) !== JSON.stringify(data))
                 ) {
                   d.removeFeatures([id]);
-                  d.addFeatures([
-                    { type: "Feature", id, geometry: parsed.data, properties: { mode } },
-                  ]);
+                  d.addFeatures([{ type: "Feature", id, geometry: data, properties: { mode } }]);
                 }
                 d.setMode("select");
                 d.selectFeature(id);
-                showSketch(parsed.data);
-                current.current.onCreated(parsed.data);
+                showSketch(data);
+                current.current.onCreated(data);
               }
             });
           });
@@ -1204,7 +1215,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         .filter((f) => f.id !== props.editing)
         .map((f) => {
           const layer = props.layers.find((l) => l.id === f.layerId);
-          const building = layer?.kind === "buildings" && f.geometry.type === "Polygon";
+          const building =
+            layer?.kind === "buildings" &&
+            (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon");
           return {
             type: "Feature",
             id: f.id,
@@ -1259,13 +1272,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     const feature = current.current.features.find((f) => f.id === props.selected);
     if (!feature || !ready) return;
     const bounds = new LngLatBounds();
-    const coords =
-      feature.geometry.type === "Point"
-        ? [feature.geometry.coordinates]
-        : feature.geometry.type === "LineString"
-          ? feature.geometry.coordinates
-          : feature.geometry.coordinates[0]!;
-    coords.forEach((p) => bounds.extend(p));
+    geometryPositions(feature.geometry).forEach((p) => bounds.extend(p));
     homed.current = false;
     map.current?.fitBounds(bounds, {
       padding: 80,

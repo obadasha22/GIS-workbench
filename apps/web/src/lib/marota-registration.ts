@@ -1,4 +1,4 @@
-import type { Geometry, MapFeature } from "@damascus/shared";
+import { geometryPositions, type Geometry, type MapFeature } from "@damascus/shared";
 
 const source = "المخطط التنظيمي الكامل (DWG)";
 const registration = "حالة المطابقة";
@@ -38,6 +38,15 @@ function alignGeometry(geometry: Geometry): Geometry {
       return { ...geometry, coordinates: geometry.coordinates.map(toPlan101) };
     case "Polygon":
       return { ...geometry, coordinates: geometry.coordinates.map((ring) => ring.map(toPlan101)) };
+    case "MultiLineString":
+      return { ...geometry, coordinates: geometry.coordinates.map((line) => line.map(toPlan101)) };
+    case "MultiPolygon":
+      return {
+        ...geometry,
+        coordinates: geometry.coordinates.map((polygon) =>
+          polygon.map((ring) => ring.map(toPlan101)),
+        ),
+      };
   }
 }
 
@@ -48,13 +57,7 @@ export function alignMarotaImport<T extends Pick<MapFeature, "geometry" | "prope
   const properties = feature.properties;
   if (!isMarotaImport(properties) || !previousRegistrations.has(String(properties[registration])))
     return feature;
-  const geometry = feature.geometry;
-  const positions =
-    geometry.type === "Polygon"
-      ? geometry.coordinates.flat()
-      : geometry.type === "LineString"
-        ? geometry.coordinates
-        : [geometry.coordinates];
+  const positions = geometryPositions(feature.geometry);
   if (!positions.every(([x, y]) => x >= 36.246 && x <= 36.275 && y >= 33.489 && y <= 33.506))
     return feature;
 

@@ -12,7 +12,6 @@ import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
-  MAP_LAYER_KINDS,
   buildingFloors,
   buildingUse,
   featureInputSchema,
@@ -49,6 +48,7 @@ import { getZoningPlans, subscribeZoning } from "./zoning";
 import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
+const LAYER_FORM_KINDS: readonly MapLayerKind[] = ["general", "buildings", "areas"];
 const noInset: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
 /** Phones: the map fills the screen and the panel is a bottom sheet over it. */
 const phoneLayout = () => matchMedia("(max-width: 767px)").matches;
@@ -794,9 +794,16 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           selectedFeature={selectedFeature}
           selectedLayer={selectedLayer}
           onCloseInspector={() => setSelected(null)}
-          onEditGeometry={() =>
-            selectedFeature && begin(selectedFeature.geometry.type, selectedFeature)
-          }
+          onEditGeometry={() => {
+            if (
+              selectedFeature &&
+              (selectedFeature.geometry.type === "Point" ||
+                selectedFeature.geometry.type === "LineString" ||
+                selectedFeature.geometry.type === "Polygon")
+            ) {
+              begin(selectedFeature.geometry.type, selectedFeature);
+            }
+          }}
           onDuplicateFeature={(buf) => selectedFeature && void duplicateFeature(buf)}
           onDeleteFeature={() => selectedFeature && void deleteFeature(selectedFeature.id)}
           onUpdateProperties={updateProperties}
@@ -826,7 +833,15 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
             disabled={busy}
             bufferRadius={bufferRadius}
             onClose={() => setSelected(null)}
-            onEditGeometry={() => begin(selectedFeature.geometry.type, selectedFeature)}
+            onEditGeometry={() => {
+              if (
+                selectedFeature.geometry.type === "Point" ||
+                selectedFeature.geometry.type === "LineString" ||
+                selectedFeature.geometry.type === "Polygon"
+              ) {
+                begin(selectedFeature.geometry.type, selectedFeature);
+              }
+            }}
             onDuplicate={(buf) => void duplicateFeature(buf)}
             onDelete={() => void deleteFeature(selectedFeature.id)}
             onUpdateProperties={updateProperties}
@@ -897,14 +912,17 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
                   disabled={saving}
                   className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                 >
-                  {MAP_LAYER_KINDS.map((kind) => (
+                  {(LAYER_FORM_KINDS.includes(layerForm.kind)
+                    ? LAYER_FORM_KINDS
+                    : [...LAYER_FORM_KINDS, layerForm.kind]
+                  ).map((kind) => (
                     <option key={kind} value={kind}>
-                      {t(`map.layerKind.${kind}`)}
+                      {t(`map.layerKind.${kind}`, { defaultValue: kind })}
                     </option>
                   ))}
                 </select>
                 <p className="mt-1 text-[11px] text-ink-muted">
-                  {t(`map.layerKind.hint.${layerForm.kind}`)}
+                  {t(`map.layerKind.hint.${layerForm.kind}`, { defaultValue: "" })}
                 </p>
               </div>
 

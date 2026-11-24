@@ -490,3 +490,31 @@ order. Maximum 500 unique codes; each names its read version. The server locks t
 rows in UUID order, validates all versions and updates their positions, versions and history
 in one statement. A rejected order writes no entries. Staff can read the manager; only a
 supervisor or admin can create, edit or reorder. An observer/editor has no write controls.
+
+## Team map & basemap overrides (migration 013 — GP-01 / GP-03 / Admin Foundation)
+
+Caps: `MAX_GROUPS = 200`, `MAX_LAYERS = 500`, `MAX_FEATURES = 25000`, `MAX_FEATURES_PAGE = 2000`,
+`MAX_OVERRIDES = 5000`, `MAX_IMPORT_BATCH = 500`. Request body limit is `128 KiB` everywhere except
+`POST /manage/map/import` (`2 MiB`). Every write records an append-only snapshot in `gis.history`.
+
+| Method | Path                                                  | Access     | Request                                         | Response                                                                                   |
+| ------ | ----------------------------------------------------- | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/manage/map?metaOnly=1`                              | staff_read | none                                            | `mapSchema`: `groups`, `layers`, `overrides`, `features` (empty if `metaOnly=1`), counts   |
+| GET    | `/manage/map/layers`                                  | staff_read | none                                            | `layerCatalogSchema`: `groups` + `layers` with `featureCount`, `accessPackageIds`, no geom |
+| GET    | `/manage/map/features?layerId=&groupId=&bbox=&q=&...` | staff_read | `bboxSchema`, `sort`, `dir`, `limit`, `cursor`  | `featuresPageSchema`: `{ features, total, nextCursor, truncated }`                         |
+| PUT    | `/manage/map/groups/:id`                              | editor     | `layerGroupInputSchema`                         | `layerGroupSchema`; changing `published` requires `supervisor`                             |
+| DELETE | `/manage/map/groups/:id?version=&cascade=`            | editor     | none                                            | 204; unlinks layers (or cascades with `cascade=1`); published/locked needs `supervisor`    |
+| PUT    | `/manage/map/layers/:id`                              | editor     | `layerInputSchema`                              | `layerSchema`; `published`, `locked`, `approved`/`changes_requested`, `showToClients` need `supervisor` |
+| POST   | `/manage/map/layers/:id/duplicate`                    | editor     | `duplicateLayerInputSchema`                     | 201 `{ layer, featuresCopied }`; resets `published`, `locked`, `reviewStatus` to draft     |
+| DELETE | `/manage/map/layers/:id?version=`                     | editor     | none                                            | 204; soft-deletes layer + features; published/locked requires `supervisor`                 |
+| PUT    | `/manage/map/features/:id`                            | editor     | `featureInputSchema`                            | `featureSchema`; enforces `locked` (`supervisor`), `allowedGeometries`, `strictSchema`     |
+| DELETE | `/manage/map/features/:id?version=`                   | editor     | none                                            | 204; published or locked layer requires `supervisor`                                       |
+| PATCH  | `/manage/map/features/batch`                          | editor     | `batchFeatureMutationSchema` (≤ 500 `ids`)      | `{ updated, ids }`; atomic CTE + history; `set_published`/published/locked need `supervisor` |
+| POST   | `/manage/map/import`                                  | editor     | `batchImportInputSchema` (≤ 2 MiB, ≤ 500 feats) | `{ group?, layersCreated, featuresCreated, totalWorkspaceFeatures }`                       |
+| PUT    | `/manage/map/overrides/:id`                           | editor     | `basemapOverrideInputSchema`                    | `basemapOverrideSchema`; changing `published` requires `supervisor`                        |
+| DELETE | `/manage/map/overrides/:id?version=`                  | editor     | none                                            | 204; published override requires `supervisor`                                              |
+| GET    | `/manage/map/history?entityType=&entityId=&limit=`    | staff_read | none                                            | `{ entries: gisHistoryEntrySchema[] }` ordered newest first                                |
+| POST   | `/manage/map/history/:id/restore`                     | editor     | none                                            | `{ entityType, record }`; increments version & appends history; published/locked needs `supervisor` |
+| GET    | `/map-layers`                                         | member     | none (`private, no-store`)                      | `publishedLayersSchema`: allowed `groups` + `layers`, MultiPolygon area, opted-in `extraProperties` |
+| GET    | `/basemap-overrides`                                  | member     | none (`private, no-store`)                      | `{ overrides: publishedBasemapOverrideSchema[] }`; live published only, never `reason`     |
+

@@ -151,15 +151,17 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
           .includes(origin)
           ? origin
           : undefined,
-      allowMethods: ["GET", "PUT", "POST", "DELETE", "OPTIONS"],
+      allowMethods: ["GET", "PUT", "POST", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Authorization", "Content-Type"],
       maxAge: 600,
     })(c, next);
   });
   app.use("*", (c, next) => {
     const upload = UPLOAD_LIMITS.find(([path]) => c.req.path.endsWith(path));
+    const maxSize =
+      upload?.[1] ?? (c.req.path.endsWith("/manage/map/import") ? 2 * 1024 * 1024 : 128 * 1024);
     return bodyLimit({
-      maxSize: upload?.[1] ?? 128 * 1024,
+      maxSize,
       onError: (c) => fail(c, "payload_too_large", 413),
     })(c, next);
   });

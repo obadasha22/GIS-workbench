@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import type { LineString, Polygon } from "geojson";
+import type { LineString, MultiLineString, MultiPolygon, Polygon } from "geojson";
 import { measurement } from "../map/spatial";
 
 interface MeasurementSummaryProps {
-  geometry: LineString | Polygon;
+  geometry: LineString | Polygon | MultiLineString | MultiPolygon;
   /** One row for the floating readout over the map; a two-column grid elsewhere. */
   inline?: boolean;
 }
@@ -12,17 +12,18 @@ interface MeasurementSummaryProps {
 export default function MeasurementSummary({ geometry, inline }: MeasurementSummaryProps) {
   const { t, i18n } = useTranslation();
   const { length, area } = measurement(geometry);
+  const isArea = geometry.type === "Polygon" || geometry.type === "MultiPolygon";
   const format = (value: number, digits: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: digits }).format(value);
   const items: [string, string][] = [
     [
-      t(geometry.type === "Polygon" ? "tools.perimeter" : "tools.distance"),
+      t(isArea ? "tools.perimeter" : "tools.distance"),
       length < 1000
         ? `${format(length, length < 100 ? 1 : 0)} ${t("tools.meters")}`
         : `${format(length / 1000, 2)} ${t("tools.kilometers")}`,
     ],
   ];
-  if (geometry.type === "Polygon")
+  if (isArea)
     items.push(
       [
         t("tools.area"),

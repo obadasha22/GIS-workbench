@@ -46,6 +46,66 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * shapes that are new or changed, then layers that go (their remaining shapes go with them). A
  * row missing from `current` is written as version 0, which also brings a deleted one back.
  */
+const layerFields = (l: Layer): Omit<LayerInput, "version"> => ({
+  name: l.name,
+  color: l.color,
+  kind: l.kind,
+  published: l.published,
+  ...(l.groupId !== undefined && { groupId: l.groupId }),
+  ...(l.zIndex !== undefined && { zIndex: l.zIndex }),
+  ...(l.style !== undefined && { style: l.style }),
+  ...(l.crsSource !== undefined && { crsSource: l.crsSource }),
+  ...(l.description !== undefined && { description: l.description }),
+  ...(l.fieldSchema !== undefined && { fieldSchema: l.fieldSchema }),
+  ...(l.metadata !== undefined && { metadata: l.metadata }),
+  ...(l.locked !== undefined && { locked: l.locked }),
+  ...(l.strictSchema !== undefined && { strictSchema: l.strictSchema }),
+  ...(l.minZoom !== undefined && { minZoom: l.minZoom }),
+  ...(l.maxZoom !== undefined && { maxZoom: l.maxZoom }),
+  ...(l.reviewStatus !== undefined && { reviewStatus: l.reviewStatus }),
+  ...(l.reviewNote !== undefined && { reviewNote: l.reviewNote }),
+});
+
+const featureFields = (f: MapFeature): Omit<FeatureInput, "version"> => ({
+  layerId: f.layerId,
+  geometry: f.geometry,
+  properties: f.properties,
+  ...(f.published !== undefined && { published: f.published }),
+  ...(f.style !== undefined && { style: f.style }),
+  ...(f.basemapSourceId !== undefined && { basemapSourceId: f.basemapSourceId }),
+  ...(f.linkedParcelId !== undefined && { linkedParcelId: f.linkedParcelId }),
+});
+
+const layerComparable = (l: Layer) => ({
+  name: l.name,
+  color: l.color,
+  kind: l.kind,
+  published: l.published,
+  groupId: l.groupId ?? null,
+  zIndex: l.zIndex ?? 0,
+  style: l.style ?? {},
+  crsSource: l.crsSource ?? null,
+  description: l.description ?? null,
+  fieldSchema: l.fieldSchema ?? [],
+  metadata: l.metadata ?? {},
+  locked: l.locked ?? false,
+  strictSchema: l.strictSchema ?? false,
+  minZoom: l.minZoom ?? null,
+  maxZoom: l.maxZoom ?? null,
+  reviewStatus: l.reviewStatus ?? "draft",
+  reviewNote: l.reviewNote ?? null,
+});
+
+const featureComparable = (f: MapFeature, fallbackPublished?: boolean) => ({
+  layerId: f.layerId,
+  geometry: f.geometry,
+  properties: f.properties,
+  published: f.published ?? fallbackPublished,
+  style: f.style ?? null,
+  basemapSourceId: f.basemapSourceId ?? null,
+  linkedParcelId: f.linkedParcelId ?? null,
+});
+
 export function planChanges(current: Snapshot, next: Snapshot): Change[] {
   const layers = new Map(current.layers.map((l) => [l.id, l]));
   const features = new Map(current.features.map((f) => [f.id, f]));
@@ -57,28 +117,20 @@ export function planChanges(current: Snapshot, next: Snapshot): Change[] {
       changes.push({ type: "deleteFeature", id: f.id, version: f.version });
   for (const l of next.layers) {
     const old = layers.get(l.id);
-    const fields = { name: l.name, color: l.color, kind: l.kind, published: l.published };
-    if (
-      !old ||
-      !same(fields, { name: old.name, color: old.color, kind: old.kind, published: old.published })
-    )
+    if (!old || !same(layerComparable(l), layerComparable(old)))
       changes.push({
         type: "saveLayer",
         id: l.id,
-        input: { ...fields, version: old?.version ?? 0 },
+        input: { ...layerFields(l), version: old?.version ?? 0 },
       });
   }
   for (const f of next.features) {
     const old = features.get(f.id);
-    const fields = { layerId: f.layerId, geometry: f.geometry, properties: f.properties };
-    if (
-      !old ||
-      !same(fields, { layerId: old.layerId, geometry: old.geometry, properties: old.properties })
-    )
+    if (!old || !same(featureComparable(f, old.published), featureComparable(old, old.published)))
       changes.push({
         type: "saveFeature",
         id: f.id,
-        input: { ...fields, version: old?.version ?? 0 },
+        input: { ...featureFields(f), version: old?.version ?? 0 },
       });
   }
   for (const l of current.layers)

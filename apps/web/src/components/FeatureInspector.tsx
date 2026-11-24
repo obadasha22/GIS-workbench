@@ -96,7 +96,7 @@ export default function FeatureInspector({
             </h2>
             <span className="text-xs text-ink-muted">
               {layerName ? `${layerName} · ` : ""}
-              {t(`map.kinds.${feature.geometry.type}`)}
+              {t(`map.kinds.${feature.geometry.type}`, { defaultValue: feature.geometry.type })}
             </span>
           </div>
         </div>
@@ -252,7 +252,11 @@ export default function FeatureInspector({
           <button
             type="button"
             data-testid="edit-feature"
-            disabled={disabled}
+            disabled={
+              disabled ||
+              feature.geometry.type === "MultiLineString" ||
+              feature.geometry.type === "MultiPolygon"
+            }
             onClick={onEditGeometry}
             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong active:scale-95 transition-all disabled:opacity-40"
           >

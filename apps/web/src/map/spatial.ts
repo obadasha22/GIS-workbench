@@ -2,6 +2,7 @@ import area from "@turf/area";
 import length from "@turf/length";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import {
+  geometryPositions,
   geometrySchema,
   featureInputSchema,
   layerInputSchema,
@@ -12,6 +13,7 @@ import {
 import type {
   FeatureCollection,
   LineString,
+  MultiLineString,
   Point,
   Polygon,
   MultiPolygon,
@@ -73,11 +75,7 @@ function bundled<T>(path: string) {
 export const regionBoundary = bundled<Boundary>("/data/damascus-rif-union.geojson");
 export const governorates = bundled<Boundary<Governorate>>("/data/damascus-rif-adm1.geojson");
 export function vertices(geometry: Geometry): [number, number][] {
-  return geometry.type === "Point"
-    ? [geometry.coordinates]
-    : geometry.type === "LineString"
-      ? geometry.coordinates
-      : geometry.coordinates[0]!;
+  return geometryPositions(geometry);
 }
 /** Every vertex must lie inside the union; the boundary itself counts as inside. */
 export async function requireRegion(geometry: Geometry) {
@@ -173,20 +171,43 @@ export function regionCamera(
     ] as [[number, number], [number, number]],
   };
 }
+function ringPerimeterMeters(rings: Position[][]): number {
+  return rings.reduce(
+    (sum, ring) =>
+      sum +
+      length(
+        { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring } },
+        { units: "kilometers" },
+      ) *
+        1000,
+    0,
+  );
+}
+
 /**
  * Length in metres (a line's length, a polygon's perimeter) and area in square metres. Also
  * takes shapes still being drawn, which may have too few vertices to save.
  */
-export function measurement(geometry: Point | LineString | Polygon) {
+export function measurement(
+  geometry: Point | LineString | Polygon | MultiLineString | MultiPolygon,
+) {
   if (geometry.type === "Point") return { area: 0, length: 0 };
-  const line =
-    geometry.type === "Polygon"
-      ? { type: "LineString" as const, coordinates: geometry.coordinates[0]! }
-      : geometry;
+  if (geometry.type === "Polygon") {
+    return {
+      area: area(geometry),
+      length: ringPerimeterMeters(geometry.coordinates),
+    };
+  }
+  if (geometry.type === "MultiPolygon") {
+    return {
+      area: area(geometry),
+      length: geometry.coordinates.reduce((sum, rings) => sum + ringPerimeterMeters(rings), 0),
+    };
+  }
   return {
-    area: geometry.type === "Polygon" ? area(geometry) : 0,
+    area: 0,
     length:
-      length({ type: "Feature", properties: {}, geometry: line }, { units: "kilometers" }) * 1000,
+      length({ type: "Feature", properties: {}, geometry }, { units: "kilometers" }) * 1000,
   };
 }
 // The printed map fits 180 × 150 mm: inside A4 and Letter pages in either orientation, with
