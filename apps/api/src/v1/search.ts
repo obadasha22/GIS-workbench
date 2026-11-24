@@ -247,16 +247,26 @@ export function priceBuckets(edges: number[] | null, counts: Record<string, numb
   });
 }
 
-export function pinsSql(query: ListingSearchQuery, access: AccessRules | null = null) {
+/** The pins of a search; `rows` gives the compact rows of `listingPinRowSchema`. */
+export function pinsSql(
+  query: ListingSearchQuery,
+  access: AccessRules | null = null,
+  { rows = false } = {},
+) {
   const p = new Params();
   const { sql, matching } = candidates(query, p, access);
-  const price = pricesShown(access) ? money("price_amount", "price_currency") : "NULL";
+  const shown = pricesShown(access);
+  const price = shown ? money("price_amount", "price_currency") : "NULL";
+  const pin = rows
+    ? `json_build_array(id, round(ST_X(shown)::numeric, 5), round(ST_Y(shown)::numeric, 5),
+      category, deal_type, offer_method, owner_kind, ${shown ? "price_amount" : "NULL"},
+      ${shown ? "price_currency" : "NULL"}, shape_id)`
+    : `json_build_object('id', id, 'position', ${position("shown")},
+      'category', category, 'dealType', deal_type, 'offerMethod', offer_method,
+      'ownerKind', owner_kind, 'price', ${price}, 'parcelId', shape_id)`;
   // One more than the limit tells the portal the answer was cut.
   const text = `${sql}
-    SELECT COALESCE(json_agg(json_build_object('id', id, 'position', ${position("shown")},
-      'category', category, 'dealType', deal_type, 'offerMethod', offer_method,
-      'ownerKind', owner_kind, 'price', ${price},
-      'parcelId', shape_id) ORDER BY published_at DESC, id), '[]'::json) AS pins
+    SELECT COALESCE(json_agg(${pin} ORDER BY published_at DESC, id), '[]'::json) AS pins
     FROM (SELECT * FROM c WHERE ${matching()} ORDER BY published_at DESC, id
       LIMIT ${p.add(PINS_LIMIT + 1)}) x`;
   return { text, params: p.values };

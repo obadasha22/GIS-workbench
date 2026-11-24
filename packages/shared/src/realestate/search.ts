@@ -242,14 +242,55 @@ export const listingShapesSchema = z
   .strict();
 export type ListingShape = z.infer<typeof listingShapeSchema>;
 
-/** Pins and outlines in one answer: `/listings/map` saves a request per filter change. */
+/**
+ * A pin as `/listings/map` sends it: a row, not an object, so field names are not repeated for
+ * every pin and the whole-region answer is about half the size (less database transfer and
+ * Worker CPU). Positions keep five decimals (about 1 m).
+ * `[id, lon, lat, category, dealType, offerMethod, ownerKind, priceAmount, priceCurrency, parcelId]`
+ */
+export const listingPinRowSchema = z.tuple([
+  idSchema,
+  lonSchema,
+  latSchema,
+  listingCategorySchema,
+  dealTypeSchema,
+  offerMethodSchema,
+  ownerKindSchema,
+  moneySchema.shape.amount.nullable(),
+  currencySchema.nullable(),
+  idSchema.nullable(),
+]);
+export type ListingPinRow = z.infer<typeof listingPinRowSchema>;
+
+export function pinFromRow(row: ListingPinRow): ListingPin {
+  const [id, lon, lat, category, dealType, offerMethod, ownerKind, amount, currency, parcelId] =
+    row;
+  return {
+    id,
+    position: [lon, lat],
+    category,
+    dealType,
+    offerMethod,
+    ownerKind,
+    price: amount !== null && currency !== null ? { amount, currency } : null,
+    parcelId,
+  };
+}
+
+/**
+ * Pins and outlines in one answer: `/listings/map` saves a request per filter change. Pins come
+ * as rows and parse into objects; objects are still read, as an answer cached before rows.
+ */
 export const listingMapSchema = z
   .object({
-    pins: z.array(listingPinSchema).max(PINS_LIMIT),
+    pins: z
+      .array(z.union([listingPinRowSchema, listingPinSchema]))
+      .max(PINS_LIMIT)
+      .transform((pins) => pins.map((pin) => (Array.isArray(pin) ? pinFromRow(pin) : pin))),
     shapes: z.array(listingShapeSchema).max(SHAPES_LIMIT),
   })
   .strict();
-export type ListingMap = z.infer<typeof listingMapSchema>;
+export type ListingMap = z.output<typeof listingMapSchema>;
 
 // URL form, used for share links, saved searches and edge-cache keys. Lists are
 // comma-separated, positions "lon,lat", the drawn ring "lon,lat;lon,lat;…". Keys and list

@@ -192,7 +192,7 @@ exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Auth
 | GET    | `/listings/search`      | `listingSearchQuerySchema` in URL form          | `listingSearchResultSchema`                                       |
 | GET    | `/listings/pins`        | `listingSearchQuerySchema` (sort, page ignored) | `listingPinsSchema` (up to `PINS_LIMIT`)                          |
 | GET    | `/listings/shapes`      | `listingSearchQuerySchema`, `bbox` required     | `listingShapesSchema` (up to `SHAPES_LIMIT`, simplified outlines) |
-| GET    | `/listings/map`         | `listingSearchQuerySchema`                      | `listingMapSchema` (`{ pins, shapes }`, the two limits above)     |
+| GET    | `/listings/map`         | `listingSearchQuerySchema`                      | `listingMapSchema` (pins as rows, shapes; the limits above)       |
 | GET    | `/settings/contact`     | none                                            | `teamContactSchema` (`private, max-age=300`)                      |
 | GET    | `/listings/:id`         | none                                            | `listingPublicSchema`; 404 unless active or under offer           |
 | GET    | `/projects/:id`         | none                                            | `projectPublicSchema`; 404 without an active project listing      |
@@ -452,7 +452,8 @@ So the budget is kept by sending fewer requests:
 2. **Pins once per filter change.** The portal asks for `/listings/map` (pins and outlines in
    one answer; V4-9 removes the two old routes) without `bbox`, clusters and fits the map
    locally; it asks again only when the filters change, or with `bbox` after "Search this
-   area". Panning makes no request.
+   area". Panning makes no request. Its pins are compact rows (`listingPinRowSchema`), about
+   half the bytes of objects, as the whole-region answer reaches 1.2 MB at 5,000 pins.
 3. **Debounced list.** At most one `/listings/search` per user action, after 400 ms; moving the
    map inside the area already fetched makes no request.
 4. **Catalog in the bundle.** Labels come from `catalogSeed`; there is no catalog route.

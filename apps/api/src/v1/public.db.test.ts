@@ -302,6 +302,22 @@ describe("GET /listings/map", () => {
     expect(map.shapes.length).toBe(2);
   });
 
+  it("sends pins as compact rows that read back as the pins of /listings/pins", async () => {
+    const box = "bbox=35.9,33.2,36.7,33.8";
+    const raw = (await (await get(`/listings/map?${box}`)).json()) as { pins: unknown[] };
+    expect(raw.pins.every((pin) => Array.isArray(pin) && pin.length === 10)).toBe(true);
+    const map = listingMapSchema.parse(raw);
+    const { pins } = listingPinsSchema.parse(await (await get(`/listings/pins?${box}`)).json());
+    expect(map.pins.map((pin) => ({ ...pin, position: null }))).toEqual(
+      pins.map((pin) => ({ ...pin, position: null })),
+    );
+    map.pins.forEach((pin, i) => {
+      expect(pin.position[0]).toBeCloseTo(pins[i]!.position[0], 4);
+      expect(pin.position[1]).toBeCloseTo(pins[i]!.position[1], 4);
+    });
+    expect(map.pins.some((pin) => pin.price !== null)).toBe(true);
+  });
+
   it("keeps the shapes on the region box when the query has none", async () => {
     const res = await get("/listings/map");
     expect(res.status).toBe(200);

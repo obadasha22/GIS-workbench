@@ -178,9 +178,10 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     if (!parsed.success) return fail(c, "invalid_input", 400);
     const { query } = await smartSearch(c, parsed.data);
     // Outlines always take a box; without one in the query they cover the whole region, as
-    // the client's own shapes call does. Pins keep the query's box when it has one.
+    // the client's own shapes call does. Pins keep the query's box when it has one, and come
+    // as compact rows (`listingPinRowSchema`).
     const rules = c.get("clientAccess");
-    const pinsParams = pinsSql(query, rules);
+    const pinsParams = pinsSql(query, rules, { rows: true });
     const shapesParams = shapesSql({ ...query, bbox: query.bbox ?? [...REGION_BBOX] }, rules);
     const db = c.get("db");
     const [[pinRow], [shapeRow]] = await Promise.all([
