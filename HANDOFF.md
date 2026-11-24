@@ -54,6 +54,19 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Pro GP-14 Clients' Map published basemap overrides, styled layers and ClientLayerPanel](docs/handoffs/2026-11-24-97-gis-wave3-portal-layers-overrides.md).
+On branch `obada/gis-wave3-portal-layers-overrides` (off `origin/main` `47f8284`, code commit
+`17b3797`), implements GP-14 strictly inside `apps/portal/src/**`: `PortalData.basemapOverrides()`
+with graceful 404/unavailable fallback and demo fixtures, non-destructive `hide_building` filter
+composition and land-colored `clear_zone` demolition masks on `/` (`basemap-overrides.ts`),
+`zIndex`-ordered styled team GIS layers with `minZoom`/`maxZoom`, `MultiPolygon`/holes,
+`MultiLineString`, thematic rules, canvas hatch patterns, metric `routes` corridors, and opted-in
+`fieldSchema` click cards (`portal-layers.ts`, `ResultsMap.tsx`), plus the Access-Package-gated
+`ClientLayerPanel.tsx` with bilingual MSA AR/EN parity. Verified locally with `pnpm typecheck`
+(5/5), `pnpm --filter @damascus/portal test` (71/71 in 14 files), `pnpm test` (523/523 across 76
+files), `pnpm build`, and handoff checks.
+
+Record before:
 [Consolidated P1 Security + GIS Pro Wave 2 (GP-04 & GP-05) bridge](docs/handoffs/2026-11-24-96-gis-wave2-p1-security-consolidated.md).
 On branch `obada/gis-wave2-p1-security` (linearly consolidating P1 Security record 95 `e2e6c1e` +
 Wave 2 GP-04/GP-05 `78f23dc`; synced to `obadasha22/GIS-workbench` `main` and bridged to
