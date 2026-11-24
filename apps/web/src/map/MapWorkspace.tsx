@@ -12,11 +12,13 @@ import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
+  MAP_LAYER_KINDS,
   buildingFloors,
   buildingUse,
   featureInputSchema,
   inLanguage,
   placeZoom,
+  type BatchFeatureMutation,
   type Geometry,
   type Layer,
   type MapData,
@@ -27,6 +29,8 @@ import {
 import { localMapError as mapError } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
+import { validateDraftAgainstSchema } from "../lib/field-schema";
+import { createGisLayersClient, GisLayersError } from "../admin/data/gis-layers";
 import MapCanvas, {
   type AreaLevel,
   type MapHandle,
@@ -38,6 +42,11 @@ import ActionDock from "../components/ActionDock";
 import MapControls from "../components/MapControls";
 import WorkspacePanel, { type SheetState } from "../components/WorkspacePanel";
 import FeatureInspector from "../components/FeatureInspector";
+import AttributeTableDrawer from "../components/AttributeTableDrawer";
+import ConflictResolverModal, {
+  buildConflictDiff,
+  type ConflictDiffRow,
+} from "../components/ConflictResolverModal";
 import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
@@ -48,7 +57,7 @@ import { getZoningPlans, subscribeZoning } from "./zoning";
 import "./workspace.css";
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
-const LAYER_FORM_KINDS: readonly MapLayerKind[] = ["general", "buildings", "areas"];
+const LAYER_FORM_KINDS: readonly MapLayerKind[] = MAP_LAYER_KINDS;
 const noInset: Padding = { top: 0, right: 0, bottom: 0, left: 0 };
 /** Phones: the map fills the screen and the panel is a bottom sheet over it. */
 const phoneLayout = () => matchMedia("(max-width: 767px)").matches;
@@ -76,6 +85,26 @@ type Draft = {
   published?: boolean;
 };
 
+type ConflictState =
+  | {
+      kind: "feature";
+      entityName: string;
+      localVersion: number;
+      serverFeature: MapFeature;
+      rows: ConflictDiffRow[];
+      onReload: () => void;
+      onForceSave: (serverVersion: number) => Promise<void>;
+    }
+  | {
+      kind: "layer";
+      entityName: string;
+      localVersion: number;
+      serverLayer: Layer;
+      rows: ConflictDiffRow[];
+      onReload: () => void;
+      onForceSave: (serverVersion: number) => Promise<void>;
+    };
+
 /** How the reference layer shows in this browser. */
 type ReferenceView = { visible: boolean; opacity: number };
 const REFERENCE_VIEW_KEY = "gis-reference-layer";
@@ -98,7 +127,15 @@ function savedReferenceView(): ReferenceView {
 }
 
 /** `reference`: a read-only layer under your drawings, such as the team's named areas. */
-export default function MapWorkspace({ reference }: { reference?: ReferenceArea[] }) {
+export default function MapWorkspace({
+  reference,
+  initialLayerId,
+  initialFeatureId,
+}: {
+  reference?: ReferenceArea[];
+  initialLayerId?: string | null;
+  initialFeatureId?: string | null;
+}) {
   const [referenceView, setReferenceView] = useState(savedReferenceView);
   function changeReferenceView(next: ReferenceView) {
     setReferenceView(next);
@@ -120,11 +157,12 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [layerOpacities, setLayerOpacities] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [fields, setFields] = useState("{}");
   const [measuring, setMeasuring] = useState(false);
   const [drawingKind, setDrawingKind] = useState<DrawKind>("Point");
   const [tableOpen, setTableOpen] = useState(false);
+  const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [bufferRadius, setBufferRadius] = useState(100);
   // When the page was last printed, for the printed header.
   const [printedAt, setPrintedAt] = useState(() => new Date());
@@ -136,7 +174,9 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     kind: MapLayerKind;
     published: boolean;
     version: number;
+    existing?: Layer;
   } | null>(null);
+  const deepLinkApplied = useRef<string | null>(null);
 
   // A measurement is not work to lose: it closes without asking, until it is kept as a feature.
   const dirty = (draft !== null && !measuring) || layerForm !== null;
@@ -356,6 +396,35 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     [data, hidden, zoningPlans, mapLayers],
   );
 
+  // Deep links from /admin/layers (?layer=<id>&feature=<fid>)
+  useEffect(() => {
+    if (!data || !ready) return;
+    const key = `${initialLayerId ?? ""}|${initialFeatureId ?? ""}`;
+    if (!initialLayerId && !initialFeatureId) return;
+    if (deepLinkApplied.current === key) return;
+
+    if (initialFeatureId) {
+      const targetFeature = data.features.find((f) => f.id === initialFeatureId);
+      if (targetFeature) {
+        deepLinkApplied.current = key;
+        setActiveLayer(targetFeature.layerId);
+        setHidden((ids) => ids.filter((id) => id !== targetFeature.layerId));
+        setSelected(targetFeature.id);
+        return;
+      }
+    }
+
+    if (initialLayerId) {
+      const targetLayer = data.layers.find((l) => l.id === initialLayerId);
+      if (targetLayer) {
+        deepLinkApplied.current = key;
+        setActiveLayer(targetLayer.id);
+        setHidden((ids) => ids.filter((id) => id !== targetLayer.id));
+        canvas.current?.fitLayer(targetLayer.id);
+      }
+    }
+  }, [data, ready, initialLayerId, initialFeatureId]);
+
   const busy = saving || loading;
 
   function begin(kind: DrawKind, existing?: MapFeature, measure = false) {
@@ -366,19 +435,10 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       canvas.current?.begin(kind, existing);
       setMeasuring(measure);
       setDrawingKind(kind);
-      // Name, notes and a building's floors and use have their own fields; the rest is JSON.
-      const {
-        name: _name,
-        notes: _notes,
-        floors: _floors,
-        use: _use,
-        ...attributes
-      } = existing?.properties ?? {};
-      setFields(JSON.stringify(attributes, null, 2));
       setHidden((ids) => ids.filter((id) => id !== layerId));
       setDraft(
         existing
-          ? { ...existing }
+          ? { ...existing, properties: { ...existing.properties } }
           : {
               id: crypto.randomUUID(),
               version: 0,
@@ -403,44 +463,50 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     setError("");
   }
 
-  async function saveFeature(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    if (!draft || !canEdit) return;
+  async function submitFeatureDraft(targetDraft: Draft, overrideVersion?: number) {
     setSaving(true);
     setError("");
     try {
-      const geometry = canvas.current?.geometry();
+      const geometry = canvas.current?.geometry() ?? targetDraft.geometry;
       if (!geometry) throw new Error("finish_drawing");
       await requireRegion(geometry);
-      const attributes: unknown = JSON.parse(fields);
-      if (!attributes || typeof attributes !== "object" || Array.isArray(attributes))
-        throw new Error("invalid_input");
+      const targetLayer = layers.find((l) => l.id === targetDraft.layerId);
+      const validation = targetLayer
+        ? validateDraftAgainstSchema(
+            targetDraft.properties,
+            targetLayer.fieldSchema ?? [],
+            Boolean(targetLayer.strictSchema),
+          )
+        : { valid: true };
+      if (!validation.valid) throw new Error("invalid_input");
+
       // A building keeps its floors and use; in another layer they are left out.
+      const { floors: _f, use: _u, ...restProps } = targetDraft.properties;
       const building =
-        layers.find((l) => l.id === draft.layerId)?.kind === "buildings"
+        targetLayer?.kind === "buildings"
           ? {
-              floors: buildingFloors(draft.properties) ?? 1,
-              use: buildingUse(draft.properties),
+              floors: buildingFloors(targetDraft.properties) ?? 1,
+              use: buildingUse(targetDraft.properties),
             }
           : {};
       const input = featureInputSchema.parse({
-        layerId: draft.layerId,
+        layerId: targetDraft.layerId,
         geometry,
         properties: {
-          ...attributes,
-          name: draft.properties.name ?? "",
-          notes: draft.properties.notes ?? "",
+          ...restProps,
+          name: targetDraft.properties.name ?? "",
+          notes: targetDraft.properties.notes ?? "",
           ...building,
         },
-        ...(draft.published !== undefined && { published: draft.published }),
-        version: draft.version,
+        ...(targetDraft.published !== undefined && { published: targetDraft.published }),
+        version: overrideVersion ?? targetDraft.version,
       });
-      if (!String(draft.properties.name ?? "").trim()) {
+      if (!String(targetDraft.properties.name ?? "").trim()) {
         setError("name_required");
         addToast("warning", t("map.errors.name_required"));
         return;
       }
-      const saved = await mapApi.saveFeature(draft.id, input);
+      const saved = await mapApi.saveFeature(targetDraft.id, input);
       setData((current) =>
         current
           ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
@@ -448,6 +514,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
       );
       canvas.current?.cancel();
       setDraft(null);
+      setConflict(null);
       setSelected(saved.id);
       addToast("success", savedText);
     } catch (e) {
@@ -462,6 +529,131 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
               : e instanceof SyntaxError
                 ? "invalid_input"
                 : mapError(e);
+      if (errCode === "conflict" && mapApi.shared) {
+        try {
+          const fresh = await mapApi.load();
+          setData(fresh);
+          const serverFeature = fresh.features.find((f) => f.id === targetDraft.id);
+          if (serverFeature) {
+            const rows = buildConflictDiff(targetDraft.properties, serverFeature.properties);
+            setConflict({
+              kind: "feature",
+              entityName: String(targetDraft.properties.name || t("map.unnamed")),
+              localVersion: targetDraft.version,
+              serverFeature,
+              rows,
+              onReload: () => {
+                canvas.current?.cancel();
+                setDraft(null);
+                setSelected(serverFeature.id);
+                setConflict(null);
+              },
+              onForceSave: async (serverVersion) => {
+                await submitFeatureDraft(targetDraft, serverVersion);
+              },
+            });
+            return;
+          }
+        } catch {
+          // Fall back to standard error toast.
+        }
+      }
+      failed(errCode);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveFeature(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (!draft || !canEdit) return;
+    await submitFeatureDraft(draft);
+  }
+
+  async function submitLayerForm(form: NonNullable<typeof layerForm>, overrideVersion?: number) {
+    setSaving(true);
+    setError("");
+    try {
+      const existing = form.existing;
+      const saved = await mapApi.saveLayer(form.id, {
+        ...(existing?.groupId !== undefined && { groupId: existing.groupId }),
+        ...(existing?.zIndex !== undefined && { zIndex: existing.zIndex }),
+        ...(existing?.style !== undefined && { style: existing.style }),
+        ...(existing?.crsSource !== undefined && { crsSource: existing.crsSource }),
+        ...(existing?.description !== undefined && { description: existing.description }),
+        ...(existing?.fieldSchema !== undefined && { fieldSchema: existing.fieldSchema }),
+        ...(existing?.metadata !== undefined && { metadata: existing.metadata }),
+        ...(existing?.locked !== undefined && { locked: existing.locked }),
+        ...(existing?.strictSchema !== undefined && { strictSchema: existing.strictSchema }),
+        ...(existing?.minZoom !== undefined && { minZoom: existing.minZoom }),
+        ...(existing?.maxZoom !== undefined && { maxZoom: existing.maxZoom }),
+        ...(existing?.reviewStatus !== undefined && { reviewStatus: existing.reviewStatus }),
+        ...(existing?.reviewNote !== undefined && { reviewNote: existing.reviewNote }),
+        name: form.name,
+        color: form.color,
+        kind: form.kind,
+        published: form.published,
+        version: overrideVersion ?? form.version,
+      });
+      setData((current) =>
+        current
+          ? { ...current, layers: [...current.layers.filter((l) => l.id !== saved.id), saved] }
+          : current,
+      );
+      setActiveLayer(saved.id);
+      setLayerForm(null);
+      setConflict(null);
+      addToast("success", savedText);
+    } catch (e) {
+      const errCode = mapError(e);
+      if (errCode === "conflict" && mapApi.shared) {
+        try {
+          const fresh = await mapApi.load();
+          setData(fresh);
+          const serverLayer = fresh.layers.find((l) => l.id === form.id);
+          if (serverLayer) {
+            const rows = buildConflictDiff(
+              {
+                name: form.name,
+                color: form.color,
+                kind: form.kind,
+                published: form.published,
+              },
+              {
+                name: serverLayer.name,
+                color: serverLayer.color,
+                kind: serverLayer.kind,
+                published: serverLayer.published,
+              },
+            );
+            setConflict({
+              kind: "layer",
+              entityName: serverLayer.name,
+              localVersion: form.version,
+              serverLayer,
+              rows,
+              onReload: () => {
+                setLayerForm({
+                  id: serverLayer.id,
+                  name: layerName(serverLayer.name, t),
+                  color: serverLayer.color,
+                  kind: serverLayer.kind,
+                  published: serverLayer.published,
+                  version: serverLayer.version,
+                  existing: serverLayer,
+                });
+                setConflict(null);
+              },
+              onForceSave: async (serverVersion) => {
+                await submitLayerForm({ ...form, existing: serverLayer }, serverVersion);
+              },
+            });
+            return;
+          }
+        } catch {
+          // Fall through to standard error handling.
+        }
+      }
       failed(errCode);
     } finally {
       setSaving(false);
@@ -471,29 +663,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
   async function saveLayer(e: React.FormEvent) {
     e.preventDefault();
     if (!layerForm || !canEdit) return;
-    setSaving(true);
-    setError("");
-    try {
-      const saved = await mapApi.saveLayer(layerForm.id, {
-        name: layerForm.name,
-        color: layerForm.color,
-        kind: layerForm.kind,
-        published: layerForm.published,
-        version: layerForm.version,
-      });
-      setData((current) =>
-        current
-          ? { ...current, layers: [...current.layers.filter((l) => l.id !== saved.id), saved] }
-          : current,
-      );
-      setActiveLayer(saved.id);
-      setLayerForm(null);
-      addToast("success", savedText);
-    } catch (e) {
-      failed(mapError(e));
-    } finally {
-      setSaving(false);
-    }
+    await submitLayerForm(layerForm);
   }
 
   // A layer goes with its shapes; undo brings both back.
@@ -571,22 +741,88 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
     }
   }
 
-  function updateProperties(properties: Record<string, unknown>) {
-    if (!selectedFeature) return;
-    const clean = featureInputSchema.parse({
-      layerId: selectedFeature.layerId,
-      geometry: selectedFeature.geometry,
-      version: selectedFeature.version,
-      properties,
-    });
-    void mapApi.saveFeature(selectedFeature.id, clean).then((saved) => {
+  async function saveFeatureProperties(
+    targetFeature: MapFeature,
+    properties: Record<string, unknown>,
+    overrideVersion?: number,
+  ) {
+    try {
+      const clean = featureInputSchema.parse({
+        layerId: targetFeature.layerId,
+        geometry: targetFeature.geometry,
+        ...(targetFeature.published !== undefined && { published: targetFeature.published }),
+        ...(targetFeature.style !== undefined && { style: targetFeature.style }),
+        ...(targetFeature.basemapSourceId !== undefined && {
+          basemapSourceId: targetFeature.basemapSourceId,
+        }),
+        ...(targetFeature.linkedParcelId !== undefined && {
+          linkedParcelId: targetFeature.linkedParcelId,
+        }),
+        version: overrideVersion ?? targetFeature.version,
+        properties,
+      });
+      const saved = await mapApi.saveFeature(targetFeature.id, clean);
       setData((current) =>
         current
           ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
           : current,
       );
+      setConflict(null);
       addToast("success", savedText);
-    });
+    } catch (e) {
+      const errCode = mapError(e);
+      if (errCode === "conflict" && mapApi.shared) {
+        try {
+          const fresh = await mapApi.load();
+          setData(fresh);
+          const serverFeature = fresh.features.find((f) => f.id === targetFeature.id);
+          if (serverFeature) {
+            const rows = buildConflictDiff(properties, serverFeature.properties);
+            setConflict({
+              kind: "feature",
+              entityName: String(
+                properties.name || serverFeature.properties.name || t("map.unnamed"),
+              ),
+              localVersion: targetFeature.version,
+              serverFeature,
+              rows,
+              onReload: () => {
+                setConflict(null);
+              },
+              onForceSave: async (serverVersion) => {
+                await saveFeatureProperties(serverFeature, properties, serverVersion);
+              },
+            });
+            return;
+          }
+        } catch {
+          // Fall through to standard conflict notice.
+        }
+      }
+      failed(errCode);
+    }
+  }
+
+  function updateProperties(properties: Record<string, unknown>) {
+    if (!selectedFeature) return;
+    void saveFeatureProperties(selectedFeature, properties);
+  }
+
+  async function handleBatchMutate(mutation: BatchFeatureMutation) {
+    try {
+      const client = createGisLayersClient({
+        role: canEdit ? "editor" : "viewer",
+        canPublish: Boolean(data?.canPublish),
+      });
+      const res = await client.batchMutateFeatures(mutation);
+      const reloaded = await mapApi.load();
+      setData(reloaded);
+      if (!reloaded.features.some((f) => f.id === selected)) setSelected(null);
+      addToast("success", t("layers.bulk.done", { count: res.updated }));
+    } catch (e) {
+      const code = e instanceof GisLayersError ? e.code : mapError(e);
+      failed(code);
+    }
   }
 
   // The printed legend: layers shown on the map that have something on it.
@@ -650,6 +886,8 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           reference={reference}
           referenceOpacity={referenceView.visible ? referenceView.opacity : 0}
           layers={layers}
+          groups={data?.groups}
+          layerOpacities={layerOpacities}
           selected={selected}
           editing={draft?.version ? draft.id : null}
           inset={inset}
@@ -736,6 +974,11 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           canEdit={Boolean(canEdit)}
           hiddenLayers={hidden}
           activeLayer={activeLayer}
+          layerOpacities={layerOpacities}
+          onChangeLayerOpacity={(layerId, opacity) =>
+            setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }))
+          }
+          tableOpen={tableOpen}
           canvas={canvas}
           onSelectFeature={(id) => {
             setSelected(id);
@@ -757,7 +1000,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
             addToast("success", savedText);
             if (!next.features.some((f) => f.id === selected)) setSelected(null);
           }}
-          onOpenTable={() => setTableOpen(true)}
+          onOpenTable={() => setTableOpen((open) => !open)}
           onEditLayer={(l: Layer) =>
             setLayerForm({
               id: l.id,
@@ -766,6 +1009,7 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
               kind: l.kind,
               published: l.published,
               version: l.version,
+              existing: l,
             })
           }
           onStartNewLayer={() =>
@@ -789,8 +1033,6 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
           onCancelDraft={cancel}
           onChangeDraft={setDraft}
           canPublish={Boolean(data?.canPublish)}
-          fields={fields}
-          onChangeFields={setFields}
           selectedFeature={selectedFeature}
           selectedLayer={selectedLayer}
           onCloseInspector={() => setSelected(null)}
@@ -827,9 +1069,11 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
         <div className="gis-no-print hidden md:block absolute md:top-20 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
+            layer={selectedLayer}
             layerName={selectedLayer && layerName(selectedLayer.name, t)}
             layerColor={selectedLayer?.color}
             canEdit={Boolean(canEdit)}
+            canPublish={Boolean(data?.canPublish)}
             disabled={busy}
             bufferRadius={bufferRadius}
             onClose={() => setSelected(null)}
@@ -854,6 +1098,29 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
             }}
           />
         </div>
+      )}
+
+      {/* 5. Dockable Bottom Attribute Table Drawer */}
+      {data && (
+        <AttributeTableDrawer
+          open={tableOpen}
+          layers={layers}
+          features={features}
+          selectedId={selected}
+          activeLayerId={activeLayer}
+          canEdit={Boolean(canEdit)}
+          canPublish={Boolean(data.canPublish)}
+          busy={busy}
+          onClose={() => setTableOpen(false)}
+          onSelectFeature={(id) => {
+            setSelected(id);
+            const feat = features.find((f) => f.id === id);
+            if (feat?.geometry.type === "Point") {
+              canvas.current?.goTo(feat.geometry.coordinates as [number, number]);
+            }
+          }}
+          onBatchMutate={handleBatchMutate}
+        />
       )}
 
       {/* 6. Layer Creation / Edit Modal */}
@@ -977,6 +1244,35 @@ export default function MapWorkspace({ reference }: { reference?: ReferenceArea[
             </form>
           </div>
         </div>
+      )}
+
+      {/* 7. HTTP 409 Conflict Resolver Modal */}
+      {conflict && (
+        <ConflictResolverModal
+          title={t(
+            conflict.kind === "layer"
+              ? "layers.conflict.layerTitle"
+              : "layers.conflict.featureTitle",
+          )}
+          entityName={conflict.entityName}
+          localVersion={conflict.localVersion}
+          serverVersion={
+            conflict.kind === "layer"
+              ? conflict.serverLayer.version
+              : conflict.serverFeature.version
+          }
+          rows={conflict.rows}
+          busy={saving}
+          onReloadServer={conflict.onReload}
+          onForceSave={() =>
+            void conflict.onForceSave(
+              conflict.kind === "layer"
+                ? conflict.serverLayer.version
+                : conflict.serverFeature.version,
+            )
+          }
+          onClose={() => setConflict(null)}
+        />
       )}
 
       {/* 9. Floating Feedback Toasts */}

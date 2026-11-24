@@ -15,6 +15,7 @@ describe("the data layer guards each role as the API does", () => {
   const reads: Record<AdminPage, ((data: ReturnType<typeof testBackOffice>["data"]) => unknown)[]> =
     {
       listings: [(data) => data.listings()],
+      layers: [(data) => data.namedAreas()],
       parcels: [(data) => data.parcels()],
       areas: [(data) => data.namedAreas()],
       review: [(data) => data.review()],
@@ -52,7 +53,7 @@ describe("the data layer guards each role as the API does", () => {
 
 describe("every admin page refuses roles below its menu level", () => {
   const storage = memoryStorage();
-  let pages: Record<AdminPage | "listingEditor", ComponentType>;
+  let pages: Record<AdminPage | "listingEditor" | "layerDetail", ComponentType>;
   let SessionProvider: ComponentType<{ children: React.ReactNode }>;
 
   beforeAll(async () => {
@@ -64,6 +65,8 @@ describe("every admin page refuses roles below its menu level", () => {
     pages = {
       listings: (await import("./ListingsPage")).default,
       listingEditor: (await import("./ListingEditor")).default,
+      layers: (await import("./LayersPage")).default,
+      layerDetail: (await import("./LayerDetailPage")).default,
       parcels: (await import("./ParcelsPage")).default,
       areas: (await import("./NamedAreasPage")).default,
       review: (await import("./ReviewPage")).default,
@@ -92,6 +95,8 @@ describe("every admin page refuses roles below its menu level", () => {
   const guarded: [keyof typeof pages, AdminPage, { refusalsOnly?: true }][] = [
     ["listings", "listings", {}],
     ["listingEditor", "listings", {}],
+    ["layers", "layers", {}],
+    ["layerDetail", "layers", {}],
     ["parcels", "parcels", { refusalsOnly: true }],
     ["areas", "areas", { refusalsOnly: true }],
     ["review", "review", {}],

@@ -1,14 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X, Edit3, Copy, CircleDot, Trash2, CopyCheck, Plus, Tag, Maximize2 } from "lucide-react";
-import type { MapFeature } from "@damascus/shared";
+import {
+  X,
+  Edit3,
+  Copy,
+  CircleDot,
+  Trash2,
+  CopyCheck,
+  Tag,
+  Maximize2,
+  Save,
+  Lock,
+} from "lucide-react";
+import type { Layer, MapFeature } from "@damascus/shared";
+import { validateDraftAgainstSchema, type ScalarPropertyValue } from "../lib/field-schema";
 import MeasurementSummary from "./MeasurementSummary";
+import SchemaFieldsForm from "./SchemaFieldsForm";
 
 interface FeatureInspectorProps {
   feature: MapFeature;
+  layer?: Layer | null;
   layerName?: string;
   layerColor?: string;
   canEdit: boolean;
+  canPublish?: boolean;
   disabled?: boolean;
   /** Radius in metres of the buffer the buffer button creates. */
   bufferRadius: number;
@@ -22,9 +37,11 @@ interface FeatureInspectorProps {
 
 export default function FeatureInspector({
   feature,
+  layer,
   layerName,
   layerColor,
   canEdit,
+  canPublish = false,
   disabled,
   bufferRadius,
   onClose,
@@ -36,10 +53,24 @@ export default function FeatureInspector({
 }: FeatureInspectorProps) {
   const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
-  const [newKey, setNewKey] = useState("");
-  const [newValue, setNewValue] = useState("");
-  const [showAddProp, setShowAddProp] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [draftProps, setDraftProps] = useState<Record<string, ScalarPropertyValue>>(() => ({
+    ...feature.properties,
+  }));
+
+  useEffect(() => {
+    setDraftProps({ ...feature.properties });
+    setShowDeleteConfirm(false);
+  }, [feature]);
+
+  const fieldSchema = layer?.fieldSchema ?? [];
+  const strictSchema = Boolean(layer?.strictSchema);
+  const isLocked = Boolean(layer?.locked && !canPublish);
+  const editable = canEdit && !isLocked;
+
+  const dirty = JSON.stringify(draftProps) !== JSON.stringify(feature.properties);
+  const validation = validateDraftAgainstSchema(draftProps, fieldSchema, strictSchema);
+
   const bufferLabel = t("tools.bufferWith", {
     radius: new Intl.NumberFormat(i18n.language).format(bufferRadius),
   });
@@ -56,26 +87,14 @@ export default function FeatureInspector({
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function handleAddProperty(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newKey.trim()) return;
-    const updated = {
-      ...feature.properties,
-      [newKey.trim()]: newValue,
-    };
-    onUpdateProperties(updated);
-    setNewKey("");
-    setNewValue("");
-    setShowAddProp(false);
-  }
-
-  function handleDeleteProperty(key: string) {
-    const updated = { ...feature.properties };
-    delete updated[key];
-    onUpdateProperties(updated);
+  function handleSaveProps() {
+    if (!editable || !validation.valid) return;
+    onUpdateProperties(draftProps);
   }
 
   const featureName = String(feature.properties.name || t("map.unnamed"));
+  const coreReserved =
+    layer?.kind === "buildings" ? ["name", "notes", "floors", "use"] : ["name", "notes"];
 
   return (
     <aside
@@ -87,16 +106,21 @@ export default function FeatureInspector({
         <div className="flex items-center gap-2 overflow-hidden">
           <span
             className="size-3.5 shrink-0 rounded-full"
-            style={{ background: layerColor || "#1C6B4C" }}
+            style={{ background: layerColor || layer?.color || "#1C6B4C" }}
             aria-hidden="true"
           />
           <div className="truncate">
             <h2 className="truncate text-base font-semibold leading-tight text-ink">
               {featureName}
             </h2>
-            <span className="text-xs text-ink-muted">
-              {layerName ? `${layerName} · ` : ""}
-              {t(`map.kinds.${feature.geometry.type}`, { defaultValue: feature.geometry.type })}
+            <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+              <span>
+                {layerName ? `${layerName} · ` : ""}
+                {t(`map.kinds.${feature.geometry.type}`, { defaultValue: feature.geometry.type })}
+              </span>
+              {layer?.locked && (
+                <Lock className="size-3 text-warn" aria-label={t("layers.badges.locked")} />
+              )}
             </span>
           </div>
         </div>
@@ -157,97 +181,100 @@ export default function FeatureInspector({
           )}
         </div>
 
-        {/* Custom Properties */}
-        <div className="space-y-2">
+        {/* Core Properties + Typed Schema Fields */}
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
               <Tag className="size-3" />
               {t("tools.properties")}
             </h3>
-            {canEdit && (
+            {editable && dirty && (
               <button
                 type="button"
-                onClick={() => setShowAddProp(!showAddProp)}
-                className="text-xs text-primary font-medium hover:underline inline-flex items-center gap-1"
+                disabled={disabled || !validation.valid}
+                onClick={handleSaveProps}
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-strong disabled:opacity-40"
               >
-                <Plus className="size-3" />
-                {t("tools.properties")}
+                <Save className="size-3" aria-hidden="true" />
+                {t("map.save")}
               </button>
             )}
           </div>
 
-          {/* Key-Value property items */}
-          <div className="rounded-xl border border-line/60 bg-surface/40 divide-y divide-line/40 overflow-hidden text-xs">
-            {Object.entries(feature.properties).map(([key, val]) => (
-              <div key={key} className="flex items-center justify-between p-2.5 group">
-                <div className="truncate mr-2">
-                  <span className="font-semibold text-ink-muted block text-[11px]">
-                    {["name", "notes", "floors", "use"].includes(key) ? t(`map.${key}`) : key}
-                  </span>
-                  <span className="text-ink font-medium break-all">
-                    {/* A building's use, in the interface language; other values as saved. */}
-                    {key === "use" && typeof val === "string"
-                      ? t(`map.uses.${val}`, { defaultValue: val })
-                      : String(val ?? "")}
-                  </span>
-                </div>
-                {canEdit && key !== "name" && (
-                  <button
-                    type="button"
-                    title={t("tools.removeProperty")}
-                    aria-label={t("tools.removeProperty")}
-                    onClick={() => handleDeleteProperty(key)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-ink-faint hover:text-rose-500 p-1"
-                  >
-                    <X className="size-3.5" />
-                  </button>
+          {/* Core name & notes */}
+          <div className="rounded-xl border border-line/60 bg-surface/40 p-2.5 space-y-2 text-xs">
+            <div>
+              <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">
+                {t("map.name")}
+              </label>
+              {editable ? (
+                <input
+                  type="text"
+                  value={String(draftProps.name ?? "")}
+                  disabled={disabled}
+                  onChange={(e) => setDraftProps((prev) => ({ ...prev, name: e.target.value }))}
+                  className="w-full rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none"
+                />
+              ) : (
+                <span className="text-ink font-medium">{String(draftProps.name || "—")}</span>
+              )}
+            </div>
+
+            {(editable || Boolean(draftProps.notes)) && (
+              <div>
+                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">
+                  {t("map.notes")}
+                </label>
+                {editable ? (
+                  <textarea
+                    rows={2}
+                    value={String(draftProps.notes ?? "")}
+                    disabled={disabled}
+                    onChange={(e) => setDraftProps((prev) => ({ ...prev, notes: e.target.value }))}
+                    className="w-full rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none"
+                  />
+                ) : (
+                  <span className="text-ink break-words">{String(draftProps.notes)}</span>
                 )}
               </div>
-            ))}
+            )}
+
+            {layer?.kind === "buildings" && (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <span className="block text-[11px] font-semibold text-ink-muted">
+                    {t("map.floors")}
+                  </span>
+                  <span className="text-ink font-medium">{String(draftProps.floors ?? "—")}</span>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-ink-muted">
+                    {t("map.use")}
+                  </span>
+                  <span className="text-ink font-medium">
+                    {typeof draftProps.use === "string"
+                      ? t(`map.uses.${draftProps.use}`, { defaultValue: draftProps.use })
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Add property form */}
-          {showAddProp && (
-            <form
-              onSubmit={handleAddProperty}
-              className="p-3 bg-surface rounded-xl border border-line/60 space-y-2 text-xs"
-            >
-              <input
-                type="text"
-                placeholder={t("tools.propertyKey")}
-                value={newKey}
-                onChange={(e) => setNewKey(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-              <input
-                type="text"
-                placeholder={t("tools.propertyValue")}
-                value={newValue}
-                onChange={(e) => setNewValue(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-              <div className="flex justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowAddProp(false)}
-                  className="px-2 py-1 text-ink-muted hover:text-ink text-xs"
-                >
-                  {t("map.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 bg-primary text-white font-medium rounded-md text-xs hover:bg-primary-strong"
-                >
-                  {t("map.save")}
-                </button>
-              </div>
-            </form>
-          )}
+          <SchemaFieldsForm
+            fieldSchema={fieldSchema}
+            strictSchema={strictSchema}
+            properties={draftProps}
+            reservedKeys={coreReserved}
+            readOnly={!editable}
+            disabled={disabled}
+            onChange={setDraftProps}
+          />
         </div>
       </div>
 
       {/* Footer Actions */}
-      {canEdit && (
+      {editable && (
         <div className="border-t border-line/60 bg-surface/50 p-3 flex flex-wrap gap-2">
           <button
             type="button"

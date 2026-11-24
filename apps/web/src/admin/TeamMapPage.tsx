@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import HomePage from "../pages/HomePage";
 import { API_BASE, API_MODE, authToken } from "../lib/auth";
 import { localMap } from "../lib/local-map";
@@ -16,6 +17,9 @@ import { useLoad } from "./session";
  */
 export default function TeamMapPage() {
   const { t, i18n } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const initialLayerId = searchParams.get("layer");
+  const initialFeatureId = searchParams.get("feature");
   const store = useMemo(() => (API_MODE ? createSharedMap(API_BASE, authToken) : localMap), []);
   // A failed read leaves the map without them; the areas page shows the error.
   const loaded = useLoad((back) => back.namedAreas(), []);
@@ -31,7 +35,11 @@ export default function TeamMapPage() {
   }, [zoning.data]);
   return (
     <MapStoreContext.Provider value={store}>
-      <HomePage reference={reference} />
+      <HomePage
+        reference={reference}
+        initialLayerId={initialLayerId}
+        initialFeatureId={initialFeatureId}
+      />
     </MapStoreContext.Provider>
   );
 }

@@ -7,6 +7,7 @@ import {
   Settings,
   LayoutDashboard,
   LandPlot,
+  Layers,
   Globe,
   LogOut,
   Mail,
@@ -27,6 +28,7 @@ import { API_MODE } from "../lib/auth";
 
 const icons: Record<MenuEntry, typeof Megaphone> = {
   map: Map,
+  layers: Layers,
   listings: Megaphone,
   parcels: LandPlot,
   areas: MapPinned,

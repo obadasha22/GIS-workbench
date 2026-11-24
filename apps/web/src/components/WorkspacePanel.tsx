@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import {
   Layers as LayersIcon,
   ListFilter,
@@ -13,9 +14,7 @@ import {
   Upload,
   Download,
   Navigation,
-  Globe,
-  Sun,
-  Moon,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -27,6 +26,12 @@ import {
   Building2,
   Shapes,
   Users,
+  Folder,
+  Lock,
+  SlidersHorizontal,
+  Route,
+  Map as MapIcon,
+  Table2,
 } from "lucide-react";
 import {
   BUILDING_MAX_FLOORS,
@@ -34,6 +39,7 @@ import {
   buildingFloors,
   foldName,
   type Layer,
+  type LayerGroup,
   type MapData,
   type MapFeature,
   type Geometry,
@@ -41,17 +47,12 @@ import {
 import { browserDrawings, markBrowserDrawingsMoved } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { layerName } from "../lib/names";
-import {
-  ImportError,
-  downloadFile,
-  exportGeoJSON,
-  parseImport,
-  requireRegion,
-} from "../map/spatial";
+import { validateDraftAgainstSchema } from "../lib/field-schema";
+import { ImportError, downloadFile, exportGeoJSON, parseImport } from "../map/spatial";
 import type { DrawKind, MapHandle } from "../map/MapCanvas";
-import { applyLocale, storedLocale, type Locale } from "../i18n";
 import FeatureInspector from "./FeatureInspector";
 import MeasurementSummary from "./MeasurementSummary";
+import SchemaFieldsForm from "./SchemaFieldsForm";
 
 /** A message under `map.errors`, with the numbers it names. */
 type PanelError = { code: string; values?: Record<string, number> };
@@ -80,6 +81,9 @@ interface WorkspacePanelProps {
   canEdit: boolean;
   hiddenLayers: string[];
   activeLayer: string;
+  layerOpacities?: Record<string, number>;
+  onChangeLayerOpacity?: (layerId: string, opacity: number) => void;
+  tableOpen?: boolean;
   canvas: React.RefObject<MapHandle | null>;
   /** A read-only layer from elsewhere, such as the team's named areas: shown or not, and how
    *  strongly. Its style is set where it is edited. */
@@ -124,8 +128,6 @@ interface WorkspacePanelProps {
     properties: MapFeature["properties"];
     published?: boolean;
   }) => void;
-  fields?: string;
-  onChangeFields?: (fields: string) => void;
   selectedFeature?: MapFeature | null;
   selectedLayer?: Layer | null;
   onCloseInspector?: () => void;
@@ -149,6 +151,9 @@ export default function WorkspacePanel({
   canEdit,
   hiddenLayers,
   activeLayer,
+  layerOpacities = {},
+  onChangeLayerOpacity,
+  tableOpen = false,
   canvas,
   referenceLayer,
   onSelectFeature,
@@ -169,8 +174,6 @@ export default function WorkspacePanel({
   onSaveDraft,
   onCancelDraft,
   onChangeDraft,
-  fields = "{}",
-  onChangeFields,
   selectedFeature,
   selectedLayer,
   onCloseInspector,
@@ -190,13 +193,12 @@ export default function WorkspacePanel({
   );
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<PanelError | null>(null);
   const [pendingImport, setPendingImport] = useState<{ data: MapData; base: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [showTable, setShowTable] = useState(false);
-  const [tablePage, setTablePage] = useState(0);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [opacityOpenId, setOpacityOpenId] = useState<string | null>(null);
   // When the handle was last dragged, so the click that ends a drag does not also step.
   const draggedAt = useRef(0);
   // Effects that open the sheet read the current height without re-running when it changes.
@@ -259,23 +261,21 @@ export default function WorkspacePanel({
     window.addEventListener("pointercancel", stop);
   }
 
-  const layers = data.layers;
+  const groups: LayerGroup[] = [...(data.groups ?? [])].sort(
+    (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+  );
+  const layers = [...data.layers].sort(
+    (a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0) || a.id.localeCompare(b.id),
+  );
   const features = data.features;
-
-  function toggleTheme() {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }
-
-  function toggleLocale() {
-    const next: Locale = storedLocale() === "ar" ? "en" : "ar";
-    applyLocale(next);
-  }
+  const draftLayer = draft ? layers.find((l) => l.id === draft.layerId) : undefined;
+  const draftValidation = draftLayer
+    ? validateDraftAgainstSchema(
+        draft?.properties ?? {},
+        draftLayer.fieldSchema ?? [],
+        Boolean(draftLayer.strictSchema),
+      )
+    : null;
 
   async function perform(action: () => Promise<MapData>) {
     setWorking(true);
@@ -624,25 +624,30 @@ export default function WorkspacePanel({
                 );
               })()}
 
-            <details className="rounded-xl border border-line/60 bg-surface/30 p-2 text-xs">
-              <summary className="cursor-pointer font-medium text-ink-muted">
-                {t("tools.properties")} (JSON)
-              </summary>
-              <textarea
-                dir="ltr"
-                rows={3}
-                value={fields}
-                maxLength={10000}
-                onChange={(e) => onChangeFields?.(e.target.value)}
-                disabled={saving}
-                className="mt-2 w-full font-mono text-[11px] rounded-lg border border-line bg-surface-elevated p-2 text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-            </details>
+            <SchemaFieldsForm
+              fieldSchema={draftLayer?.fieldSchema ?? []}
+              strictSchema={Boolean(draftLayer?.strictSchema)}
+              properties={draft.properties}
+              reservedKeys={
+                draftLayer?.kind === "buildings"
+                  ? ["name", "notes", "floors", "use"]
+                  : ["name", "notes"]
+              }
+              disabled={saving}
+              onChange={(nextProps) =>
+                onChangeDraft?.({
+                  ...draft,
+                  properties: nextProps,
+                })
+              }
+            />
 
             <div className="flex gap-2 pt-2 border-t border-line/60">
               <button
                 type="submit"
-                disabled={saving || !draft.geometry}
+                disabled={
+                  saving || !draft.geometry || (draftValidation !== null && !draftValidation.valid)
+                }
                 data-testid="feature-save"
                 className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
               >
@@ -660,27 +665,37 @@ export default function WorkspacePanel({
           </form>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-5">
-            {/* 1. LAYERS SECTION */}
+            {/* 1. LAYERS SECTION (Collapsible Layer Tree) */}
             <section className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
                   <LayersIcon className="size-3.5 text-primary" />
                   <span>
                     {t("map.layers")} ({layers.length})
                   </span>
                 </h2>
-                {canEdit && (
-                  <button
-                    type="button"
-                    data-testid="new-layer"
-                    disabled={disabled || layers.length >= 100}
-                    onClick={onStartNewLayer}
-                    className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-primary-strong active:scale-95 transition-all disabled:opacity-40"
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    to="/admin/layers"
+                    title={t("admin.nav.layers")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-surface hover:text-ink"
                   >
-                    <Plus className="size-3" />
-                    <span>{t("map.newLayer")}</span>
-                  </button>
-                )}
+                    <Table2 className="size-3 text-primary" aria-hidden="true" />
+                    <span>{t("admin.nav.layers")}</span>
+                  </Link>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      data-testid="new-layer"
+                      disabled={disabled || layers.length >= 500}
+                      onClick={onStartNewLayer}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-primary-strong active:scale-95 transition-all disabled:opacity-40"
+                    >
+                      <Plus className="size-3" />
+                      <span>{t("map.newLayer")}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {!layers.length && <p className="text-xs text-ink-muted">{t("map.emptyLayers")}</p>}
@@ -735,91 +750,223 @@ export default function WorkspacePanel({
                 </div>
               )}
 
-              {/* Layer list */}
-              <div className="space-y-1.5">
-                {layers.map((l: Layer) => {
+              {/* Collapsible Layer Tree (Project Folders -> Layers) */}
+              {(() => {
+                const renderLayerRow = (l: Layer) => {
                   const isHidden = hiddenLayers.includes(l.id);
                   const isSelectedForDraw = activeLayer === l.id;
                   const count = features.filter((f) => f.layerId === l.id).length;
+                  const layerOpacity = layerOpacities[l.id] ?? 1;
+                  const showOpacity = opacityOpenId === l.id;
+                  const hasZoomRange =
+                    (l.minZoom !== null && l.minZoom !== undefined) ||
+                    (l.maxZoom !== null && l.maxZoom !== undefined);
+
                   return (
                     <div
                       key={l.id}
-                      className={`group flex items-center justify-between rounded-xl border p-2 transition-all ${
+                      className={`group rounded-xl border p-2 transition-all space-y-1.5 ${
                         isSelectedForDraw
                           ? "border-primary/50 bg-primary/5 shadow-xs"
                           : "border-line/60 bg-surface/50 hover:bg-surface-elevated"
                       }`}
                     >
-                      <div className="flex items-center gap-2 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => onToggleLayerHidden(l.id)}
-                          title={t(isHidden ? "map.showLayer" : "map.hideLayer")}
-                          aria-label={t(isHidden ? "map.showLayer" : "map.hideLayer")}
-                          className="text-ink-muted hover:text-ink p-0.5"
-                        >
-                          {isHidden ? (
-                            <EyeOff className="size-3.5 text-ink-faint" />
-                          ) : (
-                            <Eye className="size-3.5 text-primary" />
-                          )}
-                        </button>
-                        {l.kind === "general" ? (
-                          <span
-                            className="size-3 shrink-0 rounded-full shadow-sm"
-                            style={{ background: l.color }}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <span
-                            className="shrink-0"
-                            style={{ color: l.color }}
-                            title={t(`map.layerKind.${l.kind}`)}
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1.5 overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => onToggleLayerHidden(l.id)}
+                            title={t(isHidden ? "map.showLayer" : "map.hideLayer")}
+                            aria-label={t(isHidden ? "map.showLayer" : "map.hideLayer")}
+                            className="text-ink-muted hover:text-ink p-0.5 shrink-0"
                           >
-                            {l.kind === "buildings" ? (
-                              <Building2 className="size-3.5" aria-hidden="true" />
+                            {isHidden ? (
+                              <EyeOff className="size-3.5 text-ink-faint" />
                             ) : (
-                              <Shapes className="size-3.5" aria-hidden="true" />
+                              <Eye className="size-3.5 text-primary" />
                             )}
-                            <span className="sr-only">{t(`map.layerKind.${l.kind}`)}</span>
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onChangeActiveLayer(l.id)}
-                          className="truncate text-start text-xs font-medium text-ink hover:underline"
-                        >
-                          {layerName(l.name, t)}
-                        </button>
-                        <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-full border border-line/40">
-                          {count}
-                        </span>
-                        {l.published && (
-                          <span
-                            className="shrink-0 text-primary"
-                            title={t("map.published")}
-                            data-testid="layer-published-badge"
+                          </button>
+                          {l.kind === "general" ? (
+                            <span
+                              className="size-3 shrink-0 rounded-full shadow-sm"
+                              style={{ background: l.color }}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className="shrink-0"
+                              style={{ color: l.color }}
+                              title={t(`map.layerKind.${l.kind}`, { defaultValue: l.kind })}
+                            >
+                              {l.kind === "buildings" ? (
+                                <Building2 className="size-3.5" aria-hidden="true" />
+                              ) : l.kind === "routes" ? (
+                                <Route className="size-3.5" aria-hidden="true" />
+                              ) : l.kind === "zoning" ? (
+                                <MapIcon className="size-3.5" aria-hidden="true" />
+                              ) : (
+                                <Shapes className="size-3.5" aria-hidden="true" />
+                              )}
+                              <span className="sr-only">
+                                {t(`map.layerKind.${l.kind}`, { defaultValue: l.kind })}
+                              </span>
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onChangeActiveLayer(l.id)}
+                            className="truncate text-start text-xs font-medium text-ink hover:underline"
                           >
-                            <Users className="size-3.5" aria-hidden="true" />
-                            <span className="sr-only">{t("map.published")}</span>
+                            {layerName(l.name, t)}
+                          </button>
+                          <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-full border border-line/40 shrink-0">
+                            {count}
                           </span>
-                        )}
+                          {hasZoomRange && (
+                            <span
+                              className="hidden sm:inline-block shrink-0 rounded bg-surface-elevated px-1 py-0.5 font-mono text-[9px] text-ink-faint border border-line/40"
+                              title={t("layers.crsZoom")}
+                            >
+                              z{l.minZoom ?? 0}–{l.maxZoom ?? 22}
+                            </span>
+                          )}
+                          {l.locked && (
+                            <span className="shrink-0 text-warn" title={t("layers.badges.locked")}>
+                              <Lock className="size-3" aria-hidden="true" />
+                            </span>
+                          )}
+                          {l.published && (
+                            <span
+                              className="shrink-0 text-primary"
+                              title={t("map.published")}
+                              data-testid="layer-published-badge"
+                            >
+                              <Users className="size-3.5" aria-hidden="true" />
+                              <span className="sr-only">{t("map.published")}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {onChangeLayerOpacity && (
+                            <button
+                              type="button"
+                              onClick={() => setOpacityOpenId(showOpacity ? null : l.id)}
+                              title={t("map.reference.opacity")}
+                              aria-label={t("map.reference.opacity")}
+                              aria-pressed={showOpacity}
+                              className={`p-1 rounded hover:bg-surface ${
+                                showOpacity || layerOpacity < 1
+                                  ? "text-primary"
+                                  : "text-ink-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
+                              } transition-opacity`}
+                            >
+                              <SlidersHorizontal className="size-3" aria-hidden="true" />
+                            </button>
+                          )}
+                          <Link
+                            to={`/admin/layers/${l.id}`}
+                            title={t("layers.actions.manageFeatures")}
+                            aria-label={t("layers.actions.manageFeatures")}
+                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-ink-muted hover:text-primary transition-opacity"
+                          >
+                            <Table2 className="size-3.5" aria-hidden="true" />
+                          </Link>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              aria-label={`${t("map.editLayer")}: ${layerName(l.name, t)}`}
+                              onClick={() => onEditLayer(l)}
+                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-ink-muted hover:text-ink transition-opacity"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      {canEdit && (
-                        <button
-                          type="button"
-                          aria-label={`${t("map.editLayer")}: ${layerName(l.name, t)}`}
-                          onClick={() => onEditLayer(l)}
-                          className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-ink transition-opacity"
-                        >
-                          <Edit2 className="size-3.5" />
-                        </button>
+                      {showOpacity && onChangeLayerOpacity && (
+                        <label className="flex items-center gap-2 ps-5 text-[11px] text-ink-muted">
+                          <span className="shrink-0">{t("map.reference.opacity")}</span>
+                          <input
+                            type="range"
+                            min={10}
+                            max={100}
+                            step={5}
+                            disabled={isHidden}
+                            value={Math.round(layerOpacity * 100)}
+                            onChange={(e) =>
+                              onChangeLayerOpacity(l.id, Number(e.target.value) / 100)
+                            }
+                            className="min-w-0 flex-1 accent-primary disabled:opacity-40"
+                          />
+                          <span className="w-8 shrink-0 text-end font-mono tabular-nums">
+                            {Math.round(layerOpacity * 100)}%
+                          </span>
+                        </label>
                       )}
                     </div>
                   );
-                })}
-              </div>
+                };
+
+                if (groups.length === 0) {
+                  return <div className="space-y-1.5">{layers.map(renderLayerRow)}</div>;
+                }
+
+                const groupedIds = new Set(groups.map((g) => g.id));
+                const ungrouped = layers.filter((l) => !l.groupId || !groupedIds.has(l.groupId));
+
+                return (
+                  <div className="space-y-2" data-testid="layer-tree">
+                    {groups.map((group) => {
+                      const children = layers.filter((l) => l.groupId === group.id);
+                      const isCollapsed = Boolean(collapsedGroups[group.id]);
+                      return (
+                        <div
+                          key={group.id}
+                          className="rounded-xl border border-line/60 bg-surface/30 overflow-hidden"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedGroups((prev) => ({
+                                ...prev,
+                                [group.id]: !isCollapsed,
+                              }))
+                            }
+                            className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-start text-xs font-semibold text-ink hover:bg-surface/70"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="size-3.5 text-ink-muted rtl:rotate-180" />
+                            ) : (
+                              <ChevronDown className="size-3.5 text-ink-muted" />
+                            )}
+                            <Folder className="size-3.5 text-primary shrink-0" aria-hidden="true" />
+                            <span className="truncate">{group.name}</span>
+                            <span className="ms-auto rounded-full bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                              {children.length}
+                            </span>
+                          </button>
+                          {!isCollapsed && children.length > 0 && (
+                            <div className="space-y-1.5 p-1.5 pt-0.5">
+                              {children.map(renderLayerRow)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {ungrouped.length > 0 && (
+                      <div className="space-y-1.5">
+                        <span className="block px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                          {t("layers.ungrouped")}
+                        </span>
+                        {ungrouped.map(renderLayerRow)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {referenceLayer && (
                 <div
@@ -983,9 +1130,11 @@ export default function WorkspacePanel({
                 <div className="md:hidden mt-3">
                   <FeatureInspector
                     feature={selectedFeature}
+                    layer={selectedLayer}
                     layerName={selectedLayer ? layerName(selectedLayer.name, t) : undefined}
                     layerColor={selectedLayer?.color}
                     canEdit={canEdit}
+                    canPublish={canPublish}
                     disabled={busy}
                     bufferRadius={bufferRadius}
                     onClose={onCloseInspector || (() => onSelectFeature(null))}
@@ -1061,109 +1210,18 @@ export default function WorkspacePanel({
                 </button>
               </div>
 
-              {/* Data Table Trigger */}
+              {/* Dockable Attribute Table Trigger */}
               <button
                 type="button"
+                data-testid="open-attribute-table"
                 disabled={disabled}
-                onClick={() => {
-                  setShowTable(!showTable);
-                  setTablePage(0);
-                }}
-                aria-expanded={showTable}
+                onClick={onOpenTable}
+                aria-expanded={tableOpen}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary/10 border border-primary/20 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/15 transition-all"
               >
                 <Table className="size-4" />
                 <span>{t("tools.table")}</span>
               </button>
-
-              {/* Inline Data Table */}
-              {showTable && (
-                <div className="gis-table-panel space-y-2 rounded-xl border border-line/60 bg-surface/60 p-2.5 overflow-hidden animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold text-ink">{t("tools.table")}</h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowTable(false)}
-                      className="p-1 text-ink-muted hover:text-ink text-xs rounded hover:bg-surface-elevated"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                  <div className="gis-table-scroll max-h-60 overflow-auto rounded-lg border border-line bg-surface-elevated">
-                    <table className="w-full border-collapse text-left text-xs rtl:text-right">
-                      <thead className="sticky top-0 bg-surface border-b border-line text-ink-muted font-semibold z-10">
-                        <tr>
-                          <th className="p-2 w-8">#</th>
-                          <th className="p-2">{t("map.name")}</th>
-                          <th className="p-2">{t("map.layer")}</th>
-                          <th className="p-2">{t("tools.properties")}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line/40">
-                        {features.slice(tablePage * 20, tablePage * 20 + 20).map((f, idx) => (
-                          <tr key={f.id} className="hover:bg-primary/5 transition-colors">
-                            <td className="p-2 text-ink-faint font-mono text-[11px]">
-                              {tablePage * 20 + idx + 1}
-                            </td>
-                            <td className="p-2 font-medium text-ink">
-                              <button
-                                type="button"
-                                onClick={() => onSelectFeature(f.id)}
-                                className="hover:underline text-start text-xs font-medium text-ink"
-                              >
-                                {String(f.properties.name ?? t("map.unnamed"))}
-                              </button>
-                            </td>
-                            <td className="p-2 text-ink-muted">
-                              {layerName(layers.find((l) => l.id === f.layerId)?.name ?? "", t) ||
-                                "—"}
-                            </td>
-                            <td className="p-2 font-mono text-[11px]">
-                              {/* Attributes are read left to right, coordinates included. */}
-                              <pre
-                                dir="ltr"
-                                className="whitespace-pre-wrap max-h-20 overflow-auto rounded bg-surface/50 p-1 border border-line/40"
-                              >
-                                {JSON.stringify(f.properties, null, 2)}
-                              </pre>
-                            </td>
-                          </tr>
-                        ))}
-                        {!features.length && (
-                          <tr>
-                            <td colSpan={4} className="p-4 text-center text-ink-muted">
-                              {t("map.emptyFeatures")}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  {features.length > 20 && (
-                    <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
-                      <button
-                        type="button"
-                        disabled={tablePage === 0}
-                        onClick={() => setTablePage((p) => Math.max(0, p - 1))}
-                        className="px-2 py-0.5 rounded border border-line hover:bg-surface disabled:opacity-40"
-                      >
-                        {t("tools.previous")}
-                      </button>
-                      <span>
-                        {tablePage + 1} / {Math.ceil(features.length / 20)}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={tablePage >= Math.ceil(features.length / 20) - 1}
-                        onClick={() => setTablePage((p) => p + 1)}
-                        className="px-2 py-0.5 rounded border border-line hover:bg-surface disabled:opacity-40"
-                      >
-                        {t("tools.next")}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
 
               {/* Buffer radius slider, used by the selected feature's buffer button */}
               <label className="block rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">

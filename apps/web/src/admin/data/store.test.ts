@@ -197,6 +197,7 @@ describe("admin pages by role", () => {
     // The observer reads what staff read, and reviews nothing.
     expect(pagesFor(sampleUser("observer"))).toEqual([
       "listings",
+      "layers",
       "parcels",
       "areas",
       "interested",
@@ -204,6 +205,7 @@ describe("admin pages by role", () => {
     ]);
     expect(pagesFor(sampleUser("editor"))).toEqual([
       "listings",
+      "layers",
       "parcels",
       "areas",
       "interested",
@@ -211,6 +213,7 @@ describe("admin pages by role", () => {
     ]);
     expect(pagesFor(sampleUser("supervisor"))).toEqual([
       "listings",
+      "layers",
       "parcels",
       "areas",
       "review",
@@ -222,6 +225,7 @@ describe("admin pages by role", () => {
     ]);
     expect(pagesFor(sampleUser("admin"))).toEqual([
       "listings",
+      "layers",
       "parcels",
       "areas",
       "review",

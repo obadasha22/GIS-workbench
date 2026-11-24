@@ -3,6 +3,7 @@ import { hasAccess, type AccessLevel, type User } from "@damascus/shared";
 /** Back-office pages under /admin and the lowest access level that opens each one. */
 export const ADMIN_PAGES = [
   { path: "listings", level: "back_office_read" },
+  { path: "layers", level: "staff_read" },
   { path: "parcels", level: "staff_read" },
   { path: "areas", level: "staff_read" },
   { path: "review", level: "supervisor" },
@@ -29,7 +30,7 @@ export function pagesFor(user: User | null): AdminPage[] {
 /** Menu groups, in order. "map" is the team map, which needs staff_read. */
 export const MENU_GROUPS = [
   { id: "listings", entries: ["listings", "review", "interested"] },
-  { id: "mapData", entries: ["map", "parcels", "areas"] },
+  { id: "mapData", entries: ["map", "layers", "parcels", "areas"] },
   { id: "people", entries: ["requests", "invitations", "access", "users"] },
   { id: "setup", entries: ["categories", "settings"] },
 ] as const satisfies readonly { id: string; entries: readonly ("map" | AdminPage)[] }[];

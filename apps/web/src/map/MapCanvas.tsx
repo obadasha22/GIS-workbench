@@ -40,6 +40,7 @@ import {
   type Geometry,
   type MapFeature,
   type Layer,
+  type LayerGroup,
   type NamedAreaStyle,
 } from "@damascus/shared";
 import { useTranslation } from "react-i18next";
@@ -139,6 +140,7 @@ export interface MapHandle {
   /** The whole Damascus and Rif Dimashq region, for the panel's region action. */
   fitRegion(): void;
   fitFeatures(): void;
+  fitLayer(layerId: string): void;
   goTo(coordinates: [number, number]): void;
   boundaries(visible: boolean): void;
   zoomIn(): void;
@@ -196,6 +198,8 @@ type Props = {
   /** A click on a reference area. Without it, the click opens the area's card. */
   onReference?(id: string): void;
   layers: Layer[];
+  groups?: LayerGroup[];
+  layerOpacities?: Record<string, number>;
   selected: string | null;
   editing: string | null;
   /** Pixels of the map hidden by panels on each side; framing and centring use the rest. */
@@ -330,6 +334,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const drawing = useRef(false);
   const boundariesVisible = useRef(true);
   const [ready, setReady] = useState(false);
+  const [teamZoom, setTeamZoom] = useState(12);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [labels, setLabels] = useState("");
@@ -452,6 +457,21 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         if (bounds.isEmpty()) return;
         homed.current = false;
         map.current?.fitBounds(bounds, { padding: 60, maxZoom: 17, duration: 0 });
+      },
+      fitLayer(layerId) {
+        const bounds = new LngLatBounds();
+        current.current.features
+          .filter((feature) => feature.layerId === layerId)
+          .forEach((feature) =>
+            vertices(feature.geometry).forEach((point) => bounds.extend(point)),
+          );
+        if (bounds.isEmpty()) return;
+        homed.current = false;
+        map.current?.fitBounds(bounds, {
+          padding: 70,
+          maxZoom: 17,
+          duration: reducedMotion() ? 0 : 400,
+        });
       },
       goTo(coordinates) {
         homed.current = false;
@@ -875,10 +895,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             type: "fill",
             source: sourceId,
             filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
-            paint: { "fill-color": ["get", "color"], "fill-opacity": 0.25 },
+            layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.25],
+            },
           });
-          // Buildings look like the basemap's own: the same shadow, fill and outline, and with
-          // "3D buildings" on, a block as tall as their floors in the basemap's 3D colour.
+          // Buildings look like the basemap's own unless the layer opts into custom building color.
           const isBuilding: FilterSpecification = [
             "all",
             ["==", ["geometry-type"], "Polygon"],
@@ -889,6 +912,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             property: Parameters<Map["getPaintProperty"]>[1],
             fallback: unknown,
           ) => (instance?.getLayer(id) && instance.getPaintProperty(id, property)) ?? fallback;
+          const baseBuildingFill = basemap("building", "fill-color", "#ddd7cd");
+          const baseBuildingOutline = basemap("building", "fill-outline-color", "#c5beb2");
+          const baseBuilding3d = basemap("building-3d", "fill-extrusion-color", "#ddd7cd");
           instance.addLayer({
             id: "buildings-shadow",
             type: "fill",
@@ -905,9 +931,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             type: "fill",
             source: sourceId,
             filter: isBuilding,
+            layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
-              "fill-color": basemap("building", "fill-color", "#ddd7cd"),
-              "fill-outline-color": basemap("building", "fill-outline-color", "#c5beb2"),
+              "fill-color": ["coalesce", ["get", "buildingColor"], baseBuildingFill],
+              "fill-outline-color": ["coalesce", ["get", "buildingOutline"], baseBuildingOutline],
+              "fill-opacity": ["coalesce", ["get", "layerOpacity"], 1],
             },
           } as LayerSpecification);
           instance.addLayer({
@@ -923,24 +951,76 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                   : "none",
             },
             paint: {
-              "fill-extrusion-color": basemap("building-3d", "fill-extrusion-color", "#ddd7cd"),
+              "fill-extrusion-color": ["coalesce", ["get", "buildingColor"], baseBuilding3d],
               "fill-extrusion-height": ["get", "height"],
-              "fill-extrusion-opacity": 0.85,
+              "fill-extrusion-opacity": ["*", 0.85, ["coalesce", ["get", "layerOpacity"], 1]],
             },
           } as LayerSpecification);
           instance.addLayer({
             id: "lines",
             type: "line",
             source: sourceId,
-            // A building keeps the basemap's outline, unless it is selected.
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
+              [
+                "any",
+                ["==", ["get", "selected"], true],
+                ["==", ["coalesce", ["get", "outlineStyle"], "solid"], "solid"],
+              ],
             ],
+            layout: { "line-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
-              "line-color": ["get", "color"],
-              "line-width": ["case", ["get", "selected"], 5, 2],
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": [
+                "case",
+                ["get", "selected"],
+                5,
+                ["coalesce", ["get", "outlineWidth"], 2],
+              ],
+              "line-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+            },
+          });
+          instance.addLayer({
+            id: "lines-dashed",
+            type: "line",
+            source: sourceId,
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
+              ["!", ["get", "selected"]],
+              ["==", ["get", "outlineStyle"], "dashed"],
+            ],
+            layout: { "line-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 2],
+              "line-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+              "line-dasharray": [3, 2],
+            },
+          });
+          instance.addLayer({
+            id: "lines-dotted",
+            type: "line",
+            source: sourceId,
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
+              ["!", ["get", "selected"]],
+              ["==", ["get", "outlineStyle"], "dotted"],
+            ],
+            layout: {
+              "line-cap": "round",
+              "line-sort-key": ["coalesce", ["get", "sortKey"], 0],
+            },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 2],
+              "line-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+              "line-dasharray": [0.2, 2],
             },
           });
           instance.addLayer({
@@ -948,10 +1028,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             type: "circle",
             source: sourceId,
             filter: ["==", ["geometry-type"], "Point"],
+            layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
               "circle-color": ["get", "color"],
               "circle-radius": ["case", ["get", "selected"], 9, 6],
-              "circle-stroke-color": "#ffffff",
+              "circle-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+              "circle-stroke-color": ["coalesce", ["get", "outlineColor"], "#ffffff"],
               "circle-stroke-width": 2,
             },
           });
@@ -1089,7 +1171,15 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.on("click", (event) => {
             if (drawing.current || draftId.current !== null || !instance) return;
             const item = instance.queryRenderedFeatures(event.point, {
-              layers: ["points", "lines", "areas", "buildings-flat", "buildings"],
+              layers: [
+                "points",
+                "lines",
+                "lines-dashed",
+                "lines-dotted",
+                "areas",
+                "buildings-flat",
+                "buildings",
+              ],
             })[0];
             if (typeof item?.properties.id === "string") {
               clearIdentified();
@@ -1159,6 +1249,17 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             identified.current = popup;
             setIdentifiedTitle(card.title);
           }
+          const syncTeamZoom = () => {
+            if (!instance) return;
+            const hasZoomBounds = current.current.layers.some(
+              (l) => l.minZoom != null || l.maxZoom != null,
+            );
+            if (!hasZoomBounds) return;
+            const z = Math.round(instance.getZoom() * 4) / 4;
+            setTeamZoom((prev) => (prev === z ? prev : z));
+          };
+          instance.on("zoomend", syncTeamZoom);
+          setTeamZoom(Math.round(instance.getZoom() * 4) / 4);
           setFailed(false);
           setReady(true);
           current.current.onReady(true);
@@ -1209,32 +1310,101 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   useEffect(() => {
     const data = map.current?.getSource<GeoJSONSource>(sourceId);
     if (!ready || !data) return;
+    const layerById = new globalThis.Map<string, Layer>(props.layers.map((l) => [l.id, l]));
+    const groupZ = new globalThis.Map<string, number>(
+      (props.groups ?? []).map((g) => [g.id, g.zIndex]),
+    );
+    const opacities = props.layerOpacities ?? {};
+
+    const sortKeyFor = (layer: Layer | undefined): number => {
+      if (!layer) return 0;
+      const gZ = layer.groupId ? (groupZ.get(layer.groupId) ?? 0) : 0;
+      return gZ * 10000 + (layer.zIndex ?? 0);
+    };
+
+    const rendered = props.features
+      .filter((f) => {
+        if (f.id === props.editing) return false;
+        const layer = layerById.get(f.layerId);
+        if (!layer) return true;
+        if (layer.minZoom != null && teamZoom < layer.minZoom) return false;
+        if (layer.maxZoom != null && teamZoom > layer.maxZoom) return false;
+        return true;
+      })
+      .sort((a, b) => sortKeyFor(layerById.get(a.layerId)) - sortKeyFor(layerById.get(b.layerId)));
+
     data.setData({
       type: "FeatureCollection",
-      features: props.features
-        .filter((f) => f.id !== props.editing)
-        .map((f) => {
-          const layer = props.layers.find((l) => l.id === f.layerId);
-          const building =
-            layer?.kind === "buildings" &&
-            (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon");
-          return {
-            type: "Feature",
+      features: rendered.map((f) => {
+        const layer = layerById.get(f.layerId);
+        const layerStyle = layer?.style;
+        const featStyle = f.style;
+        const layerOpacity = Math.min(1, Math.max(0.05, opacities[f.layerId] ?? 1));
+
+        // Resolve thematic rule match if layer defines colorBy + rules
+        const colorBy = layerStyle?.colorBy;
+        const rawRuleKey = colorBy ? f.properties[colorBy] : undefined;
+        const matchedRule =
+          colorBy && rawRuleKey !== undefined && rawRuleKey !== null
+            ? layerStyle?.rules?.find((r) => r.value === String(rawRuleKey))
+            : undefined;
+
+        const color =
+          featStyle?.color ?? matchedRule?.color ?? layerStyle?.color ?? layer?.color ?? "#33512e";
+        const baseFillOpacity =
+          featStyle?.fillOpacity ?? matchedRule?.fillOpacity ?? layerStyle?.fillOpacity ?? 0.25;
+        const outlineColor = featStyle?.outlineColor ?? layerStyle?.outlineColor ?? color;
+        const outlineWidth = featStyle?.outlineWidth ?? layerStyle?.outlineWidth ?? 2;
+        const outlineStyle = featStyle?.outlineStyle ?? layerStyle?.outlineStyle ?? "solid";
+        const labelKey = layerStyle?.labelField || "name";
+        const labelValue =
+          f.properties[labelKey] !== undefined && f.properties[labelKey] !== null
+            ? String(f.properties[labelKey])
+            : String(f.properties.name ?? "");
+
+        const building =
+          layer?.kind === "buildings" &&
+          (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon");
+        const useCustomBuildingColor = Boolean(
+          layerStyle?.useCustomBuildingColor || featStyle?.color,
+        );
+
+        return {
+          type: "Feature",
+          id: f.id,
+          geometry: f.geometry,
+          properties: {
             id: f.id,
-            geometry: f.geometry,
-            properties: {
-              id: f.id,
-              name: String(f.properties.name ?? ""),
-              color: layer?.color ?? "#33512e",
-              selected: props.selected === f.id,
-              ...(building && {
-                height: (buildingFloors(f.properties) ?? 1) * FLOOR_HEIGHT_METRES,
+            name: labelValue,
+            color,
+            fillOpacity: baseFillOpacity * layerOpacity,
+            layerOpacity,
+            outlineColor,
+            outlineWidth,
+            outlineStyle,
+            sortKey: sortKeyFor(layer),
+            selected: props.selected === f.id,
+            ...(building && {
+              height: (buildingFloors(f.properties) ?? 1) * FLOOR_HEIGHT_METRES,
+              ...(useCustomBuildingColor && {
+                buildingColor: color,
+                buildingOutline: outlineColor,
               }),
-            },
-          };
-        }),
+            }),
+          },
+        };
+      }),
     });
-  }, [props.features, props.layers, props.selected, props.editing, ready]);
+  }, [
+    props.features,
+    props.layers,
+    props.groups,
+    props.layerOpacities,
+    props.selected,
+    props.editing,
+    teamZoom,
+    ready,
+  ]);
   useEffect(() => {
     const data = map.current?.getSource<GeoJSONSource>(referenceId);
     if (!ready || !data) return;

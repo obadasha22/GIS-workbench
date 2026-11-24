@@ -93,7 +93,9 @@
     "kinds": {
       "Point": "Point",
       "LineString": "Line",
-      "Polygon": "Area"
+      "Polygon": "Area",
+      "MultiLineString": "Multi-line",
+      "MultiPolygon": "Multi-area"
     },
     "errors": {
       "setup_required": "Shared map storage has not been configured.",
@@ -146,10 +148,14 @@
       "general": "General",
       "buildings": "Buildings",
       "areas": "Areas",
+      "routes": "Routes & roads",
+      "zoning": "Zoning plan",
       "hint": {
         "general": "Points, lines and shapes of any kind.",
         "buildings": "Draw each building with the rectangle or polygon tool and enter its floors: it shows as a block that tall. Turn on “3D buildings” in the map layers menu to see it in 3D.",
-        "areas": "Shapes shown as coloured areas, such as plots, blocks or zones."
+        "areas": "Shapes shown as coloured areas, such as plots, blocks or zones.",
+        "routes": "Linear road corridors, streets, and planned axes.",
+        "zoning": "Regulatory zoning districts, plots, and master-plan overlays."
       }
     },
     "published": "Show on the clients' map",
@@ -486,6 +492,7 @@
     "nav": {
       "home": "Home",
       "map": "Map",
+      "layers": "Layers",
       "listings": "Listings",
       "parcels": "Parcels",
       "areas": "Named areas",
@@ -760,6 +767,7 @@
       "expired": "Expired",
       "pending": "Pending",
       "approved": "Approved",
+      "changes_requested": "Changes requested",
       "rejected": "Rejected",
       "suspended": "Suspended",
       "open": "Open",
@@ -1103,6 +1111,224 @@
         "people": "Clients and team",
         "setup": "Setup"
       }
+    }
+  },
+  "layers": {
+    "subtitle": "{{layers}} layers · {{features}} features across the team GIS workspace",
+    "searchPlaceholder": "Search layers by name, description, or CRS…",
+    "ungrouped": "Ungrouped layers",
+    "emptySection": "No layers match the active filters in this folder.",
+    "crsZoom": "CRS & Zoom",
+    "governanceHeader": "Status & Governance",
+    "updatedAt": "Updated",
+    "exportCsv": "Export CSV",
+    "duplicated": "Duplicated as “{{name}}” ({{count}} features copied).",
+    "deleteConfirm": "Delete layer “{{name}}” and its {{count}} features? Its history remains restorable.",
+    "deleted": "Layer deleted.",
+    "duplicateCopyFeatures": "Copy all {{count}} existing features into the new draft layer",
+    "filters": {
+      "all": "All",
+      "published": "Published",
+      "draft": "Draft",
+      "inReview": "Awaiting review",
+      "changesRequested": "Changes requested",
+      "locked": "Locked",
+      "allKinds": "All layer kinds"
+    },
+    "badges": {
+      "locked": "Locked",
+      "accessPackages": "{{count}} packages",
+      "accessPackagesHint": "Client access packages including this layer"
+    },
+    "actions": {
+      "manageFeatures": "Manage features",
+      "openOnMap": "Open on map",
+      "settings": "Settings",
+      "duplicate": "Duplicate",
+      "submitReview": "Submit for review",
+      "approvePublish": "Approve & publish",
+      "requestChanges": "Request changes",
+      "lock": "Lock layer",
+      "unlock": "Unlock layer"
+    },
+    "governance": {
+      "submittedForReview": "Layer submitted for supervisor review.",
+      "approvedPublished": "Layer approved and published to the clients' map.",
+      "changesRequested": "Changes requested on this layer.",
+      "locked": "Layer locked for editors.",
+      "unlocked": "Layer unlocked for editors."
+    },
+    "folders": {
+      "new": "New folder",
+      "rename": "Rename folder",
+      "delete": "Delete folder",
+      "moveUp": "Move folder up",
+      "moveDown": "Move folder down",
+      "saved": "Folder saved.",
+      "deleted": "Folder deleted.",
+      "deleteConfirm": "Delete folder “{{name}}”?",
+      "deleteConfirmWithChildren": "Delete folder “{{name}}” containing {{count}} layers?",
+      "deleteCascadePrompt": "Also delete all {{count}} layers inside this folder? Click Cancel to keep the layers ungrouped."
+    },
+    "settings": {
+      "titleNew": "New GIS layer",
+      "titleEdit": "Layer settings",
+      "saved": "Layer settings saved.",
+      "lockedNotice": "This layer is locked by a supervisor. Only supervisors or admins can modify it.",
+      "description": "Description",
+      "folder": "Project folder",
+      "crsSource": "Source CRS",
+      "zIndex": "Stacking order (zIndex)",
+      "minZoom": "Min zoom (0–22)",
+      "maxZoom": "Max zoom (0–22)",
+      "governance": "Governance & publishing",
+      "reviewStatus": "Review status",
+      "reviewNote": "Review note",
+      "lockLayer": "Lock layer",
+      "lockHint": "Prevents editors from modifying this layer or its features until unlocked by a supervisor.",
+      "strictSchema": "Enforce strict attribute schema",
+      "strictSchemaHint": "Blocks saving features with missing required fields or invalid field types.",
+      "metadata": "Provenance & topology metadata",
+      "tabs": {
+        "general": "General & governance",
+        "schema": "Field schema",
+        "symbology": "Symbology & legend",
+        "history": "History & rollback"
+      }
+    },
+    "metadata": {
+      "source": "Data source",
+      "captureDate": "Capture date",
+      "accuracyMeters": "Positional accuracy (m)",
+      "allowedGeometries": "Allowed geometry types",
+      "preventOverlap": "Prevent polygon overlap",
+      "notes": "Provenance notes"
+    },
+    "schema": {
+      "intro": "Define typed bilingual attributes for features in this layer. Supervisors control which fields appear to clients.",
+      "autoInfer": "Auto-infer from features",
+      "inferring": "Inferring…",
+      "inferEmpty": "No new fields found on existing features.",
+      "inferredCount": "Added {{count}} inferred fields. Review labels and save to apply.",
+      "addField": "Add field",
+      "empty": "No schema fields defined yet. Add fields manually or auto-infer from existing features.",
+      "newField": "New field",
+      "moveUp": "Move field up",
+      "moveDown": "Move field down",
+      "removeField": "Remove field",
+      "key": "Field key",
+      "type": "Data type",
+      "labelAr": "Arabic label",
+      "labelEn": "English label",
+      "options": "Options (comma-separated)",
+      "defaultValue": "Default value",
+      "required": "Required field",
+      "showToClients": "Show to clients",
+      "showToClientsHint": "Supervisor only: exposes this attribute on the public/members map.",
+      "types": {
+        "text": "Text",
+        "number": "Decimal number",
+        "integer": "Whole integer",
+        "boolean": "Yes / No",
+        "date": "Date",
+        "select": "Dropdown list"
+      }
+    },
+    "symbology": {
+      "intro": "Configure layer fill, outline, hatch pattern, labels, and attribute-driven thematic styling.",
+      "copyStyle": "Copy style",
+      "pasteStyle": "Paste style",
+      "noCopiedStyle": "Copy a style from another layer first.",
+      "stylePasted": "Style pasted into this draft. Save to apply.",
+      "fillOpacity": "Fill opacity",
+      "outlineColor": "Outline colour",
+      "outlineWidth": "Outline width (px)",
+      "outlineStyle": "Outline style",
+      "hatch": "Fill hatch pattern",
+      "labelField": "Label attribute key",
+      "useCustomBuildingColor": "Use custom colour on 3D buildings",
+      "thematic": "Categorized thematic rules",
+      "addRule": "Add rule",
+      "removeRule": "Remove rule",
+      "colorBy": "Classify colour by field key",
+      "ruleValue": "Field value (e.g. SA)",
+      "ruleLabel": "Legend label",
+      "outlineStyles": {
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted",
+        "none": "None"
+      },
+      "hatches": {
+        "none": "None",
+        "diagonal": "Diagonal",
+        "crosshatch": "Crosshatch",
+        "grid": "Grid",
+        "dots": "Dots"
+      }
+    },
+    "history": {
+      "empty": "No history snapshots recorded yet.",
+      "deleted": "Deleted",
+      "restore": "Restore",
+      "restored": "Snapshot restored as a new version.",
+      "restoreConfirm": "Restore version v{{version}} as the latest version?",
+      "featureTitle": "History — {{name}}"
+    },
+    "fields": {
+      "yes": "Yes",
+      "no": "No",
+      "selectUnset": "— Select —",
+      "advancedUnmapped": "Advanced / unmapped fields",
+      "noUnmapped": "No extra unmapped attributes.",
+      "addCustom": "Add"
+    },
+    "validation": {
+      "required": "This field is required.",
+      "invalid_number": "Enter a valid decimal number.",
+      "invalid_integer": "Enter a whole integer.",
+      "invalid_boolean": "Select yes or no.",
+      "invalid_date": "Use YYYY-MM-DD date format.",
+      "invalid_option": "Value is not in the allowed options list.",
+      "invalid_type": "Value does not match the declared field type.",
+      "strictBlocked": "Fix the highlighted schema errors before saving."
+    },
+    "detail": {
+      "featureCount": "{{count}} features",
+      "showing": "Showing {{shown}} of {{total}} · Page {{page}}",
+      "pageNumber": "Page {{page}}",
+      "featureSaved": "Feature attributes saved."
+    },
+    "table": {
+      "allLayers": "All layers",
+      "geometry": "Geometry",
+      "totalArea": "Area: {{sqm}} m² ({{dunums}} dunums)",
+      "expandHeight": "Expand table height",
+      "compactHeight": "Compact table height"
+    },
+    "bulk": {
+      "selected": "{{count}} selected",
+      "selectAll": "Select all rows",
+      "moveToLayer": "Move to layer",
+      "updateField": "Update field",
+      "publish": "Publish",
+      "unpublish": "Unpublish",
+      "delete": "Delete",
+      "chooseLayer": "Choose destination layer…",
+      "apply": "Apply",
+      "deleteConfirm": "Delete {{count}} selected features? History remains restorable.",
+      "done": "Updated {{count}} features."
+    },
+    "conflict": {
+      "layerTitle": "Layer edit conflict",
+      "featureTitle": "Feature edit conflict",
+      "subtitle": "“{{name}}” changed on the server (your draft v{{localVersion}} vs server v{{serverVersion}}).",
+      "explanation": "Compare your local changes against the latest server record. Choose whether to reload the server version or force-save your edits over it.",
+      "field": "Field",
+      "localDraft": "Your local changes",
+      "serverLatest": "Latest server version",
+      "reloadServer": "Reload server version",
+      "forceSave": "Force save over latest"
     }
   }
 }

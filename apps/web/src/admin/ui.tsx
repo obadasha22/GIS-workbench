@@ -44,6 +44,7 @@ const statusTones: Record<string, string> = {
   accepted: "bg-ok-subtle text-ok",
   open: "bg-gold-subtle text-gold-ink",
   rejected: "bg-danger-subtle text-danger",
+  changes_requested: "bg-warn-subtle text-warn",
   suspended: "bg-danger-subtle text-danger",
 };
 export function StatusBadge({ status }: { status: string }) {
