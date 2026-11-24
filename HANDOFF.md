@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Pro Wave 2: GP-04 survey coordinates, scale lock, metric grid & Karney geodesy, and GP-05 non-destructive basemap control & overrides](docs/handoffs/2026-11-24-95-gis-wave2-precision-overrides.md).
+On branch `obada/gis-wave2-precision-overrides` (off `origin/main` `5eb75d6`, code commit `1410403`),
+implements `GP-04` and `GP-05` strictly inside `apps/web/src/*`: `CoordStatusBar.tsx` (5-CRS live
+cursor readout, copy, Jump-to-Coord popover with target highlight, exact `1:250`–`1:50,000` Scale
+Lock, and auto-stepped projected metric / WGS84 graticule grid overlay), `maxZoom: 22`, Karney WGS84
+ellipsoidal geodesy in `spatial.ts` & `MeasurementSummary.tsx` (m², dunums, hectares,
+perimeter/length, vertex count), `BasemapOverride` CRUD across `gis-layers.ts`, `map-store.ts`, and
+`local-map.ts` (API + `!API_MODE`), z14+ basemap building pick with tile-seam footprint stitching
+(**Hide Building** / **Adopt & Edit**), **Clear Zone** demolition mask tool, **Ghost Preview** with
+1-click **Restore**, 10 runtime basemap layer-group switches, and 100% AR/EN i18n parity. Verified
+with `pnpm typecheck`, `pnpm test` (72 files / 496 tests, including `209/209` in `@damascus/web`),
+`pnpm run test:basemap` (61/61), and `pnpm build`.
+
+Record before:
 [GIS Pro foundation, world benchmark, and Admin Dashboard layers & features console v1](docs/handoffs/2026-11-24-94-gis-admin-layers-v1.md).
 On branch `obada/gis-admin-layers-v1` (bridged to `SAAE-Syria/GIS` and synced to
 `obadasha22/GIS-workbench` `main`; `SAAE-Syria/GIS` `main` remains at `32ffda5` pending owner
