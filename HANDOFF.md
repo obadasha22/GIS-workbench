@@ -54,6 +54,14 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[World-class GIS benchmark and admin dashboard blueprint](docs/handoffs/2026-11-24-89-world-gis-benchmark.md).
+Branch `obada/gis-world-benchmark` (docs-only off `main` `32ffda5`, zero code changes) adds
+`docs/plans/world-class-gis-benchmark.md` benchmarking `SAAE-Syria/GIS` across 10 dimensions
+against desktop/enterprise, web-native, and national GIS leaders while keeping the MapLibre +
+PMTiles basemap intact, listing schema/architecture adjustments for `gis-pro-plan.md` and 6 open
+decisions to lock Agent B's Admin Dashboard layers & features scope.
+
+Record before:
 [Full project sync and AI handoff kit](docs/handoffs/2026-11-24-88-full-project-sync-and-ai-handoff.md).
 Branch `obada/full-handoff-2026-11-24` unifies all local workstreams cleanly on top of
 `origin/main` (`a782d17`, records 81–85): deployed Marota Plan 101 alignment (`15ffcda`,
