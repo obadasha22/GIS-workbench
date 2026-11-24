@@ -17,9 +17,12 @@
   "dependencies": {
     "@turf/area": "7.3.0",
     "@turf/kinks": "7.3.0",
+    "geographiclib-geodesic": "^2.2.0",
+    "proj4": "^2.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/proj4": "^2.19.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   }

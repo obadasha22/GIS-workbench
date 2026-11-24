@@ -11,3 +11,4 @@ export * from "./realestate";
 export * from "./catalog";
 export * from "./places/place-search";
 export * from "./zoning";
+export * from "./crs";
