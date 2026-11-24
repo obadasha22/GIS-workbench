@@ -32,12 +32,17 @@ import {
   Route,
   Map as MapIcon,
   Table2,
+  Eraser,
+  Ghost,
+  RotateCcw,
+  Globe,
 } from "lucide-react";
 import {
   BUILDING_MAX_FLOORS,
   BUILDING_USES,
   buildingFloors,
   foldName,
+  type BasemapOverride,
   type Layer,
   type LayerGroup,
   type MapData,
@@ -50,9 +55,23 @@ import { layerName } from "../lib/names";
 import { validateDraftAgainstSchema } from "../lib/field-schema";
 import { ImportError, downloadFile, exportGeoJSON, parseImport } from "../map/spatial";
 import type { DrawKind, MapHandle } from "../map/MapCanvas";
+import {
+  BASEMAP_GROUP_IDS,
+  type BasemapGroupId,
+  type BasemapGroupState,
+} from "../map/basemap-groups";
 import FeatureInspector from "./FeatureInspector";
 import MeasurementSummary from "./MeasurementSummary";
 import SchemaFieldsForm from "./SchemaFieldsForm";
+
+/** Draft state for creating or reshaping a Clear Zone demolition mask override (GP-05). */
+export interface ClearZoneDraft {
+  id: string;
+  version: number;
+  geometry: Geometry | null;
+  reason: string;
+  published: boolean;
+}
 
 /** A message under `map.errors`, with the numbers it names. */
 type PanelError = { code: string; values?: Record<string, number> };
@@ -128,6 +147,21 @@ interface WorkspacePanelProps {
     properties: MapFeature["properties"];
     published?: boolean;
   }) => void;
+  /** GP-05 Basemap Control & Overrides */
+  overrides?: BasemapOverride[];
+  ghostPreview?: boolean;
+  onToggleGhostPreview?: () => void;
+  basemapGroups?: BasemapGroupState;
+  onToggleBasemapGroup?: (group: BasemapGroupId, visible: boolean) => void;
+  clearZoneDraft?: ClearZoneDraft | null;
+  onStartClearZone?: () => void;
+  onChangeClearZoneDraft?: (draft: ClearZoneDraft) => void;
+  onSaveClearZone?: (e: React.FormEvent) => void;
+  onCancelClearZone?: () => void;
+  onEditClearZone?: (override: BasemapOverride) => void;
+  onRestoreOverride?: (override: BasemapOverride) => void;
+  onToggleOverridePublished?: (override: BasemapOverride, published: boolean) => void;
+  onZoomToOverride?: (override: BasemapOverride) => void;
   selectedFeature?: MapFeature | null;
   selectedLayer?: Layer | null;
   onCloseInspector?: () => void;
@@ -174,6 +208,20 @@ export default function WorkspacePanel({
   onSaveDraft,
   onCancelDraft,
   onChangeDraft,
+  overrides = [],
+  ghostPreview = false,
+  onToggleGhostPreview,
+  basemapGroups,
+  onToggleBasemapGroup,
+  clearZoneDraft,
+  onStartClearZone,
+  onChangeClearZoneDraft,
+  onSaveClearZone,
+  onCancelClearZone,
+  onEditClearZone,
+  onRestoreOverride,
+  onToggleOverridePublished,
+  onZoomToOverride,
   selectedFeature,
   selectedLayer,
   onCloseInspector,
@@ -192,6 +240,7 @@ export default function WorkspacePanel({
     store.shared && canEdit ? browserDrawings() : null,
   );
   const [collapsed, setCollapsed] = useState(false);
+  const [basemapOpen, setBasemapOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<PanelError | null>(null);
@@ -395,7 +444,102 @@ export default function WorkspacePanel({
 
       {/* Main Panel Content */}
       {!collapsed &&
-        (draft && measuring ? (
+        (clearZoneDraft ? (
+          <form
+            data-testid="clear-zone-form"
+            onSubmit={onSaveClearZone}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-line/60 pb-2">
+              <h2 className="text-sm font-bold text-ink">
+                {t(
+                  clearZoneDraft.version
+                    ? "overrides.clearZone.editTitle"
+                    : "overrides.clearZone.newTitle",
+                )}
+              </h2>
+              <button
+                type="button"
+                onClick={onCancelClearZone}
+                className="text-xs text-ink-muted hover:text-ink font-medium"
+              >
+                {t("map.cancel")}
+              </button>
+            </div>
+
+            {clearZoneDraft.geometry && clearZoneDraft.geometry.type !== "Point" && (
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
+                <MeasurementSummary geometry={clearZoneDraft.geometry} />
+              </div>
+            )}
+
+            <p className="gis-footnote">
+              {t(clearZoneDraft.geometry ? "map.adjustShape" : "overrides.clearZone.drawHint")}
+            </p>
+
+            <div>
+              <label
+                htmlFor="clear-zone-reason"
+                className="block text-xs font-semibold text-ink-muted mb-1"
+              >
+                {t("overrides.reason")}
+              </label>
+              <input
+                id="clear-zone-reason"
+                data-testid="clear-zone-reason"
+                type="text"
+                maxLength={300}
+                value={clearZoneDraft.reason}
+                onChange={(e) =>
+                  onChangeClearZoneDraft?.({ ...clearZoneDraft, reason: e.target.value })
+                }
+                disabled={saving}
+                placeholder={t("overrides.reasonPlaceholder")}
+                className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            {store.shared && (
+              <label className="flex items-start gap-2 text-xs text-ink">
+                <input
+                  type="checkbox"
+                  data-testid="clear-zone-published"
+                  checked={clearZoneDraft.published}
+                  onChange={(e) =>
+                    onChangeClearZoneDraft?.({ ...clearZoneDraft, published: e.target.checked })
+                  }
+                  disabled={saving || !canPublish}
+                  className="mt-0.5 accent-primary"
+                />
+                <span>
+                  <span className="font-semibold">{t("map.published")}</span>
+                  <span className="block text-[11px] text-ink-muted">
+                    {t(canPublish ? "overrides.publishedHint" : "map.publishNeedsSupervisor")}
+                  </span>
+                </span>
+              </label>
+            )}
+
+            <div className="flex gap-2 pt-2 border-t border-line/60">
+              <button
+                type="submit"
+                data-testid="clear-zone-save"
+                disabled={saving || !clearZoneDraft.geometry}
+                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+              >
+                {t(saving ? "map.saving" : "map.save")}
+              </button>
+              <button
+                type="button"
+                onClick={onCancelClearZone}
+                disabled={saving}
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+              >
+                {t("map.cancel")}
+              </button>
+            </div>
+          </form>
+        ) : draft && measuring ? (
           <div
             data-testid="measure-panel"
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
@@ -1147,6 +1291,207 @@ export default function WorkspacePanel({
                 </div>
               )}
             </section>
+
+            {/* 2.5. BASEMAP CONTROL & OVERRIDES (GP-05) */}
+            {(basemapGroups || onStartClearZone || onToggleGhostPreview) && (
+              <section
+                data-testid="basemap-control-section"
+                className="space-y-3 pt-2 border-t border-line/60"
+              >
+                <button
+                  type="button"
+                  data-testid="basemap-control-toggle"
+                  aria-expanded={basemapOpen}
+                  onClick={() => setBasemapOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 text-start"
+                >
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+                    <Globe className="size-3.5 text-primary" aria-hidden="true" />
+                    <span>{t("overrides.title")}</span>
+                    {overrides.length > 0 && (
+                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
+                        {overrides.length}
+                      </span>
+                    )}
+                  </span>
+                  {basemapOpen ? (
+                    <ChevronDown className="size-3.5 text-ink-muted" />
+                  ) : (
+                    <ChevronRight className="size-3.5 text-ink-muted rtl:rotate-180" />
+                  )}
+                </button>
+
+                {basemapOpen && (
+                  <div className="space-y-3">
+                    {/* Compact 10-group runtime Basemap Layer-Group Switches */}
+                    {basemapGroups && onToggleBasemapGroup && (
+                      <div className="space-y-1.5">
+                        <span className="block text-[11px] font-semibold text-ink-muted">
+                          {t("overrides.layerGroups.title")}
+                        </span>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {BASEMAP_GROUP_IDS.map((group) => {
+                            const active = basemapGroups[group];
+                            return (
+                              <button
+                                key={group}
+                                type="button"
+                                data-testid={`basemap-group-${group}`}
+                                aria-pressed={active}
+                                disabled={disabled}
+                                onClick={() => onToggleBasemapGroup(group, !active)}
+                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                  active
+                                    ? "border-primary/40 bg-primary/10 text-ink"
+                                    : "border-line/60 bg-surface/40 text-ink-muted hover:bg-surface-elevated"
+                                }`}
+                              >
+                                {active ? (
+                                  <Eye className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                                ) : (
+                                  <EyeOff
+                                    className="size-3 shrink-0 text-ink-faint"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span className="truncate">
+                                  {t(`overrides.layerGroups.${group}`)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Clear Zone & Ghost Preview Actions */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {onStartClearZone && (
+                        <button
+                          type="button"
+                          data-testid="draw-clear-zone"
+                          disabled={!canEdit || disabled}
+                          onClick={onStartClearZone}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 disabled:opacity-40"
+                        >
+                          <Eraser className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t("overrides.clearZone.draw")}</span>
+                        </button>
+                      )}
+                      {onToggleGhostPreview && (
+                        <button
+                          type="button"
+                          data-testid="ghost-preview-toggle"
+                          aria-pressed={ghostPreview}
+                          disabled={disabled}
+                          onClick={onToggleGhostPreview}
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                            ghostPreview
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-line bg-surface-elevated text-ink hover:bg-surface"
+                          }`}
+                        >
+                          <Ghost className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t("overrides.ghostPreview")}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-ink-muted">{t("overrides.pickHint")}</p>
+
+                    {/* Active Overrides List */}
+                    {overrides.length === 0 ? (
+                      <p className="text-[11px] text-ink-faint">{t("overrides.empty")}</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                        {overrides.map((ov) => {
+                          const actionKey =
+                            ov.kind === "clear_zone"
+                              ? "clear_zone"
+                              : ov.replacedByFeatureId
+                                ? "replace"
+                                : "hide";
+                          const badgeTone =
+                            actionKey === "clear_zone"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : actionKey === "replace"
+                                ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                : "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+                          const label =
+                            ov.reason?.trim() ||
+                            ov.sourceId ||
+                            t("overrides.clearZone.label");
+                          const canMutateThis = canEdit && (!ov.published || canPublish);
+                          return (
+                            <div
+                              key={ov.id}
+                              data-testid="override-item"
+                              className="rounded-xl border border-line/60 bg-surface/50 p-2 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onZoomToOverride?.(ov)}
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
+                                >
+                                  <span
+                                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${badgeTone}`}
+                                  >
+                                    {t(`overrides.actions.${actionKey}`)}
+                                  </span>
+                                  <span className="truncate text-xs font-medium text-ink">
+                                    {label}
+                                  </span>
+                                </button>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  {ov.kind === "clear_zone" && canMutateThis && onEditClearZone && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditClearZone(ov)}
+                                      title={t("map.edit")}
+                                      aria-label={t("map.edit")}
+                                      className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink"
+                                    >
+                                      <Edit2 className="size-3" />
+                                    </button>
+                                  )}
+                                  {canMutateThis && onRestoreOverride && (
+                                    <button
+                                      type="button"
+                                      data-testid="override-restore"
+                                      onClick={() => onRestoreOverride(ov)}
+                                      title={t("overrides.restore")}
+                                      aria-label={t("overrides.restore")}
+                                      className="rounded p-1 text-rose-600 hover:bg-rose-500/10"
+                                    >
+                                      <RotateCcw className="size-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              {store.shared && onToggleOverridePublished && (
+                                <label className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+                                  <input
+                                    type="checkbox"
+                                    checked={ov.published}
+                                    disabled={disabled || !canPublish}
+                                    onChange={(e) =>
+                                      onToggleOverridePublished(ov, e.target.checked)
+                                    }
+                                    className="accent-primary"
+                                  />
+                                  <span>{t("map.published")}</span>
+                                </label>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* 3. TOOLS & DATA SECTION */}
             <section className="space-y-3 pt-2 border-t border-line/60">

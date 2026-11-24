@@ -1,5 +1,7 @@
 import {
   apiErrorSchema,
+  basemapOverrideInputSchema,
+  basemapOverrideSchema,
   batchFeatureMutationSchema,
   duplicateLayerInputSchema,
   featureInputSchema,
@@ -12,6 +14,8 @@ import {
   layerInputSchema,
   layerSchema,
   GIS_HISTORY_ENTITY_TYPES,
+  type BasemapOverride,
+  type BasemapOverrideInput,
   type BatchFeatureMutation,
   type DuplicateLayerInput,
   type FeatureInput,
@@ -83,6 +87,9 @@ export interface GisLayersApi {
   saveFeature(id: string, input: FeatureInput): Promise<MapFeature>;
   deleteFeature(id: string, version: number): Promise<void>;
   batchMutateFeatures(mutation: BatchFeatureMutation): Promise<BatchMutateResponse>;
+  listOverrides(): Promise<BasemapOverride[]>;
+  saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride>;
+  deleteOverride(id: string, version: number): Promise<void>;
   getHistory(params?: ListHistoryParams): Promise<GisHistoryEntry[]>;
   restoreHistory(historyId: number): Promise<RestoreHistoryResponse>;
 }
@@ -271,6 +278,30 @@ export class ApiGisLayersClient implements GisLayersApi {
         method: "PATCH",
         body: JSON.stringify(clean),
       }),
+    );
+  }
+
+  async listOverrides(): Promise<BasemapOverride[]> {
+    const raw = await this.request<unknown>("/manage/map");
+    if (!raw || typeof raw !== "object") throw new GisLayersError("storage_unavailable");
+    const obj = raw as { overrides?: unknown };
+    return basemapOverrideSchema.array().parse(obj.overrides ?? []);
+  }
+
+  async saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride> {
+    const clean = basemapOverrideInputSchema.parse(input);
+    return basemapOverrideSchema.parse(
+      await this.request<unknown>(`/manage/map/overrides/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(clean),
+      }),
+    );
+  }
+
+  async deleteOverride(id: string, version: number): Promise<void> {
+    await this.request<void>(
+      `/manage/map/overrides/${encodeURIComponent(id)}?version=${encodeURIComponent(String(version))}`,
+      { method: "DELETE" },
     );
   }
 
@@ -630,6 +661,44 @@ export class LocalGisLayersClient implements GisLayersApi {
 
     await localMap.replace({ layers: data.layers, features: nextFeatures });
     return { updated: touched.length, ids: touched };
+  }
+
+  async listOverrides(): Promise<BasemapOverride[]> {
+    const data = await localMap.load();
+    return [...(data.overrides ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride> {
+    if (this.role !== "editor") throw new GisLayersError("access_denied", 403);
+    const clean = basemapOverrideInputSchema.parse(input);
+    const data = await localMap.load();
+    const existing = (data.overrides ?? []).find((o) => o.id === id);
+    const currentPublished = existing?.published ?? false;
+    if (clean.published !== currentPublished && !this.canPublish) {
+      throw new GisLayersError("access_denied", 403);
+    }
+    try {
+      const saved = await localMap.saveOverride(id, clean);
+      this.appendHistory("basemap_override", id, saved.version, { ...saved, deleted: false });
+      return saved;
+    } catch (err) {
+      this.normalizeLocalError(err);
+    }
+  }
+
+  async deleteOverride(id: string, version: number): Promise<void> {
+    if (this.role !== "editor") throw new GisLayersError("access_denied", 403);
+    const data = await localMap.load();
+    const target = (data.overrides ?? []).find((o) => o.id === id);
+    if (!target) throw new GisLayersError("not_found", 404);
+    if (target.published && !this.canPublish) throw new GisLayersError("access_denied", 403);
+    if (target.version !== version) throw new GisLayersError("conflict", 409);
+    try {
+      await localMap.deleteOverride(id, version);
+      this.appendHistory("basemap_override", id, target.version + 1, { ...target, deleted: true });
+    } catch (err) {
+      this.normalizeLocalError(err);
+    }
   }
 
   async getHistory(params: ListHistoryParams = {}): Promise<GisHistoryEntry[]> {

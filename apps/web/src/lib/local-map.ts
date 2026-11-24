@@ -1,7 +1,10 @@
 import {
+  basemapOverrideInputSchema,
   featureInputSchema,
   layerInputSchema,
   mapSchema,
+  type BasemapOverride,
+  type BasemapOverrideInput,
   type FeatureInput,
   type LayerInput,
   type MapData,
@@ -11,7 +14,7 @@ import i18n from "../i18n";
 const key = "syria-gis-workspace-v1";
 const maxBytes = 4_000_000;
 export class LocalMapError extends Error {}
-type Snapshot = Pick<MapData, "layers" | "features">;
+type Snapshot = Pick<MapData, "layers" | "features"> & { overrides?: BasemapOverride[] };
 
 // No network or auth calls: anonymous edits belong to this browser only.
 export class LocalMapStore {
@@ -26,7 +29,7 @@ export class LocalMapStore {
       this.future = [];
     }
     this.expected = raw;
-    if (!raw) return { role: "editor", layers: [], features: [] };
+    if (!raw) return { role: "editor", layers: [], features: [], overrides: [] };
     try {
       return mapSchema.parse(JSON.parse(raw));
     } catch {
@@ -36,11 +39,16 @@ export class LocalMapStore {
   private persist(next: Snapshot, history = true): MapData {
     if (this.storage.getItem(key) !== this.expected) throw new LocalMapError("conflict");
     const previous = this.load();
-    const parsed = mapSchema.parse({ ...next, role: "editor" });
+    const parsed = mapSchema.parse({
+      ...next,
+      overrides: next.overrides ?? previous.overrides ?? [],
+      role: "editor",
+    });
     const ids = new Set(parsed.layers.map((l) => l.id));
     if (
       ids.size !== parsed.layers.length ||
       new Set(parsed.features.map((f) => f.id)).size !== parsed.features.length ||
+      new Set((parsed.overrides ?? []).map((o) => o.id)).size !== (parsed.overrides ?? []).length ||
       parsed.features.some((f) => !ids.has(f.layerId))
     )
       throw new LocalMapError("invalid_input");
@@ -95,6 +103,34 @@ export class LocalMapStore {
     });
     return feature;
   }
+  saveOverride(id: string, input: BasemapOverrideInput): BasemapOverride {
+    const previous = this.readCurrent();
+    const clean = basemapOverrideInputSchema.parse(input);
+    const existingOverrides = previous.overrides ?? [];
+    const old = existingOverrides.find((o) => o.id === id);
+    if ((old?.version ?? 0) !== clean.version) throw new LocalMapError("conflict");
+    const saved: BasemapOverride = {
+      ...clean,
+      id,
+      version: clean.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    this.persist({
+      ...previous,
+      overrides: [...existingOverrides.filter((o) => o.id !== id), saved],
+    });
+    return saved;
+  }
+  deleteOverride(id: string, version: number): void {
+    const previous = this.readCurrent();
+    const existingOverrides = previous.overrides ?? [];
+    const old = existingOverrides.find((o) => o.id === id);
+    if (!old || old.version !== version) throw new LocalMapError("conflict");
+    this.persist({
+      ...previous,
+      overrides: existingOverrides.filter((o) => o.id !== id),
+    });
+  }
   private readCurrent() {
     if (this.storage.getItem(key) !== this.expected) throw new LocalMapError("conflict");
     return this.load();
@@ -146,6 +182,12 @@ export const localMap = {
   },
   async saveFeature(id: string, input: FeatureInput) {
     return locked(() => getStore().saveFeature(id, input));
+  },
+  async saveOverride(id: string, input: BasemapOverrideInput) {
+    return locked(() => getStore().saveOverride(id, input));
+  },
+  async deleteOverride(id: string, version: number) {
+    return locked(() => getStore().deleteOverride(id, version));
   },
   async replace(data: Snapshot) {
     return locked(() => getStore().replace(data));

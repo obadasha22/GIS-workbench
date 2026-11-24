@@ -281,7 +281,8 @@
     "bufferWith": "Create a {{radius}} m buffer",
     "measureHelp": "Click the map to add points and double-click to finish. Nothing is saved unless you choose to.",
     "measureDone": "Drag the points to adjust the measurement. Save it as a feature to keep it.",
-    "keepMeasurement": "Save as feature"
+    "keepMeasurement": "Save as feature",
+    "vertices": "Vertices"
   },
   "search": {
     "label": "Search places",
@@ -1329,6 +1330,77 @@
       "serverLatest": "Latest server version",
       "reloadServer": "Reload server version",
       "forceSave": "Force save over latest"
+    }
+  },
+  "coords": {
+    "barLabel": "Survey coordinates and map scale",
+    "crsLabel": "Coordinate reference system",
+    "crs": {
+      "EPSG_4326": "WGS84 (DD)",
+      "WGS84_DMS": "WGS84 (DMS)",
+      "EPSG_32637": "UTM 37N (EPSG:32637)",
+      "EPSG_22780": "Syria Stereographic / Marota (EPSG:22780)",
+      "EPSG_22770": "Syria Lambert (EPSG:22770)"
+    },
+    "copy": "Copy formatted coordinate",
+    "jumpTitle": "Jump to coordinates",
+    "jumpPlaceholder": "33.5138, 36.2765 or 37N 247228 3711750",
+    "jumpHint": "Supports WGS84 DD, DMS, UTM 37N, EPSG:22780, and EPSG:22770.",
+    "jumpInvalid": "Unrecognised coordinate format.",
+    "jumpAction": "Jump",
+    "scaleLabel": "Map scale lock",
+    "scaleLocked": "Scale locked",
+    "scaleFree": "Free zoom scale",
+    "gridToggle": "Toggle coordinate grid"
+  },
+  "overrides": {
+    "title": "Basemap control",
+    "empty": "No basemap overrides yet.",
+    "pickHint": "At zoom 14+, click any basemap building to hide it or adopt and edit its footprint.",
+    "ghostPreview": "Ghost preview",
+    "restore": "Restore",
+    "reason": "Reason or reference",
+    "reasonPlaceholder": "Optional note (e.g. demolished, redeveloped block)",
+    "publishedHint": "Apply this override on the clients' map too.",
+    "hiddenToast": "Basemap building hidden.",
+    "adoptedToast": "Building adopted into editable layer.",
+    "restoredToast": "Basemap override restored.",
+    "adoptedBuildingName": "Building {{id}}",
+    "actions": {
+      "hide": "Hidden",
+      "replace": "Replaced",
+      "clear_zone": "Clear zone"
+    },
+    "clearZone": {
+      "label": "Clear zone mask",
+      "draw": "Clear zone",
+      "newTitle": "Draw clear zone",
+      "editTitle": "Edit clear zone",
+      "drawHint": "Click the map to draw a demolition mask polygon over basemap buildings, double-click to finish."
+    },
+    "buildingCard": {
+      "title": "Basemap building",
+      "osmSource": "OpenStreetMap footprint",
+      "sourceId": "Source ID",
+      "stitched": "Stitched {{count}} tile fragments into one footprint.",
+      "hide": "Hide building",
+      "adopt": "Adopt & edit"
+    },
+    "ghostCard": {
+      "title": "Hidden basemap override"
+    },
+    "layerGroups": {
+      "title": "Basemap layers",
+      "buildings": "Buildings",
+      "roads": "Roads",
+      "labels": "Labels",
+      "pois": "POIs",
+      "landuse": "Landuse",
+      "water": "Water",
+      "boundaries": "Boundaries",
+      "terrain": "Terrain",
+      "contours": "Contours",
+      "drone": "Drone"
     }
   }
 }

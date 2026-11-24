@@ -146,4 +146,61 @@ describe("the shared map store", () => {
     const store = createSharedMap("/api/v1", () => "token");
     await expect(store.saveLayer(LAYER, { ...input, version: 0 })).rejects.toThrow("access_denied");
   });
+
+  it("saves and deletes basemap overrides against /manage/map/overrides/:id", async () => {
+    const OVERRIDE = "30000000-0000-4000-8000-000000000099";
+    const poly: { type: "Polygon"; coordinates: [number, number][][] } = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.26, 33.5],
+          [36.261, 33.5],
+          [36.261, 33.501],
+          [36.26, 33.501],
+          [36.26, 33.5],
+        ],
+      ],
+    };
+    const savedOverride = {
+      id: OVERRIDE,
+      kind: "hide_building" as const,
+      sourceId: "osm-way-77",
+      targetLayer: "building" as const,
+      geometry: poly,
+      replacedByFeatureId: null,
+      published: false,
+      reason: "Test",
+      version: 1,
+      updatedAt: "2026-11-24T00:00:00.000Z",
+    };
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (init?.method === "PUT") return Response.json(savedOverride);
+        if (init?.method === "DELETE") return new Response(null, { status: 204 });
+        return Response.json({ role: "editor", layers: [], features: [], overrides: [] });
+      }),
+    );
+
+    const store = createSharedMap("/api/v1", () => "token");
+    await store.load();
+    const res = await store.saveOverride(OVERRIDE, {
+      kind: "hide_building",
+      sourceId: "osm-way-77",
+      targetLayer: "building",
+      geometry: poly,
+      published: false,
+      reason: "Test",
+      version: 0,
+    });
+    expect(res.version).toBe(1);
+    await store.deleteOverride(OVERRIDE, 1);
+    expect(calls).toEqual([
+      "GET /api/v1/manage/map",
+      `PUT /api/v1/manage/map/overrides/${OVERRIDE}`,
+      `DELETE /api/v1/manage/map/overrides/${OVERRIDE}?version=1`,
+    ]);
+  });
 });

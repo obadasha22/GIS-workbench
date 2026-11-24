@@ -1,8 +1,12 @@
 import { createContext, useContext } from "react";
 import {
+  basemapOverrideInputSchema,
+  basemapOverrideSchema,
   featureSchema,
   layerSchema,
   mapSchema,
+  type BasemapOverride,
+  type BasemapOverrideInput,
   type FeatureInput,
   type Layer,
   type LayerInput,
@@ -22,6 +26,8 @@ export interface MapStore {
   load(): Promise<MapData>;
   saveLayer(id: string, input: LayerInput): Promise<Layer>;
   saveFeature(id: string, input: FeatureInput): Promise<MapFeature>;
+  saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride>;
+  deleteOverride(id: string, version: number): Promise<void>;
   replace(data: Snapshot): Promise<MapData>;
   history(direction: "undo" | "redo"): Promise<MapData>;
   readonly canUndo: boolean;
@@ -199,6 +205,15 @@ export function createSharedMap(
         body: JSON.stringify(alignMarotaImport(input)),
       }),
     );
+  const putOverride = async (id: string, input: BasemapOverrideInput) => {
+    const clean = basemapOverrideInputSchema.parse(input);
+    return basemapOverrideSchema.parse(
+      await request(`/manage/map/overrides/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(clean),
+      }),
+    );
+  };
 
   /** Writes `next` over what the server last sent, then reads the result back. */
   async function apply(next: Snapshot) {
@@ -239,6 +254,28 @@ export function createSharedMap(
       if (data) data = { ...data, features: [...data.features.filter((f) => f.id !== id), saved] };
       remember(before);
       return saved;
+    },
+    async saveOverride(id, input) {
+      const saved = await putOverride(id, input);
+      if (data) {
+        data = {
+          ...data,
+          overrides: [...(data.overrides ?? []).filter((o) => o.id !== id), saved],
+        };
+      }
+      return saved;
+    },
+    async deleteOverride(id, version) {
+      await request(
+        `/manage/map/overrides/${encodeURIComponent(id)}?version=${encodeURIComponent(String(version))}`,
+        { method: "DELETE" },
+      );
+      if (data) {
+        data = {
+          ...data,
+          overrides: (data.overrides ?? []).filter((o) => o.id !== id),
+        };
+      }
     },
     async replace(next) {
       const before = snapshot();

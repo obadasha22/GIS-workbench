@@ -119,17 +119,23 @@ describe("drawing, import and measurement", () => {
       _gis_layer_color: "User colour",
     });
   });
-  it("measures geodesic distance and area in metres", () => {
-    expect(
-      measurement({
-        type: "LineString",
-        coordinates: [
-          [36.3, 33.5],
-          [36.3, 33.51],
-        ],
-      }).length,
-    ).toBeCloseTo(1111.95, 0);
-    const result = measurement({
+  it("measures Karney WGS84 ellipsoidal distance, area, dunums, hectares, and vertex count", () => {
+    // 0.01° latitude at Damascus (33.5°N) on the WGS84 ellipsoid is ~1,109.13 m (Karney).
+    const line = measurement({
+      type: "LineString",
+      coordinates: [
+        [36.3, 33.5],
+        [36.3, 33.51],
+      ],
+    });
+    expect(line.length).toBeCloseTo(1109.13, 1);
+    expect(line.area).toBe(0);
+    expect(line.perimeter).toBe(0);
+    expect(line.dunums).toBe(0);
+    expect(line.hectares).toBe(0);
+    expect(line.vertices).toBe(2);
+
+    const poly = measurement({
       type: "Polygon",
       coordinates: [
         [
@@ -141,8 +147,53 @@ describe("drawing, import and measurement", () => {
         ],
       ],
     });
-    expect(result.area).toBeGreaterThan(10000);
-    expect(result.area).toBeLessThan(11000);
+    expect(poly.area).toBeGreaterThan(10200);
+    expect(poly.area).toBeLessThan(10400);
+    expect(poly.perimeter).toBeCloseTo(poly.length, 6);
+    expect(poly.perimeter).toBeGreaterThan(400);
+    expect(poly.perimeter).toBeLessThan(420);
+    expect(poly.dunums).toBeCloseTo(poly.area / 1000, 6);
+    expect(poly.hectares).toBeCloseTo(poly.area / 10_000, 6);
+    expect(poly.vertices).toBe(4);
+
+    // Polygon with an interior courtyard hole subtracts hole area accurately and counts hole vertices.
+    const withHole = measurement({
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.3, 33.5],
+          [36.301, 33.5],
+          [36.301, 33.501],
+          [36.3, 33.501],
+          [36.3, 33.5],
+        ],
+        [
+          [36.3003, 33.5003],
+          [36.3007, 33.5003],
+          [36.3007, 33.5007],
+          [36.3003, 33.5007],
+          [36.3003, 33.5003],
+        ],
+      ],
+    });
+    expect(withHole.area).toBeLessThan(poly.area * 0.9);
+    expect(withHole.area).toBeGreaterThan(poly.area * 0.8);
+    expect(withHole.vertices).toBe(8);
+
+    // In-progress 2-point polygon during Terra Draw sketching still reports edge length cleanly.
+    const sketch = measurement({
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.3, 33.5],
+          [36.3, 33.501],
+          [36.3, 33.5],
+        ],
+      ],
+    });
+    expect(sketch.area).toBe(0);
+    expect(sketch.length).toBeCloseTo(110.91, 1);
+    expect(sketch.vertices).toBe(2);
   });
 });
 

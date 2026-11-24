@@ -217,4 +217,140 @@ describe("LocalGisLayersClient (!API_MODE fallback)", () => {
       }),
     ).rejects.toMatchObject({ code: "access_denied", status: 403 });
   });
+
+  it("saves, lists, publishes with RBAC, and deletes basemap overrides in !API_MODE", async () => {
+    const OVERRIDE_ID = "44444444-4444-4444-8444-444444444444";
+    const polygon: { type: "Polygon"; coordinates: [number, number][][] } = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.26, 33.5],
+          [36.261, 33.5],
+          [36.261, 33.501],
+          [36.26, 33.501],
+          [36.26, 33.5],
+        ],
+      ],
+    };
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+    vi.stubGlobal("localStorage", storage);
+
+    const editorClient = new LocalGisLayersClient("editor", false, "dev-editor", storage);
+    const supervisorClient = new LocalGisLayersClient("editor", true, "dev-supervisor", storage);
+
+    const saved = await editorClient.saveOverride(OVERRIDE_ID, {
+      kind: "hide_building",
+      sourceId: "osm-way-12345",
+      targetLayer: "building",
+      geometry: polygon,
+      published: false,
+      reason: "Demolished",
+      version: 0,
+    });
+    expect(saved.version).toBe(1);
+    expect(saved.sourceId).toBe("osm-way-12345");
+    expect((await editorClient.listOverrides()).map((o) => o.id)).toContain(OVERRIDE_ID);
+
+    // Non-supervisor cannot publish an override
+    await expect(
+      editorClient.saveOverride(OVERRIDE_ID, {
+        kind: "hide_building",
+        sourceId: "osm-way-12345",
+        targetLayer: "building",
+        geometry: polygon,
+        published: true,
+        reason: "Demolished",
+        version: 1,
+      }),
+    ).rejects.toMatchObject({ code: "access_denied", status: 403 });
+
+    // Supervisor can publish and delete
+    const published = await supervisorClient.saveOverride(OVERRIDE_ID, {
+      kind: "hide_building",
+      sourceId: "osm-way-12345",
+      targetLayer: "building",
+      geometry: polygon,
+      published: true,
+      reason: "Demolished",
+      version: 1,
+    });
+    expect(published.published).toBe(true);
+    expect(published.version).toBe(2);
+
+    await supervisorClient.deleteOverride(OVERRIDE_ID, 2);
+    expect((await supervisorClient.listOverrides()).some((o) => o.id === OVERRIDE_ID)).toBe(false);
+  });
+});
+
+describe("ApiGisLayersClient basemap overrides", () => {
+  it("loads, saves via PUT /manage/map/overrides/:id, and deletes via DELETE /manage/map/overrides/:id", async () => {
+    const OVERRIDE_ID = "55555555-5555-4555-8555-555555555555";
+    const polygon: { type: "Polygon"; coordinates: [number, number][][] } = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.26, 33.5],
+          [36.261, 33.5],
+          [36.261, 33.501],
+          [36.26, 33.501],
+          [36.26, 33.5],
+        ],
+      ],
+    };
+    const record = {
+      id: OVERRIDE_ID,
+      kind: "clear_zone" as const,
+      sourceId: null,
+      targetLayer: "building" as const,
+      geometry: polygon,
+      replacedByFeatureId: null,
+      published: false,
+      reason: "Redevelopment",
+      version: 1,
+      updatedAt: "2026-11-24T12:00:00Z",
+    };
+
+    const requests: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      requests.push(`${method} ${url}`);
+      if (url.endsWith("/manage/map") && method === "GET") {
+        return jsonResponse({ overrides: [record] });
+      }
+      if (url.endsWith(`/manage/map/overrides/${OVERRIDE_ID}`) && method === "PUT") {
+        return jsonResponse(record);
+      }
+      if (url.includes(`/manage/map/overrides/${OVERRIDE_ID}?version=1`) && method === "DELETE") {
+        return jsonResponse(null, 204);
+      }
+      return jsonResponse({ error: "not_found" }, 404);
+    });
+
+    const client = new ApiGisLayersClient("/api/v1", () => "tok", fetchMock as typeof fetch);
+    const saved = await client.saveOverride(OVERRIDE_ID, {
+      kind: "clear_zone",
+      sourceId: null,
+      targetLayer: "building",
+      geometry: polygon,
+      published: false,
+      reason: "Redevelopment",
+      version: 0,
+    });
+    expect(saved.id).toBe(OVERRIDE_ID);
+    const list = await client.listOverrides();
+    expect(list).toHaveLength(1);
+    await client.deleteOverride(OVERRIDE_ID, 1);
+    expect(requests).toEqual([
+      `PUT /api/v1/manage/map/overrides/${OVERRIDE_ID}`,
+      "GET /api/v1/manage/map",
+      `DELETE /api/v1/manage/map/overrides/${OVERRIDE_ID}?version=1`,
+    ]);
+  });
 });

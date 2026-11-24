@@ -31,12 +31,14 @@ import {
   TerraDrawFreehandMode,
 } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
-import area from "@turf/area";
 import {
   FLOOR_HEIGHT_METRES,
   buildingFloors,
   geometryPositions,
   geometrySchema,
+  zoomForScaleRatio,
+  type BasemapOverride,
+  type DisplayCrs,
   type Geometry,
   type MapFeature,
   type Layer,
@@ -45,7 +47,12 @@ import {
 } from "@damascus/shared";
 import { useTranslation } from "react-i18next";
 import type { i18n as I18n } from "i18next";
-import type { Geometry as GeoJSONGeometry, LineString, Polygon } from "geojson";
+import type {
+  Geometry as GeoJSONGeometry,
+  LineString,
+  MultiPolygon,
+  Polygon,
+} from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 import MeasurementSummary from "../components/MeasurementSummary";
 import { identify, type Identified } from "./identify";
@@ -54,6 +61,7 @@ import {
   START_BBOX,
   governorateLabels,
   governorates,
+  measurement,
   metresPerPixel,
   normalizeDrawing,
   outsideMask,
@@ -72,8 +80,30 @@ import {
   nameLayers,
   registerBasemapProtocol,
 } from "./basemap";
+import { buildCoordGrid } from "./coord-grid";
+import {
+  clearZonesCollection,
+  composeHideBuildingsFilter,
+  estimateBuildingFloors,
+  extractBasemapSourceId,
+  ghostOverridesCollection,
+  hiddenBuildingSourceIds,
+  stitchBuildingFootprint,
+  type PickedBasemapBuilding,
+} from "./basemap-overrides";
+import {
+  applyAllBasemapGroups,
+  applyBasemapGroupVisibility,
+  type BasemapGroupId,
+  type BasemapGroupState,
+} from "./basemap-groups";
 import { runWhenVisible } from "./load-watchdog";
-import { installMapLayers, updateMapLayerLabels } from "./map-layers";
+import {
+  getMapLayerState,
+  installMapLayers,
+  subscribeMapLayers,
+  updateMapLayerLabels,
+} from "./map-layers";
 import { installZoning, ZONING_CLICKABLE, zoningCard, zoningRecord } from "./zoning";
 import { installMapTheme } from "./map-theme";
 
@@ -132,7 +162,7 @@ export type PlaceView = {
   details: string[];
 };
 export interface MapHandle {
-  begin(kind: DrawKind, feature?: MapFeature): void;
+  begin(kind: DrawKind, feature?: Pick<MapFeature, "id" | "geometry">): void;
   geometry(): Geometry;
   cancel(): void;
   /** The opening view: Damascus with the Ghouta and the western suburbs. */
@@ -141,7 +171,11 @@ export interface MapHandle {
   fitRegion(): void;
   fitFeatures(): void;
   fitLayer(layerId: string): void;
+  fitGeometry(geometry: Geometry): void;
   goTo(coordinates: [number, number]): void;
+  jumpToCoord(coordinates: [number, number], zoom?: number): void;
+  setScaleRatio(denominator: number): void;
+  setBasemapGroup(group: BasemapGroupId, visible: boolean): void;
   boundaries(visible: boolean): void;
   zoomIn(): void;
   zoomOut(): void;
@@ -175,9 +209,11 @@ const REFERENCE_OUTLINES: [NamedAreaStyle["outline"], number[] | null][] = [
 ];
 const referenceLayers = ["reference-fill", ...REFERENCE_OUTLINES.map(([o]) => `reference-${o}`)];
 
-/** A reference area's card: its name, what it is and its size. */
+/** A reference area's card: its name, what it is and its size (Karney WGS84 ellipsoidal). */
 function referenceCard(reference: ReferenceArea, i18n: I18n) {
-  const square = area({ type: "Feature", geometry: reference.geometry, properties: {} });
+  const g = reference.geometry;
+  const square =
+    g.type === "Polygon" || g.type === "MultiPolygon" ? measurement(g).area : 0;
   const format = (value: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(value);
   const size = [
@@ -204,12 +240,34 @@ type Props = {
   editing: string | null;
   /** Pixels of the map hidden by panels on each side; framing and centring use the rest. */
   inset?: Padding;
+  /** Active survey CRS for the optional coordinate grid overlay (GP-04). */
+  displayCrs?: DisplayCrs;
+  /** Whether the metric/graticule coordinate grid overlay is enabled (GP-04). */
+  gridEnabled?: boolean;
+  /** Active basemap overrides applied non-destructively at runtime (GP-05). */
+  overrides?: BasemapOverride[];
+  /** Whether hidden/replaced footprints & clear-zones show as dashed ghost outlines (GP-05). */
+  ghostPreview?: boolean;
+  /** Currently picked basemap building footprint highlighted on canvas (GP-05). */
+  pickedBuilding?: PickedBasemapBuilding | null;
+  /** Initial runtime basemap layer-group switches (GP-05). */
+  basemapGroups?: BasemapGroupState;
   onSelect(id: string): void;
   onCreated(geometry: Geometry): void;
   onReady(ready: boolean): void;
   onError?(message: string): void;
   /** Height in pixels of the scale bar and credits, so overlays can stay clear of them. */
   onCreditsResize?(height: number): void;
+  /** Live cursor coordinate updates for CoordStatusBar (GP-04). */
+  onCursorMove?(coord: [number, number] | null): void;
+  /** Camera center/zoom updates for CoordStatusBar live scale readout (GP-04). */
+  onViewChange?(view: { center: [number, number]; zoom: number }): void;
+  /** Invoked when the user manually zooms the map so scale lock can release cleanly. */
+  onManualZoom?(): void;
+  /** Invoked when clicking a z14+ openmaptiles basemap building while not drawing (GP-05). */
+  onPickBasemapBuilding?(building: PickedBasemapBuilding): void;
+  /** Invoked when clicking a ghost override footprint while Ghost Preview is enabled (GP-05). */
+  onPickGhostOverride?(overrideId: string, point: [number, number]): void;
 };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -349,10 +407,20 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   // The shape being drawn or edited, for the live measurement; updated once per frame.
   const [sketch, setSketch] = useState<LineString | Polygon | null>(null);
   const sketchFrame = useRef(0);
+  const cursorFrame = useRef(0);
+  const jumpTimer = useRef<number | null>(null);
+  const baseBuildingFilters = useRef(
+    new globalThis.Map<string, FilterSpecification | undefined>(),
+  );
   const [print, setPrint] = useState<Printed | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
   const referenceId = "reference-areas";
+  const coordGridSourceId = "coord-grid";
+  const jumpTargetSourceId = "coord-jump-target";
+  const clearZonesSourceId = "basemap-clear-zones";
+  const ghostSourceId = "basemap-overrides-ghost";
+  const pickedSourceId = "basemap-picked-highlight";
   function showSketch(geometry: GeoJSONGeometry | undefined | null) {
     cancelAnimationFrame(sketchFrame.current);
     sketchFrame.current = requestAnimationFrame(() => setSketch(measurable(geometry)));
@@ -473,9 +541,65 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           duration: reducedMotion() ? 0 : 400,
         });
       },
+      fitGeometry(geometry) {
+        const bounds = new LngLatBounds();
+        geometryPositions(geometry).forEach((p) => bounds.extend(p));
+        if (bounds.isEmpty()) return;
+        homed.current = false;
+        map.current?.fitBounds(bounds, {
+          padding: 80,
+          maxZoom: 19,
+          duration: reducedMotion() ? 0 : 450,
+        });
+      },
       goTo(coordinates) {
         homed.current = false;
         map.current?.jumpTo({ center: coordinates, zoom: 16 });
+      },
+      jumpToCoord(coordinates, zoom) {
+        const m = map.current;
+        if (!m) return;
+        homed.current = false;
+        const targetZoom = Math.min(22, Math.max(m.getZoom(), zoom ?? 17));
+        if (reducedMotion()) m.jumpTo({ center: coordinates, zoom: targetZoom });
+        else m.flyTo({ center: coordinates, zoom: targetZoom, duration: 600 });
+
+        const src = m.getSource<GeoJSONSource>(jumpTargetSourceId);
+        if (src) {
+          src.setData({
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates },
+                properties: {},
+              },
+            ],
+          });
+          if (jumpTimer.current !== null) window.clearTimeout(jumpTimer.current);
+          jumpTimer.current = window.setTimeout(() => {
+            map.current?.getSource<GeoJSONSource>(jumpTargetSourceId)?.setData({
+              type: "FeatureCollection",
+              features: [],
+            });
+            jumpTimer.current = null;
+          }, 2600);
+        }
+      },
+      setScaleRatio(denominator) {
+        const m = map.current;
+        if (!m) return;
+        const lat = m.getCenter().lat;
+        const targetZoom = Math.min(22, Math.max(m.getMinZoom(), zoomForScaleRatio(lat, denominator)));
+        homed.current = false;
+        if (reducedMotion()) m.jumpTo({ zoom: targetZoom });
+        else m.easeTo({ zoom: targetZoom, duration: 220 });
+      },
+      setBasemapGroup(group, visible) {
+        const m = map.current;
+        if (!m) return;
+        if (group === "boundaries") boundariesVisible.current = visible;
+        applyBasemapGroupVisibility(m, group, visible);
       },
       center() {
         const centre = map.current?.getCenter();
@@ -587,6 +711,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     let attribution: Element | null = null;
     let stopCreditsTimer: (() => void) | undefined;
     let stopMapLayers: (() => void) | undefined;
+    let stopMapLayersSub: (() => void) | undefined;
+    let stopClearZoneTheme: MutationObserver | undefined;
     let stopZoning: (() => void) | undefined;
     let stopMapTheme: (() => void) | undefined;
     let loaded = false;
@@ -761,7 +887,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           bounds: START_BBOX,
           fitBoundsOptions: { padding: regionPadding },
           ...(camera && { maxBounds: camera.maxBounds, minZoom: camera.minZoom }),
-          maxZoom: 20,
+          maxZoom: 22,
           // SAAE first, then the sources the licences require. MapLibre's compact control shows
           // them on load and folds them into its "i" button on the first move; the timer below
           // folds a map nobody moved.
@@ -798,6 +924,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           if (!cause || cause.type === "resize") return;
           homed.current = false;
           attribution?.classList.remove("maplibregl-compact-show");
+        });
+        instance.on("zoomstart", (event) => {
+          const cause = "originalEvent" in event ? event.originalEvent : undefined;
+          if (cause) current.current.onManualZoom?.();
         });
         loadSource.current = (id) => {
           const entry = deferred.get(id);
@@ -854,12 +984,88 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           stopWatchdog?.();
           loadDeferred();
           stopMapTheme = installMapTheme(instance);
+          // Snapshot original filters of openmaptiles building layers before any override runs.
+          baseBuildingFilters.current.clear();
+          for (const layer of instance.getStyle().layers) {
+            if (
+              "source" in layer &&
+              layer.source === "openmaptiles" &&
+              "source-layer" in layer &&
+              layer["source-layer"] === "building"
+            ) {
+              baseBuildingFilters.current.set(
+                layer.id,
+                instance.getFilter(layer.id) as FilterSpecification | undefined,
+              );
+            }
+          }
           // Before the layer switches, so the saved zoning switch finds its layers.
           stopZoning = installZoning(instance);
           stopMapLayers = installMapLayers(instance, () => ({
             unit: i18n.t("map.basemapLayers.metres"),
             locale: i18n.language,
           }));
+          // Non-destructive clear-zone demolition mask placed right above basemap buildings and
+          // below zoning, roads/labels, and team layers; steps aside when satellite imagery is on.
+          instance.addSource(clearZonesSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          const styleLayers = instance.getStyle().layers;
+          let lastBaseBuildingIdx = -1;
+          styleLayers.forEach((layer, idx) => {
+            if (layer.id.startsWith("building") && !layer.id.startsWith("buildings")) {
+              lastBaseBuildingIdx = idx;
+            }
+          });
+          const clearZoneBefore =
+            (instance.getLayer("zoning-park-mask") && "zoning-park-mask") ||
+            (lastBaseBuildingIdx >= 0 ? styleLayers[lastBaseBuildingIdx + 1]?.id : undefined) ||
+            styleLayers.find((layer) => layer.type === "symbol")?.id;
+          const resolveLandColor = () => {
+            const bg = instance?.getLayer("background")
+              ? instance.getPaintProperty("background", "background-color")
+              : undefined;
+            return typeof bg === "string" ? bg : "#f2efe9";
+          };
+          instance.addLayer(
+            {
+              id: "basemap-clear-zone-mask",
+              type: "fill",
+              source: clearZonesSourceId,
+              layout: {
+                visibility: getMapLayerState().satellite ? "none" : "visible",
+              },
+              paint: {
+                "fill-color": resolveLandColor(),
+                "fill-opacity": 1,
+              },
+            },
+            clearZoneBefore,
+          );
+          stopMapLayersSub = subscribeMapLayers(() => {
+            if (!instance?.getLayer("basemap-clear-zone-mask")) return;
+            instance.setLayoutProperty(
+              "basemap-clear-zone-mask",
+              "visibility",
+              getMapLayerState().satellite ? "none" : "visible",
+            );
+          });
+          stopClearZoneTheme = new MutationObserver(() => {
+            if (!instance?.getLayer("basemap-clear-zone-mask")) return;
+            window.requestAnimationFrame(() => {
+              if (instance?.getLayer("basemap-clear-zone-mask")) {
+                instance.setPaintProperty("basemap-clear-zone-mask", "fill-color", resolveLandColor());
+              }
+            });
+          });
+          stopClearZoneTheme.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class"],
+          });
+          if (current.current.basemapGroups) {
+            applyAllBasemapGroups(instance, current.current.basemapGroups);
+          }
           // Reference outlines first, so your own features draw over them. They stay out of the
           // click query below, so a click on one never selects it.
           instance.addSource(referenceId, {
@@ -1087,6 +1293,133 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             layout: { ...featureLabel, "text-anchor": "top", "text-offset": [0, 0.8] },
             paint: featureLabelPaint,
           });
+          // GP-04: Metric / lat-lng coordinate grid overlay (clean GeoJSON, never mutates basemap).
+          instance.addSource(coordGridSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "coord-grid-lines",
+            type: "line",
+            source: coordGridSourceId,
+            filter: ["==", ["geometry-type"], "LineString"],
+            layout: { visibility: current.current.gridEnabled ? "visible" : "none" },
+            paint: {
+              "line-color": "#0f766e",
+              "line-width": 1,
+              "line-opacity": 0.4,
+              "line-dasharray": [4, 3],
+            },
+          });
+          instance.addLayer({
+            id: "coord-grid-labels",
+            type: "symbol",
+            source: coordGridSourceId,
+            filter: ["==", ["geometry-type"], "Point"],
+            layout: {
+              visibility: current.current.gridEnabled ? "visible" : "none",
+              "text-field": ["get", "label"],
+              "text-font": ["Noto Sans Regular"],
+              "text-size": 10,
+              "text-allow-overlap": false,
+            },
+            paint: {
+              "text-color": "#0f766e",
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 1.4,
+            },
+          });
+
+          // GP-05: Ghost preview outlines for hidden/replaced basemap footprints & clear zones.
+          instance.addSource(ghostSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "basemap-overrides-ghost-fill",
+            type: "fill",
+            source: ghostSourceId,
+            layout: { visibility: current.current.ghostPreview ? "visible" : "none" },
+            paint: {
+              "fill-color": [
+                "match",
+                ["get", "action"],
+                "replace",
+                "#2563eb",
+                "clear_zone",
+                "#d97706",
+                "#dc2626",
+              ],
+              "fill-opacity": 0.16,
+            },
+          });
+          instance.addLayer({
+            id: "basemap-overrides-ghost-line",
+            type: "line",
+            source: ghostSourceId,
+            layout: { visibility: current.current.ghostPreview ? "visible" : "none" },
+            paint: {
+              "line-color": [
+                "match",
+                ["get", "action"],
+                "replace",
+                "#2563eb",
+                "clear_zone",
+                "#d97706",
+                "#dc2626",
+              ],
+              "line-width": 2,
+              "line-dasharray": [4, 2],
+            },
+          });
+
+          // GP-05: Picked basemap building footprint highlight.
+          instance.addSource(pickedSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "basemap-picked-highlight-fill",
+            type: "fill",
+            source: pickedSourceId,
+            paint: { "fill-color": "#0ea5e9", "fill-opacity": 0.25 },
+          });
+          instance.addLayer({
+            id: "basemap-picked-highlight-line",
+            type: "line",
+            source: pickedSourceId,
+            paint: { "line-color": "#0284c7", "line-width": 3 },
+          });
+
+          // GP-04: Brief target highlight for Jump-to-Coord.
+          instance.addSource(jumpTargetSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "coord-jump-target-ring",
+            type: "circle",
+            source: jumpTargetSourceId,
+            paint: {
+              "circle-radius": 18,
+              "circle-color": "#0ea5e9",
+              "circle-opacity": 0.18,
+              "circle-stroke-color": "#0284c7",
+              "circle-stroke-width": 2,
+            },
+          });
+          instance.addLayer({
+            id: "coord-jump-target-dot",
+            type: "circle",
+            source: jumpTargetSourceId,
+            paint: {
+              "circle-radius": 5,
+              "circle-color": "#0284c7",
+              "circle-stroke-color": "#ffffff",
+              "circle-stroke-width": 2,
+            },
+          });
+
           const d = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map: instance, coordinatePrecision: 7 }),
             modes: [
@@ -1187,6 +1520,21 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               return;
             }
             const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+            // Ghost preview outlines: 1-click restore popover when Ghost Preview is active.
+            if (current.current.ghostPreview && current.current.onPickGhostOverride) {
+              const ghostHit = instance.queryRenderedFeatures(event.point, {
+                layers: ["basemap-overrides-ghost-fill", "basemap-overrides-ghost-line"].filter(
+                  (id) => instance?.getLayer(id),
+                ),
+              })[0];
+              const overrideId =
+                typeof ghostHit?.properties?.id === "string" ? ghostHit.properties.id : null;
+              if (overrideId) {
+                clearIdentified();
+                current.current.onPickGhostOverride(overrideId, point);
+                return;
+              }
+            }
             // The zoning plan (team map): the building, else the plot, else the pavement.
             const zoningHits = instance.queryRenderedFeatures(event.point, {
               layers: ZONING_CLICKABLE.filter((id) => instance?.getLayer(id)),
@@ -1207,6 +1555,55 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               if (current.current.onReference) current.current.onReference(reference.id);
               else showCard(point, referenceCard(reference, i18n));
               return;
+            }
+            // GP-05: Click a z14+ openmaptiles basemap building to Hide or Adopt & Edit.
+            if (current.current.onPickBasemapBuilding && instance.getZoom() >= 14) {
+              const buildingLayers = ["building-3d", "building"].filter((id) =>
+                instance?.getLayer(id),
+              );
+              const bHit =
+                buildingLayers.length > 0
+                  ? instance.queryRenderedFeatures(event.point, { layers: buildingLayers })[0]
+                  : undefined;
+              const bSourceId = bHit ? extractBasemapSourceId(bHit) : null;
+              if (bHit && bSourceId && bHit.source === "openmaptiles") {
+                const rawPropSourceId = bHit.properties?.source_id;
+                const fragments: (Polygon | MultiPolygon)[] = [];
+                if (bHit.geometry.type === "Polygon" || bHit.geometry.type === "MultiPolygon") {
+                  fragments.push(bHit.geometry);
+                }
+                if (rawPropSourceId !== undefined && rawPropSourceId !== null) {
+                  try {
+                    const sourceHits = instance.querySourceFeatures("openmaptiles", {
+                      sourceLayer: "building",
+                      filter: ["==", ["get", "source_id"], rawPropSourceId],
+                    });
+                    for (const sf of sourceHits) {
+                      if (sf.geometry.type === "Polygon" || sf.geometry.type === "MultiPolygon") {
+                        fragments.push(sf.geometry);
+                      }
+                    }
+                  } catch {
+                    // Keep rendered fragment fallback.
+                  }
+                }
+                const stitched = stitchBuildingFootprint(fragments);
+                if (stitched) {
+                  clearIdentified();
+                  const { heightMeters, estimatedFloors } = estimateBuildingFloors(bHit.properties);
+                  current.current.onPickBasemapBuilding({
+                    sourceId: bSourceId,
+                    source: bHit.properties?.source === "microsoft" ? "ai" : "osm",
+                    geometry: stitched,
+                    point,
+                    heightMeters,
+                    estimatedFloors,
+                    areaSqM: measurement(stitched).area,
+                    fragmentCount: fragments.length,
+                  });
+                  return;
+                }
+              }
             }
             // Anything else: say what the basemap shows there, or close the last card.
             const { x, y } = event.point;
@@ -1249,6 +1646,40 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             identified.current = popup;
             setIdentifiedTitle(card.title);
           }
+          const emitView = () => {
+            if (!instance) return;
+            const c = instance.getCenter();
+            const z = instance.getZoom();
+            current.current.onViewChange?.({ center: [c.lng, c.lat], zoom: z });
+          };
+          const refreshCoordGrid = () => {
+            if (!instance || !current.current.gridEnabled) return;
+            const src = instance.getSource<GeoJSONSource>(coordGridSourceId);
+            if (!src) return;
+            const b = instance.getBounds();
+            const { collection } = buildCoordGrid(
+              [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+              current.current.displayCrs ?? "EPSG:4326",
+            );
+            src.setData(collection);
+          };
+          instance.on("mousemove", (event) => {
+            const lng = event.lngLat.lng;
+            const lat = event.lngLat.lat;
+            cancelAnimationFrame(cursorFrame.current);
+            cursorFrame.current = requestAnimationFrame(() => {
+              current.current.onCursorMove?.([lng, lat]);
+            });
+          });
+          instance.on("mouseout", () => {
+            cancelAnimationFrame(cursorFrame.current);
+            current.current.onCursorMove?.(null);
+          });
+          instance.on("move", emitView);
+          instance.on("moveend", () => {
+            emitView();
+            refreshCoordGrid();
+          });
           const syncTeamZoom = () => {
             if (!instance) return;
             const hasZoomBounds = current.current.layers.some(
@@ -1258,7 +1689,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             const z = Math.round(instance.getZoom() * 4) / 4;
             setTeamZoom((prev) => (prev === z ? prev : z));
           };
-          instance.on("zoomend", syncTeamZoom);
+          instance.on("zoomend", () => {
+            syncTeamZoom();
+            emitView();
+            refreshCoordGrid();
+          });
+          emitView();
           setTeamZoom(Math.round(instance.getZoom() * 4) / 4);
           setFailed(false);
           setReady(true);
@@ -1279,6 +1715,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       credits?.disconnect();
       stopCreditsTimer?.();
       stopMapLayers?.();
+      stopMapLayersSub?.();
+      stopClearZoneTheme?.disconnect();
       stopZoning?.();
       stopMapTheme?.();
       draw.current?.stop();
@@ -1288,6 +1726,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       pinned.current = {};
       identified.current = null;
       cancelAnimationFrame(sketchFrame.current);
+      cancelAnimationFrame(cursorFrame.current);
+      if (jumpTimer.current !== null) {
+        window.clearTimeout(jumpTimer.current);
+        jumpTimer.current = null;
+      }
       if (import.meta.env.DEV && window.__gisMap === instance) delete window.__gisMap;
       instance?.remove();
     };
@@ -1438,6 +1881,71 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             }),
     });
   }, [props.reference, props.referenceOpacity, props.referenceSelected, ready]);
+  // GP-05: Sync non-destructive basemap overrides (hide_building filter, clear-zone masks, ghost outlines).
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const overrides = props.overrides ?? [];
+    const hiddenIds = hiddenBuildingSourceIds(overrides);
+    for (const [layerId, baseFilter] of baseBuildingFilters.current.entries()) {
+      if (!m.getLayer(layerId)) continue;
+      const nextFilter = composeHideBuildingsFilter(baseFilter, hiddenIds);
+      m.setFilter(layerId, nextFilter ?? null);
+    }
+    m.getSource<GeoJSONSource>(clearZonesSourceId)?.setData(clearZonesCollection(overrides));
+    m.getSource<GeoJSONSource>(ghostSourceId)?.setData(ghostOverridesCollection(overrides));
+  }, [props.overrides, ready]);
+  // GP-05: Toggle dashed ghost preview visibility.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const vis = props.ghostPreview ? "visible" : "none";
+    for (const id of ["basemap-overrides-ghost-fill", "basemap-overrides-ghost-line"]) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", vis);
+    }
+  }, [props.ghostPreview, ready]);
+  // GP-05: Highlight currently picked basemap building footprint.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const src = m.getSource<GeoJSONSource>(pickedSourceId);
+    if (!src) return;
+    const picked = props.pickedBuilding;
+    src.setData({
+      type: "FeatureCollection",
+      features: picked
+        ? [
+            {
+              type: "Feature",
+              geometry: picked.geometry,
+              properties: { sourceId: picked.sourceId },
+            },
+          ]
+        : [],
+    });
+  }, [props.pickedBuilding, ready]);
+  // GP-04: Toggle and rebuild projected metric / lat-lng coordinate grid overlay.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const enabled = Boolean(props.gridEnabled);
+    const vis = enabled ? "visible" : "none";
+    for (const id of ["coord-grid-lines", "coord-grid-labels"]) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", vis);
+    }
+    const src = m.getSource<GeoJSONSource>(coordGridSourceId);
+    if (!src) return;
+    if (!enabled) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    const b = m.getBounds();
+    const { collection } = buildCoordGrid(
+      [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+      props.displayCrs ?? "EPSG:4326",
+    );
+    src.setData(collection);
+  }, [props.gridEnabled, props.displayCrs, ready]);
   useEffect(() => {
     const feature = current.current.features.find((f) => f.id === props.selected);
     if (!feature || !ready) return;
