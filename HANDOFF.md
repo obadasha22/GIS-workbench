@@ -54,6 +54,18 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated P1 Security + GIS Pro Wave 2 (GP-04 & GP-05) bridge](docs/handoffs/2026-11-24-96-gis-wave2-p1-security-consolidated.md).
+On branch `obada/gis-wave2-p1-security` (linearly consolidating P1 Security record 95 `e2e6c1e` +
+Wave 2 GP-04/GP-05 `78f23dc`; synced to `obadasha22/GIS-workbench` `main` and bridged to
+`SAAE-Syria/GIS` feature branch; `SAAE-Syria/GIS` `main` remains at `32ffda5` pending owner
+approval). Adds survey-grade 5-CRS `CoordStatusBar`, scale lock (`1:250`–`1:50,000`), metric/graticule
+grid, `maxZoom: 22`, Karney ellipsoidal geodesy, z14+ basemap building hide/adopt+stitch, Clear Zone
+demolition masks, Ghost Preview + 1-click Restore, and 10 runtime basemap layer-group switches on top
+of P1 Security. Combined local verification passed: `pnpm typecheck` (5/5), `pnpm test` (504/504
+across 73 files), `test:basemap` (61/61), `pnpm build`, `test:handoff` (9/9), and live Playwright
+desktop/mobile Arabic RTL QA (0 console errors).
+
+Record before:
 [P1 Security — member edge-cache bypass, authenticated private media delivery, and legacy media audit](docs/handoffs/2026-11-24-95-p1-security-private-media.md).
 On branch `obada/p1-security-private-media` (off `origin/main` `5eb75d6`, code commit `d6d3ea7`),
 removes shared Cloudflare `caches.default` caching and `X-Client-Cache-Control` from all
