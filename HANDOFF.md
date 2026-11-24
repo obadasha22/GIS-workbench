@@ -54,6 +54,16 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GP-02 survey CRS engine and ellipsoidal geodesy](docs/handoffs/2026-11-24-90-gp02-survey-crs.md).
+On `obadasha22/GIS-workbench` `main` (owner-approved direct push), Packet GP-02 adds
+`packages/shared/src/crs.ts` and `crs.test.ts` (`proj4@2.23.0`, `geographiclib-geodesic@2.2.0`,
+`@types/proj4@2.19.0`) with corrected official Syrian EPSG codes (`EPSG:22780` Levant
+Stereographic for Marota Plan 101, `EPSG:22770` Syria Lambert, `EPSG:32637` UTM 37N, `EPSG:4326`
+WGS84), Damascus auto-CRS median detector, DMS/projected coord formatter and parser, Karney
+WGS84 ellipsoidal COGO/area/hole geodesy, and MapLibre 512 px scale-lock helpers without
+touching `map.ts`.
+
+Record before:
 [Full project sync and AI handoff kit](docs/handoffs/2026-11-24-88-full-project-sync-and-ai-handoff.md).
 Branch `obada/full-handoff-2026-11-24` unifies all local workstreams cleanly on top of
 `origin/main` (`a782d17`, records 81–85): deployed Marota Plan 101 alignment (`15ffcda`,
