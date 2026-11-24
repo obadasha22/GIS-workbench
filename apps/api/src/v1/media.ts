@@ -244,6 +244,37 @@ export function mediaRoutes(app: Hono<V1Env>, access: Access) {
     return row?.found ? c.json({ media: row.media }) : fail(c, "not_found", 404);
   });
 
+  // Streams a staff-only item from the private bucket to whoever may reach its owner: staff_read
+  // (observer and up) read any staff media; agents read only staff media on their own listings or
+  // projects, never parcel media or another agent's media. Public items answer 404 here.
+  app.get("/manage/media/:id/file", access("back_office_read"), async (c) => {
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) return fail(c, "invalid_input", 400);
+    const bucket = c.env.PRIVATE_MEDIA;
+    if (!bucket) return fail(c, "setup_required", 503);
+    const own = ownOnly(caller(c));
+    const [row] = await c.get("db").query<{ key: string; content_type: string | null }>(
+      `SELECT m.key, m.content_type
+       FROM realestate.media m
+       LEFT JOIN realestate.listings l ON m.owner_type = 'listing' AND l.id = m.owner_id
+       LEFT JOIN realestate.projects pr ON m.owner_type = 'project' AND pr.id = m.owner_id
+       WHERE m.id = $1::uuid
+         AND m.deleted_at IS NULL
+         AND m.visibility = 'staff'
+         AND ($2::text IS NULL OR l.author_id = $2::text OR pr.created_by = $2::text)`,
+      [id.data, own],
+    );
+    const object = row?.key ? await bucket.get(row.key) : null;
+    if (!object) return fail(c, "not_found", 404);
+    return c.body(object.body, 200, {
+      "Content-Type":
+        row?.content_type || object.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    });
+  });
+
   // Caption and gallery place only; the cover is position 0. A public item of an agent's live
   // listing sends it back to review, as an upload does.
   app.put("/manage/media/:id", access("agent"), async (c) => {

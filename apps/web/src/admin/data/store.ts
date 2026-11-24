@@ -266,6 +266,8 @@ export interface BackOffice {
   deleteMedia(id: string): Promise<void>;
   /** Where to show a file; `small` is a photo's small copy, which may not exist (older photos). */
   mediaUrl(media: Media, size?: "small"): string | undefined;
+  /** `GET /manage/media/:id/file`: authenticated download of a staff-only file as a Blob. */
+  fetchMediaBlob(mediaId: string): Promise<Blob>;
   /** `GET /manage/parcels/:id/media`: the parcel's gallery in order (staff). */
   parcelMedia(id: string): Promise<Media[]>;
 
@@ -345,9 +347,10 @@ export type Meta = {
 
 export class SampleBackOffice implements BackOffice {
   protected tables: Tables;
-  // Uploads stay in memory for this visit: records and object URLs of the shrunk files.
+  // Uploads stay in memory for this visit: records, raw blobs and object URLs of the shrunk files.
   private media: Media[] = [];
   private files = new Map<string, string>();
+  private blobs = new Map<string, Blob>();
   // Small copies of sample photos, by media id.
   private thumbs = new Map<string, string>();
 
@@ -1066,12 +1069,13 @@ export class SampleBackOffice implements BackOffice {
     const saved = this.write(this.media, "media", id, 0, user, (meta) => ({
       ...input,
       ...meta,
-      key: `${input.ownerType}/${input.ownerId}/${id}.${extension}`,
+      key: `${input.visibility === "staff" ? "staff/" : ""}${input.ownerType}/${input.ownerId}/${id}.${extension}`,
       contentType,
       bytes: file.size,
       width: size?.width ?? null,
       height: size?.height ?? null,
     }));
+    this.blobs.set(id, file);
     this.files.set(id, URL.createObjectURL(file));
     if (thumb) this.thumbs.set(id, URL.createObjectURL(thumb));
     return saved;
@@ -1098,6 +1102,7 @@ export class SampleBackOffice implements BackOffice {
     if (media.ownerType === "listing") this.ownListing(user, media.ownerId);
     if (media.ownerType === "parcel") this.require("editor");
     this.media = this.media.filter((m) => m.id !== id);
+    this.blobs.delete(id);
     const url = this.files.get(id);
     if (url) URL.revokeObjectURL(url);
     this.files.delete(id);
@@ -1109,6 +1114,26 @@ export class SampleBackOffice implements BackOffice {
   /** Where to show an uploaded file; MEDIA_BASE_URL + key once R2 serves it. */
   mediaUrl(media: Media, size?: "small"): string | undefined {
     return (size && this.thumbs.get(media.id)) || this.files.get(media.id);
+  }
+
+  /** GET /manage/media/:id/file: returns a staff-only file blob when the caller may reach it. */
+  async fetchMediaBlob(mediaId: string): Promise<Blob> {
+    const user = this.require("back_office_read");
+    const media = this.found(this.media, mediaId);
+    if (media.visibility !== "staff") throw new BackOfficeError("not_found");
+    if (!hasAccess(user, "staff_read")) {
+      if (media.ownerType === "listing") {
+        this.ownListing(user, media.ownerId);
+      } else if (media.ownerType === "project") {
+        const project = this.found(this.tables.projects, media.ownerId);
+        if (project.createdBy !== user.id) throw new BackOfficeError("not_found");
+      } else {
+        throw new BackOfficeError("not_found");
+      }
+    }
+    const blob = this.blobs.get(mediaId);
+    if (!blob) throw new BackOfficeError("not_found");
+    return blob;
   }
 
   /** GET /manage/users (admin only) */

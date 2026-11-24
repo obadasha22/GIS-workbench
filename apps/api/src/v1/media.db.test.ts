@@ -391,3 +391,114 @@ describe("ID images", () => {
     expect((await call(SUPERVISOR, "GET", path(2))).status).toBe(404);
   });
 });
+
+describe("GET /manage/media/:id/file", () => {
+  const OBSERVER = "sample-observer-1";
+  const ADMIN = "sample-admin-1";
+  const fetchFile = (user: string | null, mediaId: string) =>
+    routes.request(
+      `/manage/media/${mediaId}/file`,
+      { headers: user ? { Authorization: `Bearer ${user}` } : {} },
+      env(),
+    );
+
+  it("enforces role and ownership boundaries for listing, project and parcel staff media", async () => {
+    const listingBytes = pdf();
+    const { body: listingDoc } = await upload(
+      AGENT,
+      "/manage/media",
+      listingBytes,
+      photo(ACTIVE, { kind: "document", visibility: "staff", caption: null }),
+    );
+    const listingDocId = String(listingDoc.id);
+
+    // Unauthenticated & member are denied with 403.
+    expect((await fetchFile(null, listingDocId)).status).toBe(403);
+    const memberRes = await fetchFile(CLIENT, listingDocId);
+    expect(memberRes.status).toBe(403);
+    expect(memberRes.headers.get("Cache-Control")).toBe("private, no-store");
+
+    // Another agent cannot read AGENT's listing staff media.
+    const otherAgentRes = await fetchFile(OTHER_AGENT, listingDocId);
+    expect(otherAgentRes.status).toBe(404);
+    expect(otherAgentRes.headers.get("Cache-Control")).toBe("private, no-store");
+
+    // Own agent and all staff_read roles (observer, editor, supervisor, admin) can read it.
+    for (const reader of [AGENT, OBSERVER, EDITOR, SUPERVISOR, ADMIN]) {
+      const res = await fetchFile(reader, listingDocId);
+      expect(res.status, reader).toBe(200);
+      expect(res.headers.get("Content-Type"), reader).toBe("application/pdf");
+      expect(res.headers.get("Content-Disposition"), reader).toBe("inline");
+      expect(res.headers.get("X-Content-Type-Options"), reader).toBe("nosniff");
+      expect(res.headers.get("Cache-Control"), reader).toBe("private, no-store");
+      expect(new Uint8Array(await res.arrayBuffer()), reader).toEqual(listingBytes);
+    }
+
+    // Parcel staff media: denied to agents, readable by observer/editor/supervisor/admin.
+    const parcelBytes = png(32, 32);
+    const { body: parcelDoc } = await upload(
+      EDITOR,
+      "/manage/media",
+      parcelBytes,
+      photo(PARCEL, { ownerType: "parcel", kind: "photo", visibility: "staff" }),
+    );
+    const parcelDocId = String(parcelDoc.id);
+    expect((await fetchFile(AGENT, parcelDocId)).status).toBe(404);
+    expect((await fetchFile(OTHER_AGENT, parcelDocId)).status).toBe(404);
+    for (const reader of [OBSERVER, EDITOR, SUPERVISOR, ADMIN]) {
+      const res = await fetchFile(reader, parcelDocId);
+      expect(res.status, reader).toBe(200);
+      expect(res.headers.get("Content-Type"), reader).toBe("image/png");
+      expect(res.headers.get("Content-Disposition"), reader).toBe("inline");
+      expect(res.headers.get("X-Content-Type-Options"), reader).toBe("nosniff");
+      expect(res.headers.get("Cache-Control"), reader).toBe("private, no-store");
+      expect(new Uint8Array(await res.arrayBuffer()), reader).toEqual(parcelBytes);
+    }
+
+    // Project staff media: readable by the project's creator agent and staff_read, not another agent.
+    const projectBytes = jpeg(24, 24);
+    const { body: projectDoc } = await upload(
+      EDITOR,
+      "/manage/media",
+      projectBytes,
+      photo(PROJECT, { ownerType: "project", kind: "photo", visibility: "staff" }),
+    );
+    const projectDocId = String(projectDoc.id);
+    expect((await fetchFile(AGENT, projectDocId)).status).toBe(404);
+    await pool.query("UPDATE realestate.projects SET created_by = $1 WHERE id = $2", [
+      AGENT,
+      PROJECT,
+    ]);
+    const ownProjectRes = await fetchFile(AGENT, projectDocId);
+    expect(ownProjectRes.status).toBe(200);
+    expect(new Uint8Array(await ownProjectRes.arrayBuffer())).toEqual(projectBytes);
+    expect((await fetchFile(OTHER_AGENT, projectDocId)).status).toBe(404);
+    expect((await fetchFile(OBSERVER, projectDocId)).status).toBe(200);
+  });
+
+  it("returns 404 for public media, soft-deleted staff media, and missing bucket objects", async () => {
+    const { body: pubPhoto } = await upload(SUPERVISOR, "/manage/media", webp(40, 30), photo());
+    expect((await fetchFile(SUPERVISOR, String(pubPhoto.id))).status).toBe(404);
+
+    const { body: doc } = await upload(
+      AGENT,
+      "/manage/media",
+      pdf(),
+      photo(ACTIVE, { kind: "document", visibility: "staff", caption: null }),
+    );
+    const docId = String(doc.id);
+    expect((await fetchFile(SUPERVISOR, docId)).status).toBe(200);
+
+    // Missing object in private bucket -> 404.
+    const saved = priv.objects.get(String(doc.key))!;
+    priv.objects.delete(String(doc.key));
+    expect((await fetchFile(SUPERVISOR, docId)).status).toBe(404);
+    priv.objects.set(String(doc.key), saved);
+
+    // Soft-deleted staff media -> 404 even if object somehow remained.
+    expect((await call(AGENT, "DELETE", `/manage/media/${docId}`)).status).toBe(204);
+    priv.objects.set(String(doc.key), saved);
+    expect((await fetchFile(AGENT, docId)).status).toBe(404);
+    expect((await fetchFile(SUPERVISOR, docId)).status).toBe(404);
+  });
+});

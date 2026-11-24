@@ -172,7 +172,9 @@ Plan: `docs/plans/client-access-plan.md`. Contract: `packages/shared/src/realest
 
 ## Listing and parcel routes (`member`)
 
-Answers are the same for every member, cached after the sign-in check, `Cache-Control: private`.
+Answers are personalized per member by Client Access Packages; every member read route bypasses
+Cloudflare's shared edge cache (`caches.default`) and answers `Cache-Control: private, no-store`
+(never `X-Client-Cache-Control` or `Cache-Control: public`).
 The only `public` route left is `GET /invitations/:token`, beside the landing page itself.
 
 ## Sign-in (`/api/auth/*`, outside `/api/v1`)
@@ -193,7 +195,7 @@ exchanges the session for a 15-minute JWT, kept in memory, and sends it as `Auth
 | GET    | `/listings/pins`        | `listingSearchQuerySchema` (sort, page ignored) | `listingPinsSchema` (up to `PINS_LIMIT`)                          |
 | GET    | `/listings/shapes`      | `listingSearchQuerySchema`, `bbox` required     | `listingShapesSchema` (up to `SHAPES_LIMIT`, simplified outlines) |
 | GET    | `/listings/map`         | `listingSearchQuerySchema`                      | `listingMapSchema` (pins as rows, shapes; the limits above)       |
-| GET    | `/settings/contact`     | none                                            | `teamContactSchema` (`private, max-age=300`)                      |
+| GET    | `/settings/contact`     | none                                            | `teamContactSchema` (`private, no-store`)                         |
 | GET    | `/listings/:id`         | none                                            | `listingPublicSchema`; 404 unless active or under offer           |
 | GET    | `/projects/:id`         | none                                            | `projectPublicSchema`; 404 without an active project listing      |
 | GET    | `/parcels?bbox=w,s,e,n` | `bboxSchema`                                    | `{ parcels: parcelPublicSchema[] (≤ 500), truncated }`, published |

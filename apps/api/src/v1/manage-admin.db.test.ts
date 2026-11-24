@@ -336,7 +336,8 @@ describe("team contact settings", () => {
       env,
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("X-Client-Cache-Control")).toBeNull();
     return teamContactSchema.parse(await res.json());
   };
 

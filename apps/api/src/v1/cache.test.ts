@@ -1,8 +1,13 @@
+import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { catalogSeed } from "@damascus/shared";
 import type { Db } from "../db";
-import { v1Routes } from "./app";
+import { v1Routes, type V1Env } from "./app";
+import { edgeCache } from "./cache";
 
-// The edge cache of the public routes, with the Workers Cache API in memory.
+// Verifies that member-authenticated read routes never touch Cloudflare's shared `caches.default`,
+// always return `Cache-Control: private, no-store`, never emit `X-Client-Cache-Control` or
+// `Cache-Control: public`, and that `edgeCache` itself only caches truly anonymous public routes.
 const env = {
   DATABASE_URL: "postgres://not-used",
   NEON_AUTH_URL: "https://auth.example.test/auth",
@@ -23,12 +28,12 @@ const SEARCH_ROW = {
   priceCounts: {},
 };
 
-const alice = {
-  id: "alice",
+const makeUser = (id: string, clientAccess: unknown = null) => ({
+  id,
   role: "member",
   status: "active",
-  email: "alice@example.test",
-  displayName: "Alice",
+  email: `${id}@example.test`,
+  displayName: id,
   phone: null,
   agencyId: null,
   agentVerified: false,
@@ -36,112 +41,224 @@ const alice = {
   version: 1,
   createdAt: "2026-10-28T08:00:00.000Z",
   updatedAt: "2026-10-28T08:00:00.000Z",
-};
+  clientAccess,
+});
 
-function setup(rows: unknown[]) {
+function setup(
+  handler: (sql: string, params: unknown[]) => unknown[],
+  users: Record<string, ReturnType<typeof makeUser>> = { alice: makeUser("alice") },
+) {
   const stored = new Map<string, Response>();
-  vi.stubGlobal("caches", {
-    default: {
-      match: async (request: Request) => stored.get(request.url)?.clone(),
-      put: async (request: Request, response: Response) => {
-        stored.set(request.url, response);
-      },
-    },
+  const match = vi.fn(async (request: Request) => stored.get(request.url)?.clone());
+  const put = vi.fn(async (request: Request, response: Response) => {
+    stored.set(request.url, response);
   });
-  const query = vi.fn(async (sql: string) => {
-    if (typeof sql === "string" && sql.includes("WITH created AS")) return [alice];
-    return rows;
+  vi.stubGlobal("caches", { default: { match, put } });
+
+  const query = vi.fn(async (sql: string, params: unknown[] = []) => {
+    if (typeof sql === "string" && sql.includes("WITH created AS")) {
+      const sub = String(params[0] ?? "alice");
+      return [users[sub] ?? makeUser(sub)];
+    }
+    return handler(sql, params);
   });
   const db = { query, transaction: vi.fn() } as unknown as Db;
-  const verify = async (header: string | undefined) =>
-    header === "Bearer alice"
-      ? { sub: "alice", name: "Alice", email: "alice@example.test", emailVerified: true }
+  const verify = async (header: string | undefined) => {
+    if (!header?.startsWith("Bearer ")) return null;
+    const sub = header.slice(7);
+    return users[sub]
+      ? { sub, name: sub, email: `${sub}@example.test`, emailVerified: true }
       : null;
-  const routes = v1Routes({ db: () => db, verify });
+  };
+  const routes = v1Routes({
+    db: () => db,
+    verify,
+    catalog: async () => catalogSeed,
+  });
   const get = (path: string, headers: Record<string, string> = {}) =>
     routes.request(
       `https://api.example.test${path}`,
       { headers: { Authorization: "Bearer alice", ...headers } },
       env,
     );
-  return { stored, query, get };
+  return { stored, match, put, query, get };
 }
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("edge cache", () => {
-  it("reads updated named areas without reusing an old edge or browser response", async () => {
-    const rows = [{ areas: [{ id: ID, style: { outline: "solid" } }] }];
-    const { stored, get } = setup(rows);
-    stored.set(
-      "https://api.example.test/named-areas",
-      new Response(JSON.stringify({ areas: [{ id: "stale" }] })),
-    );
-    const first = await get("/named-areas");
+describe("member route cache isolation", () => {
+  it("bypasses shared edge cache and returns private, no-store on every member read route", async () => {
+    const memberRoutes: [path: string, row: Record<string, unknown>][] = [
+      ["/listings/search?dealType=sale&category=residential", SEARCH_ROW],
+      ["/listings/pins?category=residential", { pins: [] }],
+      ["/listings/map", { pins: [], shapes: [] }],
+      ["/listings/shapes?bbox=35.9,33.2,36.7,33.8", { shapes: [] }],
+      [`/listings/${ID}`, { listing: { id: ID } }],
+      [`/projects/${ID}`, { project: { id: ID } }],
+      ["/parcels?bbox=36.246,33.495,36.256,33.503", { parcels: [] }],
+      [`/parcels/${ID}`, { parcel: { id: ID } }],
+      ["/catalog", {}],
+      ["/settings/contact", { phone: "+963110000100", whatsapp: null }],
+      ["/named-areas", { areas: [{ id: ID, style: { outline: "solid" } }] }],
+    ];
+
+    for (const [path, row] of memberRoutes) {
+      const { stored, match, put, get } = setup(() => [row]);
+      // Pre-poison the shared edge cache to prove the route ignores it completely.
+      stored.set(
+        `https://api.example.test${path}`,
+        new Response(JSON.stringify({ poisoned: true }), {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=300",
+            "X-Client-Cache-Control": "private, max-age=300",
+          },
+        }),
+      );
+
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("Cache-Control"), path).toBe("private, no-store");
+      expect(res.headers.get("X-Client-Cache-Control"), path).toBeNull();
+      expect(res.headers.get("Cache-Control")?.includes("public"), path).toBe(false);
+      expect(await res.json(), path).not.toEqual({ poisoned: true });
+      expect(match, path).not.toHaveBeenCalled();
+      expect(put, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it("re-queries fresh data on repeated member reads so updated access rules never serve stale entries", async () => {
+    let price: number | null = 100_000;
+    const { stored, match, put, query, get } = setup(() => [{ listing: { id: ID, price } }]);
+    const first = await get(`/listings/${ID}`);
     expect(first.status).toBe(200);
     expect(first.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await first.json()).toEqual({ areas: rows[0]!.areas });
-    rows[0]!.areas[0]!.style.outline = "none";
-    const next = await get("/named-areas");
-    expect(await next.json()).toEqual({ areas: rows[0]!.areas });
-    expect((await get("/named-areas", { Authorization: "" })).status).toBe(403);
-  });
+    expect(await first.json()).toEqual({ id: ID, price: 100_000 });
 
-  it("answers a repeated listing page from the cache", async () => {
-    const { stored, query, get } = setup([{ listing: { id: ID } }]);
-    const first = await get(`/listings/${ID}`);
-    expect(first.headers.get("Cache-Control")).toBe("private, max-age=300");
-    expect(await first.json()).toEqual({ id: ID });
-    const copy = stored.get(`https://api.example.test/listings/${ID}`)!;
-    expect(copy.headers.get("Cache-Control")).toBe("public, max-age=300, s-maxage=300");
+    price = null;
     const second = await get(`/listings/${ID}`);
-    expect(await second.json()).toEqual({ id: ID });
-    expect(second.headers.get("Content-Type")).toMatch(/^application\/json/);
-    expect(second.headers.get("Cache-Control")).toBe("private, max-age=300");
-    // User query ran twice (one per request), listing query ran once
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(second.status).toBe(200);
+    expect(second.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await second.json()).toEqual({ id: ID, price: null });
+
+    expect(match).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(stored.size).toBe(0);
+    // User lookup + listing query ran on both requests.
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
-  it("keeps CORS headers out of the copy and adds the caller's on a hit", async () => {
-    const { stored, get } = setup([{ listing: { id: ID } }]);
-    const origin = { Origin: "https://portal.example.test" };
-    const first = await get(`/listings/${ID}`, origin);
-    expect(first.headers.get("Access-Control-Allow-Origin")).toBe(origin.Origin);
-    const copy = stored.get(`https://api.example.test/listings/${ID}`)!;
-    expect(copy.headers.get("Access-Control-Allow-Origin")).toBeNull();
-    const second = await get(`/listings/${ID}`, origin);
-    expect(second.headers.get("Access-Control-Allow-Origin")).toBe(origin.Origin);
-    expect((await get(`/listings/${ID}`)).headers.get("Access-Control-Allow-Origin")).toBeNull();
-  });
+  it("never leaks responses across members with different Client Access Packages", async () => {
+    const restricted = {
+      categories: ["residential"],
+      subtypes: [],
+      blockedSubtypes: [],
+      dealTypes: ["sale"],
+      teamLayers: [],
+      contact: false,
+      prices: false,
+    };
+    const { stored, match, put, get } = setup(
+      (sql) => {
+        const hidesPrices = sql.includes("'price', NULL");
+        return [{ listing: { id: ID, price: hidesPrices ? null : { amount: 50_000, currency: "USD" } } }];
+      },
+      {
+        alice: makeUser("alice", null),
+        bob: makeUser("bob", restricted),
+      },
+    );
 
-  it("shares one entry between equal searches written differently", async () => {
-    const { stored, query, get } = setup([SEARCH_ROW]);
-    const a = await get("/listings/search?dealType=sale&category=residential");
-    const b = await get("/listings/search?category=residential&dealType=sale&page=1");
+    const a = await get(`/listings/${ID}`, { Authorization: "Bearer alice" });
     expect(a.status).toBe(200);
-    expect(await b.json()).toEqual(await a.json());
-    // User query ran twice, search query ran once
-    expect(query).toHaveBeenCalledTimes(3);
-    expect(stored.size).toBe(1);
-  });
+    expect(await a.json()).toEqual({ id: ID, price: { amount: 50_000, currency: "USD" } });
 
-  it("stores no errors and no invalid searches", async () => {
-    const { stored, get } = setup([]);
-    expect((await get(`/listings/${ID}`)).status).toBe(404);
-    expect((await get("/listings/search?sort=nope")).status).toBe(400);
-    expect((await get("/parcels/x")).status).toBe(400);
+    const b = await get(`/listings/${ID}`, { Authorization: "Bearer bob" });
+    expect(b.status).toBe(200);
+    expect(b.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(b.headers.get("X-Client-Cache-Control")).toBeNull();
+    expect(await b.json()).toEqual({ id: ID, price: null });
+
+    expect(match).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
     expect(stored.size).toBe(0);
   });
 
-  it("checks access before reading cache so unauthenticated users cannot read cached entries", async () => {
-    const { get } = setup([{ listing: { id: ID } }]);
-    // Warm the cache with an authenticated request
-    const first = await get(`/listings/${ID}`);
-    expect(first.status).toBe(200);
+  it("rejects unauthenticated requests on member routes with 403", async () => {
+    const { get } = setup(() => [{ listing: { id: ID } }]);
+    expect((await get(`/listings/${ID}`, { Authorization: "" })).status).toBe(403);
+    expect((await get("/named-areas", { Authorization: "" })).status).toBe(403);
+    expect((await get("/catalog", { Authorization: "" })).status).toBe(403);
+    expect((await get("/settings/contact", { Authorization: "" })).status).toBe(403);
+  });
+});
 
-    // Unauthenticated request must be rejected without returning cached data
-    const unauth = await get(`/listings/${ID}`, { Authorization: "" });
-    expect(unauth.status).toBe(403);
+describe("edgeCache middleware safety guard", () => {
+  it("bypasses caches.default and forces private, no-store on any authenticated request", async () => {
+    const stored = new Map<string, Response>();
+    const match = vi.fn(async (request: Request) => stored.get(request.url)?.clone());
+    const put = vi.fn(async (request: Request, response: Response) => {
+      stored.set(request.url, response);
+    });
+    vi.stubGlobal("caches", { default: { match, put } });
+
+    const app = new Hono<V1Env>();
+    app.get("/guarded", edgeCache(), (c) => {
+      c.header("Cache-Control", "public, max-age=60");
+      c.header("X-Client-Cache-Control", "private, max-age=60");
+      return c.json({ ok: true });
+    });
+
+    const authRes = await app.request("https://api.example.test/guarded", {
+      headers: { Authorization: "Bearer secret" },
+    });
+    expect(authRes.status).toBe(200);
+    expect(authRes.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(authRes.headers.get("X-Client-Cache-Control")).toBeNull();
+    expect(match).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(stored.size).toBe(0);
+  });
+
+  it("caches only truly anonymous responses explicitly marked public, without X-Client-Cache-Control", async () => {
+    const stored = new Map<string, Response>();
+    const match = vi.fn(async (request: Request) => stored.get(request.url)?.clone());
+    const put = vi.fn(async (request: Request, response: Response) => {
+      stored.set(request.url, response);
+    });
+    vi.stubGlobal("caches", { default: { match, put } });
+
+    let calls = 0;
+    const app = new Hono<V1Env>();
+    app.get("/anon-public", edgeCache(), (c) => {
+      calls += 1;
+      c.header("Cache-Control", "public, max-age=60");
+      return c.json({ calls });
+    });
+    app.get("/anon-private", edgeCache(), (c) => {
+      c.header("Cache-Control", "private, no-store");
+      return c.json({ secret: true });
+    });
+
+    const first = await app.request("https://api.example.test/anon-public");
+    expect(first.status).toBe(200);
+    expect(first.headers.get("X-Client-Cache-Control")).toBeNull();
+    expect(await first.json()).toEqual({ calls: 1 });
+    expect(stored.size).toBe(1);
+    const cached = stored.get("https://api.example.test/anon-public")!;
+    expect(cached.headers.get("X-Client-Cache-Control")).toBeNull();
+    expect(cached.headers.get("Cache-Control")).toBe("public, max-age=60, s-maxage=300");
+
+    const second = await app.request("https://api.example.test/anon-public");
+    expect(second.status).toBe(200);
+    expect(second.headers.get("X-Client-Cache-Control")).toBeNull();
+    expect(await second.json()).toEqual({ calls: 1 });
+
+    // Anonymous route returning private, no-store must never be stored in caches.default.
+    const priv = await app.request("https://api.example.test/anon-private");
+    expect(priv.status).toBe(200);
+    expect(stored.has("https://api.example.test/anon-private")).toBe(false);
   });
 });

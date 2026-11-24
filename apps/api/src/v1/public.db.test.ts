@@ -32,7 +32,7 @@ const short = (items: { id: string }[]) => items.map((item) => Number(item.id.sl
 async function search(query: ListingSearchQueryInput = {}) {
   const res = await get(`/listings/search?${listingQueryToParams(query)}`);
   expect(res.status).toBe(200);
-  expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+  expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   return listingSearchResultSchema.parse(await res.json());
 }
 const sample = (n: number) => listingsFile.listings.find((l) => l.id === id(n))!;
@@ -250,7 +250,7 @@ describe("GET /listings/shapes", () => {
   it("draws the published parcels of exact listings in the box", async () => {
     const res = await get("/listings/shapes?bbox=35.9,33.2,36.7,33.8");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const { shapes, truncated } = listingShapesSchema.parse(await res.json());
     expect(truncated).toBe(false);
     // 503 is approximate, so its parcel is never drawn.
@@ -277,7 +277,7 @@ describe("GET /listings/pins", () => {
   it("returns light pins with the same filters", async () => {
     const res = await get("/listings/pins?category=residential&sort=price_desc&page=3");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const { pins, truncated } = listingPinsSchema.parse(await res.json());
     expect(truncated).toBe(false);
     expect(short(pins).sort()).toEqual([501, 502]);
@@ -295,7 +295,7 @@ describe("GET /listings/map", () => {
   it("returns the pins and outlines of one box in a single answer", async () => {
     const res = await get("/listings/map?bbox=35.9,33.2,36.7,33.8");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const map = listingMapSchema.parse(await res.json());
     expect(map.pins.length).toBe(6);
     // Two sample listings sit on published parcels (record V4-4).
@@ -330,7 +330,7 @@ describe("GET /listings/:id", () => {
   it("returns the public page without the phone, author or staff media", async () => {
     const res = await get(`/listings/${id(501)}`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const text = await res.text();
     expect(text).not.toContain("+963");
     expect(text).not.toContain("sample-agent-1");
@@ -388,7 +388,7 @@ describe("GET /projects/:id", () => {
   it("returns a project with an active project listing", async () => {
     const res = await get(`/projects/${id(601)}`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const project = projectPublicSchema.parse(await res.json());
     expect(project.units.map((u) => u.label)).toEqual(["A-1", "A-2", "B-5", "B-6"]);
     expect(project.media).toEqual([]);
@@ -411,7 +411,7 @@ describe("GET /parcels", () => {
     // Mezzeh, around parcels 101, 102 and 106.
     const res = await get("/parcels?bbox=36.246,33.495,36.278,33.503");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const body = (await res.json()) as { parcels: unknown[]; truncated: boolean };
     const parcels = body.parcels.map((p) => parcelPublicSchema.parse(p));
     expect(short(parcels)).toEqual([101, 102, 106]);

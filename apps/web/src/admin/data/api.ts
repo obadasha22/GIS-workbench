@@ -346,6 +346,33 @@ export class ApiBackOffice implements BackOffice {
     return `${this.mediaBase}/${key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
+  /** Fetches a staff-only media file with the Bearer token in the Authorization header. */
+  async fetchMediaBlob(mediaId: string): Promise<Blob> {
+    const token = await this.getToken();
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/manage/media/${encodeURIComponent(mediaId)}/file`, {
+        headers,
+        cache: "no-store",
+      });
+    } catch {
+      throw new BackOfficeError("storage_unavailable");
+    }
+    if (!res.ok) {
+      let code: ErrorCode = "storage_unavailable";
+      try {
+        const parsed = apiErrorSchema.safeParse(await res.json());
+        if (parsed.success) code = parsed.data.error;
+      } catch {
+        // An unavailable or malformed service answer is not a user's input error.
+      }
+      throw new BackOfficeError(code);
+    }
+    return res.blob();
+  }
+
   async users(filter?: { role?: UserRole; status?: UserStatus; q?: string }): Promise<User[]> {
     const params = new URLSearchParams();
     if (filter?.role) params.set("role", filter.role);

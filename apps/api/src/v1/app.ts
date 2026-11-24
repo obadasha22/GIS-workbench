@@ -141,7 +141,7 @@ export function v1Routes(overrides: Partial<V1Deps> = {}) {
     await next();
   });
   app.use("*", async (c, next) => {
-    // Public routes replace this with their own max-age.
+    // Member and back-office routes keep private, no-store to prevent cross-member cache leakage.
     c.header("Cache-Control", "private, no-store");
     return cors({
       origin: (origin) =>

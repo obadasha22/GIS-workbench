@@ -1,7 +1,6 @@
 import type { Hono } from "hono";
 import { settingInputSchema, settingKeySchema } from "@damascus/shared";
 import type { Access, V1Env } from "./app";
-import { edgeCache } from "./cache";
 import { fail } from "./errors";
 import { caller, readBody } from "./input";
 import { memberCache } from "./listings";
@@ -33,11 +32,11 @@ const PUT_SETTING = `${withHistory(
 )} SELECT (SELECT record FROM j) AS record`;
 
 export function settingRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/settings/contact", access("member"), edgeCache(), async (c) => {
+  app.get("/settings/contact", access("member"), async (c) => {
     const [row] = await c
       .get("db")
       .query<{ phone: string | null; whatsapp: string | null }>(TEAM_CONTACT);
-    memberCache(c, 300);
+    memberCache(c);
     return c.json({ phone: row?.phone ?? null, whatsapp: row?.whatsapp ?? null });
   });
 

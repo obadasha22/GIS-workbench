@@ -264,7 +264,9 @@ function PhotoSection(props: {
 
 /**
  * A stored photo: its small copy first, then the photo itself (photos uploaded before small
- * copies existed have none), then nothing. Give it `key={media.id}` where the photo can change.
+ * copies existed have none), then nothing. Staff-only media are fetched with the Bearer token
+ * into a blob URL (revoked on unmount) so tokens never appear in URLs. Give it `key={media.id}`
+ * where the photo can change.
  */
 export function MediaImage({
   media,
@@ -274,9 +276,34 @@ export function MediaImage({
   className?: string;
 }) {
   const { data } = useSession();
+  const isStaff = media.visibility === "staff";
   const [full, setFull] = useState(false);
   const [broken, setBroken] = useState(false);
-  const src = data.mediaUrl(media, full ? undefined : "small");
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let active = true;
+    let created: string | null = null;
+    setBlobUrl(null);
+    setBroken(false);
+    data
+      .fetchMediaBlob(media.id)
+      .then((blob) => {
+        if (!active) return;
+        created = URL.createObjectURL(blob);
+        setBlobUrl(created);
+      })
+      .catch(() => {
+        if (active) setBroken(true);
+      });
+    return () => {
+      active = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [data, isStaff, media.id]);
+
+  const src = isStaff ? blobUrl : data.mediaUrl(media, full ? undefined : "small");
   if (!src || broken) return null;
   return (
     <img
@@ -285,7 +312,7 @@ export function MediaImage({
       loading="lazy"
       decoding="async"
       draggable={false}
-      onError={() => (full ? setBroken(true) : setFull(true))}
+      onError={() => (isStaff || full ? setBroken(true) : setFull(true))}
       className={className}
     />
   );

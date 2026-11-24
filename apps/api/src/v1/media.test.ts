@@ -29,7 +29,7 @@ const user = (role: string) => ({
 });
 function setup(role = "agent", withBuckets = true) {
   // The first query loads the caller; anything after it is the route's own.
-  const query = vi.fn(async () => [user(role)]);
+  const query = vi.fn(async (): Promise<unknown[]> => [user(role)]);
   const db = { query, transaction: vi.fn() } as unknown as Db;
   const verify = async (header: string | undefined) =>
     header === "Bearer bob" ? { sub: "bob", name: "Bob", email: null, emailVerified: true } : null;
@@ -181,6 +181,92 @@ describe("POST /manage/media", () => {
     expect((await send("/manage/media", { file: blob(png(1, 1)), input: input() })).status).toBe(
       403,
     );
+  });
+});
+
+describe("GET /manage/media/:id/file", () => {
+  const MEDIA_ID = "00000000-0000-4000-8000-000000000777";
+  const get = (
+    s: ReturnType<typeof setup>,
+    path = `/manage/media/${MEDIA_ID}/file`,
+    auth = "Bearer bob",
+  ) =>
+    s.routes.request(
+      path,
+      { headers: auth ? { Authorization: auth } : {} },
+      s.env,
+    );
+
+  it("refuses unauthenticated callers, members, bad ids and an unbound private bucket", async () => {
+    const agent = setup("agent");
+    expect((await get(agent, `/manage/media/${MEDIA_ID}/file`, "")).status).toBe(403);
+    expect((await get(setup("member"))).status).toBe(403);
+    expect((await get(agent, "/manage/media/not-a-uuid/file")).status).toBe(400);
+    const noBucket = setup("agent", false);
+    const unconfigured = await get(noBucket);
+    expect(unconfigured.status).toBe(503);
+    expect(await unconfigured.json()).toEqual({ error: "setup_required" });
+  });
+
+  it("returns 404 when the database row or private object is missing", async () => {
+    const missingRow = setup("supervisor");
+    missingRow.query.mockResolvedValueOnce([user("supervisor")]).mockResolvedValueOnce([]);
+    const res1 = await get(missingRow);
+    expect(res1.status).toBe(404);
+    expect(res1.headers.get("Cache-Control")).toBe("private, no-store");
+
+    const missingObj = setup("supervisor");
+    missingObj.query
+      .mockResolvedValueOnce([user("supervisor")])
+      .mockResolvedValueOnce([{ key: `staff/listing/${OWNER}/${MEDIA_ID}.pdf`, content_type: "application/pdf" }]);
+    const res2 = await get(missingObj);
+    expect(res2.status).toBe(404);
+    expect(res2.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("streams staff media bytes with private no-store, inline and nosniff headers", async () => {
+    const s = setup("agent");
+    const key = `staff/listing/${OWNER}/${MEDIA_ID}.pdf`;
+    const bytes = pdf();
+    await s.priv.bucket.put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
+    s.query
+      .mockResolvedValueOnce([user("agent")])
+      .mockResolvedValueOnce([{ key, content_type: "application/pdf" }]);
+
+    const res = await get(s);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    expect(res.headers.get("Content-Disposition")).toBe("inline");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+    // Passes the agent's own user id to scope the DB lookup.
+    expect(s.query).toHaveBeenNthCalledWith(2, expect.stringContaining("m.visibility = 'staff'"), [
+      MEDIA_ID,
+      "bob",
+    ]);
+  });
+
+  it("passes null owner scope for staff_read roles and falls back to bucket metadata contentType", async () => {
+    const s = setup("observer");
+    const key = `staff/parcel/${OWNER}/${MEDIA_ID}.png`;
+    const bytes = png(12, 12);
+    await s.priv.bucket.put(key, bytes, { httpMetadata: { contentType: "image/png" } });
+    s.query
+      .mockResolvedValueOnce([user("observer")])
+      .mockResolvedValueOnce([{ key, content_type: null }]);
+
+    const res = await get(s);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(res.headers.get("Content-Disposition")).toBe("inline");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+    expect(s.query).toHaveBeenNthCalledWith(2, expect.stringContaining("m.visibility = 'staff'"), [
+      MEDIA_ID,
+      null,
+    ]);
   });
 });
 

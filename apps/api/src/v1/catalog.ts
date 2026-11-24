@@ -15,7 +15,6 @@ import {
 } from "@damascus/shared";
 import { iso, type Db } from "../db";
 import type { Access, V1Env } from "./app";
-import { edgeCache } from "./cache";
 import { fail } from "./errors";
 import { caller, readBody } from "./input";
 import { withHistory } from "./records";
@@ -292,10 +291,10 @@ export function catalogRoutes(app: Hono<V1Env>, access: Access, cache: CatalogCa
     return c.body(null, 204);
   });
 
-  app.get("/catalog", access("member"), edgeCache(), async (c) => {
+  app.get("/catalog", access("member"), async (c) => {
     const catalog = await c.get("catalog")();
     const etag = `"catalog-${catalog.version}"`;
-    c.header("Cache-Control", `private, max-age=${CATALOG_TTL_SECONDS}`);
+    c.header("Cache-Control", "private, no-store");
     c.header("ETag", etag);
     if (c.req.header("If-None-Match") === etag) return c.body(null, 304);
     return c.json(catalog);

@@ -207,4 +207,50 @@ describe("ApiBackOffice", () => {
     expect((form.get("thumb") as Blob).size).toBe(4);
     expect((form.get("file") as Blob).size).toBe(8);
   });
+
+  it("fetches private media blobs with Authorization header and never puts tokens in URLs", async () => {
+    const payload = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    const fetchSpy = vi.fn(
+      async () =>
+        new Response(payload, {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const api = new ApiBackOffice("/api/v1", () => "staff-jwt");
+    const blob = await api.fetchMediaBlob("00000000-0000-4000-8000-000000000123");
+    expect(blob.type).toBe("application/pdf");
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(payload);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/manage/media/00000000-0000-4000-8000-000000000123/file");
+    expect(url).not.toContain("staff-jwt");
+    expect(init.cache).toBe("no-store");
+    expect((init.headers as Headers).get("Authorization")).toBe("Bearer staff-jwt");
+  });
+
+  it("maps private media fetch errors to BackOfficeError codes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: "not_found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+    const api = new ApiBackOffice("/api/v1", () => "staff-jwt");
+    await expect(api.fetchMediaBlob("00000000-0000-4000-8000-000000000123")).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Network error")));
+    await expect(api.fetchMediaBlob("00000000-0000-4000-8000-000000000123")).rejects.toMatchObject({
+      code: "storage_unavailable",
+    });
+  });
 });

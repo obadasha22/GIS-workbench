@@ -132,7 +132,8 @@ describe("member routes", () => {
       env,
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("X-Client-Cache-Control")).toBeNull();
     expect(await res.json()).toMatchObject({
       total: 1,
       page: 2,

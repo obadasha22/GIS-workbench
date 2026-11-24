@@ -90,7 +90,8 @@ describe("GET /catalog", () => {
   it("answers the seed from the database, with an ETag", async () => {
     const res = await call(CLIENT, "GET", "/catalog");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("X-Client-Cache-Control")).toBeNull();
     const catalog = catalogSchema.parse(res.body);
     expect(catalog.lists).toEqual(catalogSeed.lists);
     const etag = res.headers.get("ETag")!;

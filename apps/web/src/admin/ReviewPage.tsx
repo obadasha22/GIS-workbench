@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, Check, FileText, TriangleAlert, Undo2 } from "lucide-react";
-import type { HistoryEntry, Listing, Parcel, StatusEvent } from "@damascus/shared";
+import { ArrowLeft, ArrowRight, Check, Download, FileText, TriangleAlert, Undo2 } from "lucide-react";
+import type { HistoryEntry, Listing, Media, Parcel, StatusEvent } from "@damascus/shared";
 import MapCanvas from "../map/MapCanvas";
 import "../map/workspace.css";
 import { RequireAccess } from "./AdminLayout";
@@ -214,7 +214,6 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
 function ListingEvidence({ listing }: { listing: Listing }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const { data } = useSession();
   const parcel = useLoad(
     (back) => (listing.parcelId ? back.parcel(listing.parcelId) : Promise.resolve(null)),
     [listing.parcelId],
@@ -264,26 +263,125 @@ function ListingEvidence({ listing }: { listing: Listing }) {
       {documents.length === 0 ? (
         <p className="text-sm text-danger">{t("admin.review.noAuthority")}</p>
       ) : (
-        <ul data-testid="authority-documents" className="space-y-1">
-          {documents.map((doc) => {
-            const href = data.mediaUrl(doc);
-            const name = doc.caption?.ar || t("admin.agentFlow.document");
-            return (
-              <li key={doc.id} className="flex items-center gap-2 text-sm">
-                <FileText className="size-4 text-ink-muted" aria-hidden="true" />
-                {href ? (
-                  <a href={href} target="_blank" rel="noopener" className="text-primary underline">
-                    {name}
-                  </a>
-                ) : (
-                  <span className="text-ink">{name}</span>
-                )}
-              </li>
-            );
-          })}
+        <ul data-testid="authority-documents" className="space-y-2">
+          {documents.map((doc) => (
+            <AuthorityDocumentItem key={doc.id} doc={doc} />
+          ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Displays one authority document. Staff-only files are fetched via `fetchMediaBlob` with the
+ * Bearer header into an object URL (revoked on unmount) for image preview and open/download.
+ */
+function AuthorityDocumentItem({ doc }: { doc: Media }) {
+  const { t } = useTranslation();
+  const { data } = useSession();
+  const isStaff = doc.visibility === "staff";
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const urlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let active = true;
+    setError(null);
+    data
+      .fetchMediaBlob(doc.id)
+      .then((blob) => {
+        if (!active) return;
+        const created = URL.createObjectURL(blob);
+        if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+        urlRef.current = created;
+        setBlobUrl(created);
+      })
+      .catch(() => {
+        // Opening via click can still retry and surface the error to the reviewer.
+      });
+    return () => {
+      active = false;
+      if (urlRef.current) {
+        URL.revokeObjectURL(urlRef.current);
+        urlRef.current = null;
+      }
+      setBlobUrl(null);
+    };
+  }, [data, doc.id, isStaff]);
+
+  async function openStaffDocument() {
+    setError(null);
+    if (urlRef.current) {
+      window.open(urlRef.current, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setLoading(true);
+    try {
+      const blob = await data.fetchMediaBlob(doc.id);
+      const created = URL.createObjectURL(blob);
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = created;
+      setBlobUrl(created);
+      window.open(created, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setError(t(`admin.errors.${errorCode(e)}`));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const name = doc.caption?.ar || t("admin.agentFlow.document");
+  const isImage = doc.contentType.startsWith("image/");
+  const downloadName = doc.key.split("/").pop() || doc.id;
+  const publicHref = isStaff ? undefined : data.mediaUrl(doc);
+
+  return (
+    <li className="space-y-1 text-sm">
+      <div className="flex items-center gap-2">
+        {isStaff && isImage && blobUrl ? (
+          <img
+            src={blobUrl}
+            alt=""
+            className="size-10 shrink-0 rounded border border-line object-cover"
+          />
+        ) : (
+          <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+        )}
+        {isStaff ? (
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void openStaffDocument()}
+              className="text-primary underline disabled:opacity-50"
+            >
+              {name}
+            </button>
+            {blobUrl && (
+              <a
+                href={blobUrl}
+                download={downloadName}
+                title={name}
+                aria-label={name}
+                className="inline-flex size-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+              >
+                <Download className="size-4" aria-hidden="true" />
+              </a>
+            )}
+          </>
+        ) : publicHref ? (
+          <a href={publicHref} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+            {name}
+          </a>
+        ) : (
+          <span className="text-ink">{name}</span>
+        )}
+      </div>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
   );
 }
 

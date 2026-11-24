@@ -2,7 +2,6 @@ import type { Context, Hono } from "hono";
 import {
   idSchema,
   listingQueryFromParams,
-  listingQueryToParams,
   listingSearchQuerySchema,
   PINS_LIMIT,
   PUBLIC_LISTING_STATUSES,
@@ -12,7 +11,6 @@ import {
 } from "@damascus/shared";
 import { iso } from "../db";
 import type { Access, V1Env } from "./app";
-import { edgeCache } from "./cache";
 import { accessWhere, contactShown, pricesShown, withoutPrices } from "./client-access";
 import { fail } from "./errors";
 import { offerFields } from "./records";
@@ -31,17 +29,11 @@ import {
 
 const PUBLIC_STATUSES = PUBLIC_LISTING_STATUSES.map((s) => `'${s}'`).join(",");
 
-/** Member answers: private cache with max-age. */
-export function memberCache(c: Context, seconds: number) {
-  c.header("Cache-Control", `private, max-age=${seconds}`);
+/** Member answers are personalized by Client Access Packages and must never be cached. */
+export function memberCache(c: Context, _seconds?: number) {
+  c.header("Cache-Control", "private, no-store");
 }
 export const publicCache = memberCache;
-
-/** The edge-cache key of a search: its canonical URL form, or null when the query is invalid. */
-const canonicalSearch = edgeCache((url) => {
-  const query = listingSearchQuerySchema.safeParse(listingQueryFromParams(url.searchParams));
-  return query.success ? `${url.origin}${url.pathname}?${listingQueryToParams(query.data)}` : null;
-});
 
 /** The search as asked, less the price filter and sort for a client without price access. */
 function searchQuery(c: Context<V1Env>) {
@@ -140,7 +132,7 @@ const projectPage = (
     AND l.deal_type = 'project' AND l.status IN (${PUBLIC_STATUSES}) AND ${allowed})`;
 
 export function listingRoutes(app: Hono<V1Env>, access: Access) {
-  app.get("/listings/search", access("member"), canonicalSearch, async (c) => {
+  app.get("/listings/search", access("member"), async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success) return fail(c, "invalid_input", 400);
     const { query, interpreted } = await smartSearch(c, parsed.data);
@@ -149,7 +141,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const [row] = await c.get("db").query<SearchRow>(text, params);
     if (!row) throw new Error("search_failed");
     const { total, items, priceEdges, priceCounts, ...facets } = row;
-    memberCache(c, 60);
+    memberCache(c);
     return c.json({
       total,
       page: query.page,
@@ -160,7 +152,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     });
   });
 
-  app.get("/listings/pins", access("member"), canonicalSearch, async (c) => {
+  app.get("/listings/pins", access("member"), async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success) return fail(c, "invalid_input", 400);
     // The same reading of `q` as the list, so the map shows the same listings.
@@ -168,12 +160,12 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const { text, params } = pinsSql(query, c.get("clientAccess"));
     const [row] = await c.get("db").query<{ pins: unknown[] }>(text, params);
     const pins = row?.pins ?? [];
-    memberCache(c, 60);
+    memberCache(c);
     return c.json({ pins: pins.slice(0, PINS_LIMIT), truncated: pins.length > PINS_LIMIT });
   });
 
   // Pins and outlines in one answer; the two routes above stay until V4-9.
-  app.get("/listings/map", access("member"), canonicalSearch, async (c) => {
+  app.get("/listings/map", access("member"), async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success) return fail(c, "invalid_input", 400);
     const { query } = await smartSearch(c, parsed.data);
@@ -188,7 +180,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
       db.query<{ pins: unknown[] }>(pinsParams.text, pinsParams.params),
       db.query<{ shapes: unknown[] }>(shapesParams.text, shapesParams.params),
     ]);
-    memberCache(c, 60);
+    memberCache(c);
     return c.json({
       pins: (pinRow?.pins ?? []).slice(0, PINS_LIMIT),
       shapes: (shapeRow?.shapes ?? []).slice(0, SHAPES_LIMIT),
@@ -196,21 +188,21 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
   });
 
   // Outlines for the map: the same filters as the list, inside a required box.
-  app.get("/listings/shapes", access("member"), canonicalSearch, async (c) => {
+  app.get("/listings/shapes", access("member"), async (c) => {
     const parsed = searchQuery(c);
     if (!parsed.success || !parsed.data.bbox) return fail(c, "invalid_input", 400);
     const { query } = await smartSearch(c, parsed.data);
     const { text, params } = shapesSql(query, c.get("clientAccess"));
     const [row] = await c.get("db").query<{ shapes: unknown[] }>(text, params);
     const shapes = row?.shapes ?? [];
-    memberCache(c, 60);
+    memberCache(c);
     return c.json({
       shapes: shapes.slice(0, SHAPES_LIMIT),
       truncated: shapes.length > SHAPES_LIMIT,
     });
   });
 
-  app.get("/listings/:id", access("member"), edgeCache(), async (c) => {
+  app.get("/listings/:id", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const rules = c.get("clientAccess");
@@ -219,11 +211,11 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const text = listingPage(pricesShown(rules), contactShown(rules), accessWhere(rules, p));
     const [row] = await c.get("db").query<{ listing: unknown }>(text, p.values);
     if (!row) return fail(c, "not_found", 404);
-    memberCache(c, 300);
+    memberCache(c);
     return c.json(row.listing);
   });
 
-  app.get("/projects/:id", access("member"), edgeCache(), async (c) => {
+  app.get("/projects/:id", access("member"), async (c) => {
     const id = idSchema.safeParse(c.req.param("id"));
     if (!id.success) return fail(c, "invalid_input", 400);
     const rules = c.get("clientAccess");
@@ -232,7 +224,7 @@ export function listingRoutes(app: Hono<V1Env>, access: Access) {
     const text = projectPage(pricesShown(rules), accessWhere(rules, p));
     const [row] = await c.get("db").query<{ project: unknown }>(text, p.values);
     if (!row) return fail(c, "not_found", 404);
-    memberCache(c, 300);
+    memberCache(c);
     return c.json(row.project);
   });
 }
