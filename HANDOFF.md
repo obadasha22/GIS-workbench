@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Full project sync and AI handoff kit](docs/handoffs/2026-11-24-88-full-project-sync-and-ai-handoff.md).
+Branch `obada/full-handoff-2026-11-24` unifies all local workstreams cleanly on top of
+`origin/main` (`a782d17`, records 81–85): deployed Marota Plan 101 alignment (`15ffcda`,
+`7bc0e3c`, records 86–87), P0.5 guarded local PostGIS harness
+([2026-11-17-p05-local-db-harness.md](docs/handoffs/2026-11-17-p05-local-db-harness.md)),
+verified `pilot-v1` demo cleanup
+([2026-11-17-pilot-demo-cleanup.md](docs/handoffs/2026-11-17-pilot-demo-cleanup.md)), compact
+10-value map pin rows and 30 s focus throttle
+([2026-11-05-78-map-pins-rows.md](docs/handoffs/2026-11-05-78-map-pins-rows.md)), GIS Pro
+14-packet plan (`docs/plans/gis-pro-plan.md` + `GP-01..03.md`), and the complete AI onboarding
+folder (`docs/ai-handoff/00-START-HERE.md`, Marota ESRI precision scripts/verification, and
+MoLAE 24-slide pitch deck + research A–F). `main` is untouched pending explicit owner approval.
+
+Record before:
 [Marota alignment deployed to the GIS preview](docs/handoffs/2026-11-23-87-marota-alignment-preview.md).
 The preview runs `15ffcda` (Worker version `8d68c1de`), with the Marota registration and overlap
 fix from [record 86](docs/handoffs/2026-11-23-86-marota-reference-match.md). Its prior version
