@@ -8,10 +8,10 @@ interface MeasurementSummaryProps {
   inline?: boolean;
 }
 
-/** A line's length, or an area's perimeter, area, dunums and hectares, in the interface language. */
+/** A line's length, or an area's perimeter, area, dunums, hectares, and vertex count, in the interface language. */
 export default function MeasurementSummary({ geometry, inline }: MeasurementSummaryProps) {
   const { t, i18n } = useTranslation();
-  const { length, area } = measurement(geometry);
+  const { length, area, dunums, hectares, vertices } = measurement(geometry);
   const isArea = geometry.type === "Polygon" || geometry.type === "MultiPolygon";
   const format = (value: number, digits: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: digits }).format(value);
@@ -28,12 +28,13 @@ export default function MeasurementSummary({ geometry, inline }: MeasurementSumm
       [
         t("tools.area"),
         area < 1_000_000
-          ? `${format(area, 0)} ${t("tools.squareMeters")}`
+          ? `${format(area, area < 100 ? 1 : 0)} ${t("tools.squareMeters")}`
           : `${format(area / 1_000_000, 2)} ${t("tools.squareKilometers")}`,
       ],
-      [t("tools.dunum"), format(area / 1000, 2)],
-      [t("tools.hectares"), format(area / 10_000, 2)],
+      [t("tools.dunum"), format(dunums, 2)],
+      [t("tools.hectares"), format(hectares, 2)],
     );
+  items.push([t("tools.vertices"), format(vertices, 0)]);
   return (
     <dl
       className={

@@ -196,6 +196,23 @@
   }
 }
 
+/* GP-04 Coordinate Status Bar: compact bottom overlay clear of panel, controls, and credits. */
+.gis-coord-bar-wrap {
+  position: absolute;
+  bottom: calc(var(--gis-sheet, 0px) + 3.25rem);
+  inset-inline-start: 0.5rem;
+  z-index: 25;
+  max-width: calc(100% - 4.25rem);
+}
+
+@media (min-width: 768px) {
+  .gis-coord-bar-wrap {
+    bottom: 1rem;
+    inset-inline-start: 26rem;
+    max-width: calc(100% - 36rem);
+  }
+}
+
 /* The layers menu grows upward from its button and scrolls when the window is short, so it
    never covers the credits or the scale bar at the bottom of the map. */
 .gis-layers-panel {

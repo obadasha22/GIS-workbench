@@ -96,4 +96,43 @@ describe("browser workspace integrity", () => {
     expect(() => store.load()).toThrow("invalid_backup");
     expect(storage.getItem("syria-gis-workspace-v1")).toBe("broken");
   });
+  it("persists basemap overrides across reloads and preserves them on layer/feature edits", () => {
+    const { storage, store } = setup();
+    const overrideId = "00000000-0000-4000-8000-000000000055";
+    const poly: { type: "Polygon"; coordinates: [number, number][][] } = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.26, 33.5],
+          [36.261, 33.5],
+          [36.261, 33.501],
+          [36.26, 33.501],
+          [36.26, 33.5],
+        ],
+      ],
+    };
+    store.load();
+    store.saveLayer(layerId, input);
+    const saved = store.saveOverride(overrideId, {
+      kind: "hide_building",
+      sourceId: "osm-way-42",
+      targetLayer: "building",
+      geometry: poly,
+      published: false,
+      reason: "Removed",
+      version: 0,
+    });
+    expect(saved.version).toBe(1);
+    // Saving a feature preserves existing overrides
+    store.saveFeature(featureId, {
+      layerId,
+      geometry: { type: "Point", coordinates: [36.3, 33.5] },
+      properties: { name: "Pin" },
+      version: 0,
+    });
+    expect(new LocalMapStore(storage).load().overrides).toHaveLength(1);
+    expect(() => store.deleteOverride(overrideId, 0)).toThrow("conflict");
+    store.deleteOverride(overrideId, 1);
+    expect(new LocalMapStore(storage).load().overrides).toHaveLength(0);
+  });
 });

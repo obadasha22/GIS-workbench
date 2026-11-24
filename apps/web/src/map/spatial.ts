@@ -1,12 +1,14 @@
-import area from "@turf/area";
-import length from "@turf/length";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import {
+  geodesicDistance,
+  geodesicGeometryMetrics,
   geometryPositions,
   geometrySchema,
   featureInputSchema,
   layerInputSchema,
   UNION_BBOX,
+  type CoordPair,
+  type GeoJsonGeometry,
   type Geometry,
   type MapData,
 } from "@damascus/shared";
@@ -171,43 +173,147 @@ export function regionCamera(
     ] as [[number, number], [number, number]],
   };
 }
-function ringPerimeterMeters(rings: Position[][]): number {
-  return rings.reduce(
-    (sum, ring) =>
-      sum +
-      length(
-        { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring } },
-        { units: "kilometers" },
-      ) *
-        1000,
-    0,
-  );
+function toCoordPair(pos: Position): CoordPair | null {
+  const lon = pos[0];
+  const lat = pos[1];
+  if (
+    typeof lon !== "number" ||
+    typeof lat !== "number" ||
+    !Number.isFinite(lon) ||
+    !Number.isFinite(lat) ||
+    lon < -180 ||
+    lon > 180 ||
+    lat < -90 ||
+    lat > 90
+  ) {
+    return null;
+  }
+  return [lon, lat];
+}
+
+function toCoordPairs(ring: Position[]): CoordPair[] {
+  const out: CoordPair[] = [];
+  for (const pos of ring) {
+    const pair = toCoordPair(pos);
+    if (pair) out.push(pair);
+  }
+  return out;
+}
+
+function ringVertexCount(ring: CoordPair[]): number {
+  if (ring.length >= 2) {
+    const first = ring[0]!;
+    const last = ring[ring.length - 1]!;
+    if (first[0] === last[0] && first[1] === last[1]) {
+      return ring.length - 1;
+    }
+  }
+  return ring.length;
+}
+
+function countDistinctVertices(
+  geometry: Point | LineString | Polygon | MultiLineString | MultiPolygon,
+): number {
+  switch (geometry.type) {
+    case "Point":
+      return toCoordPair(geometry.coordinates) ? 1 : 0;
+    case "LineString":
+      return toCoordPairs(geometry.coordinates).length;
+    case "MultiLineString":
+      return geometry.coordinates.reduce((sum, line) => sum + toCoordPairs(line).length, 0);
+    case "Polygon":
+      return geometry.coordinates.reduce(
+        (sum, ring) => sum + ringVertexCount(toCoordPairs(ring)),
+        0,
+      );
+    case "MultiPolygon":
+      return geometry.coordinates.reduce(
+        (polySum, poly) =>
+          polySum + poly.reduce((sum, ring) => sum + ringVertexCount(toCoordPairs(ring)), 0),
+        0,
+      );
+  }
+}
+
+export interface GeometryMeasurement {
+  /** Ellipsoidal area in square metres (0 for points and lines). */
+  area: number;
+  /** Ellipsoidal length in metres for lines, or exterior perimeter in metres for polygons. */
+  length: number;
+  /** Exterior perimeter in metres for polygons (0 for points and lines). */
+  perimeter: number;
+  /** Area in dunums (`1,000 m²`). */
+  dunums: number;
+  /** Area in hectares (`10,000 m²`). */
+  hectares: number;
+  /** Vertex count (excluding closing duplicate vertices on polygon rings). */
+  vertices: number;
 }
 
 /**
- * Length in metres (a line's length, a polygon's perimeter) and area in square metres. Also
- * takes shapes still being drawn, which may have too few vertices to save.
+ * Exact Karney WGS84 ellipsoidal length/perimeter, area, dunums, hectares, and vertex count.
+ * Also handles shapes still being drawn, which may have too few vertices to save.
  */
 export function measurement(
   geometry: Point | LineString | Polygon | MultiLineString | MultiPolygon,
-) {
-  if (geometry.type === "Point") return { area: 0, length: 0 };
-  if (geometry.type === "Polygon") {
-    return {
-      area: area(geometry),
-      length: ringPerimeterMeters(geometry.coordinates),
-    };
+): GeometryMeasurement {
+  const vertexCount = countDistinctVertices(geometry);
+  if (geometry.type === "Point") {
+    return { area: 0, length: 0, perimeter: 0, dunums: 0, hectares: 0, vertices: vertexCount };
   }
-  if (geometry.type === "MultiPolygon") {
-    return {
-      area: area(geometry),
-      length: geometry.coordinates.reduce((sum, rings) => sum + ringPerimeterMeters(rings), 0),
-    };
+
+  let normalized: GeoJsonGeometry;
+  switch (geometry.type) {
+    case "LineString":
+      normalized = { type: "LineString", coordinates: toCoordPairs(geometry.coordinates) };
+      break;
+    case "MultiLineString":
+      normalized = {
+        type: "MultiLineString",
+        coordinates: geometry.coordinates.map(toCoordPairs),
+      };
+      break;
+    case "Polygon": {
+      const rings = geometry.coordinates.map(toCoordPairs);
+      // In-progress Terra Draw polygon with only 2 distinct vertices: report first-edge length.
+      const outer = rings[0] ?? [];
+      const openOuter =
+        outer.length >= 2 &&
+        outer[0]![0] === outer[outer.length - 1]![0] &&
+        outer[0]![1] === outer[outer.length - 1]![1]
+          ? outer.slice(0, -1)
+          : outer;
+      if (openOuter.length === 2) {
+        const edgeMeters = geodesicDistance(openOuter[0]!, openOuter[1]!).meters;
+        return {
+          area: 0,
+          length: edgeMeters,
+          perimeter: edgeMeters,
+          dunums: 0,
+          hectares: 0,
+          vertices: vertexCount,
+        };
+      }
+      normalized = { type: "Polygon", coordinates: rings };
+      break;
+    }
+    case "MultiPolygon":
+      normalized = {
+        type: "MultiPolygon",
+        coordinates: geometry.coordinates.map((poly) => poly.map(toCoordPairs)),
+      };
+      break;
   }
+
+  const metrics = geodesicGeometryMetrics(normalized);
+  const isPolygon = geometry.type === "Polygon" || geometry.type === "MultiPolygon";
   return {
-    area: 0,
-    length:
-      length({ type: "Feature", properties: {}, geometry }, { units: "kilometers" }) * 1000,
+    area: metrics.areaSqM,
+    length: isPolygon ? metrics.perimeterMeters : metrics.lengthMeters,
+    perimeter: isPolygon ? metrics.perimeterMeters : 0,
+    dunums: metrics.dunums,
+    hectares: metrics.hectares,
+    vertices: vertexCount,
   };
 }
 // The printed map fits 180 × 150 mm: inside A4 and Letter pages in either orientation, with

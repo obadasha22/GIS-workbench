@@ -12,13 +12,17 @@ import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import buffer from "@turf/buffer";
 import {
+  basemapOverrideInputSchema,
   MAP_LAYER_KINDS,
   buildingFloors,
   buildingUse,
   featureInputSchema,
   inLanguage,
   placeZoom,
+  type BasemapOverride,
   type BatchFeatureMutation,
+  type CoordPair,
+  type DisplayCrs,
   type Geometry,
   type Layer,
   type MapData,
@@ -26,6 +30,7 @@ import {
   type MapLayerKind,
   type Place,
 } from "@damascus/shared";
+import { Building2, EyeOff, PencilLine, RotateCcw, X } from "lucide-react";
 import { localMapError as mapError } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
@@ -39,8 +44,9 @@ import MapCanvas, {
   type ReferenceArea,
 } from "./MapCanvas";
 import ActionDock from "../components/ActionDock";
+import CoordStatusBar, { loadDisplayCrs, saveDisplayCrs } from "../components/CoordStatusBar";
 import MapControls from "../components/MapControls";
-import WorkspacePanel, { type SheetState } from "../components/WorkspacePanel";
+import WorkspacePanel, { type ClearZoneDraft, type SheetState } from "../components/WorkspacePanel";
 import FeatureInspector from "../components/FeatureInspector";
 import AttributeTableDrawer from "../components/AttributeTableDrawer";
 import ConflictResolverModal, {
@@ -52,6 +58,13 @@ import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
 import { requireRegion, type Padding } from "./spatial";
 import { getMapLayerState, subscribeMapLayers } from "./map-layers";
+import {
+  loadBasemapGroupState,
+  saveBasemapGroupState,
+  type BasemapGroupId,
+  type BasemapGroupState,
+} from "./basemap-groups";
+import type { PickedBasemapBuilding } from "./basemap-overrides";
 import { marotaSupplement } from "./marota-supplement";
 import { getZoningPlans, subscribeZoning } from "./zoning";
 import "./workspace.css";
@@ -178,8 +191,25 @@ export default function MapWorkspace({
   } | null>(null);
   const deepLinkApplied = useRef<string | null>(null);
 
+  // GP-04: Survey coordinates, scale lock, and metric/graticule grid state.
+  const [displayCrs, setDisplayCrs] = useState<DisplayCrs>(loadDisplayCrs);
+  const [cursorCoord, setCursorCoord] = useState<CoordPair | null>(null);
+  const [mapView, setMapView] = useState<{ center: CoordPair; zoom: number }>({
+    center: [36.2765, 33.5138],
+    zoom: 12,
+  });
+  const [lockedScale, setLockedScale] = useState<number | null>(null);
+  const [gridEnabled, setGridEnabled] = useState(false);
+
+  // GP-05: Non-destructive basemap control, building pick, clear-zone draft, and ghost preview.
+  const [ghostPreview, setGhostPreview] = useState(false);
+  const [pickedBuilding, setPickedBuilding] = useState<PickedBasemapBuilding | null>(null);
+  const [pickedGhostOverride, setPickedGhostOverride] = useState<BasemapOverride | null>(null);
+  const [clearZoneDraft, setClearZoneDraft] = useState<ClearZoneDraft | null>(null);
+  const [basemapGroups, setBasemapGroups] = useState<BasemapGroupState>(loadBasemapGroupState);
+
   // A measurement is not work to lose: it closes without asking, until it is kept as a feature.
-  const dirty = (draft !== null && !measuring) || layerForm !== null;
+  const dirty = (draft !== null && !measuring) || clearZoneDraft !== null || layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
   const headerSlot = useContext(HeaderSlot);
@@ -231,8 +261,9 @@ export default function MapWorkspace({
 
   // Drawing needs the map, so the sheet steps down to its handle while a shape is drawn; the
   // finished shape's form, a measurement to keep or a layer form opens it at least half way.
-  const drawn = Boolean(draft?.geometry);
-  const drawing = draft !== null && !drawn;
+  const drawn = Boolean(draft?.geometry || clearZoneDraft?.geometry);
+  const drawing =
+    (draft !== null && !draft.geometry) || (clearZoneDraft !== null && !clearZoneDraft.geometry);
   useEffect(() => {
     if (!phoneLayout()) return;
     if (drawing) setSheet("peek");
@@ -432,6 +463,8 @@ export default function MapWorkspace({
       existing?.layerId ?? (layers.some((l) => l.id === activeLayer) ? activeLayer : layers[0]?.id);
     if (!layerId || !canEdit || dirty || busy) return;
     try {
+      setPickedBuilding(null);
+      setPickedGhostOverride(null);
       canvas.current?.begin(kind, existing);
       setMeasuring(measure);
       setDrawingKind(kind);
@@ -458,6 +491,7 @@ export default function MapWorkspace({
     if (saving || (dirty && !window.confirm(t("map.discard")))) return;
     canvas.current?.cancel();
     setDraft(null);
+    setClearZoneDraft(null);
     setMeasuring(false);
     setLayerForm(null);
     setError("");
@@ -489,6 +523,7 @@ export default function MapWorkspace({
               use: buildingUse(targetDraft.properties),
             }
           : {};
+      const existingFeature = features.find((f) => f.id === targetDraft.id);
       const input = featureInputSchema.parse({
         layerId: targetDraft.layerId,
         geometry,
@@ -499,6 +534,13 @@ export default function MapWorkspace({
           ...building,
         },
         ...(targetDraft.published !== undefined && { published: targetDraft.published }),
+        ...(existingFeature?.basemapSourceId !== undefined && {
+          basemapSourceId: existingFeature.basemapSourceId,
+        }),
+        ...(existingFeature?.linkedParcelId !== undefined && {
+          linkedParcelId: existingFeature.linkedParcelId,
+        }),
+        ...(existingFeature?.style !== undefined && { style: existingFeature.style }),
         version: overrideVersion ?? targetDraft.version,
       });
       if (!String(targetDraft.properties.name ?? "").trim()) {
@@ -825,6 +867,341 @@ export default function MapWorkspace({
     }
   }
 
+  // Keep basemap group switches synchronized with map-layers.ts (terrain, contours, drone).
+  const effectiveBasemapGroups = useMemo<BasemapGroupState>(
+    () => ({
+      ...basemapGroups,
+      terrain: mapLayers.terrain,
+      contours: mapLayers.contours,
+      drone: mapLayers.drone,
+    }),
+    [basemapGroups, mapLayers.terrain, mapLayers.contours, mapLayers.drone],
+  );
+
+  const overrides = data?.overrides ?? [];
+
+  function handleChangeDisplayCrs(next: DisplayCrs) {
+    setDisplayCrs(next);
+    saveDisplayCrs(next);
+  }
+
+  function handleSelectScale(denominator: number | null) {
+    setLockedScale(denominator);
+    if (denominator !== null) {
+      canvas.current?.setScaleRatio(denominator);
+    }
+  }
+
+  function handleJumpToCoord(point: CoordPair) {
+    void requireRegion({ type: "Point", coordinates: point })
+      .then(() => {
+        setLockedScale(null);
+        canvas.current?.jumpToCoord(point);
+      })
+      .catch((e: unknown) => {
+        const code =
+          e instanceof Error && e.message === "outside_region" ? e.message : "boundary_failed";
+        addToast("error", errorText(code));
+      });
+  }
+
+  function handleToggleBasemapGroup(group: BasemapGroupId, visible: boolean) {
+    canvas.current?.setBasemapGroup(group, visible);
+    if (group !== "terrain" && group !== "contours" && group !== "drone") {
+      setBasemapGroups((prev) => {
+        const next = { ...prev, [group]: visible };
+        saveBasemapGroupState(next);
+        return next;
+      });
+    }
+  }
+
+  async function handleHideBuilding(picked: PickedBasemapBuilding) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      await requireRegion(picked.geometry);
+      const id = crypto.randomUUID();
+      const input = basemapOverrideInputSchema.parse({
+        kind: "hide_building",
+        sourceId: picked.sourceId,
+        targetLayer: "building",
+        geometry: picked.geometry,
+        replacedByFeatureId: null,
+        published: false,
+        reason: null,
+        version: 0,
+      });
+      const saved = await mapApi.saveOverride(id, input);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              overrides: [...(current.overrides ?? []).filter((o) => o.id !== saved.id), saved],
+            }
+          : current,
+      );
+      setPickedBuilding(null);
+      addToast("success", t("overrides.hiddenToast"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAdoptBuilding(picked: PickedBasemapBuilding) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      // Terra Draw edits single Polygons; if stitching yielded a MultiPolygon, take its largest outer polygon.
+      const editableGeometry =
+        picked.geometry.type === "Polygon"
+          ? picked.geometry
+          : {
+              type: "Polygon" as const,
+              coordinates: picked.geometry.coordinates[0]!,
+            };
+      await requireRegion(editableGeometry);
+
+      // Use active buildings layer, else first existing buildings layer, else auto-create one.
+      const activeObj = layers.find((l) => l.id === activeLayer);
+      let targetLayer =
+        activeObj?.kind === "buildings"
+          ? activeObj
+          : layers.find((l) => l.kind === "buildings");
+      if (!targetLayer) {
+        const newLayerId = crypto.randomUUID();
+        targetLayer = await mapApi.saveLayer(newLayerId, {
+          name: t("map.layerKind.buildings"),
+          color: "#0f766e",
+          kind: "buildings",
+          published: false,
+          version: 0,
+        });
+      }
+
+      const featureId = crypto.randomUUID();
+      const suffix = picked.sourceId.slice(-6);
+      const featureInput = featureInputSchema.parse({
+        layerId: targetLayer.id,
+        geometry: editableGeometry,
+        properties: {
+          name: t("overrides.adoptedBuildingName", { id: suffix }),
+          notes: "",
+          floors: picked.estimatedFloors,
+          use: null,
+        },
+        basemapSourceId: picked.sourceId,
+        version: 0,
+      });
+      const savedFeature = await mapApi.saveFeature(featureId, featureInput);
+
+      const overrideId = crypto.randomUUID();
+      const overrideInput = basemapOverrideInputSchema.parse({
+        kind: "hide_building",
+        sourceId: picked.sourceId,
+        targetLayer: "building",
+        geometry: picked.geometry,
+        replacedByFeatureId: savedFeature.id,
+        published: false,
+        reason: null,
+        version: 0,
+      });
+      const savedOverride = await mapApi.saveOverride(overrideId, overrideInput);
+
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              layers: [
+                ...current.layers.filter((l) => l.id !== targetLayer!.id),
+                targetLayer!,
+              ],
+              features: [
+                ...current.features.filter((f) => f.id !== savedFeature.id),
+                savedFeature,
+              ],
+              overrides: [
+                ...(current.overrides ?? []).filter((o) => o.id !== savedOverride.id),
+                savedOverride,
+              ],
+            }
+          : current,
+      );
+      setActiveLayer(targetLayer.id);
+      setHidden((ids) => ids.filter((id) => id !== targetLayer!.id));
+      setPickedBuilding(null);
+      setSelected(savedFeature.id);
+      addToast("success", t("overrides.adoptedToast"));
+
+      // Enter geometry edit mode directly on the newly adopted building footprint.
+      try {
+        canvas.current?.begin("Polygon", savedFeature);
+        setMeasuring(false);
+        setDrawingKind("Polygon");
+        setDraft({ ...savedFeature, properties: { ...savedFeature.properties } });
+      } catch {
+        // Feature is already saved & selected even if TerraDraw couldn't activate immediately.
+      }
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleStartClearZone() {
+    if (!canEdit || dirty || busy) return;
+    try {
+      setPickedBuilding(null);
+      setPickedGhostOverride(null);
+      setSelected(null);
+      canvas.current?.begin("Polygon");
+      setClearZoneDraft({
+        id: crypto.randomUUID(),
+        version: 0,
+        geometry: null,
+        reason: "",
+        published: false,
+      });
+      setError("");
+    } catch {
+      setError("map_not_ready");
+      addToast("error", t("map.errors.map_not_ready"));
+    }
+  }
+
+  function handleEditClearZone(override: BasemapOverride) {
+    if (!canEdit || dirty || busy || override.kind !== "clear_zone") return;
+    if (override.geometry.type !== "Polygon") return;
+    try {
+      setPickedBuilding(null);
+      setPickedGhostOverride(null);
+      setSelected(null);
+      canvas.current?.begin("Polygon", { id: override.id, geometry: override.geometry });
+      setClearZoneDraft({
+        id: override.id,
+        version: override.version,
+        geometry: override.geometry,
+        reason: override.reason ?? "",
+        published: override.published,
+      });
+      setError("");
+    } catch {
+      setError("map_not_ready");
+      addToast("error", t("map.errors.map_not_ready"));
+    }
+  }
+
+  async function handleSaveClearZone(e: React.FormEvent) {
+    e.preventDefault();
+    if (!clearZoneDraft || !canEdit || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const geometry = canvas.current?.geometry() ?? clearZoneDraft.geometry;
+      if (!geometry || (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")) {
+        throw new Error("finish_drawing");
+      }
+      await requireRegion(geometry);
+      const input = basemapOverrideInputSchema.parse({
+        kind: "clear_zone",
+        sourceId: null,
+        targetLayer: "building",
+        geometry,
+        replacedByFeatureId: null,
+        published: clearZoneDraft.published,
+        reason: clearZoneDraft.reason.trim() || null,
+        version: clearZoneDraft.version,
+      });
+      const saved = await mapApi.saveOverride(clearZoneDraft.id, input);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              overrides: [...(current.overrides ?? []).filter((o) => o.id !== saved.id), saved],
+            }
+          : current,
+      );
+      canvas.current?.cancel();
+      setClearZoneDraft(null);
+      addToast("success", savedText);
+    } catch (err) {
+      const code =
+        err instanceof Error &&
+        ["finish_drawing", "outside_region", "boundary_failed"].includes(err.message)
+          ? err.message
+          : err instanceof Error && err.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(err);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRestoreOverride(override: BasemapOverride) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      await mapApi.deleteOverride(override.id, override.version);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              overrides: (current.overrides ?? []).filter((o) => o.id !== override.id),
+            }
+          : current,
+      );
+      setPickedGhostOverride((prev) => (prev?.id === override.id ? null : prev));
+      addToast("info", t("overrides.restoredToast"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleToggleOverridePublished(override: BasemapOverride, published: boolean) {
+    if (!canEdit || !data?.canPublish || saving) return;
+    setSaving(true);
+    try {
+      const input = basemapOverrideInputSchema.parse({
+        kind: override.kind,
+        sourceId: override.sourceId ?? null,
+        targetLayer: override.targetLayer,
+        geometry: override.geometry,
+        replacedByFeatureId: override.replacedByFeatureId ?? null,
+        published,
+        reason: override.reason ?? null,
+        version: override.version,
+      });
+      const saved = await mapApi.saveOverride(override.id, input);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              overrides: [...(current.overrides ?? []).filter((o) => o.id !== saved.id), saved],
+            }
+          : current,
+      );
+      addToast("success", savedText);
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // The printed legend: layers shown on the map that have something on it.
   const printedLayers = layers.filter(
     (l) => !hidden.includes(l.id) && features.some((f) => f.layerId === l.id),
@@ -891,12 +1268,42 @@ export default function MapWorkspace({
           selected={selected}
           editing={draft?.version ? draft.id : null}
           inset={inset}
+          displayCrs={displayCrs}
+          gridEnabled={gridEnabled}
+          overrides={overrides}
+          ghostPreview={ghostPreview}
+          pickedBuilding={pickedBuilding}
+          basemapGroups={effectiveBasemapGroups}
           onSelect={(id) => {
-            if (!dirty && !saving) setSelected(id);
+            if (!dirty && !saving) {
+              setPickedBuilding(null);
+              setPickedGhostOverride(null);
+              setSelected(id);
+            }
           }}
-          onCreated={(geometry) => setDraft((d) => (d ? { ...d, geometry } : null))}
+          onCreated={(geometry) => {
+            if (clearZoneDraft) setClearZoneDraft((d) => (d ? { ...d, geometry } : null));
+            else setDraft((d) => (d ? { ...d, geometry } : null));
+          }}
           onReady={setReady}
           onCreditsResize={setCredits}
+          onCursorMove={setCursorCoord}
+          onViewChange={setMapView}
+          onManualZoom={() => setLockedScale(null)}
+          onPickBasemapBuilding={(building) => {
+            if (dirty || saving) return;
+            setSelected(null);
+            setPickedGhostOverride(null);
+            setPickedBuilding(building);
+          }}
+          onPickGhostOverride={(overrideId) => {
+            if (dirty || saving) return;
+            const found = overrides.find((o) => o.id === overrideId);
+            if (!found) return;
+            setSelected(null);
+            setPickedBuilding(null);
+            setPickedGhostOverride(found);
+          }}
           onError={(err) => {
             setError(err);
             addToast("error", errorText(err));
@@ -906,7 +1313,7 @@ export default function MapWorkspace({
         {/* 2. Floating Top Action Dock */}
         <div className="gis-dock gis-no-print">
           <ActionDock
-            activeKind={draft ? drawingKind : null}
+            activeKind={draft ? drawingKind : clearZoneDraft ? "Polygon" : null}
             measuring={measuring}
             canEdit={Boolean(canEdit)}
             canUndo={mapApi.canUndo}
@@ -935,6 +1342,25 @@ export default function MapWorkspace({
           />
         </div>
 
+        {/* 2.5. GP-04 Live Survey Coordinates, Exact Scale Lock & Metric Grid Bar */}
+        <div
+          className={`gis-coord-bar-wrap gis-no-print ${sheet === "peek" ? "" : "max-md:hidden"}`}
+        >
+          <CoordStatusBar
+            coord={cursorCoord ?? mapView.center}
+            centerLat={mapView.center[1]}
+            zoom={mapView.zoom}
+            crs={displayCrs}
+            onChangeCrs={handleChangeDisplayCrs}
+            lockedScale={lockedScale}
+            onSelectScale={handleSelectScale}
+            gridEnabled={gridEnabled}
+            onToggleGrid={() => setGridEnabled((v) => !v)}
+            onJumpToCoord={handleJumpToCoord}
+            disabled={!ready}
+          />
+        </div>
+
         {/* 3. Floating Bottom Navigation Controls; on phones only beside the closed sheet, since
             above an open one they would run under the drawing toolbar (pinch still zooms). */}
         <div
@@ -950,7 +1376,7 @@ export default function MapWorkspace({
             onLocateMe={() => canvas.current?.locate()}
             onFitFeatures={() => canvas.current?.fitFeatures()}
             onHome={() => canvas.current?.home()}
-            onToggleBoundaries={(v) => canvas.current?.boundaries(v)}
+            onToggleBoundaries={(v) => handleToggleBasemapGroup("boundaries", v)}
             hasFeatures={features.length > 0}
             disabled={!ready}
           />
@@ -983,6 +1409,8 @@ export default function MapWorkspace({
           onSelectFeature={(id) => {
             setSelected(id);
             if (id) {
+              setPickedBuilding(null);
+              setPickedGhostOverride(null);
               const feat = features.find((f) => f.id === id);
               if (feat?.geometry.type === "Point") {
                 canvas.current?.goTo(feat.geometry.coordinates as [number, number]);
@@ -1033,6 +1461,20 @@ export default function MapWorkspace({
           onCancelDraft={cancel}
           onChangeDraft={setDraft}
           canPublish={Boolean(data?.canPublish)}
+          overrides={overrides}
+          ghostPreview={ghostPreview}
+          onToggleGhostPreview={() => setGhostPreview((v) => !v)}
+          basemapGroups={effectiveBasemapGroups}
+          onToggleBasemapGroup={handleToggleBasemapGroup}
+          clearZoneDraft={clearZoneDraft}
+          onStartClearZone={handleStartClearZone}
+          onChangeClearZoneDraft={setClearZoneDraft}
+          onSaveClearZone={handleSaveClearZone}
+          onCancelClearZone={cancel}
+          onEditClearZone={handleEditClearZone}
+          onRestoreOverride={(ov) => void handleRestoreOverride(ov)}
+          onToggleOverridePublished={(ov, pub) => void handleToggleOverridePublished(ov, pub)}
+          onZoomToOverride={(ov) => canvas.current?.fitGeometry(ov.geometry)}
           selectedFeature={selectedFeature}
           selectedLayer={selectedLayer}
           onCloseInspector={() => setSelected(null)}
@@ -1054,7 +1496,7 @@ export default function MapWorkspace({
             if (selectedFeature.geometry.type === "Point") {
               canvas.current?.goTo(selectedFeature.geometry.coordinates as [number, number]);
             } else {
-              canvas.current?.fitFeatures();
+              canvas.current?.fitGeometry(selectedFeature.geometry);
             }
           }}
           sheet={sheet}
@@ -1062,10 +1504,145 @@ export default function MapWorkspace({
         />
       )}
 
+      {/* 3.5. GP-05 Picked Basemap Building Action Card (Hide / Adopt & Edit) */}
+      {pickedBuilding && !draft && !clearZoneDraft && !layerForm && (
+        <div
+          data-testid="basemap-building-card"
+          role="dialog"
+          aria-label={t("overrides.buildingCard.title")}
+          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line p-3.5 shadow-2xl space-y-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Building2 className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="truncate text-xs font-bold text-ink">
+                  {t("overrides.buildingCard.title")}
+                </h3>
+                <p className="truncate text-[11px] text-ink-muted">
+                  {t(
+                    pickedBuilding.source === "ai"
+                      ? "identify.sources.ai"
+                      : "overrides.buildingCard.osmSource",
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPickedBuilding(null)}
+              aria-label={t("tools.dismiss")}
+              className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-line/60 bg-surface/60 p-2 text-[11px]">
+            <div>
+              <dt className="text-ink-muted">{t("tools.area")}</dt>
+              <dd className="font-semibold text-ink tabular-nums">
+                {new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(
+                  pickedBuilding.areaSqM,
+                )}{" "}
+                {t("tools.squareMeters")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">{t("map.floors")}</dt>
+              <dd className="font-semibold text-ink tabular-nums">
+                {pickedBuilding.estimatedFloors}
+                {pickedBuilding.heightMeters
+                  ? ` (${pickedBuilding.heightMeters} ${t("tools.meters")})`
+                  : ""}
+              </dd>
+            </div>
+            <div className="col-span-2 flex items-center justify-between gap-2 border-t border-line/40 pt-1.5">
+              <dt className="text-ink-muted">{t("overrides.buildingCard.sourceId")}</dt>
+              <dd dir="ltr" className="truncate font-mono text-[10px] text-ink">
+                {pickedBuilding.sourceId}
+              </dd>
+            </div>
+          </dl>
+
+          {pickedBuilding.fragmentCount > 1 && (
+            <p className="text-[10px] text-primary font-medium">
+              {t("overrides.buildingCard.stitched", { count: pickedBuilding.fragmentCount })}
+            </p>
+          )}
+
+          {canEdit && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="basemap-hide-building"
+                disabled={saving}
+                onClick={() => void handleHideBuilding(pickedBuilding)}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 disabled:opacity-40"
+              >
+                <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t("overrides.buildingCard.hide")}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="basemap-adopt-building"
+                disabled={saving}
+                onClick={() => void handleAdoptBuilding(pickedBuilding)}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+              >
+                <PencilLine className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t("overrides.buildingCard.adopt")}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3.6. GP-05 Ghost Override 1-Click Restore Popover */}
+      {pickedGhostOverride && ghostPreview && !draft && !clearZoneDraft && !layerForm && (
+        <div
+          data-testid="ghost-override-card"
+          role="dialog"
+          aria-label={t("overrides.ghostCard.title")}
+          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line p-3.5 shadow-2xl space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-ink">{t("overrides.ghostCard.title")}</h3>
+            <button
+              type="button"
+              onClick={() => setPickedGhostOverride(null)}
+              aria-label={t("tools.dismiss")}
+              className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <p className="text-xs text-ink-muted">
+            {pickedGhostOverride.reason?.trim() ||
+              pickedGhostOverride.sourceId ||
+              t("overrides.clearZone.label")}
+          </p>
+          {canEdit && (!pickedGhostOverride.published || Boolean(data?.canPublish)) && (
+            <button
+              type="button"
+              data-testid="ghost-restore-override"
+              disabled={saving}
+              onClick={() => void handleRestoreOverride(pickedGhostOverride)}
+              className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-40"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <span>{t("overrides.restore")}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel).
           It sits below the drawing toolbar, which can reach this corner, and on wider screens
           beside the map controls rather than over them. */}
-      {selectedFeature && !draft && !layerForm && (
+      {selectedFeature && !draft && !clearZoneDraft && !layerForm && (
         <div className="gis-no-print hidden md:block absolute md:top-20 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
