@@ -54,6 +54,17 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[P1 Security — member edge-cache bypass, authenticated private media delivery, and legacy media audit](docs/handoffs/2026-11-24-95-p1-security-private-media.md).
+On branch `obada/p1-security-private-media` (off `origin/main` `5eb75d6`, code commit `d6d3ea7`),
+removes shared Cloudflare `caches.default` caching and `X-Client-Cache-Control` from all
+`access("member")` read routes (emitting `Cache-Control: private, no-store` everywhere and
+hardening `edgeCache`), implements authenticated `GET /manage/media/:id/file` with strict
+`back_office_read` / owner-scoped RBAC and Bearer-authenticated blob loading in admin
+`PhotoGallery` and `ReviewPage`, and adds the read-only dry-run
+`apps/api/scripts/audit-private-media.mjs` script. Verified with `pnpm typecheck`, `pnpm test`
+(482/482), `pnpm build`, real Docker PostGIS `test:db` (232/232), and `test:handoff`.
+
+Record before:
 [GIS Pro foundation, world benchmark, and Admin Dashboard layers & features console v1](docs/handoffs/2026-11-24-94-gis-admin-layers-v1.md).
 On branch `obada/gis-admin-layers-v1` (bridged to `SAAE-Syria/GIS` and synced to
 `obadasha22/GIS-workbench` `main`; `SAAE-Syria/GIS` `main` remains at `32ffda5` pending owner
