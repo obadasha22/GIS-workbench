@@ -210,6 +210,11 @@
     },
     "teamLayer": {
       "floors": "عدد الطوابق: {{count}}",
+      "lengthMeters": "الطول: {{value}} م",
+      "lengthKm": "الطول: {{value}} كم",
+      "roadWidth": "عرض الطريق: {{value}} م",
+      "boolYes": "نعم",
+      "boolNo": "لا",
       "uses": {
         "residential": "سكني",
         "commercial": "تجاري",
@@ -218,6 +223,24 @@
         "public": "مبنى عام",
         "industrial": "صناعي",
         "other": "أخرى"
+      }
+    },
+    "clientLayers": {
+      "button": "الطبقات",
+      "title": "طبقات الخريطة",
+      "close": "إغلاق الطبقات",
+      "showAll": "إظهار الكل",
+      "hideAll": "إخفاء الكل",
+      "ungrouped": "طبقات أخرى",
+      "toggleGroup": "إظهار أو إخفاء مجموعة {{name}}",
+      "toggleLayer": "إظهار أو إخفاء طبقة {{name}}",
+      "expandGroup": "طي أو توسيع مجموعة {{name}}",
+      "kinds": {
+        "general": "عام",
+        "buildings": "مبانٍ",
+        "areas": "مناطق",
+        "routes": "مسارات وطرق",
+        "zoning": "تنظيم عمراني"
       }
     },
     "owner": "© SAAE"

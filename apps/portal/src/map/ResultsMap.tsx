@@ -1,5 +1,4 @@
 import {
-  FLOOR_HEIGHT_METRES,
   REGION_BBOX as SEARCH_BBOX,
   type ListingCard,
   type ListingPin,
@@ -7,8 +6,10 @@ import {
   namedAreaStyle,
   type NamedAreaOutline,
   type NamedAreaPublic,
+  type PublishedBasemapOverride,
   type PublishedFeature,
   type PublishedLayer,
+  type PublishedLayerGroup,
 } from "@damascus/shared";
 import type { i18n as I18n } from "i18next";
 import { Legend } from "@damascus/ui";
@@ -26,7 +27,7 @@ import {
   type SymbolLayerSpecification,
 } from "maplibre-gl";
 import { Check, Maximize2, Minimize2, PenLine, X } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
 import {
@@ -38,6 +39,26 @@ import {
   registerBasemapProtocol,
   START_BBOX,
 } from "./basemap";
+import {
+  CLEAR_ZONE_LAYER_ID,
+  CLEAR_ZONE_SOURCE_ID,
+  applyPublishedBasemapOverrides,
+  findClearZoneBeforeLayerId,
+  resolveBasemapLandColor,
+  snapshotBaseBuildingFilters,
+} from "./basemap-overrides";
+import {
+  ROUTE_ARROW_IMAGE_ID,
+  TEAM_CORRIDORS_SOURCE_ID,
+  TEAM_INTERACTIVE_LAYERS,
+  TEAM_ROUTES_SOURCE_ID,
+  TEAM_SOURCE_ID,
+  buildPortalTeamData,
+  buildTeamFeatureCardData,
+  createHatchPatternImage,
+  createRouteArrowImage,
+  hatchPatternId,
+} from "./portal-layers";
 import { useAreaName } from "../lib/areas";
 import HoverCard, { useHoverListing } from "./HoverCard";
 import MiniCard from "./MiniCard";
@@ -74,11 +95,19 @@ export type ResultsMapProps = {
   onDrawStart?: () => void;
   /** The named areas the team drew, in the style the team chose; a click shows their card. */
   namedAreas?: NamedAreaPublic[];
+  /** Published layer groups returned for this member. */
+  teamGroups?: PublishedLayerGroup[];
   /**
-   * The team map layers shown to members: buildings as blocks as tall as their floors, areas and
-   * other shapes flat; a click shows a shape's card.
+   * The team map layers shown to members: buildings, zoning hatches/thematics, route corridors,
+   * areas, and other shapes; a click shows a shape's card.
    */
   teamLayers?: PublishedLayer[];
+  /** Layer IDs currently toggled off by the member in ClientLayerPanel. */
+  hiddenTeamLayerIds?: ReadonlySet<string>;
+  /** Published non-destructive basemap overrides (hide_building, clear_zone). */
+  basemapOverrides?: PublishedBasemapOverride[];
+  /** Access-package-gated ClientLayerPanel rendered inside the map tools container. */
+  layerPanel?: ReactNode;
 };
 
 /** The API takes a ring of at most 100 positions, the first repeated last. */
@@ -139,10 +168,6 @@ const NAMED_OUTLINES: [NamedAreaOutline, number[] | null][] = [
 ];
 const NAMED_LAYERS = ["named-fill", ...NAMED_OUTLINES.map(([outline]) => `named-${outline}`)];
 
-const TEAM_LAYERS = ["team-fill", "team-buildings", "team-lines", "team-points"];
-/** Buildings rise from a street's zoom; until then their outline shows. */
-const TEAM_BUILDINGS_MIN_ZOOM = 14;
-
 /** A size line: square metres and dunums. */
 function sizeText(squareMetres: number, i18n: I18n) {
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format;
@@ -152,19 +177,44 @@ function sizeText(squareMetres: number, i18n: I18n) {
   ].join(" · ");
 }
 
-/** A team shape's card: its name, its layer, a building's floors and use, and its size. */
+/** A route's length line in metres or kilometres. */
+function lengthText(lengthMeters: number, i18n: I18n) {
+  const fmt = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format;
+  if (lengthMeters >= 1000) {
+    return i18n.t("map.teamLayer.lengthKm", { value: fmt(lengthMeters / 1000) });
+  }
+  return i18n.t("map.teamLayer.lengthMeters", {
+    value: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(lengthMeters),
+  });
+}
+
+/** A team shape's card: name, layer, floors/use, Karney/server area or route metrics, and opted-in fields. */
 function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18n) {
+  const data = buildTeamFeatureCardData(layer, shape, i18n.language);
   const card = document.createElement("div");
   card.className = "named-area-card";
   const building = [
-    shape.floors === null ? null : i18n.t("map.teamLayer.floors", { count: shape.floors }),
-    shape.use === null ? null : i18n.t(`map.teamLayer.uses.${shape.use}`),
+    data.floors === null ? null : i18n.t("map.teamLayer.floors", { count: data.floors }),
+    data.use === null ? null : i18n.t(`map.teamLayer.uses.${data.use}`),
+  ].filter(Boolean);
+  const routeParts = [
+    data.lengthMeters !== null && data.lengthMeters > 0
+      ? lengthText(data.lengthMeters, i18n)
+      : null,
+    data.roadWidthMeters !== null
+      ? i18n.t("map.teamLayer.roadWidth", {
+          value: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(
+            data.roadWidthMeters,
+          ),
+        })
+      : null,
   ].filter(Boolean);
   const lines = [
-    shape.name || layer.name,
-    shape.name ? layer.name : null,
+    data.title,
+    data.layerName,
     building.length ? building.join(" · ") : null,
-    shape.area === null ? null : sizeText(shape.area, i18n),
+    data.areaSqM !== null ? sizeText(data.areaSqM, i18n) : null,
+    routeParts.length ? routeParts.join(" · ") : null,
   ];
   lines.forEach((text, index) => {
     if (!text) return;
@@ -173,6 +223,31 @@ function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18
     line.setAttribute("dir", "auto");
     card.append(line);
   });
+
+  if (data.attributes.length > 0) {
+    const list = document.createElement("dl");
+    list.className = "team-card-attrs";
+    const numFormat = new Intl.NumberFormat(i18n.language);
+    for (const attr of data.attributes) {
+      const row = document.createElement("div");
+      row.className = "team-card-attr-row";
+      const dt = document.createElement("dt");
+      dt.textContent = attr.label;
+      dt.setAttribute("dir", "auto");
+      const dd = document.createElement("dd");
+      dd.textContent =
+        typeof attr.value === "boolean"
+          ? i18n.t(attr.value ? "map.teamLayer.boolYes" : "map.teamLayer.boolNo")
+          : typeof attr.value === "number"
+            ? numFormat.format(attr.value)
+            : String(attr.value);
+      dd.setAttribute("dir", "auto");
+      row.append(dt, dd);
+      list.append(row);
+    }
+    card.append(list);
+  }
+
   return card;
 }
 
@@ -191,7 +266,10 @@ function namedAreaCard(area: NamedAreaPublic, name: string, i18n: I18n) {
   return card;
 }
 const NO_AREAS: NamedAreaPublic[] = [];
+const NO_GROUPS: PublishedLayerGroup[] = [];
 const NO_LAYERS: PublishedLayer[] = [];
+const NO_OVERRIDES: PublishedBasemapOverride[] = [];
+const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 
 /**
  * A price tag: a rounded pill with a small tail whose tip marks the exact spot. It is drawn
@@ -298,15 +376,21 @@ export default function ResultsMap(props: ResultsMapProps) {
     onPolygon,
     onDrawStart,
     namedAreas = NO_AREAS,
+    teamGroups = NO_GROUPS,
     teamLayers = NO_LAYERS,
+    hiddenTeamLayerIds = EMPTY_HIDDEN,
+    basemapOverrides = NO_OVERRIDES,
+    layerPanel,
   } = props;
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
+  const [mapZoom, setMapZoom] = useState<number>(12);
   const [mapFailed, setMapFailed] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [moved, setMoved] = useState(false);
+  const baseBuildingFilters = useRef<Map<string, FilterSpecification | undefined>>(new Map());
   // A view from the URL wins over the first fit to the pins.
   const keepView = useRef(viewFromHash(location.hash) !== null);
   // After flying to a chosen area, the next pins do not move the map when they lie inside it
@@ -341,6 +425,7 @@ export default function ResultsMap(props: ResultsMapProps) {
   useEffect(() => {
     let disposed = false;
     let instance: MapLibreMap | undefined;
+    let stopClearZoneTheme: MutationObserver | undefined;
     const controller = new AbortController();
     setReady(false);
     setMapFailed(false);
@@ -348,6 +433,28 @@ export default function ResultsMap(props: ResultsMapProps) {
     loadBasemapStyle(i18n.language, controller.signal)
       .then(({ style, deferred }) => {
         if (disposed || !container.current) return;
+        // Snapshot original filters on openmaptiles building layers before applying overrides.
+        baseBuildingFilters.current = snapshotBaseBuildingFilters(style.layers);
+        const clearZoneBefore = findClearZoneBeforeLayerId(style.layers);
+        const isDark = document.documentElement.classList.contains("dark");
+        const clearZoneLayer: LayerSpecification = {
+          id: CLEAR_ZONE_LAYER_ID,
+          type: "fill",
+          source: CLEAR_ZONE_SOURCE_ID,
+          paint: {
+            "fill-color": resolveBasemapLandColor(style, isDark),
+            "fill-opacity": 1,
+          },
+        };
+        style.sources[CLEAR_ZONE_SOURCE_ID] = { type: "geojson", data: NO_SHAPES };
+        if (clearZoneBefore) {
+          const insertIdx = style.layers.findIndex((l) => l.id === clearZoneBefore);
+          if (insertIdx >= 0) style.layers.splice(insertIdx, 0, clearZoneLayer);
+          else style.layers.push(clearZoneLayer);
+        } else {
+          style.layers.push(clearZoneLayer);
+        }
+
         style.sources.pins = {
           type: "geojson",
           data: EMPTY,
@@ -361,7 +468,18 @@ export default function ResultsMap(props: ResultsMapProps) {
         style.sources.draft = { type: "geojson", data: NO_SHAPES };
         style.sources.named = { type: "geojson", data: NO_SHAPES };
         style.sources["named-labels"] = { type: "geojson", data: EMPTY };
-        style.sources.team = { type: "geojson", data: NO_SHAPES };
+        style.sources[TEAM_SOURCE_ID] = { type: "geojson", data: NO_SHAPES };
+        style.sources[TEAM_CORRIDORS_SOURCE_ID] = { type: "geojson", data: NO_SHAPES };
+        style.sources[TEAM_ROUTES_SOURCE_ID] = { type: "geojson", data: NO_SHAPES };
+
+        const defaultBuildingFill = basemapPaint(style, "building", "fill-color", "#ddd7cd");
+        const defaultBuildingOutline = basemapPaint(
+          style,
+          "building",
+          "fill-outline-color",
+          "#c5beb2",
+        );
+
         style.layers.push(
           // Named areas, under everything else; pins win over their names where they meet.
           {
@@ -402,30 +520,138 @@ export default function ResultsMap(props: ResultsMapProps) {
               "text-halo-width": 1.5,
             },
           },
-          // The team's layers shown to members, over the named areas and under the listings.
+          // Published team GIS layers (zIndex-ordered, styled, thematic, hatches, route corridors).
           {
             id: "team-fill",
             type: "fill",
-            source: "team",
-            minzoom: NAMED_MIN_ZOOM,
+            source: TEAM_SOURCE_ID,
             filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
-            paint: { "fill-color": ["get", "color"], "fill-opacity": 0.2 },
+            layout: { "fill-sort-key": ["get", "sortKey"] },
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.22],
+            },
           },
           {
-            id: "team-lines",
-            type: "line",
-            source: "team",
-            minzoom: NAMED_MIN_ZOOM,
-            filter: ["all", ["!=", ["geometry-type"], "Point"], ["!", ["has", "height"]]],
-            paint: { "line-color": ["get", "color"], "line-width": 1.5 },
+            id: "team-hatch",
+            type: "fill",
+            source: TEAM_SOURCE_ID,
+            filter: [
+              "all",
+              ["==", ["geometry-type"], "Polygon"],
+              ["!", ["has", "height"]],
+              ["has", "hatchImage"],
+            ],
+            layout: { "fill-sort-key": ["get", "sortKey"] },
+            paint: {
+              "fill-pattern": ["get", "hatchImage"],
+              "fill-opacity": ["coalesce", ["get", "hatchOpacity"], 0.65],
+            },
           },
-          // The team's buildings look like the basemap's own: its shadow, fill and outline.
+          {
+            id: "team-corridor-fill",
+            type: "fill",
+            source: TEAM_CORRIDORS_SOURCE_ID,
+            layout: { "fill-sort-key": ["get", "sortKey"] },
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.45],
+            },
+          },
+          {
+            id: "team-corridor-outline",
+            type: "line",
+            source: TEAM_CORRIDORS_SOURCE_ID,
+            filter: ["!=", ["coalesce", ["get", "outlineStyle"], "solid"], "none"],
+            layout: { "line-sort-key": ["get", "sortKey"] },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 1.5],
+            },
+          },
+          {
+            id: "team-lines-solid",
+            type: "line",
+            source: TEAM_SOURCE_ID,
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["!", ["has", "height"]],
+              ["==", ["coalesce", ["get", "outlineStyle"], "solid"], "solid"],
+            ],
+            layout: { "line-sort-key": ["get", "sortKey"] },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 1.5],
+            },
+          },
+          {
+            id: "team-lines-dashed",
+            type: "line",
+            source: TEAM_SOURCE_ID,
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["!", ["has", "height"]],
+              ["==", ["get", "outlineStyle"], "dashed"],
+            ],
+            layout: { "line-sort-key": ["get", "sortKey"] },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 1.5],
+              "line-dasharray": [4, 2.5],
+            },
+          },
+          {
+            id: "team-lines-dotted",
+            type: "line",
+            source: TEAM_SOURCE_ID,
+            filter: [
+              "all",
+              ["!=", ["geometry-type"], "Point"],
+              ["!", ["has", "height"]],
+              ["==", ["get", "outlineStyle"], "dotted"],
+            ],
+            layout: { "line-cap": "round", "line-sort-key": ["get", "sortKey"] },
+            paint: {
+              "line-color": ["coalesce", ["get", "outlineColor"], ["get", "color"]],
+              "line-width": ["coalesce", ["get", "outlineWidth"], 1.5],
+              "line-dasharray": [0.2, 2.2],
+            },
+          },
+          {
+            id: "team-routes-centerline",
+            type: "line",
+            source: TEAM_ROUTES_SOURCE_ID,
+            layout: { "line-sort-key": ["get", "sortKey"] },
+            paint: {
+              "line-color": "#ffffff",
+              "line-opacity": 0.85,
+              "line-width": 1.5,
+              "line-dasharray": [3, 3],
+            },
+          },
+          {
+            id: "team-routes-arrows",
+            type: "symbol",
+            source: TEAM_ROUTES_SOURCE_ID,
+            filter: ["==", ["get", "direction"], "oneway"],
+            layout: {
+              "symbol-placement": "line",
+              "symbol-spacing": 64,
+              "icon-image": ROUTE_ARROW_IMAGE_ID,
+              "icon-rotation-alignment": "map",
+              "icon-allow-overlap": true,
+              "icon-ignore-placement": true,
+            },
+          },
+          // Team buildings: basemap look by default, or custom buildingColor when configured.
           {
             id: "team-buildings-shadow",
             type: "fill",
-            source: "team",
-            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            source: TEAM_SOURCE_ID,
             filter: ["has", "height"],
+            layout: { "fill-sort-key": ["get", "sortKey"] },
             paint: {
               "fill-color": basemapPaint(
                 style,
@@ -440,43 +666,61 @@ export default function ResultsMap(props: ResultsMapProps) {
           {
             id: "team-buildings",
             type: "fill",
-            source: "team",
-            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            source: TEAM_SOURCE_ID,
             filter: ["has", "height"],
+            layout: { "fill-sort-key": ["get", "sortKey"] },
             paint: {
-              "fill-color": basemapPaint(style, "building", "fill-color", "#ddd7cd"),
-              "fill-outline-color": basemapPaint(
-                style,
-                "building",
-                "fill-outline-color",
-                "#c5beb2",
-              ),
+              "fill-color": ["coalesce", ["get", "buildingColor"], defaultBuildingFill],
+              "fill-outline-color": [
+                "coalesce",
+                ["get", "buildingOutline"],
+                defaultBuildingOutline,
+              ],
+              "fill-opacity": ["coalesce", ["get", "fillOpacity"], 1],
             },
           } as LayerSpecification,
           {
             id: "team-points",
             type: "circle",
-            source: "team",
-            minzoom: NAMED_MIN_ZOOM,
+            source: TEAM_SOURCE_ID,
             filter: ["==", ["geometry-type"], "Point"],
+            layout: { "circle-sort-key": ["get", "sortKey"] },
             paint: {
               "circle-color": ["get", "color"],
               "circle-radius": 5,
-              "circle-stroke-color": "#ffffff",
-              "circle-stroke-width": 1.5,
+              "circle-stroke-color": ["coalesce", ["get", "outlineColor"], "#ffffff"],
+              "circle-stroke-width": ["coalesce", ["get", "outlineWidth"], 1.5],
             },
           },
           {
             id: "team-label",
             type: "symbol",
-            source: "team",
-            minzoom: TEAM_BUILDINGS_MIN_ZOOM,
+            source: TEAM_SOURCE_ID,
             filter: ["!=", ["get", "name"], ""],
             layout: {
               "text-field": ["get", "name"],
               "text-font": ["Noto Sans Bold"],
               "text-size": 11,
               "text-max-width": 8,
+              "symbol-sort-key": ["get", "sortKey"],
+            },
+            paint: {
+              "text-color": "#1e293b",
+              "text-halo-color": "#ffffff",
+              "text-halo-width": 1.5,
+            },
+          },
+          {
+            id: "team-route-label",
+            type: "symbol",
+            source: TEAM_ROUTES_SOURCE_ID,
+            filter: ["!=", ["get", "name"], ""],
+            layout: {
+              "symbol-placement": "line",
+              "text-field": ["get", "name"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 11,
+              "text-max-angle": 35,
             },
             paint: {
               "text-color": "#1e293b",
@@ -588,7 +832,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           style,
           ...(viewFromHash(location.hash) ?? { bounds: START_BBOX }),
           maxBounds: REGION_BBOX,
-          maxZoom: 19,
+          maxZoom: 22,
           // SAAE first; the credits fold into MapLibre's "i" button at every width.
           attributionControl: { compact: true, customAttribution: ownerCredit(t("map.owner")) },
           dragRotate: false,
@@ -605,6 +849,13 @@ export default function ResultsMap(props: ResultsMapProps) {
         // The pill images join the style once it has loaded, so they are not dropped with it.
         // Only while the search page is shown: a late event must not touch another page's URL.
         const page = location.pathname;
+        const syncZoom = () => {
+          if (disposed || !instance) return;
+          const quantized = Math.floor(instance.getZoom() * 2) / 2;
+          setMapZoom((prev) => (prev === quantized ? prev : quantized));
+        };
+        instance.on("zoom", syncZoom);
+        instance.on("zoomend", syncZoom);
         instance.on("moveend", () => {
           if (disposed || location.pathname !== page) return;
           const center = instance!.getCenter();
@@ -635,8 +886,35 @@ export default function ResultsMap(props: ResultsMapProps) {
             ?.classList.remove("maplibregl-compact-show");
           const active = tagImage(GOLD);
           instance.addImage("tag-active", active.image, active.options);
+          const arrow = createRouteArrowImage();
+          if (arrow && !instance.hasImage(ROUTE_ARROW_IMAGE_ID)) {
+            instance.addImage(ROUTE_ARROW_IMAGE_ID, arrow.data, { pixelRatio: arrow.pixelRatio });
+          }
+
+          // Re-snapshot runtime openmaptiles building filters before overrides apply.
+          baseBuildingFilters.current = snapshotBaseBuildingFilters(
+            instance.getStyle().layers,
+            (id) => instance!.getFilter(id) as FilterSpecification | undefined,
+          );
+          stopClearZoneTheme = new MutationObserver(() => {
+            if (!instance || disposed || !instance.getLayer(CLEAR_ZONE_LAYER_ID)) return;
+            window.requestAnimationFrame(() => {
+              if (!instance || disposed || !instance.getLayer(CLEAR_ZONE_LAYER_ID)) return;
+              const darkNow = document.documentElement.classList.contains("dark");
+              instance.setPaintProperty(
+                CLEAR_ZONE_LAYER_ID,
+                "fill-color",
+                resolveBasemapLandColor(instance, darkNow),
+              );
+            });
+          });
+          stopClearZoneTheme.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class", "data-theme"],
+          });
 
           loadWhenZoomed(instance, deferred);
+          syncZoom();
           setReady(true);
         });
         instance.on("error", (event) => {
@@ -707,9 +985,14 @@ export default function ResultsMap(props: ResultsMapProps) {
           handlers.current.onSelect(null);
           // Away from the pins, a team shape or else a named area shows its card.
           areaCard.current?.remove();
-          const shapeId = instance!.queryRenderedFeatures(event.point, { layers: TEAM_LAYERS })[0]
-            ?.properties.id;
-          const layer = teamRef.current.find((l) => l.features.some((f) => f.id === shapeId));
+          const teamHit = instance!.queryRenderedFeatures(event.point, {
+            layers: TEAM_INTERACTIVE_LAYERS.filter((id) => Boolean(instance!.getLayer(id))),
+          })[0];
+          const shapeId = teamHit?.properties?.id as string | undefined;
+          const hitLayerId = teamHit?.properties?.layerId as string | undefined;
+          const layer = hitLayerId
+            ? teamRef.current.find((l) => l.id === hitLayerId)
+            : teamRef.current.find((l) => l.features.some((f) => f.id === shapeId));
           const shape = layer?.features.find((f) => f.id === shapeId);
           const hit = instance!.queryRenderedFeatures(event.point, { layers: NAMED_LAYERS })[0];
           const area = namedRef.current.find((a) => a.id === hit?.properties.id);
@@ -724,7 +1007,7 @@ export default function ResultsMap(props: ResultsMapProps) {
                 );
           if (!content) return;
           const popup = new Popup({
-            maxWidth: "260px",
+            maxWidth: "280px",
             focusAfterOpen: false,
             className: "named-area-popup",
           })
@@ -737,7 +1020,7 @@ export default function ResultsMap(props: ResultsMapProps) {
             ?.setAttribute("aria-label", i18n.t("map.namedArea.close"));
           areaCard.current = popup;
         });
-        for (const id of ["named-fill", "team-fill", "team-buildings", "team-points"]) {
+        for (const id of ["named-fill", ...TEAM_INTERACTIVE_LAYERS]) {
           instance.on("mouseenter", id, () => {
             if (!drawingRef.current) instance!.getCanvas().style.cursor = "pointer";
           });
@@ -759,6 +1042,7 @@ export default function ResultsMap(props: ResultsMapProps) {
       });
     return () => {
       disposed = true;
+      stopClearZoneTheme?.disconnect();
       controller.abort();
       instance?.remove();
       map.current = null;
@@ -968,29 +1252,35 @@ export default function ResultsMap(props: ResultsMapProps) {
     });
   }, [namedAreas, ready, i18n.language]);
 
-  // The team's layers shown to members; a building is as tall as its floors.
+  // Published non-destructive basemap overrides (hide_building filter + clear_zone demolition mask).
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
-    instance.getSource<GeoJSONSource>("team")?.setData({
-      type: "FeatureCollection",
-      features: teamLayers.flatMap((layer) =>
-        layer.features.map((shape) => ({
-          type: "Feature" as const,
-          geometry: shape.geometry,
-          properties: {
-            id: shape.id,
-            name: shape.name,
-            color: layer.color,
-            ...(layer.kind === "buildings" &&
-              shape.geometry.type === "Polygon" && {
-                height: (shape.floors ?? 1) * FLOOR_HEIGHT_METRES,
-              }),
-          },
-        })),
-      ),
+    applyPublishedBasemapOverrides(instance, baseBuildingFilters.current, basemapOverrides);
+  }, [basemapOverrides, ready]);
+
+  // Published team GIS layers: zIndex ordering, minZoom/maxZoom, hatches, thematic rules, corridors.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const built = buildPortalTeamData(teamLayers, teamGroups, {
+      hiddenLayerIds: hiddenTeamLayerIds,
+      zoom: mapZoom,
     });
-  }, [teamLayers, ready]);
+    for (const { hatch, color } of built.requiredHatches) {
+      const id = hatchPatternId(hatch, color);
+      if (!id || instance.hasImage(id)) continue;
+      const pattern = createHatchPatternImage(hatch, color);
+      if (pattern) instance.addImage(id, pattern.data, { pixelRatio: pattern.pixelRatio });
+    }
+    if (built.hasOnewayRoutes && !instance.hasImage(ROUTE_ARROW_IMAGE_ID)) {
+      const arrow = createRouteArrowImage();
+      if (arrow) instance.addImage(ROUTE_ARROW_IMAGE_ID, arrow.data, { pixelRatio: arrow.pixelRatio });
+    }
+    instance.getSource<GeoJSONSource>(TEAM_SOURCE_ID)?.setData(built.main);
+    instance.getSource<GeoJSONSource>(TEAM_CORRIDORS_SOURCE_ID)?.setData(built.corridors);
+    instance.getSource<GeoJSONSource>(TEAM_ROUTES_SOURCE_ID)?.setData(built.routeLines);
+  }, [teamLayers, teamGroups, hiddenTeamLayerIds, mapZoom, ready]);
 
   // The drawn area from the URL, dashed under the listings.
   useEffect(() => {
@@ -1080,7 +1370,7 @@ export default function ResultsMap(props: ResultsMapProps) {
       {/* Map tools: under the zoom buttons on desktop; on phones in the top corner opposite
           them, where the results sheet never reaches. */}
       <div
-        className={`absolute start-2.5 top-2.5 z-[6] flex-col items-start gap-2 lg:start-auto lg:end-2.5 lg:top-20 lg:flex lg:items-end ${
+        className={`absolute start-2.5 top-2.5 z-[7] flex-col items-start gap-2 lg:start-auto lg:end-2.5 lg:top-20 lg:flex lg:items-end ${
           drawing ? "hidden" : "flex"
         }`}
       >
@@ -1114,6 +1404,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           )}
           {t(full ? "map.fullExit" : "map.full")}
         </button>
+        {!drawing && layerPanel}
       </div>
       {drawing && (
         <div

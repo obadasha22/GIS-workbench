@@ -1,7 +1,13 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CONFIDENCE_LEVELS, CURRENCIES, PARCEL_SOURCES, SORT_OPTIONS } from "@damascus/shared";
+import {
+  CONFIDENCE_LEVELS,
+  CURRENCIES,
+  MAP_LAYER_KINDS,
+  PARCEL_SOURCES,
+  SORT_OPTIONS,
+} from "@damascus/shared";
 import ar from "./locales/ar.json";
 import en from "./locales/en.json";
 
@@ -57,6 +63,7 @@ describe("locales", () => {
       ...SORT_OPTIONS.filter((sort) => sort !== "distance").map((sort) => `search.sorts.${sort}`),
       ...PARCEL_SOURCES.map((source) => `listing.sources.${source}`),
       ...CONFIDENCE_LEVELS.map((level) => `listing.confidence.${level}`),
+      ...MAP_LAYER_KINDS.map((kind) => `map.clientLayers.kinds.${kind}`),
     ];
     expect(keys.filter((key) => !defined.has(key))).toEqual([]);
   });

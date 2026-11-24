@@ -16,6 +16,8 @@ import {
   type ListingSearchQuery,
   type ListingSearchResult,
   type NamedAreas,
+  type PublishedBasemapOverride,
+  publishedBasemapOverrideSchema,
   type PublishedLayers,
   publishedLayersSchema,
   myAccessSchema,
@@ -23,6 +25,8 @@ import {
   type User,
 } from "@damascus/shared";
 import type { ListingContact, ListingPins, ListingShapes, PortalData } from "./types";
+
+const publishedBasemapOverridesSchema = publishedBasemapOverrideSchema.array();
 
 export class ApiPortalData implements PortalData {
   constructor(
@@ -134,6 +138,37 @@ export class ApiPortalData implements PortalData {
   /** `GET /map-layers`; never cached, so a layer the team shows appears on the next read. */
   async publishedLayers(signal?: AbortSignal): Promise<PublishedLayers> {
     return this.request("/map-layers", { signal, cache: "no-store" }, publishedLayersSchema);
+  }
+
+  /**
+   * `GET /basemap-overrides`; returns `[]` gracefully when the endpoint is unavailable (404/503
+   * on an older API deployment or transient network outage) so the map still renders cleanly.
+   */
+  async basemapOverrides(signal?: AbortSignal): Promise<PublishedBasemapOverride[]> {
+    const token = await this.getToken();
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    try {
+      const res = await fetch(`${this.baseUrl}/basemap-overrides`, {
+        signal,
+        cache: "no-store",
+        headers,
+      });
+      if (res.status === 404 || res.status === 501 || res.status === 502 || res.status === 503) {
+        return [];
+      }
+      if (!res.ok) return [];
+      const json = (await res.json()) as { overrides?: unknown } | unknown;
+      const raw =
+        typeof json === "object" && json !== null && "overrides" in json
+          ? (json as { overrides?: unknown }).overrides
+          : json;
+      if (!Array.isArray(raw)) return [];
+      return publishedBasemapOverridesSchema.parse(raw);
+    } catch (err: unknown) {
+      if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
+      return [];
+    }
   }
 
   /** `GET /me/access`; never cached, so a change the team makes shows on the next visit. */

@@ -1,10 +1,16 @@
-import { foldName, type NamedAreaPublic, type PublishedLayer } from "@damascus/shared";
+import {
+  foldName,
+  type NamedAreaPublic,
+  type PublishedBasemapOverride,
+  type PublishedLayer,
+  type PublishedLayerGroup,
+} from "@damascus/shared";
 import { portalData } from "../data";
 import { liveRead, useLiveRead } from "./live-read";
 
 // Named areas the team draws in the back office (map plan UX-20): developments, zones and
 // landmarks. The map outlines them and the search box lists them before other places. Also the
-// team map layers shown to members (migration 009): buildings, areas and other shapes.
+// team map layers and basemap overrides shown to members (migrations 009 & 013).
 
 /** Share concurrent reads, expire old data, and refresh after returning from the dashboard. */
 export const loadNamedAreas = liveRead(() =>
@@ -18,8 +24,28 @@ export function useNamedAreas(): NamedAreaPublic[] {
   return useLiveRead(loadNamedAreas, NONE);
 }
 
+export type PublishedMapData = {
+  groups: PublishedLayerGroup[];
+  layers: PublishedLayer[];
+};
+
+const NO_MAP_DATA: PublishedMapData = { groups: [], layers: [] };
+
+/** Loads both published layer groups and layers (with styles, zoom bounds, fieldSchema). */
+export const loadPublishedMapLayers = liveRead<PublishedMapData>(() =>
+  portalData.publishedLayers().then((answer) => ({
+    groups: answer.groups ?? [],
+    layers: answer.layers,
+  })),
+);
+
+/** Published team map groups and layers for the signed-in member (filtered by Access Package). */
+export function usePublishedMapLayers(): PublishedMapData {
+  return useLiveRead(loadPublishedMapLayers, NO_MAP_DATA);
+}
+
 export const loadTeamLayers = liveRead(() =>
-  portalData.publishedLayers().then((answer) => answer.layers),
+  loadPublishedMapLayers().then((answer) => answer.layers),
 );
 
 const NO_LAYERS: PublishedLayer[] = [];
@@ -27,6 +53,15 @@ const NO_LAYERS: PublishedLayer[] = [];
 /** The team's layers shown to members, as for the named areas. */
 export function useTeamLayers(): PublishedLayer[] {
   return useLiveRead(loadTeamLayers, NO_LAYERS);
+}
+
+export const loadBasemapOverrides = liveRead(() => portalData.basemapOverrides());
+
+const NO_OVERRIDES: PublishedBasemapOverride[] = [];
+
+/** Published non-destructive basemap overrides (hide_building, clear_zone). */
+export function useBasemapOverrides(): PublishedBasemapOverride[] {
+  return useLiveRead(loadBasemapOverrides, NO_OVERRIDES);
 }
 
 /**
