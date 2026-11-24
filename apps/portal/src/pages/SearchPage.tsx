@@ -24,7 +24,13 @@ import ResultCard from "../search/ResultCard";
 import SearchBox from "../search/SearchBox";
 import { SEARCH_DEBOUNCE_MS, useSearch } from "../search/useSearch";
 import ResultsMap, { type PlaceFocus } from "../map/ResultsMap";
-import { areaBox, useNamedAreas, useTeamLayers } from "../map/named-areas";
+import ClientLayerPanel from "../map/ClientLayerPanel";
+import {
+  areaBox,
+  useBasemapOverrides,
+  useNamedAreas,
+  usePublishedMapLayers,
+} from "../map/named-areas";
 
 // Sorts that need no point to measure from.
 const SORTS = SORT_OPTIONS.filter((sort) => sort !== "distance");
@@ -83,9 +89,34 @@ export default function SearchPage() {
   const [text, setText] = useState(query.q ?? "");
   const [focus, setFocus] = useState<PlaceFocus | null>(null);
   const namedAreas = useNamedAreas();
-  const teamLayers = useTeamLayers();
+  const { groups: teamGroups, layers: teamLayers } = usePublishedMapLayers();
+  const basemapOverrides = useBasemapOverrides();
+  const [hiddenLayerIds, setHiddenLayerIds] = useState<ReadonlySet<string>>(() => new Set());
   // The named area last chosen, so the map box's chip can carry its name.
   const [chosenArea, setChosenArea] = useState<{ box: string; area: NamedAreaPublic } | null>(null);
+
+  const toggleLayer = (layerId: string) => {
+    setHiddenLayerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(layerId)) next.delete(layerId);
+      else next.add(layerId);
+      return next;
+    });
+  };
+
+  const toggleGroup = (layerIds: string[], show: boolean) => {
+    setHiddenLayerIds((prev) => {
+      const next = new Set(prev);
+      for (const id of layerIds) {
+        if (show) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const showAllLayers = () => setHiddenLayerIds(new Set());
+  const hideAllLayers = () => setHiddenLayerIds(new Set(teamLayers.map((layer) => layer.id)));
 
   // The button at the list's edge; the map resizes itself when its pane changes width.
   const toggleList = () => {
@@ -604,7 +635,24 @@ export default function SearchPage() {
             focus={focus}
             cards={result?.items}
             namedAreas={namedAreas}
+            teamGroups={teamGroups}
             teamLayers={teamLayers}
+            hiddenTeamLayerIds={hiddenLayerIds}
+            basemapOverrides={basemapOverrides}
+            layerPanel={
+              <ClientLayerPanel
+                groups={teamGroups}
+                layers={teamLayers}
+                hiddenLayerIds={hiddenLayerIds}
+                onToggleLayer={toggleLayer}
+                onToggleGroup={toggleGroup}
+                onShowAll={showAllLayers}
+                onHideAll={hideAllLayers}
+                onOpenChange={(open) => {
+                  if (open) setSheetHeight("peek");
+                }}
+              />
+            }
           />
         </section>
       </div>

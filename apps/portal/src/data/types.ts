@@ -7,6 +7,7 @@ import type {
   ListingSearchQuery,
   ListingSearchResult,
   NamedAreas,
+  PublishedBasemapOverride,
   PublishedLayers,
 } from "@damascus/shared";
 
@@ -41,8 +42,10 @@ export interface PortalData {
   listing(id: string, signal?: AbortSignal): Promise<ListingPublic | null>;
   /** `GET /named-areas`: the developments, zones and landmarks the team drew. */
   namedAreas(signal?: AbortSignal): Promise<NamedAreas>;
-  /** `GET /map-layers`: the team map layers shown to members (buildings, areas, other shapes). */
+  /** `GET /map-layers`: the team map layers and groups shown to members. */
   publishedLayers(signal?: AbortSignal): Promise<PublishedLayers>;
+  /** `GET /basemap-overrides`: published non-destructive basemap overrides (hide_building, clear_zone). */
+  basemapOverrides(signal?: AbortSignal): Promise<PublishedBasemapOverride[]>;
   /** `GET /me/access`: what this client may see (migration 011). */
   myAccess(signal?: AbortSignal): Promise<MyAccess>;
 }

@@ -8,7 +8,9 @@ import {
   type ListingSearchQuery,
   type ListingSearchResult,
   type NamedAreaPublic,
+  type PublishedBasemapOverride,
   type PublishedLayer,
+  type PublishedLayerGroup,
   type Parcel,
   PINS_LIMIT,
   SHAPES_LIMIT,
@@ -427,13 +429,153 @@ export const SAMPLE_NAMED_AREAS: NamedAreaPublic[] = [
   },
 ];
 
-/** Two made-up buildings inside the sample named area, as a team buildings layer shown to members. */
+/** Sample project folder grouping the demo published layers. */
+export const SAMPLE_LAYER_GROUPS: PublishedLayerGroup[] = [
+  {
+    id: "30000000-0000-4000-8000-000000000100",
+    name: "Sample Master Plan",
+    projectId: null,
+    zIndex: 0,
+  },
+];
+
+/** Sample published GIS layers (zoning with thematic hatch & hole, routes corridor, buildings). */
 export const SAMPLE_LAYERS: PublishedLayer[] = [
+  {
+    id: "30000000-0000-4000-8000-000000000110",
+    name: "Sample zoning",
+    color: "#0f766e",
+    kind: "zoning",
+    groupId: "30000000-0000-4000-8000-000000000100",
+    zIndex: 10,
+    minZoom: 12,
+    style: {
+      color: "#0f766e",
+      fillOpacity: 0.28,
+      outlineColor: "#115e59",
+      outlineWidth: 1.5,
+      outlineStyle: "dashed",
+      hatch: "diagonal",
+      colorBy: "zone_code",
+      rules: [
+        {
+          value: "R1",
+          label: "Residential R1",
+          color: "#2563eb",
+          fillOpacity: 0.25,
+          hatch: "diagonal",
+        },
+        {
+          value: "C1",
+          label: "Commercial C1",
+          color: "#d97706",
+          fillOpacity: 0.28,
+          hatch: "crosshatch",
+        },
+      ],
+    },
+    fieldSchema: [
+      {
+        key: "zone_code",
+        labelAr: "رمز التنظيم",
+        labelEn: "Zoning code",
+        type: "select",
+        options: ["R1", "C1"],
+        showToClients: true,
+      },
+      {
+        key: "far",
+        labelAr: "عامل الاستثمار",
+        labelEn: "Floor area ratio",
+        type: "number",
+        showToClients: true,
+      },
+    ],
+    features: [
+      {
+        id: "30000000-0000-4000-8000-000000000111",
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [36.2448, 33.4986],
+              [36.2485, 33.4986],
+              [36.2485, 33.5012],
+              [36.2448, 33.5012],
+              [36.2448, 33.4986],
+            ],
+            [
+              [36.2463, 33.4995],
+              [36.2469, 33.4995],
+              [36.2469, 33.5001],
+              [36.2463, 33.5001],
+              [36.2463, 33.4995],
+            ],
+          ],
+        },
+        name: "Sector R1-01",
+        floors: null,
+        use: null,
+        area: 96_000,
+        extraProperties: { zone_code: "R1", far: 2.4 },
+      },
+    ],
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000120",
+    name: "Sample corridors",
+    color: "#475569",
+    kind: "routes",
+    groupId: "30000000-0000-4000-8000-000000000100",
+    zIndex: 15,
+    minZoom: 12,
+    style: {
+      color: "#475569",
+      fillOpacity: 0.45,
+      outlineColor: "#1e293b",
+      outlineWidth: 1.5,
+      roadWidthMeters: 16,
+      direction: "twoway",
+    },
+    features: [
+      {
+        id: "30000000-0000-4000-8000-000000000121",
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [36.2446, 33.499],
+            [36.2488, 33.499],
+          ],
+        },
+        name: "Boulevard 16m",
+        floors: null,
+        use: null,
+        area: null,
+      },
+    ],
+  },
   {
     id: "30000000-0000-4000-8000-000000000101",
     name: "Sample buildings",
     color: "#b45309",
     kind: "buildings",
+    groupId: "30000000-0000-4000-8000-000000000100",
+    zIndex: 20,
+    minZoom: 14,
+    style: {
+      useCustomBuildingColor: true,
+      color: "#b45309",
+      outlineColor: "#78350f",
+    },
+    fieldSchema: [
+      {
+        key: "building_code",
+        labelAr: "رمز المقسم",
+        labelEn: "Plot code",
+        type: "text",
+        showToClients: true,
+      },
+    ],
     features: [
       {
         id: "30000000-0000-4000-8000-000000000102",
@@ -453,6 +595,7 @@ export const SAMPLE_LAYERS: PublishedLayer[] = [
         floors: 12,
         use: "residential",
         area: 4300,
+        extraProperties: { building_code: "T-01" },
       },
       {
         id: "30000000-0000-4000-8000-000000000103",
@@ -472,8 +615,49 @@ export const SAMPLE_LAYERS: PublishedLayer[] = [
         floors: 4,
         use: "commercial",
         area: 6200,
+        extraProperties: { building_code: "B-02" },
       },
     ],
+  },
+];
+
+/** Sample published basemap overrides for demo mode (never contains internal reason). */
+export const SAMPLE_BASEMAP_OVERRIDES: PublishedBasemapOverride[] = [
+  {
+    id: "30000000-0000-4000-8000-000000000201",
+    kind: "hide_building",
+    sourceId: "osm-sample-9001",
+    targetLayer: "building",
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.2456, 33.4996],
+          [36.246, 33.4996],
+          [36.246, 33.4999],
+          [36.2456, 33.4999],
+          [36.2456, 33.4996],
+        ],
+      ],
+    },
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000202",
+    kind: "clear_zone",
+    sourceId: null,
+    targetLayer: "building",
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [36.2452, 33.4991],
+          [36.2481, 33.4991],
+          [36.2481, 33.5003],
+          [36.2452, 33.5003],
+          [36.2452, 33.4991],
+        ],
+      ],
+    },
   },
 ];
 
@@ -490,7 +674,11 @@ export function fixtureData(): PortalData {
     shapes: async (query) => shapeRows(all(), query),
     listing: async (id) => publicListing(all(), id),
     namedAreas: async () => ({ areas: structuredClone(SAMPLE_NAMED_AREAS) }),
-    publishedLayers: async () => ({ layers: structuredClone(SAMPLE_LAYERS) }),
+    publishedLayers: async () => ({
+      groups: structuredClone(SAMPLE_LAYER_GROUPS),
+      layers: structuredClone(SAMPLE_LAYERS),
+    }),
+    basemapOverrides: async () => structuredClone(SAMPLE_BASEMAP_OVERRIDES),
     // Sample clients see everything, as under the seeded default package.
     myAccess: async () => ({ restricted: false, rules: FULL_ACCESS, until: null }),
     revealContact: async (id) =>

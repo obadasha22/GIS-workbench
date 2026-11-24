@@ -210,6 +210,11 @@
     },
     "teamLayer": {
       "floors": "Floors: {{count}}",
+      "lengthMeters": "Length: {{value}} m",
+      "lengthKm": "Length: {{value}} km",
+      "roadWidth": "Road width: {{value}} m",
+      "boolYes": "Yes",
+      "boolNo": "No",
       "uses": {
         "residential": "Residential",
         "commercial": "Commercial",
@@ -218,6 +223,24 @@
         "public": "Public building",
         "industrial": "Industrial",
         "other": "Other"
+      }
+    },
+    "clientLayers": {
+      "button": "Layers",
+      "title": "Map layers",
+      "close": "Close layers",
+      "showAll": "Show all",
+      "hideAll": "Hide all",
+      "ungrouped": "Other layers",
+      "toggleGroup": "Toggle group {{name}}",
+      "toggleLayer": "Toggle layer {{name}}",
+      "expandGroup": "Expand or collapse group {{name}}",
+      "kinds": {
+        "general": "General",
+        "buildings": "Buildings",
+        "areas": "Areas",
+        "routes": "Routes",
+        "zoning": "Zoning"
       }
     },
     "owner": "© SAAE"

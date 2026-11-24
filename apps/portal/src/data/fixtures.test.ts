@@ -141,3 +141,20 @@ describe("search URL", () => {
     expect(filterKey(a)).toBe(filterKey(b));
   });
 });
+
+describe("sample published layers and basemap overrides", () => {
+  it("keeps demo published layers, groups, and basemap overrides valid against shared schemas", async () => {
+    const { publishedLayersSchema, publishedBasemapOverrideSchema } = await import(
+      "@damascus/shared"
+    );
+    const { fixtureData } = await import("./fixtures");
+    const data = fixtureData();
+    const layersRes = publishedLayersSchema.parse(await data.publishedLayers());
+    expect(layersRes.groups.length).toBeGreaterThan(0);
+    expect(layersRes.layers.length).toBeGreaterThanOrEqual(3);
+    const overrides = publishedBasemapOverrideSchema.array().parse(await data.basemapOverrides());
+    expect(overrides.some((o) => o.kind === "hide_building")).toBe(true);
+    expect(overrides.some((o) => o.kind === "clear_zone")).toBe(true);
+    expect(JSON.stringify(overrides)).not.toContain("reason");
+  });
+});
