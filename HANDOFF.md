@@ -54,6 +54,17 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Unified GIS Pro & Admin Dashboard backend/contracts foundation](docs/handoffs/2026-11-24-91-gis-admin-foundation.md).
+On branch `obada/gis-admin-foundation` (off `origin/main` `195f208`, code commit `88a51aa`),
+unifies GP-01, GP-03, and the 6 approved Admin Dashboard Layer/Feature Management schema and API
+additions: migration `013_gis_pro.sql` (not applied to Neon), expanded `packages/shared/src/map.ts`
+contracts (MultiLineString/MultiPolygon, holes, 10k vertices, styles, `fieldSchema`, metadata,
+locks, zoom range, `reviewStatus`, groups, catalog, overrides, batch mutations, `gisHistoryEntrySchema`),
+compile-safe `apps/web` `Multi*` narrowing, and scaled/governed `/manage/map/*`, `/map-layers`, and
+`/basemap-overrides` routes. Verified on real Docker PostGIS 17/3.5 (228/228 DB tests), 464/464 unit
+tests, typecheck, and production builds.
+
+Record before:
 [GP-02 survey CRS engine and ellipsoidal geodesy](docs/handoffs/2026-11-24-90-gp02-survey-crs.md).
 On `obadasha22/GIS-workbench` `main` (owner-approved direct push), Packet GP-02 adds
 `packages/shared/src/crs.ts` and `crs.test.ts` (`proj4@2.23.0`, `geographiclib-geodesic@2.2.0`,
