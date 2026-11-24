@@ -134,6 +134,20 @@ function hasNewClientVisibleField(
   return nextFields.some((f) => f.showToClients && !alreadyVisible.has(f.key));
 }
 
+function changesClientVisibleFields(
+  nextFields: readonly FieldSchemaItem[],
+  currentFields: readonly FieldSchemaItem[],
+): boolean {
+  if (hasNewClientVisibleField(nextFields, currentFields)) return true;
+  const nextByKey = new Map(nextFields.map((f) => [f.key, f]));
+  for (const cur of currentFields) {
+    if (!cur.showToClients) continue;
+    const next = nextByKey.get(cur.key);
+    if (!next || !next.showToClients || JSON.stringify(next) !== JSON.stringify(cur)) return true;
+  }
+  return false;
+}
+
 function parseMetadata(raw: unknown): LayerMetadata {
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as LayerMetadata) : {};
 }
@@ -951,6 +965,58 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     }
 
     const db = c.get("db");
+    // Block ON CONFLICT (id) DO UPDATE RBAC bypasses against existing live protected rows.
+    if (!isSupervisor) {
+      if (input.group) {
+        const [existingGroup] = await db.query<{ published: boolean }>(
+          `SELECT published FROM gis.layer_groups WHERE id = $1 AND deleted_at IS NULL`,
+          [input.group.id],
+        );
+        if (existingGroup?.published) return fail(c, "access_denied", 403);
+      }
+      if (input.layers.length > 0) {
+        const existingLayers = await db.query<{
+          id: string;
+          published: boolean;
+          locked: boolean;
+          review_status: string;
+          field_schema: unknown;
+        }>(
+          `SELECT id, published, locked, review_status, field_schema
+           FROM gis.layers
+           WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
+          [input.layers.map((l) => l.id)],
+        );
+        const incomingById = new Map(input.layers.map((l) => [l.id, l]));
+        for (const existing of existingLayers) {
+          if (
+            existing.published ||
+            existing.locked ||
+            existing.review_status === "approved" ||
+            existing.review_status === "changes_requested"
+          )
+            return fail(c, "access_denied", 403);
+          const incoming = incomingById.get(existing.id);
+          if (
+            incoming &&
+            changesClientVisibleFields(incoming.fieldSchema, parseFieldSchema(existing.field_schema))
+          )
+            return fail(c, "access_denied", 403);
+        }
+      }
+      if (input.features.length > 0) {
+        const existingFeatures = await db.query<{ published: boolean; layer_locked: boolean }>(
+          `SELECT f.published, l.locked AS layer_locked
+           FROM gis.features f
+           JOIN gis.layers l ON l.id = f.layer_id
+           WHERE f.id = ANY($1::uuid[]) AND f.deleted_at IS NULL`,
+          [input.features.map((f) => f.id)],
+        );
+        if (existingFeatures.some((f) => f.published || f.layer_locked))
+          return fail(c, "access_denied", 403);
+      }
+    }
+
     // Check workspace caps and existing locked/strict layers referenced by features.
     const [counts] = await db.query<{ groups: number; layers: number; features: number }>(
       `SELECT
@@ -1302,14 +1368,35 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     const key = `${p.add(entry.entity_id)}::uuid`;
 
     if (entry.entity_type === "layer") {
-      const [cur] = await db.query<{ published: boolean; locked: boolean }>(
-        `SELECT published, locked FROM gis.layers WHERE id = $1`,
+      const [cur] = await db.query<{
+        published: boolean;
+        locked: boolean;
+        review_status: string;
+        field_schema: unknown;
+        deleted: boolean;
+      }>(
+        `SELECT published, locked, review_status, field_schema, deleted_at IS NOT NULL AS deleted
+         FROM gis.layers WHERE id = $1`,
         [entry.entity_id],
       );
       if (!cur) return fail(c, "not_found", 404);
       const snapPublished = Boolean(snap.published);
       const snapLocked = Boolean(snap.locked);
-      if ((cur.published || cur.locked || snapPublished || snapLocked) && !isSupervisor)
+      const snapReviewStatus = String(snap.reviewStatus ?? "draft");
+      const snapFieldSchema = parseFieldSchema(snap.fieldSchema);
+      const liveFieldSchema = cur.deleted ? [] : parseFieldSchema(cur.field_schema);
+      if (
+        !isSupervisor &&
+        (cur.published ||
+          cur.locked ||
+          snapPublished ||
+          snapLocked ||
+          cur.review_status === "approved" ||
+          cur.review_status === "changes_requested" ||
+          snapReviewStatus === "approved" ||
+          snapReviewStatus === "changes_requested" ||
+          hasNewClientVisibleField(snapFieldSchema, liveFieldSchema))
+      )
         return fail(c, "access_denied", 403);
       const write = `UPDATE gis.layers SET
         name = ${p.add(String(snap.name ?? ""))}::text,
@@ -1327,7 +1414,7 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
         strict_schema = ${p.add(Boolean(snap.strictSchema))}::boolean,
         min_zoom = ${p.add((snap.minZoom as number | null | undefined) ?? null)}::smallint,
         max_zoom = ${p.add((snap.maxZoom as number | null | undefined) ?? null)}::smallint,
-        review_status = ${p.add(String(snap.reviewStatus ?? "draft"))}::text,
+        review_status = ${p.add(snapReviewStatus)}::text,
         review_note = ${p.add((snap.reviewNote as string | null | undefined) ?? null)}::text,
         deleted_at = NULL, version = version + 1, updated_at = now(), updated_by = ${actor}
         WHERE id = ${key} RETURNING *`;
@@ -1337,7 +1424,9 @@ export function teamMapRoutes(app: Hono<V1Env>, access: Access) {
     }
 
     if (entry.entity_type === "feature") {
-      const targetLayerId = String(snap.layerId ?? "");
+      const targetLayerIdParsed = mapIdSchema.safeParse(snap.layerId);
+      if (!targetLayerIdParsed.success) return fail(c, "conflict", 409);
+      const targetLayerId = targetLayerIdParsed.data;
       const [cur] = await db.query<{
         published: boolean;
         cur_locked: boolean;

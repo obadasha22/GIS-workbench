@@ -808,4 +808,286 @@ describe("team map", () => {
     );
     expect(restricted.layers.map((l) => l.id)).toEqual([LAYER]);
   });
+
+  it("blocks non-supervisor POST /manage/map/import overwrites of protected groups, layers, and features", async () => {
+    // Seed a published group, a published layer, a locked layer, an approved/showToClients draft layer, and a published feature
+    expect(
+      (
+        await call(SUPERVISOR, "PUT", `/manage/map/groups/${GROUP}`, {
+          name: "Protected Group",
+          published: true,
+          version: 0,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER}`,
+          layer(0, { name: "Published Layer", published: true }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER_2}`,
+          layer(0, { name: "Locked Layer", locked: true }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/features/${SHAPE}`,
+          shape(0, { name: "Published Shape" }, { layerId: LAYER, published: true }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/features/${SHAPE_2}`,
+          shape(0, { name: "Locked Layer Shape" }, { layerId: LAYER_2 }),
+        )
+      ).status,
+    ).toBe(200);
+
+    // 1. Editor cannot overwrite existing published group via import
+    const gRes = await call(EDITOR, "POST", "/manage/map/import", {
+      group: { id: GROUP, name: "Hijacked Group", published: false, version: 0 },
+      layers: [],
+      features: [],
+    });
+    expect(gRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const gRow = await pool.query(`SELECT name, published FROM gis.layer_groups WHERE id = $1`, [
+      GROUP,
+    ]);
+    expect(gRow.rows[0]).toEqual({ name: "Protected Group", published: true });
+
+    // 2. Editor cannot overwrite existing published layer via import
+    const lPubRes = await call(EDITOR, "POST", "/manage/map/import", {
+      layers: [
+        {
+          id: LAYER,
+          name: "Hijacked Published Layer",
+          color: "#000000",
+          kind: "general",
+          published: false,
+          version: 0,
+        },
+      ],
+      features: [],
+    });
+    expect(lPubRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const lPubRow = await pool.query(`SELECT name, published FROM gis.layers WHERE id = $1`, [LAYER]);
+    expect(lPubRow.rows[0]).toEqual({ name: "Published Layer", published: true });
+
+    // 3. Editor cannot overwrite existing locked layer via import
+    const lLockRes = await call(EDITOR, "POST", "/manage/map/import", {
+      layers: [
+        {
+          id: LAYER_2,
+          name: "Hijacked Locked Layer",
+          color: "#000000",
+          kind: "general",
+          locked: false,
+          version: 0,
+        },
+      ],
+      features: [],
+    });
+    expect(lLockRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const lLockRow = await pool.query(`SELECT name, locked FROM gis.layers WHERE id = $1`, [
+      LAYER_2,
+    ]);
+    expect(lLockRow.rows[0]).toEqual({ name: "Locked Layer", locked: true });
+
+    // 4. Editor cannot strip showToClients or overwrite approved review_status via import
+    const LAYER_3 = "33333333-3333-4333-8333-333333333333";
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER_3}`,
+          layer(0, {
+            name: "Curated Layer",
+            reviewStatus: "draft",
+            fieldSchema: [
+              {
+                key: "parcel_no",
+                labelAr: "رقم المقسم",
+                labelEn: "Parcel No",
+                type: "text",
+                showToClients: true,
+              },
+            ],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    const lSchemaRes = await call(EDITOR, "POST", "/manage/map/import", {
+      layers: [
+        {
+          id: LAYER_3,
+          name: "Stripped Schema",
+          color: "#000000",
+          kind: "general",
+          fieldSchema: [],
+          version: 0,
+        },
+      ],
+      features: [],
+    });
+    expect(lSchemaRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const lSchemaRow = await pool.query(`SELECT name, field_schema FROM gis.layers WHERE id = $1`, [
+      LAYER_3,
+    ]);
+    expect(lSchemaRow.rows[0].name).toBe("Curated Layer");
+    expect(lSchemaRow.rows[0].field_schema).toHaveLength(1);
+
+    // 5. Editor cannot overwrite an existing published feature or a feature on a locked layer via import
+    const UNLOCKED_LAYER = "44444444-4444-4444-8444-444444444444";
+    expect(
+      (await call(EDITOR, "PUT", `/manage/map/layers/${UNLOCKED_LAYER}`, layer(0, { name: "Open" })))
+        .status,
+    ).toBe(200);
+
+    const fPubRes = await call(EDITOR, "POST", "/manage/map/import", {
+      layers: [],
+      features: [
+        {
+          id: SHAPE,
+          layerId: UNLOCKED_LAYER,
+          geometry: { type: "Point", coordinates: [36.28, 33.51] },
+          properties: { name: "Hijacked Published Feature" },
+          published: false,
+          version: 0,
+        },
+      ],
+    });
+    expect(fPubRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const fPubRow = await pool.query(
+      `SELECT layer_id, published, properties->>'name' AS name FROM gis.features WHERE id = $1`,
+      [SHAPE],
+    );
+    expect(fPubRow.rows[0]).toEqual({
+      layer_id: LAYER,
+      published: true,
+      name: "Published Shape",
+    });
+
+    const fLockedRes = await call(EDITOR, "POST", "/manage/map/import", {
+      layers: [],
+      features: [
+        {
+          id: SHAPE_2,
+          layerId: UNLOCKED_LAYER,
+          geometry: { type: "Point", coordinates: [36.28, 33.51] },
+          properties: { name: "Stolen From Locked Layer" },
+          published: false,
+          version: 0,
+        },
+      ],
+    });
+    expect(fLockedRes).toEqual({ status: 403, body: { error: "access_denied" } });
+    const fLockedRow = await pool.query(
+      `SELECT layer_id, properties->>'name' AS name FROM gis.features WHERE id = $1`,
+      [SHAPE_2],
+    );
+    expect(fLockedRow.rows[0]).toEqual({ layer_id: LAYER_2, name: "Locked Layer Shape" });
+  });
+
+  it("blocks non-supervisor history restore of showToClients or approved layer snapshots and handles invalid feature snapshot layerId", async () => {
+    // Version 1: supervisor creates layer with showToClients: true
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER}`,
+          layer(0, {
+            name: "With Client Field",
+            fieldSchema: [
+              {
+                key: "code",
+                labelAr: "الرمز",
+                labelEn: "Code",
+                type: "text",
+                showToClients: true,
+              },
+            ],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    // Version 2: supervisor approves layer (without showToClients)
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER}`,
+          layer(1, { name: "Approved Layer", reviewStatus: "approved", fieldSchema: [] }),
+        )
+      ).status,
+    ).toBe(200);
+    // Version 3: supervisor resets layer back to plain draft so live layer is draft & no showToClients
+    expect(
+      (
+        await call(
+          SUPERVISOR,
+          "PUT",
+          `/manage/map/layers/${LAYER}`,
+          layer(2, { name: "Plain Draft", reviewStatus: "draft", fieldSchema: [] }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const hist = await call(OBSERVER, "GET", `/manage/map/history?entityType=layer&entityId=${LAYER}`);
+    expect(hist.status).toBe(200);
+    const entries = (hist.body.entries as unknown[]).map((e) => gisHistoryEntrySchema.parse(e));
+    const v1ClientField = entries.find((e) => e.version === 1)!;
+    const v2Approved = entries.find((e) => e.version === 2)!;
+
+    // Editor cannot restore snapshot introducing showToClients: true
+    expect(
+      await call(EDITOR, "POST", `/manage/map/history/${v1ClientField.id}/restore`),
+    ).toEqual({ status: 403, body: { error: "access_denied" } });
+
+    // Editor cannot restore snapshot carrying reviewStatus: "approved"
+    expect(
+      await call(EDITOR, "POST", `/manage/map/history/${v2Approved.id}/restore`),
+    ).toEqual({ status: 403, body: { error: "access_denied" } });
+
+    // Supervisor can still restore v2Approved, and once live layer is approved, editor cannot restore v3 draft over it
+    expect(
+      (await call(SUPERVISOR, "POST", `/manage/map/history/${v2Approved.id}/restore`)).status,
+    ).toBe(200);
+    const v3Draft = entries.find((e) => e.version === 3)!;
+    expect(await call(EDITOR, "POST", `/manage/map/history/${v3Draft.id}/restore`)).toEqual({
+      status: 403,
+      body: { error: "access_denied" },
+    });
+
+    // Feature restore with malformed non-UUID layerId in snapshot returns 409 conflict (not 500)
+    const badHist = await pool.query<{ id: string }>(
+      `INSERT INTO gis.history (entity_type, entity_id, version, actor_id, snapshot)
+       VALUES ('feature', $1::uuid, 99, $2, '{"layerId":"not-a-uuid","properties":{}}'::jsonb)
+       RETURNING id`,
+      [SHAPE, EDITOR],
+    );
+    expect(
+      await call(SUPERVISOR, "POST", `/manage/map/history/${badHist.rows[0]!.id}/restore`),
+    ).toEqual({ status: 409, body: { error: "conflict" } });
+  });
 });
