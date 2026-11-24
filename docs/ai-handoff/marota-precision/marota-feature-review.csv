@@ -1,0 +1,59 @@
+﻿CAD reference A,CAD reference B,live ID A,live ID B,type,CAD layer A,CAD layer B,overlap m²,intersection / union,display review
+113F79,113F46,5ffe3865-fa5c-409f-a386-7765527a4273,f9131850-dd2a-49ae-b9eb-01356df48039,مقسم مخطط,H حد سكن متصل,S حد سكن تجاري عالي,1.011,0.00017,Separate source layers. Retain both.
+113F79,113F47,5ffe3865-fa5c-409f-a386-7765527a4273,54f24009-a342-4383-a42b-fc96f0d67773,مقسم مخطط,H حد سكن متصل,S حد سكن تجاري عالي,1.799,0.00031,Separate source layers. Retain both.
+35C3,11D9CF,80ea5011-6eb0-4456-b76b-4e30951b24f4,1aa72602-c811-4da2-b91a-e9c7bea3f3c8,مسقط مخطط,t سكن  عالي,t تجاري عالي,771.239,0.71026,Separate source layers. Retain both.
+35C4,11D9CE,59705f18-fe20-484a-b3a9-342ca3509cb7,3e3cdab8-8229-4902-8149-6ac3debff6fa,مسقط مخطط,t سكن  عالي,t تجاري عالي,771.237,0.71026,Separate source layers. Retain both.
+35CA,11DAA1,3c3ee698-dfe1-431b-b088-9624c6e0f24c,e5c5f84d-9aaa-4020-90d1-a8bbf8e976dc,مسقط مخطط,t' سكن  عالي,t' تجاري عالي,771.239,0.71026,Separate source layers. Retain both.
+35CB,11DAA2,9f87b081-0ffd-4c9f-94c5-96fb9c4045b9,42a1054b-fe1b-4ec4-a7ed-363a290be114,مسقط مخطط,t' سكن  عالي,t' تجاري عالي,771.239,0.71026,Separate source layers. Retain both.
+35E1,11DA9F,5890234b-3df5-439b-bcaf-734062d59810,5387c8c9-1bd7-4f5e-8bd4-c9a674dafdbd,مسقط مخطط,t' سكن  عالي,t' تجاري عالي,771.238,0.71026,Separate source layers. Retain both.
+35E2,11DAA0,25744be5-1862-4b79-8953-d4e268c1dceb,5264104a-c75b-4b1f-b946-b7c0ecaf09fa,مسقط مخطط,t' سكن  عالي,t' تجاري عالي,771.241,0.71026,Separate source layers. Retain both.
+66A0,66B5,3f4694dc-b219-4a46-9f34-b86e559441ff,e0eab0e9-59ef-4567-b5eb-263ff197d847,مسقط مخطط,new-commercial,new-commercial,1048.034,0.11353,Retain both source outlines
+66A0,66B6,3f4694dc-b219-4a46-9f34-b86e559441ff,b5580bd7-1447-4434-b8bf-dc5b2575a14d,مسقط مخطط,new-commercial,new-commercial,1048.034,0.11353,Retain both source outlines
+7D48,AD714,91146a58-4b44-43b7-8b7c-8b75d5a2d100,42816f95-9a0b-4954-b6b9-8636ecd28574,مسقط مخطط,building_general,building_general,392.160,0.11244,Retain both source outlines
+65621,11D9CD,5610c025-9a13-4369-b724-1ec5c7f7a172,74dab2ab-47e8-4146-ae71-f0190fc189f5,مسقط مخطط,t سكن  عالي,t تجاري عالي,771.238,0.71026,Separate source layers. Retain both.
+65622,11D9CC,a8e6f265-b314-4c73-a801-f82aa90d0dca,ce81cd15-e1c9-4f0e-b286-563865cc00b8,مسقط مخطط,t سكن  عالي,t تجاري عالي,771.238,0.71026,Separate source layers. Retain both.
+EE6D4,1379F2,cf80ba9d-8698-45fe-ba80-64f2f3cd6cad,8a28d31f-05d3-4c34-9ec1-767291ce7864,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.463,0.49030,Separate source layers. Retain both.
+EE6DA,1379EE,d24cd819-5ee7-4218-8add-09562b7ed337,08b5458f-9fef-4430-bcb0-aacf9fe809b5,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.464,0.49030,Separate source layers. Retain both.
+EE6E0,1379EA,cc1becd0-b8bf-4bcc-9559-d2b12dfd6236,daca839c-1f08-4e75-976a-4dbc4b290ac5,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.466,0.49030,Separate source layers. Retain both.
+11253C,112581,24fa5482-499e-4645-9957-2922ad05e0b8,c1eec486-b882-4066-851c-7bbb648e57ab,مسقط مخطط,building_general,building_general,877.175,0.96693,Translated copy with colour override. Default to by-layer handle 11253C. Both in Compare.
+114560,1379D6,f1f27779-851d-418c-be39-6832a79a5595,7c81ab90-6efa-4132-a812-08c23fafc08f,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.472,0.49030,Separate source layers. Retain both.
+114568,1379DA,9b7b30a5-4e9d-4a9a-8f93-ba20a28cbc5f,43566002-cccf-4357-8f7d-5bbddf8f2d43,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.473,0.49030,Separate source layers. Retain both.
+11456F,1379DE,5bca9208-0595-4520-84fe-171ba4fd21cc,cc71bfac-8ff7-4278-b8a3-f4749e2b7525,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.474,0.49030,Separate source layers. Retain both.
+114576,1379E2,4e8f9d91-ad0f-4f11-ab9f-dc4c4ccb80c9,728a1fbf-055d-4352-9d3e-cb8c8b1f600c,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.472,0.49030,Separate source layers. Retain both.
+114582,133305,1ad2460f-6b1e-442b-881a-2dee91786d78,b88a3b11-e3f0-4c50-8fe4-1591ff09b891,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.469,0.49030,Separate source layers. Retain both.
+114588,133301,f4a0d374-ec61-4ce3-9126-8deeda4d26cf,5e3956f6-f05a-4b52-8249-7268601cccb7,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.468,0.49030,Separate source layers. Retain both.
+11458E,1332FD,ce3e2597-ee59-4ce2-bd8d-2ad1bb14bbf2,df2dabeb-ddd2-43e6-b568-6d44dad0028b,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.472,0.49030,Separate source layers. Retain both.
+114594,1332F9,fda5dcbe-124d-4dbf-9ed8-4d79deb630d7,2e978cc7-e9e5-49fd-a24a-ca7ecf7748a1,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.471,0.49030,Separate source layers. Retain both.
+11459A,13304E,fa16a4f9-f59f-46f6-ae35-dbf9c44c0f06,9dea0b85-3d7a-45e3-8bd8-2ab3fd07032e,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.472,0.49030,Separate source layers. Retain both.
+11459D,1379E6,31d2ef41-616f-414d-b7b3-3e2cd4e96245,ba945049-e01f-497e-97ee-5496d66bc7ba,مسقط مخطط,استثماري عامل 6,استثماري بارتفاع طالقين,929.471,0.49030,Separate source layers. Retain both.
+1383F2,1383FA,3e7e4214-5f2e-4c34-b42e-f2deb56e6547,f25c1b9e-6227-4d7d-8e0f-f9e5a4737c0d,مسقط مخطط,تجاري متصل m,سكن متصل m,586.795,0.64982,Separate source layers. Retain both.
+1383F4,1383F9,e99c1aeb-22fd-483e-ae81-aaebc049ccb1,d94eea23-0bd5-4f0e-ac05-37ba53daa05e,مسقط مخطط,تجاري متصل m,سكن متصل m,586.794,0.64982,Separate source layers. Retain both.
+138B1B,138B20,9a5a775e-63e8-4a16-9864-18d9bc10d7b1,5f9bf9cf-29d1-4f2a-a1c5-b7d4645f1800,مسقط مخطط,تجاري متصل m,سكن متصل m,586.797,0.64982,Separate source layers. Retain both.
+138B1C,138B1D,e239cdbd-2e66-4cf6-bbd4-9388191a63b7,ac480dfb-2a2f-4b14-a20f-31fb06146c3f,مسقط مخطط,تجاري متصل m,سكن متصل m,586.794,0.64982,Separate source layers. Retain both.
+139207,13920C,63641b05-8fd4-4355-81bd-a2a456d5da6f,4458b8b7-c5ce-4c5a-8bf7-ca8bc8012232,مسقط مخطط,تجاري متصل m,سكن متصل m,586.795,0.64982,Separate source layers. Retain both.
+139208,139209,a0e81a05-76eb-40ce-8e77-f0e560b534a2,9c213ae0-d403-464b-84fe-4c60adbde727,مسقط مخطط,تجاري متصل m,سكن متصل m,586.796,0.64982,Separate source layers. Retain both.
+139467,13946C,aa2f238a-8f8c-4ba1-bd30-c5a9178fbdde,608eb4d9-f87a-4957-bd74-69d22bdc5b62,مسقط مخطط,تجاري متصل m,سكن متصل m,586.796,0.64981,Separate source layers. Retain both.
+139468,139469,99e55a53-8127-4b40-a7c0-e18b6267e621,64be9485-75a1-407f-819c-5bf657807256,مسقط مخطط,تجاري متصل m,سكن متصل m,586.794,0.64981,Separate source layers. Retain both.
+13EF37,145513,71dad69f-99e2-40db-9e13-bee5928424dc,398df552-9c72-402c-b371-bb69b8c1042b,مسقط مخطط,تجاري متصل m,سكن متصل m,528.468,0.63245,Separate source layers. Retain both.
+13EF38,145512,272a0691-5b13-4112-97e0-b33d4c25a9e5,fe157dc4-9bf2-450b-9414-bca40f0a3904,مسقط مخطط,تجاري متصل m,سكن متصل m,511.684,0.62966,Separate source layers. Retain both.
+14F16E,150C6D,3b237c92-d6bf-46fd-9e05-518025593e4b,4e1194bc-1708-40e1-9cd0-7d333171f043,مسقط مخطط,تجاري متصل m,سكن متصل m,609.550,0.64399,Separate source layers. Retain both.
+14F16F,14FEEF,684e9091-d779-4f99-9977-b02d71023ff1,e1b0e41e-1b77-476a-b97b-2017935518ab,مسقط مخطط,تجاري متصل m,سكن متصل m,610.362,0.64409,Separate source layers. Retain both.
+1557CF,1567A2,890b49f2-1407-42b2-9516-512e3d9ea34c,4d5fa7fe-2684-41d7-9754-01a69c9a2db8,مسقط مخطط,تجاري متصل m,سكن متصل m,577.942,0.63983,Separate source layers. Retain both.
+1557D0,1567A3,1dab490c-c56a-4225-abcc-ec5bee7291f3,379135c8-9fcb-462a-bd22-4f124914e952,مسقط مخطط,تجاري متصل m,سكن متصل m,578.186,0.63986,Separate source layers. Retain both.
+156A2F,156B2C,a343adfa-6467-44dc-aecb-04c643813bc2,8675675c-e1ca-4df9-9884-a05058ecb334,مسقط مخطط,تجاري متصل m,سكن متصل m,532.494,0.62976,Separate source layers. Retain both.
+156B33,156C13,c23b9548-04e6-493a-8ea4-2af7f8902b3e,61d46090-afb3-4634-83ac-f45a00a3ddfc,مسقط مخطط,سكن متصل m,تجاري متصل m,1100.282,0.83047,Separate source layers. Retain both.
+173991,178B1F,1aa9b949-588e-4398-98aa-ab4f69baf924,3551f431-1f96-4b88-b306-94f176d4afb1,مسقط مخطط,سكن متصل m,تجاري متصل m,565.052,0.64376,Separate source layers. Retain both.
+173992,178B20,bcc3cb51-9040-4761-91f5-d87bd1704bfb,80015e8a-636e-464c-8df4-d3c9808517e2,مسقط مخطط,سكن متصل m,تجاري متصل m,583.584,0.64666,Separate source layers. Retain both.
+180FA7,181D3E,3420e827-d1f8-4c76-9a53-5849ce675c8b,cd411b68-c9b9-4e82-9a1c-269aa856933b,مسقط مخطط,سكن متصل m,تجاري متصل m,674.017,0.65884,Separate source layers. Retain both.
+180FAC,181D3F,be61efeb-b1eb-4781-85e2-80ce05dde8f7,d74db69d-6baf-4118-9faf-d837500cd8a1,مسقط مخطط,سكن متصل m,تجاري متصل m,673.125,0.65874,Separate source layers. Retain both.
+183D99,183D9A,5f4c88e6-df54-4d08-b322-30edf606f410,7cab77b1-3a8f-40af-856a-7efeadad9121,مسقط مخطط,سكن متصل m,تجاري متصل m,895.386,0.79169,Separate source layers. Retain both.
+186F2A,187F0D,43eb1e14-e07d-44ff-8539-0798451d7ae1,140e9208-62f3-4689-89e1-c07c31ff4142,مسقط مخطط,تجاري متصل m,سكن متصل m,941.084,0.68238,Separate source layers. Retain both.
+188B5E,188B75,01d43971-e0d6-4e11-b250-b63f5b61fbc2,7f77472d-bdc9-454e-83f9-5922369bcdc6,مسقط مخطط,تجاري متصل m,سكن متصل m,637.634,0.65558,Separate source layers. Retain both.
+188C5D,188C94,c8028d4e-259b-4219-ab0e-7547497c9c06,a26a7593-02c5-45db-8406-579a222fa6b2,مسقط مخطط,سكن متصل m,تجاري متصل m,1074.112,0.81956,Separate source layers. Retain both.
+E4A28,E4B8D,e906f15e-a29b-4849-b65a-dbef6893274e,3fece7f8-f647-4930-98b8-2022c043f047,مساحة خضراء مخططة,حديقة مركزية,حديقة مركزية,307.094,0.47440,Retain both source outlines
+E92A8,E9FEB,c1cfbcd2-7865-42ae-94fa-465a93e2457a,d4eed1c3-b781-4261-8c40-91dbdb66ffce,مساحة خضراء مخططة,حدائق,حدائق,162.112,0.13497,Retain both source outlines
+E92A9,E9FEC,c4d01c7e-453f-4dc3-ba55-7d744fa7661e,25fadee7-907f-4b91-8241-bcbcbaa12b33,مساحة خضراء مخططة,حدائق,حدائق,162.113,0.13497,Retain both source outlines
+7E03,7E09,afc1b2bc-bb04-4ebe-87e0-1a296008425a,c4c1ffcd-70c7-45e4-88e5-db2be73662ab,مسقط مخطط,مركز خدمة da,مركز خدمة da,1.677,0.00084,Retain both source outlines
+110F86,110F8E,36e220a3-6326-420f-88b4-06dd6cd8ff69,33658b13-2ae4-4ba7-a24c-9b8f8372e030,مسقط مخطط,BUILDING special+single toilet,BUILDING special+single toilet,417.977,1.00000,Exact duplicate. Display one footprint with both handles.
+110F86,110F8F,36e220a3-6326-420f-88b4-06dd6cd8ff69,b4eb05f7-498a-41df-8715-bbb511bbfb06,مسقط مخطط,BUILDING special+single toilet,BUILDING special+single toilet,46.815,0.11200,Retain both source outlines
+110F8E,110F8F,33658b13-2ae4-4ba7-a24c-9b8f8372e030,b4eb05f7-498a-41df-8715-bbb511bbfb06,مسقط مخطط,BUILDING special+single toilet,BUILDING special+single toilet,46.815,0.11200,Retain both source outlines
