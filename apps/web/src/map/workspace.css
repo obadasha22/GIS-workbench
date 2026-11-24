@@ -213,6 +213,24 @@
   }
 }
 
+/* GP-06 Compact Thematic Legend: logical end-side card clear of dock, panel, and mobile sheet. */
+.gis-thematic-legend {
+  position: absolute;
+  top: 4.25rem;
+  inset-inline-end: 0.5rem;
+  z-index: 24;
+  width: 11.5rem;
+  max-width: calc(100% - 1rem);
+}
+
+@media (min-width: 768px) {
+  .gis-thematic-legend {
+    top: 4.5rem;
+    inset-inline-end: 1.5rem;
+    width: 13.5rem;
+  }
+}
+
 /* The layers menu grows upward from its button and scrolls when the window is short, so it
    never covers the credits or the scale bar at the bottom of the map. */
 .gis-layers-panel {

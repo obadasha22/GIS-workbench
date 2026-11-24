@@ -3,12 +3,16 @@ import {
   basemapOverrideInputSchema,
   basemapOverrideSchema,
   featureSchema,
+  layerGroupInputSchema,
+  layerGroupSchema,
   layerSchema,
   mapSchema,
   type BasemapOverride,
   type BasemapOverrideInput,
   type FeatureInput,
   type Layer,
+  type LayerGroup,
+  type LayerGroupInput,
   type LayerInput,
   type MapData,
   type MapFeature,
@@ -24,6 +28,8 @@ export type Snapshot = Pick<MapData, "layers" | "features">;
  */
 export interface MapStore {
   load(): Promise<MapData>;
+  saveGroup(id: string, input: LayerGroupInput): Promise<LayerGroup>;
+  deleteGroup(id: string, version: number, cascade?: boolean): Promise<void>;
   saveLayer(id: string, input: LayerInput): Promise<Layer>;
   saveFeature(id: string, input: FeatureInput): Promise<MapFeature>;
   saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride>;
@@ -194,6 +200,15 @@ export function createSharedMap(
     data = { ...loaded, features: loaded.features.map(alignMarotaImport) };
     return data;
   }
+  const putGroup = async (id: string, input: LayerGroupInput) => {
+    const clean = layerGroupInputSchema.parse(input);
+    return layerGroupSchema.parse(
+      await request(`/manage/map/groups/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(clean),
+      }),
+    );
+  };
   const putLayer = async (id: string, input: LayerInput) =>
     layerSchema.parse(
       await request(`/manage/map/layers/${id}`, { method: "PUT", body: JSON.stringify(input) }),
@@ -241,6 +256,44 @@ export function createSharedMap(
   return {
     shared: true,
     load,
+    async saveGroup(id, input) {
+      const saved = await putGroup(id, input);
+      if (data) {
+        data = {
+          ...data,
+          groups: [...(data.groups ?? []).filter((g) => g.id !== id), saved].sort(
+            (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+          ),
+        };
+      }
+      return saved;
+    },
+    async deleteGroup(id, version, cascade = false) {
+      const qs = new URLSearchParams({ version: String(version) });
+      if (cascade) qs.set("cascade", "1");
+      await request(`/manage/map/groups/${encodeURIComponent(id)}?${qs.toString()}`, {
+        method: "DELETE",
+      });
+      if (data) {
+        if (cascade) {
+          const dropIds = new Set(data.layers.filter((l) => l.groupId === id).map((l) => l.id));
+          data = {
+            ...data,
+            groups: (data.groups ?? []).filter((g) => g.id !== id),
+            layers: data.layers.filter((l) => !dropIds.has(l.id)),
+            features: data.features.filter((f) => !dropIds.has(f.layerId)),
+          };
+        } else {
+          data = {
+            ...data,
+            groups: (data.groups ?? []).filter((g) => g.id !== id),
+            layers: data.layers.map((l) =>
+              l.groupId === id ? { ...l, groupId: null, version: l.version + 1 } : l,
+            ),
+          };
+        }
+      }
+    },
     async saveLayer(id, input) {
       const before = snapshot();
       const saved = await putLayer(id, input);

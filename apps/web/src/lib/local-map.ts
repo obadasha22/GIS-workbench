@@ -1,11 +1,14 @@
 import {
   basemapOverrideInputSchema,
   featureInputSchema,
+  layerGroupInputSchema,
   layerInputSchema,
   mapSchema,
   type BasemapOverride,
   type BasemapOverrideInput,
   type FeatureInput,
+  type LayerGroup,
+  type LayerGroupInput,
   type LayerInput,
   type MapData,
 } from "@damascus/shared";
@@ -13,8 +16,12 @@ import i18n from "../i18n";
 
 const key = "syria-gis-workspace-v1";
 const maxBytes = 4_000_000;
+const maxGroups = 200;
 export class LocalMapError extends Error {}
-type Snapshot = Pick<MapData, "layers" | "features"> & { overrides?: BasemapOverride[] };
+type Snapshot = Pick<MapData, "layers" | "features"> & {
+  groups?: LayerGroup[];
+  overrides?: BasemapOverride[];
+};
 
 // No network or auth calls: anonymous edits belong to this browser only.
 export class LocalMapStore {
@@ -29,7 +36,7 @@ export class LocalMapStore {
       this.future = [];
     }
     this.expected = raw;
-    if (!raw) return { role: "editor", layers: [], features: [], overrides: [] };
+    if (!raw) return { role: "editor", groups: [], layers: [], features: [], overrides: [] };
     try {
       return mapSchema.parse(JSON.parse(raw));
     } catch {
@@ -41,12 +48,14 @@ export class LocalMapStore {
     const previous = this.load();
     const parsed = mapSchema.parse({
       ...next,
+      groups: next.groups ?? previous.groups ?? [],
       overrides: next.overrides ?? previous.overrides ?? [],
       role: "editor",
     });
     const ids = new Set(parsed.layers.map((l) => l.id));
     if (
       ids.size !== parsed.layers.length ||
+      new Set((parsed.groups ?? []).map((g) => g.id)).size !== (parsed.groups ?? []).length ||
       new Set(parsed.features.map((f) => f.id)).size !== parsed.features.length ||
       new Set((parsed.overrides ?? []).map((o) => o.id)).size !== (parsed.overrides ?? []).length ||
       parsed.features.some((f) => !ids.has(f.layerId))
@@ -66,6 +75,52 @@ export class LocalMapStore {
       this.future = [];
     }
     return parsed;
+  }
+  saveGroup(id: string, input: LayerGroupInput): LayerGroup {
+    const previous = this.readCurrent();
+    const clean = layerGroupInputSchema.parse(input);
+    const existingGroups = previous.groups ?? [];
+    const old = existingGroups.find((g) => g.id === id);
+    if ((old?.version ?? 0) !== clean.version) throw new LocalMapError("conflict");
+    if (!old && existingGroups.length >= maxGroups) throw new LocalMapError("payload_too_large");
+    const saved: LayerGroup = {
+      ...clean,
+      id,
+      version: clean.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    this.persist({
+      ...previous,
+      groups: [...existingGroups.filter((g) => g.id !== id), saved].sort(
+        (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+      ),
+    });
+    return saved;
+  }
+  deleteGroup(id: string, version: number, cascade = false): void {
+    const previous = this.readCurrent();
+    const existingGroups = previous.groups ?? [];
+    const old = existingGroups.find((g) => g.id === id);
+    if (!old || old.version !== version) throw new LocalMapError("conflict");
+    const nextGroups = existingGroups.filter((g) => g.id !== id);
+    const now = new Date().toISOString();
+    if (cascade) {
+      const dropIds = new Set(previous.layers.filter((l) => l.groupId === id).map((l) => l.id));
+      this.persist({
+        ...previous,
+        groups: nextGroups,
+        layers: previous.layers.filter((l) => !dropIds.has(l.id)),
+        features: previous.features.filter((f) => !dropIds.has(f.layerId)),
+      });
+    } else {
+      this.persist({
+        ...previous,
+        groups: nextGroups,
+        layers: previous.layers.map((l) =>
+          l.groupId === id ? { ...l, groupId: null, version: l.version + 1, updatedAt: now } : l,
+        ),
+      });
+    }
   }
   saveLayer(id: string, input: LayerInput, history = true) {
     const previous = this.readCurrent();
@@ -158,8 +213,13 @@ export class LocalMapStore {
   }
 }
 let store: LocalMapStore | undefined;
+let storeStorage: Pick<Storage, "getItem" | "setItem"> | undefined;
 function getStore() {
-  return (store ??= new LocalMapStore(localStorage));
+  if (!store || storeStorage !== localStorage) {
+    storeStorage = localStorage;
+    store = new LocalMapStore(localStorage);
+  }
+  return store;
 }
 async function locked<T>(action: () => T): Promise<T> {
   return navigator.locks ? navigator.locks.request(key, action) : action();
@@ -176,6 +236,12 @@ export const localMap = {
         version: 0,
       }),
     );
+  },
+  async saveGroup(id: string, input: LayerGroupInput) {
+    return locked(() => getStore().saveGroup(id, input));
+  },
+  async deleteGroup(id: string, version: number, cascade = false) {
+    return locked(() => getStore().deleteGroup(id, version, cascade));
   },
   async saveLayer(id: string, input: LayerInput) {
     return locked(() => getStore().saveLayer(id, input));

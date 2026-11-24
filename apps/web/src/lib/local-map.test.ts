@@ -135,4 +135,57 @@ describe("browser workspace integrity", () => {
     store.deleteOverride(overrideId, 1);
     expect(new LocalMapStore(storage).load().overrides).toHaveLength(0);
   });
+
+  it("persists layer groups, supports ungroup and cascade delete, and checks versions", () => {
+    const { storage, store } = setup();
+    const groupA = "00000000-0000-4000-8000-000000000071";
+    const groupB = "00000000-0000-4000-8000-000000000072";
+    const layerB = "00000000-0000-4000-8000-000000000073";
+    store.load();
+
+    const savedA = store.saveGroup(groupA, {
+      name: "Marota Master Plan",
+      projectId: null,
+      zIndex: 2,
+      published: false,
+      version: 0,
+    });
+    const savedB = store.saveGroup(groupB, {
+      name: "Basilia City",
+      projectId: null,
+      zIndex: 1,
+      published: false,
+      version: 0,
+    });
+    expect(savedA.version).toBe(1);
+    expect(savedB.version).toBe(1);
+    // Sorted by zIndex ascending
+    expect(store.load().groups?.map((g) => g.id)).toEqual([groupB, groupA]);
+
+    store.saveLayer(layerId, { ...input, groupId: groupA, zIndex: 0 });
+    store.saveLayer(layerB, { ...input, name: "Roads", groupId: groupB, zIndex: 1 });
+    store.saveFeature(featureId, {
+      layerId: layerB,
+      geometry: { type: "Point", coordinates: [36.3, 33.5] },
+      properties: { name: "Junction" },
+      version: 0,
+    });
+
+    // Stale version fails
+    expect(() => store.deleteGroup(groupA, 0)).toThrow("conflict");
+
+    // Non-cascade delete ungroups child layers and bumps their version
+    store.deleteGroup(groupA, 1, false);
+    const afterUngroup = new LocalMapStore(storage).load();
+    expect(afterUngroup.groups?.map((g) => g.id)).toEqual([groupB]);
+    expect(afterUngroup.layers.find((l) => l.id === layerId)?.groupId).toBeNull();
+    expect(afterUngroup.layers.find((l) => l.id === layerId)?.version).toBe(2);
+
+    // Cascade delete removes child layers and their features
+    store.deleteGroup(groupB, 1, true);
+    const afterCascade = new LocalMapStore(storage).load();
+    expect(afterCascade.groups).toHaveLength(0);
+    expect(afterCascade.layers.some((l) => l.id === layerB)).toBe(false);
+    expect(afterCascade.features.some((f) => f.id === featureId)).toBe(false);
+  });
 });

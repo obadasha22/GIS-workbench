@@ -216,6 +216,34 @@ describe("LocalGisLayersClient (!API_MODE fallback)", () => {
         version: 1,
       }),
     ).rejects.toMatchObject({ code: "access_denied", status: 403 });
+
+    // Non-supervisor editor cannot publish or delete a published folder
+    const plainEditor = new LocalGisLayersClient("editor", false, "dev-editor", storage);
+    await expect(
+      plainEditor.saveGroup(GROUP_ID, {
+        name: "Test Folder",
+        zIndex: 0,
+        published: true,
+        version: 1,
+      }),
+    ).rejects.toMatchObject({ code: "access_denied", status: 403 });
+
+    const publishedGroup = await editorClient.saveGroup(GROUP_ID, {
+      name: "Test Folder",
+      zIndex: 0,
+      published: true,
+      version: 1,
+    });
+    expect(publishedGroup.published).toBe(true);
+    expect(publishedGroup.version).toBe(2);
+
+    await expect(plainEditor.deleteGroup(GROUP_ID, 2)).rejects.toMatchObject({
+      code: "access_denied",
+      status: 403,
+    });
+
+    await editorClient.deleteGroup(GROUP_ID, 2);
+    expect((await editorClient.getCatalog()).groups).toHaveLength(0);
   });
 
   it("saves, lists, publishes with RBAC, and deletes basemap overrides in !API_MODE", async () => {

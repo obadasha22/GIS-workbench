@@ -32,8 +32,6 @@ import {
 } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import {
-  FLOOR_HEIGHT_METRES,
-  buildingFloors,
   geometryPositions,
   geometrySchema,
   zoomForScaleRatio,
@@ -104,8 +102,22 @@ import {
   subscribeMapLayers,
   updateMapLayerLabels,
 } from "./map-layers";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { installZoning, ZONING_CLICKABLE, zoningCard, zoningRecord } from "./zoning";
 import { installMapTheme } from "./map-theme";
+import {
+  clearHatchPatterns,
+  hatchCssPreview,
+  syncHatchPatterns,
+  type HatchPatternSpec,
+} from "./hatch-patterns";
+import {
+  buildLayersColorExpression,
+  buildLayersFillOpacityExpression,
+  buildThematicLegend,
+  resolveFeatureSymbology,
+} from "./thematic-style";
+import { layerName } from "../lib/names";
 
 setWorkerUrl(workerUrl);
 // Margins kept when framing the whole region; the camera limits are derived from them.
@@ -235,6 +247,7 @@ type Props = {
   onReference?(id: string): void;
   layers: Layer[];
   groups?: LayerGroup[];
+  hiddenLayers?: string[];
   layerOpacities?: Record<string, number>;
   selected: string | null;
   editing: string | null;
@@ -412,6 +425,8 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const baseBuildingFilters = useRef(
     new globalThis.Map<string, FilterSpecification | undefined>(),
   );
+  const registeredHatches = useRef(new Set<string>());
+  const [legendCollapsed, setLegendCollapsed] = useState(false);
   const [print, setPrint] = useState<Printed | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
@@ -1107,6 +1122,22 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.25],
             },
           });
+          instance.addLayer({
+            id: "areas-hatch",
+            type: "fill",
+            source: sourceId,
+            filter: [
+              "all",
+              ["==", ["geometry-type"], "Polygon"],
+              ["!", ["has", "height"]],
+              ["has", "hatchPattern"],
+            ],
+            layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "fill-pattern": ["get", "hatchPattern"],
+              "fill-opacity": ["coalesce", ["get", "hatchOpacity"], 0.85],
+            },
+          });
           // Buildings look like the basemap's own unless the layer opts into custom building color.
           const isBuilding: FilterSpecification = [
             "all",
@@ -1509,6 +1540,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                 "lines",
                 "lines-dashed",
                 "lines-dotted",
+                "areas-hatch",
                 "areas",
                 "buildings-flat",
                 "buildings",
@@ -1731,6 +1763,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         window.clearTimeout(jumpTimer.current);
         jumpTimer.current = null;
       }
+      if (instance) {
+        try {
+          clearHatchPatterns(instance, registeredHatches.current);
+        } catch {
+          // Map may already be torn down.
+        }
+      }
       if (import.meta.env.DEV && window.__gisMap === instance) delete window.__gisMap;
       instance?.remove();
     };
@@ -1751,8 +1790,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     setLabels(i18n.language);
   }, [ready, i18n.language]);
   useEffect(() => {
-    const data = map.current?.getSource<GeoJSONSource>(sourceId);
-    if (!ready || !data) return;
+    const m = map.current;
+    const data = m?.getSource<GeoJSONSource>(sourceId);
+    if (!ready || !m || !data) return;
     const layerById = new globalThis.Map<string, Layer>(props.layers.map((l) => [l.id, l]));
     const groupZ = new globalThis.Map<string, number>(
       (props.groups ?? []).map((g) => [g.id, g.zIndex]),
@@ -1776,67 +1816,43 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       })
       .sort((a, b) => sortKeyFor(layerById.get(a.layerId)) - sortKeyFor(layerById.get(b.layerId)));
 
+    const hatchSpecs: HatchPatternSpec[] = [];
+    const geoFeatures = rendered.map((f) => {
+      const layer = layerById.get(f.layerId);
+      const layerOpacity = opacities[f.layerId] ?? 1;
+      const { properties, hatchSpec } = resolveFeatureSymbology(
+        f,
+        layer,
+        layerOpacity,
+        props.selected === f.id,
+        sortKeyFor(layer),
+      );
+      if (hatchSpec) hatchSpecs.push(hatchSpec);
+      return {
+        type: "Feature" as const,
+        id: f.id,
+        geometry: f.geometry,
+        properties,
+      };
+    });
+
+    // Register DPR-aware canvas hatch textures before updating GeoJSON data.
+    syncHatchPatterns(m, hatchSpecs, registeredHatches.current);
+
+    // Apply MapLibre match/case thematic expressions on team layers (never touches basemap layers).
+    const colorExpr = buildLayersColorExpression(props.layers, "color");
+    const fillOpacityExpr = buildLayersFillOpacityExpression(props.layers);
+    if (m.getLayer("areas")) {
+      m.setPaintProperty("areas", "fill-color", colorExpr);
+      m.setPaintProperty("areas", "fill-opacity", fillOpacityExpr);
+    }
+    if (m.getLayer("points")) {
+      m.setPaintProperty("points", "circle-color", colorExpr);
+    }
+
     data.setData({
       type: "FeatureCollection",
-      features: rendered.map((f) => {
-        const layer = layerById.get(f.layerId);
-        const layerStyle = layer?.style;
-        const featStyle = f.style;
-        const layerOpacity = Math.min(1, Math.max(0.05, opacities[f.layerId] ?? 1));
-
-        // Resolve thematic rule match if layer defines colorBy + rules
-        const colorBy = layerStyle?.colorBy;
-        const rawRuleKey = colorBy ? f.properties[colorBy] : undefined;
-        const matchedRule =
-          colorBy && rawRuleKey !== undefined && rawRuleKey !== null
-            ? layerStyle?.rules?.find((r) => r.value === String(rawRuleKey))
-            : undefined;
-
-        const color =
-          featStyle?.color ?? matchedRule?.color ?? layerStyle?.color ?? layer?.color ?? "#33512e";
-        const baseFillOpacity =
-          featStyle?.fillOpacity ?? matchedRule?.fillOpacity ?? layerStyle?.fillOpacity ?? 0.25;
-        const outlineColor = featStyle?.outlineColor ?? layerStyle?.outlineColor ?? color;
-        const outlineWidth = featStyle?.outlineWidth ?? layerStyle?.outlineWidth ?? 2;
-        const outlineStyle = featStyle?.outlineStyle ?? layerStyle?.outlineStyle ?? "solid";
-        const labelKey = layerStyle?.labelField || "name";
-        const labelValue =
-          f.properties[labelKey] !== undefined && f.properties[labelKey] !== null
-            ? String(f.properties[labelKey])
-            : String(f.properties.name ?? "");
-
-        const building =
-          layer?.kind === "buildings" &&
-          (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon");
-        const useCustomBuildingColor = Boolean(
-          layerStyle?.useCustomBuildingColor || featStyle?.color,
-        );
-
-        return {
-          type: "Feature",
-          id: f.id,
-          geometry: f.geometry,
-          properties: {
-            id: f.id,
-            name: labelValue,
-            color,
-            fillOpacity: baseFillOpacity * layerOpacity,
-            layerOpacity,
-            outlineColor,
-            outlineWidth,
-            outlineStyle,
-            sortKey: sortKeyFor(layer),
-            selected: props.selected === f.id,
-            ...(building && {
-              height: (buildingFloors(f.properties) ?? 1) * FLOOR_HEIGHT_METRES,
-              ...(useCustomBuildingColor && {
-                buildingColor: color,
-                buildingOutline: outlineColor,
-              }),
-            }),
-          },
-        };
-      }),
+      features: geoFeatures,
     });
   }, [
     props.features,
@@ -2032,6 +2048,94 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           <MeasurementSummary geometry={sketch} inline />
         </div>
       )}
+      {(() => {
+        const legendGroups = buildThematicLegend(
+          props.layers,
+          props.hiddenLayers ?? [],
+          props.features,
+        );
+        if (legendGroups.length === 0) return null;
+        return (
+          <aside
+            data-testid="thematic-legend"
+            aria-label={t("layers.symbology.legendTitle")}
+            className="gis-thematic-legend gis-no-print solid-panel rounded-xl border border-line/80 shadow-lg text-xs"
+          >
+            <button
+              type="button"
+              data-testid="thematic-legend-toggle"
+              aria-expanded={!legendCollapsed}
+              aria-label={t(
+                legendCollapsed
+                  ? "layers.symbology.expandLegend"
+                  : "layers.symbology.collapseLegend",
+              )}
+              onClick={() => setLegendCollapsed((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-start font-bold text-ink"
+            >
+              <span className="truncate text-[11px]">{t("layers.symbology.legendTitle")}</span>
+              {legendCollapsed ? (
+                <ChevronUp className="size-3.5 shrink-0 text-ink-muted" />
+              ) : (
+                <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
+              )}
+            </button>
+            {!legendCollapsed && (
+              <div className="max-h-44 overflow-y-auto border-t border-line/50 px-2.5 py-2 space-y-2">
+                {legendGroups.map((group) => (
+                  <div key={group.layerId} className="space-y-1">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-ink-muted">
+                      <span className="truncate">{layerName(group.layerName, t)}</span>
+                      <span dir="ltr" className="shrink-0 font-mono text-[9px] text-ink-faint">
+                        {group.colorBy}
+                      </span>
+                    </div>
+                    <ul className="space-y-1">
+                      {group.entries.map((entry) => {
+                        const hatchBg = hatchCssPreview(entry.hatch, entry.color);
+                        return (
+                          <li
+                            key={`${group.layerId}:${entry.value}`}
+                            className="flex items-center gap-1.5 text-[11px] text-ink"
+                          >
+                            <span
+                              className="relative size-3.5 shrink-0 rounded border border-black/20 overflow-hidden bg-white dark:bg-slate-900"
+                              aria-hidden="true"
+                            >
+                              <span
+                                className="absolute inset-0"
+                                style={{ backgroundColor: entry.color, opacity: 0.7 }}
+                              />
+                              {hatchBg && (
+                                <span
+                                  className="absolute inset-0"
+                                  style={{
+                                    backgroundImage: hatchBg,
+                                    backgroundSize:
+                                      entry.hatch === "dots" || entry.hatch === "grid"
+                                        ? "6px 6px"
+                                        : undefined,
+                                  }}
+                                />
+                              )}
+                            </span>
+                            <span className="truncate flex-1">{entry.label}</span>
+                            {entry.count > 0 && (
+                              <span className="shrink-0 font-mono text-[10px] text-ink-faint tabular-nums">
+                                {entry.count}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+        );
+      })()}
       {!ready && !failed && (
         <p className="gis-map-message" role="status">
           {t("map.loading")}

@@ -203,4 +203,55 @@ describe("the shared map store", () => {
       `DELETE /api/v1/manage/map/overrides/${OVERRIDE}?version=1`,
     ]);
   });
+
+  it("saves and deletes layer groups against /manage/map/groups/:id", async () => {
+    const GROUP = "30000000-0000-4000-8000-000000000088";
+    const PROJECT = "30000000-0000-4000-8000-000000000089";
+    const savedGroup = {
+      id: GROUP,
+      name: "Marota City",
+      projectId: PROJECT,
+      zIndex: 1,
+      published: false,
+      version: 1,
+      updatedAt: "2026-11-24T00:00:00.000Z",
+    };
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (init?.method === "PUT") return Response.json(savedGroup);
+        if (init?.method === "DELETE") return new Response(null, { status: 204 });
+        return Response.json({
+          role: "editor",
+          canPublish: true,
+          groups: [],
+          layers: [layer(LAYER, 1, { groupId: GROUP })],
+          features: [],
+          overrides: [],
+        });
+      }),
+    );
+
+    const store = createSharedMap("/api/v1", () => "token");
+    await store.load();
+    const saved = await store.saveGroup(GROUP, {
+      name: "Marota City",
+      projectId: PROJECT,
+      zIndex: 1,
+      published: false,
+      version: 0,
+    });
+    expect(saved.version).toBe(1);
+    expect(saved.projectId).toBe(PROJECT);
+    await store.deleteGroup(GROUP, 1, false);
+    await store.deleteGroup(GROUP, 1, true);
+    expect(calls).toEqual([
+      "GET /api/v1/manage/map",
+      `PUT /api/v1/manage/map/groups/${GROUP}`,
+      `DELETE /api/v1/manage/map/groups/${GROUP}?version=1`,
+      `DELETE /api/v1/manage/map/groups/${GROUP}?version=1&cascade=1`,
+    ]);
+  });
 });

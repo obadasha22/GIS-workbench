@@ -367,12 +367,26 @@ export class LocalGisLayersClient implements GisLayersApi {
       : null,
   ) {}
 
-  private readGroups(): LayerGroup[] {
+  private readLegacyGroups(): LayerGroup[] {
     return safeReadJson<LayerGroup[]>(this.storage, LOCAL_GROUPS_KEY, []);
   }
 
-  private writeGroups(groups: LayerGroup[]): void {
-    safeWriteJson(this.storage, LOCAL_GROUPS_KEY, groups);
+  private async loadWithGroups() {
+    const data = await localMap.load();
+    const groups = data.groups ?? [];
+    if (groups.length === 0) {
+      const legacy = this.readLegacyGroups();
+      if (legacy.length > 0) {
+        const merged = await localMap.replace({
+          layers: data.layers,
+          features: data.features,
+          groups: legacy,
+        });
+        safeWriteJson(this.storage, LOCAL_GROUPS_KEY, []);
+        return merged;
+      }
+    }
+    return data;
   }
 
   private readHistory(): GisHistoryEntry[] {
@@ -402,14 +416,16 @@ export class LocalGisLayersClient implements GisLayersApi {
   private normalizeLocalError(err: unknown): never {
     if (err instanceof GisLayersError) throw err;
     if (err instanceof LocalMapError) {
-      throw new GisLayersError(err.message, err.message === "conflict" ? 409 : 400);
+      const status =
+        err.message === "conflict" ? 409 : err.message === "payload_too_large" ? 413 : 400;
+      throw new GisLayersError(err.message, status);
     }
     throw new GisLayersError("storage_unavailable");
   }
 
   async getCatalog(): Promise<LayerCatalog> {
-    const data = await localMap.load();
-    const groups = this.readGroups().sort(
+    const data = await this.loadWithGroups();
+    const groups = [...(data.groups ?? [])].sort(
       (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
     );
     const counts = new Map<string, number>();
@@ -489,41 +505,41 @@ export class LocalGisLayersClient implements GisLayersApi {
   async saveGroup(id: string, input: LayerGroupInput): Promise<LayerGroup> {
     if (this.role !== "editor") throw new GisLayersError("access_denied", 403);
     const clean = layerGroupInputSchema.parse(input);
-    const groups = this.readGroups();
-    const existing = groups.find((g) => g.id === id);
-    if ((existing?.version ?? 0) !== clean.version) throw new GisLayersError("conflict", 409);
-    const saved: LayerGroup = {
-      ...clean,
-      id,
-      version: clean.version + 1,
-      updatedAt: new Date().toISOString(),
-    };
-    this.writeGroups([...groups.filter((g) => g.id !== id), saved]);
-    this.appendHistory("layer_group", id, saved.version, { ...saved, deleted: false });
-    return saved;
+    const data = await this.loadWithGroups();
+    const existing = (data.groups ?? []).find((g) => g.id === id);
+    const currentPublished = existing?.published ?? false;
+    if (clean.published !== currentPublished && !this.canPublish) {
+      throw new GisLayersError("access_denied", 403);
+    }
+    try {
+      const saved = await localMap.saveGroup(id, clean);
+      this.appendHistory("layer_group", id, saved.version, { ...saved, deleted: false });
+      return saved;
+    } catch (err) {
+      this.normalizeLocalError(err);
+    }
   }
 
   async deleteGroup(id: string, version: number, cascade = false): Promise<void> {
     if (this.role !== "editor") throw new GisLayersError("access_denied", 403);
-    const groups = this.readGroups();
-    const existing = groups.find((g) => g.id === id);
+    const data = await this.loadWithGroups();
+    const existing = (data.groups ?? []).find((g) => g.id === id);
     if (!existing) throw new GisLayersError("not_found", 404);
+    const childLayers = data.layers.filter((l) => l.groupId === id);
+    const childLayerIds = new Set(childLayers.map((l) => l.id));
+    const restricted =
+      existing.published ||
+      childLayers.some((l) => l.published || (cascade && Boolean(l.locked))) ||
+      (cascade && data.features.some((f) => childLayerIds.has(f.layerId) && Boolean(f.published)));
+    if (restricted && !this.canPublish) {
+      throw new GisLayersError("access_denied", 403);
+    }
     if (existing.version !== version) throw new GisLayersError("conflict", 409);
-    this.writeGroups(groups.filter((g) => g.id !== id));
-    this.appendHistory("layer_group", id, existing.version + 1, { ...existing, deleted: true });
-
-    const data = await localMap.load();
-    if (cascade) {
-      const dropIds = new Set(data.layers.filter((l) => l.groupId === id).map((l) => l.id));
-      await localMap.replace({
-        layers: data.layers.filter((l) => !dropIds.has(l.id)),
-        features: data.features.filter((f) => !dropIds.has(f.layerId)),
-      });
-    } else {
-      await localMap.replace({
-        layers: data.layers.map((l) => (l.groupId === id ? { ...l, groupId: null } : l)),
-        features: data.features,
-      });
+    try {
+      await localMap.deleteGroup(id, version, cascade);
+      this.appendHistory("layer_group", id, existing.version + 1, { ...existing, deleted: true });
+    } catch (err) {
+      this.normalizeLocalError(err);
     }
   }
 
@@ -747,6 +763,27 @@ export class LocalGisLayersClient implements GisLayersApi {
       });
       this.appendHistory("feature", entry.entityId, parsed.version, { ...parsed, deleted: false });
       return { entityType: "feature", record: parsed as unknown as Record<string, unknown> };
+    }
+
+    if (entry.entityType === "layer_group") {
+      const data = await this.loadWithGroups();
+      const existing = (data.groups ?? []).find((g) => g.id === entry.entityId);
+      const parsed = layerGroupSchema.parse({
+        ...snap,
+        id: entry.entityId,
+        version: (existing?.version ?? 0) + 1,
+        updatedAt: new Date().toISOString(),
+      });
+      await localMap.replace({
+        groups: [...(data.groups ?? []).filter((g) => g.id !== entry.entityId), parsed],
+        layers: data.layers,
+        features: data.features,
+      });
+      this.appendHistory("layer_group", entry.entityId, parsed.version, {
+        ...parsed,
+        deleted: false,
+      });
+      return { entityType: "layer_group", record: parsed as unknown as Record<string, unknown> };
     }
 
     throw new GisLayersError("invalid_input", 400);

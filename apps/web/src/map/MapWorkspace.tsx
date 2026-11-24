@@ -14,28 +14,41 @@ import buffer from "@turf/buffer";
 import {
   basemapOverrideInputSchema,
   MAP_LAYER_KINDS,
+  NAMED_AREA_MAX_FILL,
+  NAMED_AREA_OUTLINES,
   buildingFloors,
   buildingUse,
   featureInputSchema,
+  hasAccess,
   inLanguage,
+  namedAreaStyle,
   placeZoom,
+  type AreaGeometry,
   type BasemapOverride,
   type BatchFeatureMutation,
   type CoordPair,
   type DisplayCrs,
   type Geometry,
   type Layer,
+  type LayerGroup,
+  type LayerInput,
+  type LayerStyle,
   type MapData,
   type MapFeature,
   type MapLayerKind,
+  type NamedArea,
+  type NamedAreaOutline,
+  type NamedAreaStyle,
   type Place,
+  type Project,
 } from "@damascus/shared";
-import { Building2, EyeOff, PencilLine, RotateCcw, X } from "lucide-react";
+import { Building2, EyeOff, Palette, PencilLine, RotateCcw, X } from "lucide-react";
 import { localMapError as mapError } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
 import { validateDraftAgainstSchema } from "../lib/field-schema";
 import { createGisLayersClient, GisLayersError } from "../admin/data/gis-layers";
+import { errorCode as backOfficeErrorCode, useSession } from "../admin/session";
 import MapCanvas, {
   type AreaLevel,
   type MapHandle,
@@ -46,7 +59,12 @@ import MapCanvas, {
 import ActionDock from "../components/ActionDock";
 import CoordStatusBar, { loadDisplayCrs, saveDisplayCrs } from "../components/CoordStatusBar";
 import MapControls from "../components/MapControls";
-import WorkspacePanel, { type ClearZoneDraft, type SheetState } from "../components/WorkspacePanel";
+import WorkspacePanel, {
+  type ClearZoneDraft,
+  type SheetState,
+} from "../components/WorkspacePanel";
+import { computeGroupZIndexUpdates, computeLayerMoveUpdates } from "../components/LayerTree";
+import StyleEditor from "../components/StyleEditor";
 import FeatureInspector from "../components/FeatureInspector";
 import AttributeTableDrawer from "../components/AttributeTableDrawer";
 import ConflictResolverModal, {
@@ -68,6 +86,51 @@ import type { PickedBasemapBuilding } from "./basemap-overrides";
 import { marotaSupplement } from "./marota-supplement";
 import { getZoningPlans, subscribeZoning } from "./zoning";
 import "./workspace.css";
+
+/** Reads the BackOffice session when rendered inside `/admin/map`, or `null` on standalone `/`. */
+function useOptionalSession() {
+  try {
+    return useSession();
+  } catch {
+    return null;
+  }
+}
+
+/** Single-ring polygon extractor for inline Named Area outline reshaping with Terra Draw. */
+function editableNamedAreaPolygon(geometry: AreaGeometry): Geometry | null {
+  const parts = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  return parts.length === 1 && parts[0]!.length === 1
+    ? { type: "Polygon", coordinates: parts[0]! }
+    : null;
+}
+
+/** Serializes all persisted Layer fields into a LayerInput payload. */
+function layerToInput(
+  layer: Layer,
+  overrides: Partial<LayerInput> = {},
+): LayerInput {
+  return {
+    name: layer.name,
+    color: layer.color,
+    kind: layer.kind,
+    published: layer.published,
+    ...(layer.groupId !== undefined && { groupId: layer.groupId }),
+    ...(layer.zIndex !== undefined && { zIndex: layer.zIndex }),
+    ...(layer.style !== undefined && { style: layer.style }),
+    ...(layer.crsSource !== undefined && { crsSource: layer.crsSource }),
+    ...(layer.description !== undefined && { description: layer.description }),
+    ...(layer.fieldSchema !== undefined && { fieldSchema: layer.fieldSchema }),
+    ...(layer.metadata !== undefined && { metadata: layer.metadata }),
+    ...(layer.locked !== undefined && { locked: layer.locked }),
+    ...(layer.strictSchema !== undefined && { strictSchema: layer.strictSchema }),
+    ...(layer.minZoom !== undefined && { minZoom: layer.minZoom }),
+    ...(layer.maxZoom !== undefined && { maxZoom: layer.maxZoom }),
+    ...(layer.reviewStatus !== undefined && { reviewStatus: layer.reviewStatus }),
+    ...(layer.reviewNote !== undefined && { reviewNote: layer.reviewNote }),
+    version: layer.version,
+    ...overrides,
+  };
+}
 
 const AREA_LEVELS = new Set<string>(["governorate", "district", "subdistrict", "neighbourhood"]);
 const LAYER_FORM_KINDS: readonly MapLayerKind[] = MAP_LAYER_KINDS;
@@ -185,6 +248,7 @@ export default function MapWorkspace({
     name: string;
     color: string;
     kind: MapLayerKind;
+    groupId: string | null;
     published: boolean;
     version: number;
     existing?: Layer;
@@ -208,8 +272,66 @@ export default function MapWorkspace({
   const [clearZoneDraft, setClearZoneDraft] = useState<ClearZoneDraft | null>(null);
   const [basemapGroups, setBasemapGroups] = useState<BasemapGroupState>(loadBasemapGroupState);
 
+  // GP-06: Project Folders (optional BackOffice projects), StyleEditor live preview, and inline Named Areas.
+  const backOfficeSession = useOptionalSession();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [namedAreas, setNamedAreas] = useState<NamedArea[]>([]);
+  const [stylingLayerId, setStylingLayerId] = useState<string | null>(null);
+  const [stylePreview, setStylePreview] = useState<{
+    layerId: string;
+    color: string;
+    style: LayerStyle;
+  } | null>(null);
+  const [hiddenReferenceIds, setHiddenReferenceIds] = useState<string[]>([]);
+  const [focusedReferenceId, setFocusedReferenceId] = useState<string | null>(null);
+  const [editingNamedArea, setEditingNamedArea] = useState<{
+    area: NamedArea;
+    style: NamedAreaStyle | null;
+    hidden: boolean;
+  } | null>(null);
+  const [namedAreaOutlineDraft, setNamedAreaOutlineDraft] = useState<{
+    area: NamedArea;
+    geometry: AreaGeometry | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const back = backOfficeSession?.data;
+    if (!back || !backOfficeSession?.user) {
+      setProjects([]);
+      setNamedAreas([]);
+      return;
+    }
+    let live = true;
+    void back
+      .projects()
+      .then((list) => {
+        if (live) setProjects(list);
+      })
+      .catch(() => undefined);
+    void back
+      .namedAreas()
+      .then((list) => {
+        if (live) setNamedAreas(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [backOfficeSession?.data, backOfficeSession?.revision, backOfficeSession?.user]);
+
+  const canEditNamedAreas = Boolean(
+    backOfficeSession?.user && hasAccess(backOfficeSession.user, "editor"),
+  );
+  const canHideNamedAreas = Boolean(
+    backOfficeSession?.user && hasAccess(backOfficeSession.user, "supervisor"),
+  );
+
   // A measurement is not work to lose: it closes without asking, until it is kept as a feature.
-  const dirty = (draft !== null && !measuring) || clearZoneDraft !== null || layerForm !== null;
+  const dirty =
+    (draft !== null && !measuring) ||
+    clearZoneDraft !== null ||
+    namedAreaOutlineDraft !== null ||
+    layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
   const headerSlot = useContext(HeaderSlot);
@@ -492,6 +614,7 @@ export default function MapWorkspace({
     canvas.current?.cancel();
     setDraft(null);
     setClearZoneDraft(null);
+    setNamedAreaOutlineDraft(null);
     setMeasuring(false);
     setLayerForm(null);
     setError("");
@@ -618,7 +741,6 @@ export default function MapWorkspace({
     try {
       const existing = form.existing;
       const saved = await mapApi.saveLayer(form.id, {
-        ...(existing?.groupId !== undefined && { groupId: existing.groupId }),
         ...(existing?.zIndex !== undefined && { zIndex: existing.zIndex }),
         ...(existing?.style !== undefined && { style: existing.style }),
         ...(existing?.crsSource !== undefined && { crsSource: existing.crsSource }),
@@ -631,6 +753,7 @@ export default function MapWorkspace({
         ...(existing?.maxZoom !== undefined && { maxZoom: existing.maxZoom }),
         ...(existing?.reviewStatus !== undefined && { reviewStatus: existing.reviewStatus }),
         ...(existing?.reviewNote !== undefined && { reviewNote: existing.reviewNote }),
+        groupId: form.groupId,
         name: form.name,
         color: form.color,
         kind: form.kind,
@@ -680,6 +803,7 @@ export default function MapWorkspace({
                   name: layerName(serverLayer.name, t),
                   color: serverLayer.color,
                   kind: serverLayer.kind,
+                  groupId: serverLayer.groupId ?? null,
                   published: serverLayer.published,
                   version: serverLayer.version,
                   existing: serverLayer,
@@ -1202,8 +1326,350 @@ export default function MapWorkspace({
     }
   }
 
+  // GP-06: Project Folder CRUD, zIndex reordering, layer folder assignment, StyleEditor, and inline Named Areas.
+  const groups = data?.groups ?? [];
+
+  async function handleCreateGroup(input: { name: string; projectId: string | null }) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const id = crypto.randomUUID();
+      const saved = await mapApi.saveGroup(id, {
+        name: input.name,
+        projectId: input.projectId,
+        zIndex: groups.length,
+        published: false,
+        version: 0,
+      });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              groups: [...(current.groups ?? []).filter((g) => g.id !== saved.id), saved].sort(
+                (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+              ),
+            }
+          : current,
+      );
+      addToast("success", t("layers.folders.saved"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateGroup(
+    group: LayerGroup,
+    patch: { name?: string; projectId?: string | null; published?: boolean },
+  ) {
+    if (!canEdit || saving) return;
+    if (patch.published !== undefined && patch.published !== group.published && !data?.canPublish) {
+      failed("access_denied");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await mapApi.saveGroup(group.id, {
+        name: patch.name ?? group.name,
+        projectId: patch.projectId !== undefined ? patch.projectId : (group.projectId ?? null),
+        zIndex: group.zIndex,
+        published: patch.published ?? group.published,
+        version: group.version,
+      });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              groups: [...(current.groups ?? []).filter((g) => g.id !== saved.id), saved].sort(
+                (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+              ),
+            }
+          : current,
+      );
+      addToast("success", t("layers.folders.saved"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteGroup(group: LayerGroup, cascade: boolean) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      await mapApi.deleteGroup(group.id, group.version, cascade);
+      const fresh = await mapApi.load();
+      setData(fresh);
+      if (activeLayer && !fresh.layers.some((l) => l.id === activeLayer)) {
+        setActiveLayer(fresh.layers[0]?.id ?? "");
+      }
+      if (selected && !fresh.features.some((f) => f.id === selected)) {
+        setSelected(null);
+      }
+      addToast("info", t("layers.folders.deleted"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleReorderGroups(orderedIds: string[]) {
+    if (!canEdit || saving) return;
+    const updates = computeGroupZIndexUpdates(groups, orderedIds);
+    if (updates.length === 0) return;
+    setSaving(true);
+    try {
+      const savedById = new Map<string, LayerGroup>();
+      for (const { group, nextZIndex } of updates) {
+        const saved = await mapApi.saveGroup(group.id, {
+          name: group.name,
+          projectId: group.projectId ?? null,
+          zIndex: nextZIndex,
+          published: group.published,
+          version: group.version,
+        });
+        savedById.set(saved.id, saved);
+      }
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              groups: (current.groups ?? [])
+                .map((g) => savedById.get(g.id) ?? g)
+                .sort((a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id)),
+            }
+          : current,
+      );
+      addToast("success", t("layers.symbology.reordered"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMoveLayer(
+    layerId: string,
+    targetGroupId: string | null,
+    targetIndex: number,
+  ) {
+    if (!canEdit || saving) return;
+    const updates = computeLayerMoveUpdates(layers, layerId, targetGroupId, targetIndex);
+    if (updates.length === 0) return;
+    setSaving(true);
+    try {
+      const savedById = new Map<string, Layer>();
+      for (const { layer, nextGroupId, nextZIndex } of updates) {
+        const saved = await mapApi.saveLayer(
+          layer.id,
+          layerToInput(layer, { groupId: nextGroupId, zIndex: nextZIndex }),
+        );
+        savedById.set(saved.id, saved);
+      }
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              layers: current.layers.map((l) => savedById.get(l.id) ?? l),
+            }
+          : current,
+      );
+      addToast("success", t("layers.symbology.reordered"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleToggleGroupHidden(groupId: string, hide: boolean) {
+    const childIds = layers.filter((l) => l.groupId === groupId).map((l) => l.id);
+    if (childIds.length === 0) return;
+    const childSet = new Set(childIds);
+    setHidden((prev) =>
+      hide ? [...new Set([...prev, ...childIds])] : prev.filter((id) => !childSet.has(id)),
+    );
+  }
+
+  async function handleSaveLayerStyle(layer: Layer, color: string, style: LayerStyle) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const saved = await mapApi.saveLayer(layer.id, layerToInput(layer, { color, style }));
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              layers: [...current.layers.filter((l) => l.id !== saved.id), saved],
+            }
+          : current,
+      );
+      setStylePreview(null);
+      setStylingLayerId(null);
+      addToast("success", t("layers.symbology.saved"));
+    } catch (err) {
+      failed(mapError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const effectiveLayers = useMemo(() => {
+    if (!stylePreview) return layers;
+    return layers.map((l) =>
+      l.id === stylePreview.layerId
+        ? { ...l, color: stylePreview.color, style: stylePreview.style }
+        : l,
+    );
+  }, [layers, stylePreview]);
+
+  const stylingLayer = stylingLayerId
+    ? layers.find((l) => l.id === stylingLayerId) ?? null
+    : null;
+
+  const namedAreaById = useMemo(
+    () => new Map(namedAreas.map((area) => [area.id, area])),
+    [namedAreas],
+  );
+
+  const visibleReference = useMemo(() => {
+    if (!reference) return undefined;
+    const hiddenRefs = new Set(hiddenReferenceIds);
+    return reference
+      .filter((area) => !hiddenRefs.has(area.id) && area.id !== namedAreaOutlineDraft?.area.id)
+      .map((area) => {
+        if (editingNamedArea && editingNamedArea.area.id === area.id) {
+          return {
+            ...area,
+            style: namedAreaStyle({
+              kind: editingNamedArea.area.kind,
+              style: editingNamedArea.style,
+            }),
+            muted: editingNamedArea.hidden,
+          };
+        }
+        return area;
+      });
+  }, [reference, hiddenReferenceIds, namedAreaOutlineDraft, editingNamedArea]);
+
+  const referenceControlItems = useMemo(() => {
+    if (!reference) return undefined;
+    const hiddenRefs = new Set(hiddenReferenceIds);
+    return reference.map((item) => {
+      const full = namedAreaById.get(item.id);
+      return {
+        id: item.id,
+        name: item.name,
+        kind: item.kind,
+        color: item.style.color,
+        visible: !hiddenRefs.has(item.id),
+        muted: item.muted,
+        canEdit: Boolean(canEditNamedAreas && full),
+        canEditOutline: Boolean(canEditNamedAreas && full && editableNamedAreaPolygon(full.geometry)),
+      };
+    });
+  }, [reference, hiddenReferenceIds, namedAreaById, canEditNamedAreas]);
+
+  function handleOpenNamedAreaStyle(id: string) {
+    const area = namedAreaById.get(id);
+    if (!area || !canEditNamedAreas) return;
+    setEditingNamedArea({
+      area,
+      style: area.style ? { ...area.style } : null,
+      hidden: area.hidden,
+    });
+  }
+
+  async function handleSaveNamedAreaStyle(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingNamedArea || !backOfficeSession?.data || saving) return;
+    setSaving(true);
+    try {
+      const { area, style, hidden: nextHidden } = editingNamedArea;
+      const saved = await backOfficeSession.data.updateNamedArea(area.id, {
+        name: area.name,
+        kind: area.kind,
+        geometry: area.geometry,
+        style,
+        hidden: canHideNamedAreas ? nextHidden : area.hidden,
+        version: area.version,
+      });
+      setNamedAreas((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+      backOfficeSession.changed();
+      setEditingNamedArea(null);
+      addToast("success", t("map.reference.saved"));
+    } catch (err) {
+      const code = backOfficeErrorCode(err);
+      addToast("error", t(`admin.errors.${code}`, { defaultValue: errorText(code) }));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleStartReshapeNamedArea(id: string) {
+    const area = namedAreaById.get(id);
+    if (!area || !canEditNamedAreas || dirty || busy) return;
+    const poly = editableNamedAreaPolygon(area.geometry);
+    if (!poly) return;
+    try {
+      setPickedBuilding(null);
+      setPickedGhostOverride(null);
+      setSelected(null);
+      setFocusedReferenceId(null);
+      setHiddenReferenceIds((prev) => prev.filter((refId) => refId !== id));
+      canvas.current?.begin("Polygon", { id: area.id, geometry: poly });
+      setNamedAreaOutlineDraft({ area, geometry: area.geometry });
+      setError("");
+    } catch {
+      setError("map_not_ready");
+      addToast("error", t("map.errors.map_not_ready"));
+    }
+  }
+
+  async function handleSaveNamedAreaOutline(e: React.FormEvent) {
+    e.preventDefault();
+    if (!namedAreaOutlineDraft || !backOfficeSession?.data || saving) return;
+    setSaving(true);
+    try {
+      const rawGeometry = canvas.current?.geometry() ?? namedAreaOutlineDraft.geometry;
+      if (
+        !rawGeometry ||
+        (rawGeometry.type !== "Polygon" && rawGeometry.type !== "MultiPolygon")
+      ) {
+        throw new Error("finish_drawing");
+      }
+      await requireRegion(rawGeometry);
+      const { area } = namedAreaOutlineDraft;
+      const saved = await backOfficeSession.data.updateNamedArea(area.id, {
+        name: area.name,
+        kind: area.kind,
+        geometry: rawGeometry as AreaGeometry,
+        style: area.style,
+        hidden: area.hidden,
+        version: area.version,
+      });
+      setNamedAreas((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+      backOfficeSession.changed();
+      canvas.current?.cancel();
+      setNamedAreaOutlineDraft(null);
+      addToast("success", t("map.reference.saved"));
+    } catch (err) {
+      const code =
+        err instanceof Error &&
+        ["finish_drawing", "outside_region", "boundary_failed"].includes(err.message)
+          ? err.message
+          : backOfficeErrorCode(err);
+      addToast("error", t(`admin.errors.${code}`, { defaultValue: errorText(code) }));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // The printed legend: layers shown on the map that have something on it.
-  const printedLayers = layers.filter(
+  const printedLayers = effectiveLayers.filter(
     (l) => !hidden.includes(l.id) && features.some((f) => f.layerId === l.id),
   );
 
@@ -1260,10 +1726,12 @@ export default function MapWorkspace({
         <MapCanvas
           ref={canvas}
           features={visible}
-          reference={reference}
+          reference={visibleReference}
           referenceOpacity={referenceView.visible ? referenceView.opacity : 0}
-          layers={layers}
+          referenceSelected={focusedReferenceId}
+          layers={effectiveLayers}
           groups={data?.groups}
+          hiddenLayers={hidden}
           layerOpacities={layerOpacities}
           selected={selected}
           editing={draft?.version ? draft.id : null}
@@ -1282,8 +1750,17 @@ export default function MapWorkspace({
             }
           }}
           onCreated={(geometry) => {
-            if (clearZoneDraft) setClearZoneDraft((d) => (d ? { ...d, geometry } : null));
-            else setDraft((d) => (d ? { ...d, geometry } : null));
+            if (namedAreaOutlineDraft) {
+              if (geometry.type === "Polygon" || geometry.type === "MultiPolygon") {
+                setNamedAreaOutlineDraft((d) =>
+                  d ? { ...d, geometry: geometry as AreaGeometry } : null,
+                );
+              }
+            } else if (clearZoneDraft) {
+              setClearZoneDraft((d) => (d ? { ...d, geometry } : null));
+            } else {
+              setDraft((d) => (d ? { ...d, geometry } : null));
+            }
           }}
           onReady={setReady}
           onCreditsResize={setCredits}
@@ -1313,7 +1790,13 @@ export default function MapWorkspace({
         {/* 2. Floating Top Action Dock */}
         <div className="gis-dock gis-no-print">
           <ActionDock
-            activeKind={draft ? drawingKind : clearZoneDraft ? "Polygon" : null}
+            activeKind={
+              draft
+                ? drawingKind
+                : clearZoneDraft || namedAreaOutlineDraft
+                  ? "Polygon"
+                  : null
+            }
             measuring={measuring}
             canEdit={Boolean(canEdit)}
             canUndo={mapApi.canUndo}
@@ -1392,8 +1875,36 @@ export default function MapWorkspace({
               count: reference.length,
               ...referenceView,
               onChange: changeReferenceView,
+              items: referenceControlItems,
+              focusedId: focusedReferenceId,
+              manageHref: backOfficeSession?.user ? "/admin/areas" : undefined,
+              onToggleItem: (id) =>
+                setHiddenReferenceIds((prev) =>
+                  prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+                ),
+              onFocusItem: (id) => {
+                setHiddenReferenceIds((prev) => prev.filter((item) => item !== id));
+                if (!referenceView.visible) changeReferenceView({ ...referenceView, visible: true });
+                setFocusedReferenceId((prev) => (prev === id ? null : id));
+              },
+              onEditItemStyle: handleOpenNamedAreaStyle,
+              onEditItemOutline: handleStartReshapeNamedArea,
             }
           }
+          namedAreaOutlineDraft={
+            namedAreaOutlineDraft
+              ? {
+                  id: namedAreaOutlineDraft.area.id,
+                  name: i18n.language.startsWith("en")
+                    ? namedAreaOutlineDraft.area.name.en
+                    : namedAreaOutlineDraft.area.name.ar,
+                  geometry: namedAreaOutlineDraft.geometry,
+                }
+              : null
+          }
+          onSaveNamedAreaOutline={(e) => void handleSaveNamedAreaOutline(e)}
+          onCancelNamedAreaOutline={cancel}
+          projects={projects}
           data={data}
           selectedId={selected}
           busy={busy || !ready}
@@ -1422,6 +1933,7 @@ export default function MapWorkspace({
               ids.includes(layerId) ? ids.filter((id) => id !== layerId) : [...ids, layerId],
             )
           }
+          onToggleGroupHidden={handleToggleGroupHidden}
           onChangeActiveLayer={setActiveLayer}
           onUpdateData={(next) => {
             setData(next);
@@ -1429,12 +1941,17 @@ export default function MapWorkspace({
             if (!next.features.some((f) => f.id === selected)) setSelected(null);
           }}
           onOpenTable={() => setTableOpen((open) => !open)}
+          onOpenStyleEditor={(layer) => {
+            setStylePreview(null);
+            setStylingLayerId(layer.id);
+          }}
           onEditLayer={(l: Layer) =>
             setLayerForm({
               id: l.id,
               name: layerName(l.name, t),
               color: l.color,
               kind: l.kind,
+              groupId: l.groupId ?? null,
               published: l.published,
               version: l.version,
               existing: l,
@@ -1446,10 +1963,16 @@ export default function MapWorkspace({
               name: "",
               color: "#1C6B4C",
               kind: "general",
+              groupId: null,
               published: false,
               version: 0,
             })
           }
+          onCreateGroup={handleCreateGroup}
+          onUpdateGroup={handleUpdateGroup}
+          onDeleteGroup={handleDeleteGroup}
+          onReorderGroups={handleReorderGroups}
+          onMoveLayer={handleMoveLayer}
           draft={draft}
           drawingKind={drawingKind}
           measuring={measuring}
@@ -1770,6 +2293,36 @@ export default function MapWorkspace({
                 </p>
               </div>
 
+              {groups.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="layer-group-select"
+                    className="block text-xs font-semibold text-ink-muted mb-1"
+                  >
+                    {t("layers.settings.folder")}
+                  </label>
+                  <select
+                    id="layer-group-select"
+                    data-testid="layer-group-select"
+                    value={layerForm.groupId ?? ""}
+                    onChange={(e) =>
+                      setLayerForm({ ...layerForm, groupId: e.target.value || null })
+                    }
+                    disabled={saving}
+                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="">{t("layers.ungrouped")}</option>
+                    {[...groups]
+                      .sort((a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id))
+                      .map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               {/* Only the shared map reaches the clients' map; switching it is a supervisor's call. */}
               {mapApi.shared && (
                 <label className="flex items-start gap-2 text-xs text-ink">
@@ -1819,6 +2372,220 @@ export default function MapWorkspace({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 6.5. GP-06 Symbology & Thematic Rule-Based Style Editor */}
+      {stylingLayer && (
+        <StyleEditor
+          layer={stylingLayer}
+          features={features}
+          canEdit={Boolean(canEdit)}
+          canPublish={Boolean(data?.canPublish)}
+          saving={saving}
+          onPreview={(layerId, color, style) => setStylePreview({ layerId, color, style })}
+          onSave={handleSaveLayerStyle}
+          onClose={() => {
+            setStylePreview(null);
+            setStylingLayerId(null);
+          }}
+        />
+      )}
+
+      {/* 6.6. GP-06 Inline Named Area Style Modal (uses existing BackOffice named-area API & RBAC) */}
+      {editingNamedArea && (
+        <div
+          data-testid="named-area-style-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("map.reference.styleTitle", {
+            name: i18n.language.startsWith("en")
+              ? editingNamedArea.area.name.en
+              : editingNamedArea.area.name.ar,
+          })}
+          className="gis-no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-2 sm:p-4"
+        >
+          <div className="solid-panel w-full max-w-sm rounded-2xl border border-line p-4 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line/60 pb-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Palette className="size-4 text-primary shrink-0" aria-hidden="true" />
+                <h2 className="truncate text-sm font-bold text-ink">
+                  {t("map.reference.styleTitle", {
+                    name: i18n.language.startsWith("en")
+                      ? editingNamedArea.area.name.en
+                      : editingNamedArea.area.name.ar,
+                  })}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingNamedArea(null)}
+                aria-label={t("map.cancel")}
+                className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const effectiveStyle = namedAreaStyle({
+                kind: editingNamedArea.area.kind,
+                style: editingNamedArea.style,
+              });
+              const setAreaStyle = (patch: Partial<NamedAreaStyle>) =>
+                setEditingNamedArea((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        style: { ...effectiveStyle, ...patch },
+                      }
+                    : null,
+                );
+              return (
+                <form onSubmit={(e) => void handleSaveNamedAreaStyle(e)} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-xs text-ink">
+                      <input
+                        type="color"
+                        data-testid="named-area-color"
+                        value={effectiveStyle.color}
+                        disabled={saving}
+                        onChange={(e) => setAreaStyle({ color: e.target.value })}
+                        className="size-8 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5"
+                      />
+                      <span className="font-semibold text-ink-muted">
+                        {t("admin.areas.style.color")}
+                      </span>
+                    </label>
+                    {editingNamedArea.style !== null && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          setEditingNamedArea((prev) => (prev ? { ...prev, style: null } : null))
+                        }
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        {t("admin.areas.style.kindDefault")}
+                      </button>
+                    )}
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                      <span>{t("admin.areas.style.fill")}</span>
+                      <span className="font-mono tabular-nums text-ink">
+                        {Math.round(effectiveStyle.fill * 100)}%
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.round(NAMED_AREA_MAX_FILL * 100)}
+                      step={5}
+                      disabled={saving}
+                      value={Math.round(effectiveStyle.fill * 100)}
+                      onChange={(e) => setAreaStyle({ fill: Number(e.target.value) / 100 })}
+                      className="w-full accent-primary"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="block text-xs font-semibold text-ink-muted">
+                        {t("admin.areas.style.outline")}
+                      </span>
+                      <select
+                        value={effectiveStyle.outline}
+                        disabled={saving}
+                        onChange={(e) =>
+                          setAreaStyle({ outline: e.target.value as NamedAreaOutline })
+                        }
+                        className="w-full rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink"
+                      >
+                        {NAMED_AREA_OUTLINES.map((o) => (
+                          <option key={o} value={o}>
+                            {t(`admin.areas.style.outlines.${o}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                        <span>{t("admin.areas.style.width")}</span>
+                        <span className="font-mono tabular-nums text-ink">
+                          {effectiveStyle.width}
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={1}
+                        max={6}
+                        step={1}
+                        disabled={saving || effectiveStyle.outline === "none"}
+                        value={effectiveStyle.width}
+                        onChange={(e) => setAreaStyle({ width: Number(e.target.value) })}
+                        className="w-full accent-primary disabled:opacity-40"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      checked={effectiveStyle.label}
+                      disabled={saving}
+                      onChange={(e) => setAreaStyle({ label: e.target.checked })}
+                      className="accent-primary"
+                    />
+                    <span>{t("admin.areas.style.label")}</span>
+                  </label>
+
+                  <label className="flex items-start gap-2 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      data-testid="named-area-hidden-toggle"
+                      checked={editingNamedArea.hidden}
+                      disabled={saving || !canHideNamedAreas}
+                      onChange={(e) =>
+                        setEditingNamedArea((prev) =>
+                          prev ? { ...prev, hidden: e.target.checked } : null,
+                        )
+                      }
+                      className="mt-0.5 accent-primary"
+                    />
+                    <span>
+                      <span className="font-semibold">{t("admin.areas.hidden")}</span>
+                      {!canHideNamedAreas && (
+                        <span className="block text-[11px] text-ink-muted">
+                          {t("admin.areas.hiddenHint")}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+
+                  <div className="flex justify-end gap-2 border-t border-line/60 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingNamedArea(null)}
+                      disabled={saving}
+                      className="rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                    >
+                      {t("map.cancel")}
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="named-area-style-save"
+                      disabled={saving}
+                      className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                    >
+                      {t(saving ? "map.saving" : "map.save")}
+                    </button>
+                  </div>
+                </form>
+              );
+            })()}
           </div>
         </div>
       )}
