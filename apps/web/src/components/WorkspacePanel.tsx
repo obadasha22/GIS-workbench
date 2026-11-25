@@ -33,6 +33,8 @@ import {
   PencilLine,
   ExternalLink,
   Compass,
+  Scissors,
+  Route,
 } from "lucide-react";
 import {
   BUILDING_MAX_FLOORS,
@@ -47,7 +49,7 @@ import {
   type Geometry,
   type Project,
 } from "@damascus/shared";
-import { gisNumberLocale } from "@damascus/ui";
+import { formatGisNumber, gisNumberLocale } from "@damascus/ui";
 import { browserDrawings, markBrowserDrawingsMoved } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { layerName } from "../lib/names";
@@ -219,6 +221,16 @@ interface WorkspacePanelProps {
   /** GP-08 Survey CAD/COGO panel toggle */
   cogoOpen?: boolean;
   onToggleCogo?: () => void;
+  /** GP-09 Multi-select & CAD Geometry Operations */
+  selectedIds?: string[];
+  onToggleSelectFeature?: (id: string) => void;
+  onClearSelection?: () => void;
+  cadOpen?: boolean;
+  onToggleCad?: () => void;
+  onOpenCadTools?: () => void;
+  /** GP-11 Snap-to-Road Route Picker & Corridors */
+  routeOpen?: boolean;
+  onToggleRoute?: () => void;
   /** The panel element, so the map can keep its framing clear of it. */
   ref?: React.Ref<HTMLElement>;
 }
@@ -227,6 +239,9 @@ export default function WorkspacePanel({
   ref,
   data,
   selectedId,
+  selectedIds = [],
+  onToggleSelectFeature,
+  onClearSelection,
   busy,
   canEdit,
   hiddenLayers,
@@ -236,6 +251,11 @@ export default function WorkspacePanel({
   tableOpen = false,
   cogoOpen = false,
   onToggleCogo,
+  cadOpen = false,
+  onToggleCad,
+  onOpenCadTools,
+  routeOpen = false,
+  onToggleRoute,
   canvas,
   referenceLayer,
   namedAreaOutlineDraft,
@@ -1253,13 +1273,35 @@ export default function WorkspacePanel({
 
             {/* 2. FEATURES SECTION */}
             <section className="space-y-3 pt-2 border-t border-line/60">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
                   <ListFilter className="size-4 text-primary" />
                   <span>
                     {t("map.features")} ({features.length})
                   </span>
                 </h2>
+                {selectedIds.length > 1 && (
+                  <div className="flex items-center gap-1">
+                    <span
+                      data-testid="panel-multiselect-pill"
+                      className="rounded-full border border-primary/30 bg-primary-subtle px-2 py-0.5 text-xs font-bold text-primary-strong tabular-nums"
+                    >
+                      {t("cad.selectionCount", {
+                        count: formatGisNumber(selectedIds.length, i18n.language),
+                      })}
+                    </span>
+                    {onClearSelection && (
+                      <button
+                        type="button"
+                        data-testid="panel-clear-selection"
+                        onClick={onClearSelection}
+                        className="rounded-lg border border-line bg-surface-elevated px-1.5 py-0.5 text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
+                      >
+                        {t("cad.clearSelection")}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Search */}
@@ -1282,17 +1324,35 @@ export default function WorkspacePanel({
               <div className="space-y-1 max-h-44 overflow-y-auto">
                 {filteredFeatures.map((f) => {
                   const layer = layers.find((l) => l.id === f.layerId);
-                  const isSelected = selectedId === f.id;
+                  const isMultiSelected = selectedIds.includes(f.id);
+                  const isSelected = selectedId === f.id || isMultiSelected;
+                  const isLockedForUser = Boolean(layer?.locked && !canPublish);
                   const fName = String(f.properties.name || t("map.unnamed"));
                   return (
                     <div
                       key={f.id}
-                      className={`flex items-center justify-between rounded-xl border p-2 transition-all ${
+                      className={`flex items-center justify-between gap-1.5 rounded-xl border p-2 transition-all ${
                         isSelected
                           ? "border-primary bg-primary-subtle shadow-sm dark:shadow-none"
                           : "border-line/40 bg-surface/40 hover:bg-surface-elevated"
                       }`}
                     >
+                      {onToggleSelectFeature && (
+                        <input
+                          type="checkbox"
+                          data-testid={`feature-checkbox-${f.id}`}
+                          checked={isMultiSelected}
+                          disabled={disabled || isLockedForUser}
+                          title={
+                            isLockedForUser
+                              ? t("cad.multiSelect.lockedTooltip")
+                              : t("cad.multiSelect.toggleCheckbox", { name: fName })
+                          }
+                          aria-label={t("cad.multiSelect.toggleCheckbox", { name: fName })}
+                          onChange={() => onToggleSelectFeature(f.id)}
+                          className="size-4 shrink-0 accent-primary disabled:opacity-40 cursor-pointer"
+                        />
+                      )}
                       <button
                         type="button"
                         data-testid="feature-item"
@@ -1338,6 +1398,7 @@ export default function WorkspacePanel({
                     bufferRadius={bufferRadius}
                     onClose={onCloseInspector || (() => onSelectFeature(null))}
                     onEditGeometry={onEditGeometry || (() => {})}
+                    onOpenCadTools={onOpenCadTools}
                     onDuplicate={onDuplicateFeature || (() => {})}
                     onDelete={onDeleteFeature || (() => {})}
                     onUpdateProperties={onUpdateProperties || (() => {})}
@@ -1610,8 +1671,8 @@ export default function WorkspacePanel({
                 </button>
               </div>
 
-              {/* Dockable Attribute Table & COGO Drafting Triggers */}
-              <div className={onToggleCogo ? "grid grid-cols-2 gap-2" : undefined}>
+              {/* Dockable Attribute Table, COGO, CAD & Route Triggers */}
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   data-testid="open-attribute-table"
@@ -1638,6 +1699,40 @@ export default function WorkspacePanel({
                   >
                     <Compass className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{t("cogo.title")}</span>
+                  </button>
+                )}
+                {onToggleCad && (
+                  <button
+                    type="button"
+                    data-testid="workspace-open-cad"
+                    disabled={disabled}
+                    onClick={onToggleCad}
+                    aria-expanded={cadOpen}
+                    className={`w-full flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition-all ${
+                      cadOpen
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-primary/20 bg-primary-subtle text-primary-strong hover:bg-primary/15"
+                    }`}
+                  >
+                    <Scissors className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t("cad.openButton")}</span>
+                  </button>
+                )}
+                {onToggleRoute && (
+                  <button
+                    type="button"
+                    data-testid="workspace-open-routes"
+                    disabled={disabled}
+                    onClick={onToggleRoute}
+                    aria-expanded={routeOpen}
+                    className={`w-full flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition-all ${
+                      routeOpen
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-primary/20 bg-primary-subtle text-primary-strong hover:bg-primary/15"
+                    }`}
+                  >
+                    <Route className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t("routes.openButton")}</span>
                   </button>
                 )}
               </div>

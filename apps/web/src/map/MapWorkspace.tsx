@@ -19,6 +19,7 @@ import {
   buildingFloors,
   buildingUse,
   featureInputSchema,
+  geometrySchema,
   hasAccess,
   inLanguage,
   namedAreaStyle,
@@ -42,8 +43,9 @@ import {
   type Place,
   type Project,
 } from "@damascus/shared";
-import { gisNumberLocale } from "@damascus/ui";
-import { Building2, EyeOff, Palette, PencilLine, RotateCcw, X } from "lucide-react";
+import { formatGisNumber, gisNumberLocale } from "@damascus/ui";
+import type { MultiPolygon, Polygon } from "geojson";
+import { Building2, EyeOff, Layers2, Palette, PencilLine, RotateCcw, Scissors, X } from "lucide-react";
 import { localMapError as mapError } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
@@ -69,6 +71,19 @@ import StyleEditor from "../components/StyleEditor";
 import FeatureInspector from "../components/FeatureInspector";
 import AttributeTableDrawer from "../components/AttributeTableDrawer";
 import { CogoPanel } from "../components/CogoPanel";
+import {
+  CadToolsPanel,
+  isFeatureLayerLocked,
+  type CadInteractiveMode,
+} from "../components/CadToolsPanel";
+import {
+  RoutePickerPanel,
+  type PickedBasemapRoad,
+  type RoutePickerMode,
+  type RoutePreviewData,
+  type RouteWaypoint,
+  type SaveRoutePayload,
+} from "../components/RoutePickerPanel";
 import ConflictResolverModal, {
   buildConflictDiff,
   type ConflictDiffRow,
@@ -83,6 +98,8 @@ import {
   type OrthoConfig,
   type SnapConfig,
 } from "./snapping";
+import { clipOrErasePolygon, cutCourtyardHole, splitPolygonByLine } from "./geo-ops";
+import type { RoadInputFeature } from "./road-router";
 import { getMapLayerState, subscribeMapLayers } from "./map-layers";
 import {
   loadBasemapGroupState,
@@ -240,6 +257,7 @@ export default function MapWorkspace({
   const [credits, setCredits] = useState(0);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [layerOpacities, setLayerOpacities] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -350,6 +368,17 @@ export default function MapWorkspace({
   const [cogoPreview, setCogoPreview] = useState<Geometry | null>(null);
   const [cogoPickingPoint, setCogoPickingPoint] = useState(false);
   const [cogoPickedPoint, setCogoPickedPoint] = useState<CoordPair | null>(null);
+  // GP-09 CAD Geometry Operations & Multi-Select state
+  const [cadOpen, setCadOpen] = useState(false);
+  const [cadMode, setCadMode] = useState<CadInteractiveMode | null>(null);
+  const [cadPreviewGeometries, setCadPreviewGeometries] = useState<Geometry[]>([]);
+  // GP-11 Client-Side Snap-to-Road Route Picker & Corridors state
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [routeMode, setRouteMode] = useState<RoutePickerMode>("route");
+  const [viewportRoads, setViewportRoads] = useState<RoadInputFeature[]>([]);
+  const [routeWaypoints, setRouteWaypoints] = useState<RouteWaypoint[]>([]);
+  const [pickedRoad, setPickedRoad] = useState<PickedBasemapRoad | null>(null);
+  const [routePreview, setRoutePreview] = useState<RoutePreviewData | null>(null);
   const headerSlot = useContext(HeaderSlot);
   const mapArea = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -553,6 +582,49 @@ export default function MapWorkspace({
   const selectedFeature = features.find((f) => f.id === selected);
   const selectedLayer = layers.find((l) => l.id === selectedFeature?.layerId);
 
+  // Keep multi-selection pruned to existing features after deletions, splits, merges, or undo/redo.
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.length === 0) return prev;
+      const existing = new Set(features.map((f) => f.id));
+      const next = prev.filter((id) => existing.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [features]);
+
+  const selectedFeatures = useMemo(() => {
+    const idList = selectedIds.length > 0 ? selectedIds : selected ? [selected] : [];
+    const byId = new Map(features.map((f) => [f.id, f]));
+    return idList.map((id) => byId.get(id)).filter((f): f is MapFeature => Boolean(f));
+  }, [selectedIds, selected, features]);
+
+  function selectSingleFeature(id: string | null) {
+    setSelected(id);
+    setSelectedIds(id ? [id] : []);
+  }
+
+  function clearSelection() {
+    setSelected(null);
+    setSelectedIds([]);
+  }
+
+  function toggleFeatureInSelection(id: string) {
+    const feat = features.find((f) => f.id === id);
+    if (!feat) return;
+    if (isFeatureLayerLocked(feat, layers, Boolean(data?.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    setPickedBuilding(null);
+    setPickedGhostOverride(null);
+    setSelectedIds((prev) => {
+      const base = prev.length > 0 ? prev : selected ? [selected] : [];
+      const next = base.includes(id) ? base.filter((item) => item !== id) : [...base, id];
+      setSelected(next.length > 0 ? next[next.length - 1]! : null);
+      return next;
+    });
+  }
+
   const mapLayers = useSyncExternalStore(subscribeMapLayers, getMapLayerState);
   const zoningPlans = useSyncExternalStore(subscribeZoning, getZoningPlans);
   const visible = useMemo(
@@ -578,7 +650,7 @@ export default function MapWorkspace({
         deepLinkApplied.current = key;
         setActiveLayer(targetFeature.layerId);
         setHidden((ids) => ids.filter((id) => id !== targetFeature.layerId));
-        setSelected(targetFeature.id);
+        selectSingleFeature(targetFeature.id);
         return;
       }
     }
@@ -601,6 +673,9 @@ export default function MapWorkspace({
       existing?.layerId ?? (layers.some((l) => l.id === activeLayer) ? activeLayer : layers[0]?.id);
     if (!layerId || !canEdit || dirty || busy) return;
     try {
+      setCadMode(null);
+      setRouteOpen(false);
+      setRoutePreview(null);
       setPickedBuilding(null);
       setPickedGhostOverride(null);
       canvas.current?.begin(kind, existing);
@@ -631,6 +706,7 @@ export default function MapWorkspace({
     setDraft(null);
     setClearZoneDraft(null);
     setNamedAreaOutlineDraft(null);
+    setCadMode(null);
     setMeasuring(false);
     setLayerForm(null);
     setError("");
@@ -1052,6 +1128,622 @@ export default function MapWorkspace({
       );
       setCogoPreview(null);
       addToast("success", t("cogo.updatedToast"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Panel coordination helpers (COGO / CAD / Route Picker share the floating end-side slot cleanly)
+  function closeCadPanel() {
+    if (cadMode?.kind === "split" || cadMode?.kind === "courtyard") {
+      canvas.current?.cancel();
+    }
+    setCadMode(null);
+    setCadPreviewGeometries([]);
+    setCadOpen(false);
+  }
+
+  function closeRoutePanel() {
+    setRouteOpen(false);
+    setRoutePreview(null);
+    setPickedRoad(null);
+  }
+
+  function toggleCogoPanel() {
+    setCogoOpen((open) => {
+      if (open) {
+        setCogoPickingPoint(false);
+        setCogoPreview(null);
+      } else {
+        closeCadPanel();
+        closeRoutePanel();
+      }
+      return !open;
+    });
+  }
+
+  function toggleCadPanel() {
+    if (cadOpen) {
+      closeCadPanel();
+      return;
+    }
+    setCogoOpen(false);
+    setCogoPickingPoint(false);
+    setCogoPreview(null);
+    closeRoutePanel();
+    setCadOpen(true);
+  }
+
+  function openCadToolsForSelection() {
+    setCogoOpen(false);
+    setCogoPickingPoint(false);
+    setCogoPreview(null);
+    closeRoutePanel();
+    setCadOpen(true);
+  }
+
+  function toggleRoutePanel() {
+    if (routeOpen) {
+      closeRoutePanel();
+      return;
+    }
+    setCogoOpen(false);
+    setCogoPickingPoint(false);
+    setCogoPreview(null);
+    closeCadPanel();
+    setPickedBuilding(null);
+    setPickedGhostOverride(null);
+    setRouteOpen(true);
+    const roads = canvas.current?.queryViewportRoads() ?? [];
+    setViewportRoads(roads);
+  }
+
+  // GP-09: Interactive CAD geometry operations (all undoable via mapApi.replace / mapApi.saveFeature)
+  function handleStartCadSplit(target: MapFeature) {
+    if (!canEdit || saving || dirty) return;
+    if (isFeatureLayerLocked(target, layers, Boolean(data?.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    try {
+      canvas.current?.begin("LineString");
+      setCadMode({ kind: "split", targetId: target.id });
+    } catch {
+      addToast("error", t("map.errors.map_not_ready"));
+    }
+  }
+
+  function handleStartCadCourtyard(target: MapFeature) {
+    if (!canEdit || saving || dirty) return;
+    if (isFeatureLayerLocked(target, layers, Boolean(data?.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    try {
+      canvas.current?.begin("Polygon");
+      setCadMode({ kind: "courtyard", targetId: target.id });
+    } catch {
+      addToast("error", t("map.errors.map_not_ready"));
+    }
+  }
+
+  function handleStartCadPickCutter(target: MapFeature, mode: "clip" | "erase") {
+    if (!canEdit || saving || dirty) return;
+    if (isFeatureLayerLocked(target, layers, Boolean(data?.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    setCadMode({ kind: "pick_cutter", targetId: target.id, mode });
+  }
+
+  function handleCancelCadMode() {
+    if (cadMode?.kind === "split" || cadMode?.kind === "courtyard") {
+      canvas.current?.cancel();
+    }
+    setCadMode(null);
+  }
+
+  async function handleCompleteCadSplit(targetId: string, cutLine: Extract<Geometry, { type: "LineString" }>) {
+    if (!data || !canEdit || saving) return;
+    const target = data.features.find((f) => f.id === targetId);
+    if (!target || (target.geometry.type !== "Polygon" && target.geometry.type !== "MultiPolygon")) {
+      return;
+    }
+    if (isFeatureLayerLocked(target, layers, Boolean(data.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    const parts = splitPolygonByLine(target.geometry, cutLine);
+    if (parts.length < 2) {
+      addToast("warning", t("cad.split.noParts"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const baseName = String(target.properties.name || t("map.unnamed"));
+      const now = new Date().toISOString();
+      const createdParts: MapFeature[] = [];
+      for (let i = 0; i < parts.length; i++) {
+        const partGeom = parts[i]!;
+        const validated = featureInputSchema.parse({
+          layerId: target.layerId,
+          geometry: partGeom,
+          properties: {
+            ...target.properties,
+            name: `${baseName} (${formatGisNumber(i + 1, i18n.language)})`,
+          },
+          ...(target.published !== undefined && { published: target.published }),
+          ...(target.style !== undefined && { style: target.style }),
+          version: 0,
+        });
+        await requireRegion(validated.geometry);
+        createdParts.push({
+          ...validated,
+          id: crypto.randomUUID(),
+          updatedAt: now,
+        });
+      }
+      const updated = await mapApi.replace({
+        layers: data.layers,
+        features: [...data.features.filter((f) => f.id !== target.id), ...createdParts],
+      });
+      setData(updated);
+      const newIds = createdParts.map((p) => p.id);
+      setSelectedIds(newIds);
+      setSelected(newIds[0] ?? null);
+      addToast("success", t("cad.split.success", { count: createdParts.length }));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCompleteCadCourtyard(
+    targetId: string,
+    holePolygon: Extract<Geometry, { type: "Polygon" }>,
+  ) {
+    if (!data || !canEdit || saving) return;
+    const target = data.features.find((f) => f.id === targetId);
+    if (!target || (target.geometry.type !== "Polygon" && target.geometry.type !== "MultiPolygon")) {
+      return;
+    }
+    if (isFeatureLayerLocked(target, layers, Boolean(data.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    const resultGeom = cutCourtyardHole(target.geometry, holePolygon);
+    if (!resultGeom) {
+      addToast("warning", t("cad.clipErase.emptyResult"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const clean = featureInputSchema.parse({
+        layerId: target.layerId,
+        geometry: resultGeom,
+        properties: target.properties,
+        ...(target.published !== undefined && { published: target.published }),
+        ...(target.style !== undefined && { style: target.style }),
+        ...(target.basemapSourceId !== undefined && { basemapSourceId: target.basemapSourceId }),
+        ...(target.linkedParcelId !== undefined && { linkedParcelId: target.linkedParcelId }),
+        version: target.version,
+      });
+      await requireRegion(clean.geometry);
+      const saved = await mapApi.saveFeature(target.id, clean);
+      setData((current) =>
+        current
+          ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
+          : current,
+      );
+      selectSingleFeature(saved.id);
+      addToast("success", t("cad.courtyard.success"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMergePolygons(
+    targets: MapFeature[],
+    mergedGeometry: Polygon | MultiPolygon,
+  ) {
+    if (!data || !canEdit || saving || targets.length < 2) return;
+    if (targets.some((f) => isFeatureLayerLocked(f, layers, Boolean(data.canPublish)))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const primary = targets[0]!;
+      const validated = featureInputSchema.parse({
+        layerId: primary.layerId,
+        geometry: mergedGeometry,
+        properties: primary.properties,
+        ...(primary.published !== undefined && { published: primary.published }),
+        ...(primary.style !== undefined && { style: primary.style }),
+        ...(primary.basemapSourceId !== undefined && { basemapSourceId: primary.basemapSourceId }),
+        ...(primary.linkedParcelId !== undefined && { linkedParcelId: primary.linkedParcelId }),
+        version: primary.version,
+      });
+      await requireRegion(validated.geometry);
+      const dropIds = new Set(targets.slice(1).map((f) => f.id));
+      const mergedFeature: MapFeature = {
+        ...primary,
+        geometry: validated.geometry,
+      };
+      const updated = await mapApi.replace({
+        layers: data.layers,
+        features: data.features
+          .filter((f) => !dropIds.has(f.id))
+          .map((f) => (f.id === primary.id ? mergedFeature : f)),
+      });
+      setData(updated);
+      selectSingleFeature(primary.id);
+      addToast("success", t("cad.merge.success", { count: targets.length }));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleApplyClipOrErase(
+    target: MapFeature,
+    _cutter: MapFeature,
+    mode: "clip" | "erase",
+    resultGeometry: Polygon | MultiPolygon,
+  ) {
+    if (!data || !canEdit || saving) return;
+    if (isFeatureLayerLocked(target, layers, Boolean(data.canPublish))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const clean = featureInputSchema.parse({
+        layerId: target.layerId,
+        geometry: resultGeometry,
+        properties: target.properties,
+        ...(target.published !== undefined && { published: target.published }),
+        ...(target.style !== undefined && { style: target.style }),
+        ...(target.basemapSourceId !== undefined && { basemapSourceId: target.basemapSourceId }),
+        ...(target.linkedParcelId !== undefined && { linkedParcelId: target.linkedParcelId }),
+        version: target.version,
+      });
+      await requireRegion(clean.geometry);
+      const saved = await mapApi.saveFeature(target.id, clean);
+      setData((current) =>
+        current
+          ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
+          : current,
+      );
+      selectSingleFeature(saved.id);
+      addToast(
+        "success",
+        t(mode === "clip" ? "cad.clipErase.clipSuccess" : "cad.clipErase.eraseSuccess"),
+      );
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handlePickCadFeature(cutterId: string) {
+    if (!data || cadMode?.kind !== "pick_cutter") return;
+    const target = data.features.find((f) => f.id === cadMode.targetId);
+    const cutter = data.features.find((f) => f.id === cutterId);
+    if (
+      !target ||
+      !cutter ||
+      cutter.id === target.id ||
+      (target.geometry.type !== "Polygon" && target.geometry.type !== "MultiPolygon") ||
+      (cutter.geometry.type !== "Polygon" && cutter.geometry.type !== "MultiPolygon")
+    ) {
+      return;
+    }
+    const mode = cadMode.mode;
+    setCadMode(null);
+    const result = clipOrErasePolygon(target.geometry, cutter.geometry, mode);
+    if (!result) {
+      addToast("warning", t("cad.clipErase.emptyResult"));
+      return;
+    }
+    void handleApplyClipOrErase(target, cutter, mode, result);
+  }
+
+  async function handleApplyCadTransform(
+    updates: Array<{ feature: MapFeature; geometry: Geometry }>,
+  ) {
+    if (!data || !canEdit || saving || updates.length === 0) return;
+    if (updates.some((u) => isFeatureLayerLocked(u.feature, layers, Boolean(data.canPublish)))) {
+      addToast("warning", t("cad.lockedWarning"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const validatedMap = new Map<string, Geometry>();
+      for (const item of updates) {
+        const clean = featureInputSchema.parse({
+          layerId: item.feature.layerId,
+          geometry: item.geometry,
+          properties: item.feature.properties,
+          ...(item.feature.published !== undefined && { published: item.feature.published }),
+          ...(item.feature.style !== undefined && { style: item.feature.style }),
+          ...(item.feature.basemapSourceId !== undefined && {
+            basemapSourceId: item.feature.basemapSourceId,
+          }),
+          ...(item.feature.linkedParcelId !== undefined && {
+            linkedParcelId: item.feature.linkedParcelId,
+          }),
+          version: item.feature.version,
+        });
+        await requireRegion(clean.geometry);
+        validatedMap.set(item.feature.id, clean.geometry);
+      }
+
+      if (updates.length === 1) {
+        const only = updates[0]!;
+        const cleanGeom = validatedMap.get(only.feature.id)!;
+        const saved = await mapApi.saveFeature(only.feature.id, {
+          layerId: only.feature.layerId,
+          geometry: cleanGeom,
+          properties: only.feature.properties,
+          ...(only.feature.published !== undefined && { published: only.feature.published }),
+          ...(only.feature.style !== undefined && { style: only.feature.style }),
+          ...(only.feature.basemapSourceId !== undefined && {
+            basemapSourceId: only.feature.basemapSourceId,
+          }),
+          ...(only.feature.linkedParcelId !== undefined && {
+            linkedParcelId: only.feature.linkedParcelId,
+          }),
+          version: only.feature.version,
+        });
+        setData((current) =>
+          current
+            ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
+            : current,
+        );
+        setCadPreviewGeometries([]);
+        addToast("success", t("cad.transform.successSingle"));
+      } else {
+        const updated = await mapApi.replace({
+          layers: data.layers,
+          features: data.features.map((f) => {
+            const nextGeom = validatedMap.get(f.id);
+            return nextGeom ? { ...f, geometry: nextGeom } : f;
+          }),
+        });
+        setData(updated);
+        setCadPreviewGeometries([]);
+        addToast("success", t("cad.transform.successBatch", { count: updates.length }));
+      }
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // GP-11: Save snapped A* route & planned street corridor, or adopt / hide single basemap road segment.
+  async function ensureRoutesLayer(preferredLayerId: string | null): Promise<Layer> {
+    if (preferredLayerId) {
+      const found = layers.find((l) => l.id === preferredLayerId);
+      if (found) return found;
+    }
+    const existingRoutes = layers.find(
+      (l) => l.kind === "routes" && (!l.locked || Boolean(data?.canPublish)),
+    );
+    if (existingRoutes && preferredLayerId !== null) return existingRoutes;
+    const newLayerId = crypto.randomUUID();
+    return mapApi.saveLayer(newLayerId, {
+      name: t("map.layerKind.routes"),
+      color: "#037E87",
+      kind: "routes",
+      published: false,
+      version: 0,
+    });
+  }
+
+  async function handleSaveRoute(payload: SaveRoutePayload) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const validGeometry = geometrySchema.parse(payload.geometry);
+      await requireRegion(validGeometry);
+      const targetLayer = await ensureRoutesLayer(payload.layerId);
+      if (targetLayer.locked && !data?.canPublish) {
+        addToast("warning", t("cad.lockedWarning"));
+        return;
+      }
+      const props: Record<string, string | number | boolean | null> = {
+        name: payload.name,
+        notes: "",
+        distanceMeters: Math.round(payload.distanceMeters * 10) / 10,
+      };
+      if (payload.roadNames.length > 0) {
+        props.roadNames = payload.roadNames.join(" · ");
+      }
+      if (payload.roadWidthMeters && payload.roadWidthMeters > 0) {
+        props.roadWidthMeters = payload.roadWidthMeters;
+        props.oneway = payload.oneway;
+        if (payload.corridorAreaSqM !== null) {
+          props.corridorAreaSqM = payload.corridorAreaSqM;
+        }
+      }
+
+      const featureInput = featureInputSchema.parse({
+        layerId: targetLayer.id,
+        geometry: validGeometry,
+        properties: props,
+        ...(payload.roadWidthMeters && payload.roadWidthMeters > 0
+          ? {
+              style: {
+                roadWidthMeters: payload.roadWidthMeters,
+                direction: payload.oneway ? "oneway" : "twoway",
+              },
+            }
+          : {}),
+        version: 0,
+      });
+      const featureId = crypto.randomUUID();
+      const saved = await mapApi.saveFeature(featureId, featureInput);
+      const reloaded = await mapApi.load();
+      setData(reloaded);
+      setActiveLayer(targetLayer.id);
+      setHidden((ids) => ids.filter((id) => id !== targetLayer.id));
+      selectSingleFeature(saved.id);
+      setRouteWaypoints([]);
+      setRoutePreview(null);
+      addToast("success", t("routes.save.savedToast"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAdoptBasemapRoad(
+    road: PickedBasemapRoad,
+    roadWidthMeters: number | null,
+    oneway: boolean,
+  ) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const validGeometry = geometrySchema.parse(road.geometry);
+      await requireRegion(validGeometry);
+      const preferredLayer =
+        layers.find((l) => l.kind === "routes" && (!l.locked || Boolean(data?.canPublish))) ??
+        layers.find((l) => l.id === activeLayer && (!l.locked || Boolean(data?.canPublish)));
+      const targetLayer = await ensureRoutesLayer(preferredLayer?.id ?? null);
+      const featureId = crypto.randomUUID();
+      const featureInput = featureInputSchema.parse({
+        layerId: targetLayer.id,
+        geometry: validGeometry,
+        properties: {
+          name: road.name || t("routes.segment.unnamedRoad"),
+          notes: "",
+          roadClass: road.roadClass,
+          ...(roadWidthMeters && roadWidthMeters > 0
+            ? { roadWidthMeters, oneway }
+            : {}),
+        },
+        ...(roadWidthMeters && roadWidthMeters > 0
+          ? {
+              style: {
+                roadWidthMeters,
+                direction: oneway ? "oneway" : "twoway",
+              },
+            }
+          : {}),
+        ...(road.sourceId ? { basemapSourceId: road.sourceId } : {}),
+        version: 0,
+      });
+      const savedFeature = await mapApi.saveFeature(featureId, featureInput);
+      const reloaded = await mapApi.load();
+      setData(reloaded);
+      setActiveLayer(targetLayer.id);
+      setHidden((ids) => ids.filter((id) => id !== targetLayer.id));
+      setPickedRoad(null);
+      closeRoutePanel();
+      selectSingleFeature(savedFeature.id);
+      addToast("success", t("routes.segment.adoptedToast"));
+      try {
+        canvas.current?.begin("LineString", savedFeature);
+        setMeasuring(false);
+        setDrawingKind("LineString");
+        setDraft({ ...savedFeature, properties: { ...savedFeature.properties } });
+      } catch {
+        // Feature is already saved & selected even if TerraDraw could not activate immediately.
+      }
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleHideBasemapRoad(road: PickedBasemapRoad) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const validGeometry = geometrySchema.parse(road.geometry);
+      await requireRegion(validGeometry);
+      const id = crypto.randomUUID();
+      const input = basemapOverrideInputSchema.parse({
+        kind: "hide_road",
+        sourceId: road.sourceId ?? null,
+        targetLayer: "transportation",
+        geometry: validGeometry,
+        replacedByFeatureId: null,
+        published: false,
+        reason: road.name ?? road.roadClass,
+        version: 0,
+      });
+      const saved = await mapApi.saveOverride(id, input);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              overrides: [...(current.overrides ?? []).filter((o) => o.id !== saved.id), saved],
+            }
+          : current,
+      );
+      setPickedRoad(null);
+      addToast("success", t("routes.segment.hiddenToast"));
     } catch (e) {
       const code =
         e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
@@ -1828,6 +2520,7 @@ export default function MapWorkspace({
           hiddenLayers={hidden}
           layerOpacities={layerOpacities}
           selected={selected}
+          selectedIds={selectedIds}
           editing={draft?.version ? draft.id : null}
           inset={inset}
           displayCrs={displayCrs}
@@ -1844,14 +2537,47 @@ export default function MapWorkspace({
             setCogoPickedPoint(coord);
             setCogoPickingPoint(false);
           }}
-          onSelect={(id) => {
+          cadPreviewGeometries={cadPreviewGeometries}
+          cadPickFeatureMode={cadMode?.kind === "pick_cutter"}
+          onPickCadFeature={handlePickCadFeature}
+          routeMode={routeOpen ? routeMode : null}
+          routePreview={routePreview}
+          onViewportRoads={setViewportRoads}
+          onPickRouteWaypoint={(coord) => {
+            setRouteWaypoints((prev) => [
+              ...prev,
+              { id: crypto.randomUUID(), rawLngLat: coord },
+            ]);
+          }}
+          onPickBasemapRoad={(road) => {
+            setPickedRoad(road);
+          }}
+          onSelect={(id, options) => {
             if (!dirty && !saving) {
               setPickedBuilding(null);
               setPickedGhostOverride(null);
-              setSelected(id);
+              if (options?.shiftKey) {
+                toggleFeatureInSelection(id);
+              } else {
+                selectSingleFeature(id);
+              }
             }
           }}
           onCreated={(geometry) => {
+            if (cadMode?.kind === "split" && geometry.type === "LineString") {
+              const targetId = cadMode.targetId;
+              canvas.current?.cancel();
+              setCadMode(null);
+              void handleCompleteCadSplit(targetId, geometry);
+              return;
+            }
+            if (cadMode?.kind === "courtyard" && geometry.type === "Polygon") {
+              const targetId = cadMode.targetId;
+              canvas.current?.cancel();
+              setCadMode(null);
+              void handleCompleteCadCourtyard(targetId, geometry);
+              return;
+            }
             if (namedAreaOutlineDraft) {
               if (geometry.type === "Polygon" || geometry.type === "MultiPolygon") {
                 setNamedAreaOutlineDraft((d) =>
@@ -1871,7 +2597,7 @@ export default function MapWorkspace({
           onManualZoom={() => setLockedScale(null)}
           onPickBasemapBuilding={(building) => {
             if (dirty || saving) return;
-            setSelected(null);
+            clearSelection();
             setPickedGhostOverride(null);
             setPickedBuilding(building);
           }}
@@ -1879,7 +2605,7 @@ export default function MapWorkspace({
             if (dirty || saving) return;
             const found = overrides.find((o) => o.id === overrideId);
             if (!found) return;
-            setSelected(null);
+            clearSelection();
             setPickedBuilding(null);
             setPickedGhostOverride(found);
           }}
@@ -1895,9 +2621,11 @@ export default function MapWorkspace({
             activeKind={
               draft
                 ? drawingKind
-                : clearZoneDraft || namedAreaOutlineDraft
-                  ? "Polygon"
-                  : null
+                : cadMode?.kind === "split"
+                  ? "LineString"
+                  : cadMode?.kind === "courtyard" || clearZoneDraft || namedAreaOutlineDraft
+                    ? "Polygon"
+                    : null
             }
             measuring={measuring}
             canEdit={Boolean(canEdit)}
@@ -1907,17 +2635,13 @@ export default function MapWorkspace({
             snapConfig={snapConfig}
             orthoConfig={orthoConfig}
             cogoOpen={cogoOpen}
+            cadOpen={cadOpen}
+            routeOpen={routeOpen}
             onChangeSnapConfig={setSnapConfig}
             onChangeOrthoConfig={setOrthoConfig}
-            onToggleCogo={() =>
-              setCogoOpen((open) => {
-                if (open) {
-                  setCogoPickingPoint(false);
-                  setCogoPreview(null);
-                }
-                return !open;
-              })
-            }
+            onToggleCogo={toggleCogoPanel}
+            onToggleCad={toggleCadPanel}
+            onToggleRoute={toggleRoutePanel}
             onBeginDraw={(kind, measure) => begin(kind, undefined, measure)}
             onCancelDraw={cancel}
             onUndo={() =>
@@ -1940,6 +2664,39 @@ export default function MapWorkspace({
             }
           />
         </div>
+
+        {/* 2.25. GP-09 Multi-Select Floating Pill */}
+        {selectedIds.length >= 2 && !draft && !clearZoneDraft && !layerForm && (
+          <div
+            data-testid="map-multiselect-pill"
+            role="status"
+            className="gis-multiselect-pill gis-no-print pointer-events-auto flex items-center gap-2 rounded-full border border-primary/40 bg-surface-raised/95 px-3 py-1.5 text-xs font-bold text-ink shadow-lg dark:shadow-none"
+          >
+            <Layers2 className="size-3.5 text-primary shrink-0" aria-hidden="true" />
+            <span className="tabular-nums text-primary-strong">
+              {t("cad.selectionCount", {
+                count: formatGisNumber(selectedIds.length, i18n.language),
+              })}
+            </span>
+            <button
+              type="button"
+              data-testid="multiselect-open-cad"
+              onClick={openCadToolsForSelection}
+              className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary hover:bg-primary-hover"
+            >
+              <Scissors className="size-3" aria-hidden="true" />
+              <span>{t("cad.openButton")}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="multiselect-clear"
+              onClick={clearSelection}
+              className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
+            >
+              {t("cad.clearSelection")}
+            </button>
+          </div>
+        )}
 
         {/* 2.5. GP-04 Live Survey Coordinates, Exact Scale Lock & Metric Grid Bar */}
         <div
@@ -2023,6 +2780,9 @@ export default function MapWorkspace({
           projects={projects}
           data={data}
           selectedId={selected}
+          selectedIds={selectedIds}
+          onToggleSelectFeature={toggleFeatureInSelection}
+          onClearSelection={clearSelection}
           busy={busy || !ready}
           canEdit={Boolean(canEdit)}
           hiddenLayers={hidden}
@@ -2033,18 +2793,15 @@ export default function MapWorkspace({
           }
           tableOpen={tableOpen}
           cogoOpen={cogoOpen}
-          onToggleCogo={() =>
-            setCogoOpen((open) => {
-              if (open) {
-                setCogoPickingPoint(false);
-                setCogoPreview(null);
-              }
-              return !open;
-            })
-          }
+          onToggleCogo={toggleCogoPanel}
+          cadOpen={cadOpen}
+          onToggleCad={toggleCadPanel}
+          onOpenCadTools={openCadToolsForSelection}
+          routeOpen={routeOpen}
+          onToggleRoute={toggleRoutePanel}
           canvas={canvas}
           onSelectFeature={(id) => {
-            setSelected(id);
+            selectSingleFeature(id);
             if (id) {
               setPickedBuilding(null);
               setPickedGhostOverride(null);
@@ -2064,7 +2821,7 @@ export default function MapWorkspace({
           onUpdateData={(next) => {
             setData(next);
             addToast("success", savedText);
-            if (!next.features.some((f) => f.id === selected)) setSelected(null);
+            if (!next.features.some((f) => f.id === selected)) clearSelection();
           }}
           onOpenTable={() => setTableOpen((open) => !open)}
           onOpenStyleEditor={(layer) => {
@@ -2126,7 +2883,7 @@ export default function MapWorkspace({
           onZoomToOverride={(ov) => canvas.current?.fitGeometry(ov.geometry)}
           selectedFeature={selectedFeature}
           selectedLayer={selectedLayer}
-          onCloseInspector={() => setSelected(null)}
+          onCloseInspector={clearSelection}
           onEditGeometry={() => {
             if (
               selectedFeature &&
@@ -2291,7 +3048,7 @@ export default function MapWorkspace({
       {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel).
           It sits below the drawing toolbar, which can reach this corner, and on wider screens
           beside the map controls rather than over them. */}
-      {selectedFeature && !cogoOpen && !draft && !clearZoneDraft && !layerForm && (
+      {selectedFeature && !cogoOpen && !cadOpen && !routeOpen && !draft && !clearZoneDraft && !layerForm && (
         <div className="gis-no-print hidden md:block absolute md:top-20 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
@@ -2302,7 +3059,7 @@ export default function MapWorkspace({
             canPublish={Boolean(data?.canPublish)}
             disabled={busy}
             bufferRadius={bufferRadius}
-            onClose={() => setSelected(null)}
+            onClose={clearSelection}
             onEditGeometry={() => {
               if (
                 selectedFeature.geometry.type === "Point" ||
@@ -2312,6 +3069,7 @@ export default function MapWorkspace({
                 begin(selectedFeature.geometry.type, selectedFeature);
               }
             }}
+            onOpenCadTools={openCadToolsForSelection}
             onDuplicate={(buf) => void duplicateFeature(buf)}
             onDelete={() => void deleteFeature(selectedFeature.id)}
             onUpdateProperties={updateProperties}
@@ -2350,6 +3108,59 @@ export default function MapWorkspace({
         />
       )}
 
+      {/* 4.6. GP-09 CAD Geometry Operations & Multi-Select Batch Transform Panel */}
+      {data && (
+        <CadToolsPanel
+          open={cadOpen}
+          canEdit={Boolean(canEdit)}
+          canPublish={Boolean(data.canPublish)}
+          busy={busy || saving}
+          layers={layers}
+          selectedFeatures={selectedFeatures}
+          interactiveMode={cadMode}
+          onClose={closeCadPanel}
+          onClearSelection={clearSelection}
+          onCancelInteractiveMode={handleCancelCadMode}
+          onStartSplit={handleStartCadSplit}
+          onStartCourtyardHole={handleStartCadCourtyard}
+          onStartPickCutter={handleStartCadPickCutter}
+          onMergePolygons={handleMergePolygons}
+          onClipOrErase={handleApplyClipOrErase}
+          onPreviewChange={setCadPreviewGeometries}
+          onApplyTransform={handleApplyCadTransform}
+        />
+      )}
+
+      {/* 4.7. GP-11 Client-Side Snap-to-Road Route Picker & Planned Street Corridors Panel */}
+      {data && (
+        <RoutePickerPanel
+          open={routeOpen}
+          mode={routeMode}
+          onModeChange={(nextMode) => {
+            setRouteMode(nextMode);
+            if (nextMode === "route") setPickedRoad(null);
+          }}
+          canEdit={Boolean(canEdit)}
+          canPublish={Boolean(data.canPublish)}
+          busy={busy || saving}
+          layers={layers}
+          activeLayerId={activeLayer}
+          viewportRoads={viewportRoads}
+          waypoints={routeWaypoints}
+          pickedRoad={pickedRoad}
+          onChangeWaypoints={setRouteWaypoints}
+          onClearPickedRoad={() => setPickedRoad(null)}
+          onRefreshRoads={() => {
+            setViewportRoads(canvas.current?.queryViewportRoads() ?? []);
+          }}
+          onPreviewChange={setRoutePreview}
+          onSaveRoute={handleSaveRoute}
+          onAdoptRoad={handleAdoptBasemapRoad}
+          onHideRoad={handleHideBasemapRoad}
+          onClose={closeRoutePanel}
+        />
+      )}
+
       {/* 5. Dockable Bottom Attribute Table Drawer */}
       {data && (
         <AttributeTableDrawer
@@ -2363,7 +3174,7 @@ export default function MapWorkspace({
           busy={busy}
           onClose={() => setTableOpen(false)}
           onSelectFeature={(id) => {
-            setSelected(id);
+            selectSingleFeature(id);
             const feat = features.find((f) => f.id === id);
             if (feat?.geometry.type === "Point") {
               canvas.current?.goTo(feat.geometry.coordinates as [number, number]);

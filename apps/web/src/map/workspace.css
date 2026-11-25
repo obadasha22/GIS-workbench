@@ -202,6 +202,29 @@
   }
 }
 
+/* GP-09 Multi-select floating pill: centered below ActionDock, clear of workspace panel. */
+.gis-multiselect-pill {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  z-index: 29;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  transform: translateX(-50%);
+}
+
+@media (min-width: 768px) {
+  .gis-multiselect-pill {
+    top: 4.75rem;
+    left: calc(50% + 12.5rem);
+    max-width: calc(100% - 27rem);
+  }
+
+  [dir="rtl"] .gis-multiselect-pill {
+    left: calc(50% - 12.5rem);
+  }
+}
+
 /* GP-04 Coordinate Status Bar: compact bottom overlay clear of panel, controls, and credits. */
 .gis-coord-bar-wrap {
   position: absolute;

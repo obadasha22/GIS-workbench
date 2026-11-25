@@ -16,6 +16,8 @@ import {
   ChevronDown,
   CornerUpRight,
   Compass,
+  Scissors,
+  Route,
 } from "lucide-react";
 import type { DrawKind } from "../map/MapCanvas";
 import {
@@ -35,9 +37,13 @@ interface ActionDockProps {
   snapConfig?: SnapConfig;
   orthoConfig?: OrthoConfig;
   cogoOpen?: boolean;
+  cadOpen?: boolean;
+  routeOpen?: boolean;
   onChangeSnapConfig?: (next: SnapConfig) => void;
   onChangeOrthoConfig?: (next: OrthoConfig) => void;
   onToggleCogo?: () => void;
+  onToggleCad?: () => void;
+  onToggleRoute?: () => void;
   onBeginDraw: (kind: DrawKind, measure?: boolean) => void;
   onCancelDraw: () => void;
   onUndo: () => void;
@@ -54,9 +60,13 @@ export default function ActionDock({
   snapConfig = DEFAULT_SNAP_CONFIG,
   orthoConfig = DEFAULT_ORTHO_CONFIG,
   cogoOpen = false,
+  cadOpen = false,
+  routeOpen = false,
   onChangeSnapConfig,
   onChangeOrthoConfig,
   onToggleCogo,
+  onToggleCad,
+  onToggleRoute,
   onBeginDraw,
   onCancelDraw,
   onUndo,
@@ -319,6 +329,48 @@ export default function ActionDock({
           >
             <Compass className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("cogo.openButton")}</span>
+          </button>
+        )}
+
+        {/* GP-09 CAD Geometry Operations Panel Toggle */}
+        {onToggleCad && (
+          <button
+            type="button"
+            data-testid="cad-toggle"
+            aria-pressed={cadOpen}
+            title={t("cad.openTooltip")}
+            aria-label={t("cad.openTooltip")}
+            disabled={disabled}
+            onClick={onToggleCad}
+            className={`flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-all ${
+              cadOpen
+                ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
+                : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 active:scale-95"
+            }`}
+          >
+            <Scissors className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("cad.openButton")}</span>
+          </button>
+        )}
+
+        {/* GP-11 Snap-to-Road & Corridors Panel Toggle */}
+        {onToggleRoute && (
+          <button
+            type="button"
+            data-testid="route-toggle"
+            aria-pressed={routeOpen}
+            title={t("routes.openTooltip")}
+            aria-label={t("routes.openTooltip")}
+            disabled={disabled}
+            onClick={onToggleRoute}
+            className={`flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-all ${
+              routeOpen
+                ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
+                : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 active:scale-95"
+            }`}
+          >
+            <Route className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("routes.openButton")}</span>
           </button>
         )}
 

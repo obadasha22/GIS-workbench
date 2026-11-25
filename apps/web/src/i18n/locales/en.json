@@ -1536,5 +1536,144 @@
     "invalidInput": "Check the entered numeric values.",
     "createdToast": "COGO geometry created.",
     "updatedToast": "Feature geometry updated."
+  },
+  "cad": {
+    "title": "CAD Geometry Tools",
+    "openButton": "CAD",
+    "openTooltip": "CAD geometry operations (Split, Merge, Clip, Erase, Hole, Transform)",
+    "close": "Close CAD panel",
+    "selectionCount": "{{count}} selected",
+    "clearSelection": "Clear",
+    "selectMultiHint": "Shift+Click features on the map or use checkboxes in the panel to multi-select.",
+    "lockedWarning": "One or more selected features belong to a locked layer. Unlock the layer to modify them.",
+    "readOnlyWarning": "Read-only access. Geometry editing is disabled.",
+    "noSelection": "Select one or more features on the map to run CAD geometry operations.",
+    "tabs": {
+      "boolean": "Boolean & Cut",
+      "transform": "Transform"
+    },
+    "split": {
+      "title": "Split polygon by line",
+      "action": "Split by Line",
+      "hint": "Select a single unlocked polygon, then draw a cut line across it.",
+      "drawingHint": "Draw a cut line across the selected polygon, then double-click to split.",
+      "needOnePolygon": "Select exactly one unlocked polygon to split.",
+      "success": "Polygon split into {{count}} parts.",
+      "noParts": "The cut line did not divide the polygon into two or more valid parts."
+    },
+    "courtyard": {
+      "title": "Cut courtyard hole",
+      "action": "Cut Hole",
+      "hint": "Draw an inner polygon to punch a courtyard hole inside the selected polygon.",
+      "drawingHint": "Draw the inner courtyard ring inside the selected polygon, then double-click to cut.",
+      "needOnePolygon": "Select exactly one unlocked polygon to cut a courtyard hole.",
+      "success": "Courtyard hole cut successfully."
+    },
+    "merge": {
+      "title": "Merge / Union polygons",
+      "action": "Merge Polygons",
+      "hint": "Select 2 or more unlocked polygons to dissolve shared boundaries into one shape.",
+      "needTwoPolygons": "Select at least 2 unlocked polygons to merge.",
+      "success": "Merged {{count}} polygons into one feature.",
+      "failed": "Could not merge the selected polygons."
+    },
+    "clipErase": {
+      "title": "Clip / Erase",
+      "clipAction": "Clip (Keep Overlap)",
+      "eraseAction": "Erase (Subtract)",
+      "pickCutterClip": "Pick Cutter to Clip",
+      "pickCutterErase": "Pick Cutter to Erase",
+      "pickingHintClip": "Click another polygon on the map to keep only its overlap with the target…",
+      "pickingHintErase": "Click another polygon on the map to subtract it from the target…",
+      "targetLabel": "Target",
+      "cutterLabel": "Cutter",
+      "swap": "Swap",
+      "needPolygon": "Select 1 polygon (then pick cutter on map) or select 2 polygons.",
+      "clipSuccess": "Polygon clipped successfully.",
+      "eraseSuccess": "Polygon erased successfully.",
+      "emptyResult": "Operation produced an empty geometry; original feature was kept."
+    },
+    "transform": {
+      "title": "Exact Metric Transform",
+      "batchBadge": "Batch ({{count}} features)",
+      "dxLabel": "ΔX East (m)",
+      "dyLabel": "ΔY North (m)",
+      "rotateLabel": "Rotate (° CW)",
+      "scaleLabel": "Scale (%)",
+      "perFeaturePivot": "Rotate / scale each feature around its own centroid",
+      "previewActive": "Live preview active on map",
+      "reset": "Reset",
+      "apply": "Apply Transform",
+      "invalidInput": "Enter valid numeric values (scale must be greater than 0%).",
+      "noChange": "Change at least one transform value before applying.",
+      "successSingle": "Feature transformed.",
+      "successBatch": "Transformed {{count}} features."
+    },
+    "cancelMode": "Cancel",
+    "multiSelect": {
+      "toggleCheckbox": "Toggle selection for {{name}}",
+      "lockedTooltip": "Locked layer"
+    }
+  },
+  "routes": {
+    "title": "Snap-to-Road & Corridors",
+    "openButton": "Routes",
+    "openTooltip": "Snap-to-road A* route picker and planned street corridors",
+    "close": "Close route picker",
+    "modes": {
+      "route": "A-to-B Route",
+      "segment": "Pick Road"
+    },
+    "graphStatus": "{{roads}} viewport road segments loaded",
+    "graphEmpty": "No visible roads in current view. Zoom in (z13+) to load the street network.",
+    "refreshRoads": "Refresh roads",
+    "clickToAddWaypoint": "Click on the map to place route waypoints (snaps automatically to roads).",
+    "clickToPickRoad": "Click any basemap road segment on the map to adopt or hide it.",
+    "waypointsTitle": "Waypoints ({{count}})",
+    "waypointsEmpty": "Add at least 2 stops on the map to compute a snapped route.",
+    "stopLabel": "Stop {{index}}",
+    "snappedBadge": "Snapped ({{dist}} m)",
+    "offRoadBadge": "Off-road",
+    "moveUp": "Move stop up",
+    "moveDown": "Move stop down",
+    "removeStop": "Remove stop",
+    "clearStops": "Clear stops",
+    "respectOneway": "Respect one-way streets",
+    "distance": "Distance",
+    "roadNames": "Matched roads",
+    "fallbackWarning": "Fallback straight line — one or more stops could not be connected on visible roads.",
+    "corridor": {
+      "title": "Planned street corridor (optional)",
+      "widthLabel": "Right-of-way width (m)",
+      "none": "Line only",
+      "presetWidth": "{{width}} m",
+      "onewayArrows": "One-way direction arrows",
+      "areaLabel": "Corridor area",
+      "areaValue": "{{sqm}} m² ({{dunums}} dunums)"
+    },
+    "save": {
+      "nameLabel": "Route name",
+      "namePlaceholder": "e.g. Mezzeh East Corridor",
+      "defaultName": "Planned Route",
+      "layerLabel": "Destination layer",
+      "autoCreateRoutesLayer": "Create new “Routes” layer",
+      "action": "Save Route",
+      "savedToast": "Route saved to layer.",
+      "needWaypoints": "Place at least 2 waypoints before saving."
+    },
+    "segment": {
+      "title": "Selected basemap road",
+      "empty": "No basemap road selected yet. Click any road line on the map.",
+      "unnamedRoad": "Unnamed road segment",
+      "classLabel": "Road class",
+      "lengthLabel": "Segment length",
+      "onewayLabel": "Direction",
+      "onewayYes": "One-way",
+      "onewayNo": "Two-way",
+      "adopt": "Adopt & Edit",
+      "hide": "Hide Basemap Road",
+      "adoptedToast": "Basemap road adopted into editable layer.",
+      "hiddenToast": "Basemap road hidden non-destructively."
+    }
   }
 }

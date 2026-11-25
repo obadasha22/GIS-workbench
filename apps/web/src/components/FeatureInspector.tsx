@@ -11,6 +11,7 @@ import {
   Maximize2,
   Save,
   Lock,
+  Scissors,
 } from "lucide-react";
 import type { Layer, MapFeature } from "@damascus/shared";
 import { gisNumberLocale } from "@damascus/ui";
@@ -30,6 +31,7 @@ interface FeatureInspectorProps {
   bufferRadius: number;
   onClose: () => void;
   onEditGeometry: () => void;
+  onOpenCadTools?: () => void;
   onDuplicate: (withBuffer: boolean) => void;
   onDelete: () => void;
   onUpdateProperties: (properties: Record<string, unknown>) => void;
@@ -47,6 +49,7 @@ export default function FeatureInspector({
   bufferRadius,
   onClose,
   onEditGeometry,
+  onOpenCadTools,
   onDuplicate,
   onDelete,
   onUpdateProperties,
@@ -291,6 +294,20 @@ export default function FeatureInspector({
             <Edit3 className="size-4" />
             {t("map.editFeature")}
           </button>
+
+          {onOpenCadTools && (
+            <button
+              type="button"
+              data-testid="inspector-open-cad"
+              disabled={disabled}
+              onClick={onOpenCadTools}
+              title={t("cad.openTooltip")}
+              aria-label={t("cad.openTooltip")}
+              className="flex items-center justify-center size-9 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+            >
+              <Scissors className="size-4 text-primary" />
+            </button>
+          )}
 
           <button
             type="button"

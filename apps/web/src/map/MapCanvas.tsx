@@ -51,6 +51,7 @@ import type { i18n as I18n } from "i18next";
 import type {
   Geometry as GeoJSONGeometry,
   LineString,
+  MultiLineString,
   MultiPolygon,
   Polygon,
 } from "geojson";
@@ -133,6 +134,12 @@ import {
   type SnapConfig,
   type SnapTargetKind,
 } from "./snapping";
+import { buildStreetCorridor, type RoadInputFeature } from "./road-router";
+import type {
+  PickedBasemapRoad,
+  RoutePickerMode,
+  RoutePreviewData,
+} from "../components/RoutePickerPanel";
 
 setWorkerUrl(workerUrl);
 // Margins kept when framing the whole region; the camera limits are derived from them.
@@ -214,6 +221,8 @@ export interface MapHandle {
   /** New text for the shown result's card, such as after a language switch; the map stays. */
   relabelPlace(place: PlaceView): void;
   clearPlace(): void;
+  /** Extracts currently visible openmaptiles:transportation road line features (GP-11). */
+  queryViewportRoads(): RoadInputFeature[];
 }
 
 /** A read-only area drawn with its own style, such as a named area the team drew. */
@@ -267,6 +276,8 @@ type Props = {
   hiddenLayers?: string[];
   layerOpacities?: Record<string, number>;
   selected: string | null;
+  /** Multi-selected feature IDs highlighted together on the map (GP-09). */
+  selectedIds?: string[];
   editing: string | null;
   /** Pixels of the map hidden by panels on each side; framing and centring use the rest. */
   inset?: Padding;
@@ -282,7 +293,7 @@ type Props = {
   pickedBuilding?: PickedBasemapBuilding | null;
   /** Initial runtime basemap layer-group switches (GP-05). */
   basemapGroups?: BasemapGroupState;
-  onSelect(id: string): void;
+  onSelect(id: string, options?: { shiftKey?: boolean }): void;
   onCreated(geometry: Geometry): void;
   onReady(ready: boolean): void;
   onError?(message: string): void;
@@ -308,6 +319,22 @@ type Props = {
   pickPointMode?: boolean;
   /** Callback delivering the clicked [lng, lat] coordinate when pickPointMode is active (GP-08). */
   onPickPoint?(coord: CoordPair): void;
+  /** Live CAD metric transform preview geometries rendered on canvas (GP-09). */
+  cadPreviewGeometries?: Geometry[];
+  /** When true, clicking a team feature picks it as a CAD cutter polygon (GP-09). */
+  cadPickFeatureMode?: boolean;
+  /** Callback delivering clicked feature ID when cadPickFeatureMode is active (GP-09). */
+  onPickCadFeature?(id: string): void;
+  /** Active snap-to-road mode: "route" adds waypoints, "segment" picks basemap roads (GP-11). */
+  routeMode?: RoutePickerMode | null;
+  /** Live route / corridor / waypoint / picked-road preview data (GP-11). */
+  routePreview?: RoutePreviewData | null;
+  /** Callback delivering viewport openmaptiles:transportation line features (GP-11). */
+  onViewportRoads?(roads: RoadInputFeature[]): void;
+  /** Callback delivering clicked [lng, lat] waypoint in route mode (GP-11). */
+  onPickRouteWaypoint?(coord: CoordPair): void;
+  /** Callback delivering clicked basemap road segment in segment pick mode (GP-11). */
+  onPickBasemapRoad?(road: PickedBasemapRoad): void;
 };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -421,6 +448,109 @@ function printed(map: Map, i18n: I18n): Printed {
 function measurable(geometry: GeoJSONGeometry | undefined | null): LineString | Polygon | null {
   return geometry?.type === "LineString" || geometry?.type === "Polygon" ? geometry : null;
 }
+
+const CORRIDOR_ARROW_ICON_ID = "gis-corridor-arrow";
+
+/** Registers a crisp SDF directional arrow icon pointing North (0° bearing) for street corridors. */
+function registerCorridorArrowIcon(map: Map): void {
+  try {
+    if (map.hasImage(CORRIDOR_ARROW_ICON_ID)) return;
+    const size = 24;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(size / 2, 3);
+    ctx.lineTo(size - 4, size - 4);
+    ctx.lineTo(size / 2, size - 9);
+    ctx.lineTo(4, size - 4);
+    ctx.closePath();
+    ctx.fill();
+    const img = ctx.getImageData(0, 0, size, size);
+    map.addImage(CORRIDOR_ARROW_ICON_ID, img, { sdf: true, pixelRatio: 2 });
+  } catch {
+    // Non-canvas/test fallback: arrow symbol layers safely skip missing icon.
+  }
+}
+
+/** Discovers currently loaded & visible openmaptiles:transportation line layers (excluding casings/rail). */
+function getVisibleTransportationLineLayers(map: Map): string[] {
+  const styleLayers = map.getStyle()?.layers ?? [];
+  const ids: string[] = [];
+  for (const layer of styleLayers) {
+    if (
+      layer.type === "line" &&
+      "source" in layer &&
+      layer.source === "openmaptiles" &&
+      "source-layer" in layer &&
+      layer["source-layer"] === "transportation" &&
+      !layer.id.endsWith("_casing") &&
+      !layer.id.includes("rail")
+    ) {
+      if (!map.getLayer(layer.id)) continue;
+      if (map.getLayoutProperty(layer.id, "visibility") === "none") continue;
+      ids.push(layer.id);
+    }
+  }
+  return ids;
+}
+
+/** Safely extracts visible basemap road line features in the current viewport without throwing. */
+function extractViewportRoadsFromMap(map: Map): RoadInputFeature[] {
+  const layers = getVisibleTransportationLineLayers(map);
+  if (layers.length === 0) return [];
+  try {
+    const queried = map.queryRenderedFeatures({ layers });
+    const out: RoadInputFeature[] = [];
+    for (const f of queried) {
+      if (f.geometry.type !== "LineString" && f.geometry.type !== "MultiLineString") continue;
+      const props = (f.properties ?? {}) as Record<string, unknown>;
+      out.push({
+        id: f.id,
+        geometry: f.geometry as LineString | MultiLineString,
+        properties: {
+          class: typeof props.class === "string" ? props.class : undefined,
+          subclass: typeof props.subclass === "string" ? props.subclass : undefined,
+          oneway:
+            typeof props.oneway === "number" ||
+            typeof props.oneway === "boolean" ||
+            typeof props.oneway === "string"
+              ? props.oneway
+              : undefined,
+          name: typeof props.name === "string" ? props.name : undefined,
+          "name:ar": typeof props["name:ar"] === "string" ? props["name:ar"] : undefined,
+          "name:en": typeof props["name:en"] === "string" ? props["name:en"] : undefined,
+        },
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function resolveFeatureRoadWidth(feature: MapFeature): number {
+  const fromStyle = feature.style?.roadWidthMeters;
+  if (typeof fromStyle === "number" && Number.isFinite(fromStyle) && fromStyle > 0) {
+    return fromStyle;
+  }
+  const fromProp = Number(feature.properties.roadWidthMeters);
+  if (Number.isFinite(fromProp) && fromProp > 0) {
+    return fromProp;
+  }
+  return 0;
+}
+
+function resolveFeatureOneway(feature: MapFeature): boolean {
+  if (feature.style?.direction === "oneway") return true;
+  const raw = feature.properties.oneway;
+  return raw === true || raw === 1 || raw === "1" || raw === "yes" || raw === "true";
+}
+
 export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const { t, i18n } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -465,12 +595,19 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const coordGridSourceId = "coord-grid";
   const jumpTargetSourceId = "coord-jump-target";
   const clearZonesSourceId = "basemap-clear-zones";
+  const hideRoadsSourceId = "basemap-hide-roads";
   const ghostSourceId = "basemap-overrides-ghost";
   const pickedSourceId = "basemap-picked-highlight";
   const snapSourceId = "gis-snap-overlay";
   const orthoSourceId = "gis-ortho-guide";
   const edgeLabelsSourceId = "gis-live-edge-labels";
   const cogoPreviewSourceId = "gis-cogo-preview";
+  const savedCorridorsSourceId = "gis-saved-corridors";
+  const savedCorridorArrowsSourceId = "gis-saved-corridor-arrows";
+  const cadPreviewSourceId = "gis-cad-preview";
+  const routePreviewSourceId = "gis-route-preview";
+  const routePreviewArrowsSourceId = "gis-route-preview-arrows";
+  const routePreviewWaypointsSourceId = "gis-route-preview-waypoints";
   function clearSnapOverlays() {
     const m = map.current;
     m?.getSource<GeoJSONSource>(snapSourceId)?.setData({
@@ -760,6 +897,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           () => current.current.onError?.("location_failed"),
           { enableHighAccuracy: true, timeout: 10000 },
         );
+      },
+      queryViewportRoads() {
+        const m = map.current;
+        if (!m || !ready) return [];
+        return extractViewportRoadsFromMap(m);
       },
     }),
     // `t` changes with the language; the card and pin labels need the current one.
@@ -1071,20 +1213,38 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           }));
           // Non-destructive clear-zone demolition mask placed right above basemap buildings and
           // below zoning, roads/labels, and team layers; steps aside when satellite imagery is on.
+          registerCorridorArrowIcon(instance);
           instance.addSource(clearZonesSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addSource(hideRoadsSourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
           const styleLayers = instance.getStyle().layers;
           let lastBaseBuildingIdx = -1;
+          let lastBaseRoadIdx = -1;
           styleLayers.forEach((layer, idx) => {
             if (layer.id.startsWith("building") && !layer.id.startsWith("buildings")) {
               lastBaseBuildingIdx = idx;
+            }
+            if (
+              layer.type === "line" &&
+              "source" in layer &&
+              layer.source === "openmaptiles" &&
+              "source-layer" in layer &&
+              layer["source-layer"] === "transportation"
+            ) {
+              lastBaseRoadIdx = idx;
             }
           });
           const clearZoneBefore =
             (instance.getLayer("zoning-park-mask") && "zoning-park-mask") ||
             (lastBaseBuildingIdx >= 0 ? styleLayers[lastBaseBuildingIdx + 1]?.id : undefined) ||
+            styleLayers.find((layer) => layer.type === "symbol")?.id;
+          const hideRoadBefore =
+            (lastBaseRoadIdx >= 0 ? styleLayers[lastBaseRoadIdx + 1]?.id : undefined) ||
             styleLayers.find((layer) => layer.type === "symbol")?.id;
           const resolveLandColor = () => {
             const bg = instance?.getLayer("background")
@@ -1107,19 +1267,41 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             },
             clearZoneBefore,
           );
+          instance.addLayer(
+            {
+              id: "basemap-hide-road-mask",
+              type: "line",
+              source: hideRoadsSourceId,
+              layout: {
+                visibility: getMapLayerState().satellite ? "none" : "visible",
+                "line-cap": "round",
+                "line-join": "round",
+              },
+              paint: {
+                "line-color": resolveLandColor(),
+                "line-width": ["interpolate", ["linear"], ["zoom"], 12, 5, 16, 14, 19, 24],
+                "line-opacity": 1,
+              },
+            },
+            hideRoadBefore,
+          );
           stopMapLayersSub = subscribeMapLayers(() => {
-            if (!instance?.getLayer("basemap-clear-zone-mask")) return;
-            instance.setLayoutProperty(
-              "basemap-clear-zone-mask",
-              "visibility",
-              getMapLayerState().satellite ? "none" : "visible",
-            );
+            const vis = getMapLayerState().satellite ? "none" : "visible";
+            if (instance?.getLayer("basemap-clear-zone-mask")) {
+              instance.setLayoutProperty("basemap-clear-zone-mask", "visibility", vis);
+            }
+            if (instance?.getLayer("basemap-hide-road-mask")) {
+              instance.setLayoutProperty("basemap-hide-road-mask", "visibility", vis);
+            }
           });
           stopClearZoneTheme = new MutationObserver(() => {
-            if (!instance?.getLayer("basemap-clear-zone-mask")) return;
             window.requestAnimationFrame(() => {
+              const land = resolveLandColor();
               if (instance?.getLayer("basemap-clear-zone-mask")) {
-                instance.setPaintProperty("basemap-clear-zone-mask", "fill-color", resolveLandColor());
+                instance.setPaintProperty("basemap-clear-zone-mask", "fill-color", land);
+              }
+              if (instance?.getLayer("basemap-hide-road-mask")) {
+                instance.setPaintProperty("basemap-hide-road-mask", "line-color", land);
               }
             });
           });
@@ -1159,6 +1341,75 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.addSource(sourceId, {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
+          });
+          // GP-11: Persistent metric street corridor polygons, dashed centerlines, and direction arrows.
+          const isDarkCorridorInit = document.documentElement.classList.contains("dark");
+          instance.addSource(savedCorridorsSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addSource(savedCorridorArrowsSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-corridors-fill",
+            type: "fill",
+            source: savedCorridorsSourceId,
+            filter: ["==", ["get", "role"], "corridor"],
+            layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": [
+                "*",
+                isDarkCorridorInit ? 0.3 : 0.22,
+                ["coalesce", ["get", "layerOpacity"], 1],
+              ],
+            },
+          });
+          instance.addLayer({
+            id: "gis-corridors-outline",
+            type: "line",
+            source: savedCorridorsSourceId,
+            filter: ["==", ["get", "role"], "corridor"],
+            layout: { "line-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "line-color": ["get", "color"],
+              "line-width": ["case", ["get", "selected"], 3.5, 1.8],
+              "line-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+            },
+          });
+          instance.addLayer({
+            id: "gis-corridors-centerline",
+            type: "line",
+            source: savedCorridorsSourceId,
+            filter: ["==", ["get", "role"], "centerline"],
+            layout: { "line-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+            paint: {
+              "line-color": isDarkCorridorInit ? "#E8EEF6" : "#14305E",
+              "line-width": ["case", ["get", "selected"], 2.5, 1.6],
+              "line-dasharray": [4, 3],
+              "line-opacity": ["*", 0.9, ["coalesce", ["get", "layerOpacity"], 1]],
+            },
+          });
+          instance.addLayer({
+            id: "gis-corridors-arrows",
+            type: "symbol",
+            source: savedCorridorArrowsSourceId,
+            layout: {
+              "icon-image": CORRIDOR_ARROW_ICON_ID,
+              "icon-size": 0.72,
+              "icon-rotate": ["get", "bearing"],
+              "icon-rotation-alignment": "map",
+              "icon-allow-overlap": true,
+              "icon-ignore-placement": true,
+            },
+            paint: {
+              "icon-color": isDarkCorridorInit ? "#5CC3CB" : "#14305E",
+              "icon-halo-color": isDarkCorridorInit ? "#0E1828" : "#FFFFFF",
+              "icon-halo-width": 1.2,
+              "icon-opacity": ["coalesce", ["get", "layerOpacity"], 1],
+            },
           });
           instance.addLayer({
             id: "areas",
@@ -1627,6 +1878,163 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             },
           });
 
+          // GP-09: Live CAD metric transform preview overlay (Brandkit Ridge Blue).
+          instance.addSource(cadPreviewSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-cad-preview-fill",
+            type: "fill",
+            source: cadPreviewSourceId,
+            filter: ["==", ["geometry-type"], "Polygon"],
+            paint: { "fill-color": orthoColorInit, "fill-opacity": 0.18 },
+          });
+          instance.addLayer({
+            id: "gis-cad-preview-line",
+            type: "line",
+            source: cadPreviewSourceId,
+            filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
+            paint: {
+              "line-color": orthoColorInit,
+              "line-width": 2.5,
+              "line-dasharray": [5, 3],
+            },
+          });
+          instance.addLayer({
+            id: "gis-cad-preview-point",
+            type: "circle",
+            source: cadPreviewSourceId,
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: {
+              "circle-radius": 6,
+              "circle-color": orthoColorInit,
+              "circle-stroke-color": labelHaloInit,
+              "circle-stroke-width": 2,
+            },
+          });
+
+          // GP-11: Live Snap-to-Road A* route, right-of-way corridor, arrows, and numbered waypoints.
+          const routePrimaryInit = isDarkInit ? "#5CC3CB" : "#037E87";
+          const routeWarnInit = isDarkInit ? "#F3D27A" : "#8A5A0B";
+          instance.addSource(routePreviewSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addSource(routePreviewArrowsSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addSource(routePreviewWaypointsSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-corridor-fill",
+            type: "fill",
+            source: routePreviewSourceId,
+            filter: ["==", ["get", "role"], "corridor"],
+            paint: {
+              "fill-color": routePrimaryInit,
+              "fill-opacity": isDarkInit ? 0.28 : 0.2,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-corridor-outline",
+            type: "line",
+            source: routePreviewSourceId,
+            filter: ["==", ["get", "role"], "corridor"],
+            paint: {
+              "line-color": routePrimaryInit,
+              "line-width": 2,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-line",
+            type: "line",
+            source: routePreviewSourceId,
+            filter: ["all", ["==", ["get", "role"], "route"], ["!=", ["get", "fallback"], true]],
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": routePrimaryInit,
+              "line-width": 4,
+              "line-opacity": 0.92,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-line-fallback",
+            type: "line",
+            source: routePreviewSourceId,
+            filter: ["all", ["==", ["get", "role"], "route"], ["==", ["get", "fallback"], true]],
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": routeWarnInit,
+              "line-width": 3.5,
+              "line-dasharray": [4, 3],
+              "line-opacity": 0.92,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-centerline",
+            type: "line",
+            source: routePreviewSourceId,
+            filter: ["==", ["get", "role"], "centerline"],
+            paint: {
+              "line-color": isDarkInit ? "#E8EEF6" : "#14305E",
+              "line-width": 1.8,
+              "line-dasharray": [4, 3],
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-arrows",
+            type: "symbol",
+            source: routePreviewArrowsSourceId,
+            layout: {
+              "icon-image": CORRIDOR_ARROW_ICON_ID,
+              "icon-size": 0.78,
+              "icon-rotate": ["get", "bearing"],
+              "icon-rotation-alignment": "map",
+              "icon-allow-overlap": true,
+              "icon-ignore-placement": true,
+            },
+            paint: {
+              "icon-color": isDarkInit ? "#5CC3CB" : "#14305E",
+              "icon-halo-color": labelHaloInit,
+              "icon-halo-width": 1.4,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-waypoints-circle",
+            type: "circle",
+            source: routePreviewWaypointsSourceId,
+            paint: {
+              "circle-radius": 10,
+              "circle-color": [
+                "case",
+                ["get", "snapped"],
+                routePrimaryInit,
+                routeWarnInit,
+              ],
+              "circle-stroke-color": labelHaloInit,
+              "circle-stroke-width": 2,
+            },
+          });
+          instance.addLayer({
+            id: "gis-route-preview-waypoints-label",
+            type: "symbol",
+            source: routePreviewWaypointsSourceId,
+            layout: {
+              "text-field": ["get", "label"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 11,
+              "text-allow-overlap": true,
+              "text-ignore-placement": true,
+            },
+            paint: {
+              "text-color": isDarkInit ? "#0E1828" : "#FFFFFF",
+            },
+          });
+
           // Live custom snapping + ortho solver bridged into TerraDraw modes via ref.
           snapToCustomRef.current = (event, context) => {
             const m = instance;
@@ -1841,26 +2249,132 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             if (parsed.success) current.current.onCreated(parsed.data);
           });
           instance.on("click", (event) => {
+            if (!instance) return;
+            const clickableTeamLayers = [
+              "points",
+              "lines",
+              "lines-dashed",
+              "lines-dotted",
+              "gis-corridors-fill",
+              "areas-hatch",
+              "areas",
+              "buildings-flat",
+              "buildings",
+            ].filter((id) => Boolean(instance?.getLayer(id)));
+
+            // GP-09: Picking a cutter polygon on the map for Clip / Erase.
+            if (current.current.cadPickFeatureMode && current.current.onPickCadFeature) {
+              const hit = instance.queryRenderedFeatures(event.point, {
+                layers: clickableTeamLayers,
+              })[0];
+              if (typeof hit?.properties.id === "string") {
+                clearIdentified();
+                current.current.onPickCadFeature(hit.properties.id);
+              }
+              return;
+            }
             if (current.current.pickPointMode && current.current.onPickPoint) {
               current.current.onPickPoint([event.lngLat.lng, event.lngLat.lat]);
               return;
             }
-            if (drawing.current || draftId.current !== null || !instance) return;
+            // GP-11: Route waypoint placement or single basemap road segment pick.
+            if (current.current.routeMode === "route" && current.current.onPickRouteWaypoint) {
+              clearIdentified();
+              current.current.onPickRouteWaypoint([event.lngLat.lng, event.lngLat.lat]);
+              return;
+            }
+            if (current.current.routeMode === "segment" && current.current.onPickBasemapRoad) {
+              clearIdentified();
+              const roadLayers = getVisibleTransportationLineLayers(instance);
+              if (roadLayers.length > 0) {
+                const { x, y } = event.point;
+                try {
+                  const roadHit = instance.queryRenderedFeatures(
+                    [
+                      [x - 8, y - 8],
+                      [x + 8, y + 8],
+                    ],
+                    { layers: roadLayers },
+                  )[0];
+                  if (
+                    roadHit &&
+                    (roadHit.geometry.type === "LineString" ||
+                      roadHit.geometry.type === "MultiLineString")
+                  ) {
+                    const lineGeom: LineString =
+                      roadHit.geometry.type === "LineString"
+                        ? (roadHit.geometry as LineString)
+                        : {
+                            type: "LineString",
+                            coordinates:
+                              (roadHit.geometry as MultiLineString).coordinates[0] ?? [],
+                          };
+                    if (lineGeom.coordinates.length >= 2) {
+                      const rProps = (roadHit.properties ?? {}) as Record<string, unknown>;
+                      let name: string | null =
+                        (typeof rProps[`name:${i18n.language}`] === "string" &&
+                          String(rProps[`name:${i18n.language}`])) ||
+                        (typeof rProps.name === "string" && rProps.name) ||
+                        (typeof rProps["name:ar"] === "string" && rProps["name:ar"]) ||
+                        (typeof rProps["name:en"] === "string" && rProps["name:en"]) ||
+                        null;
+                      if (!name) {
+                        const nameLayerIds = [
+                          "highway-name-major",
+                          "highway-name-minor",
+                          "highway-name-path",
+                        ].filter((id) => Boolean(instance?.getLayer(id)));
+                        if (nameLayerIds.length > 0) {
+                          const labelHit = instance.queryRenderedFeatures(
+                            [
+                              [x - 16, y - 16],
+                              [x + 16, y + 16],
+                            ],
+                            { layers: nameLayerIds },
+                          )[0];
+                          const lProps = (labelHit?.properties ?? {}) as Record<string, unknown>;
+                          name =
+                            (typeof lProps[`name:${i18n.language}`] === "string" &&
+                              String(lProps[`name:${i18n.language}`])) ||
+                            (typeof lProps.name === "string" && lProps.name) ||
+                            (typeof lProps["name:ar"] === "string" && lProps["name:ar"]) ||
+                            (typeof lProps["name:en"] === "string" && lProps["name:en"]) ||
+                            null;
+                        }
+                      }
+                      const rawOneway = rProps.oneway;
+                      const oneway =
+                        rawOneway === 1 ||
+                        rawOneway === "1" ||
+                        rawOneway === -1 ||
+                        rawOneway === "-1" ||
+                        rawOneway === true ||
+                        rawOneway === "yes";
+                      current.current.onPickBasemapRoad({
+                        sourceId: extractBasemapSourceId(roadHit),
+                        geometry: lineGeom,
+                        roadClass: typeof rProps.class === "string" ? rProps.class : "road",
+                        name,
+                        oneway,
+                        lengthMeters: measurement(lineGeom).length,
+                      });
+                    }
+                  }
+                } catch {
+                  // Ignore query errors on unloaded layers.
+                }
+              }
+              return;
+            }
+            if (drawing.current || draftId.current !== null) return;
             const item = instance.queryRenderedFeatures(event.point, {
-              layers: [
-                "points",
-                "lines",
-                "lines-dashed",
-                "lines-dotted",
-                "areas-hatch",
-                "areas",
-                "buildings-flat",
-                "buildings",
-              ],
+              layers: clickableTeamLayers,
             })[0];
             if (typeof item?.properties.id === "string") {
               clearIdentified();
-              current.current.onSelect(item.properties.id);
+              current.current.onSelect(item.properties.id, {
+                shiftKey: Boolean(event.originalEvent?.shiftKey),
+              });
               return;
             }
             const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
@@ -2007,6 +2521,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             );
             src.setData(collection);
           };
+          const refreshViewportRoads = () => {
+            if (!instance || !current.current.routeMode || !current.current.onViewportRoads) return;
+            current.current.onViewportRoads(extractViewportRoadsFromMap(instance));
+          };
           instance.on("mousemove", (event) => {
             const lng = event.lngLat.lng;
             const lat = event.lngLat.lat;
@@ -2023,6 +2541,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           instance.on("moveend", () => {
             emitView();
             refreshCoordGrid();
+            refreshViewportRoads();
           });
           const syncTeamZoom = () => {
             if (!instance) return;
@@ -2037,6 +2556,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             syncTeamZoom();
             emitView();
             refreshCoordGrid();
+            refreshViewportRoads();
           });
           emitView();
           setTeamZoom(Math.round(instance.getZoom() * 4) / 4);
@@ -2110,6 +2630,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       (props.groups ?? []).map((g) => [g.id, g.zIndex]),
     );
     const opacities = props.layerOpacities ?? {};
+    const selectedSet = new Set(props.selectedIds ?? []);
 
     const sortKeyFor = (layer: Layer | undefined): number => {
       if (!layer) return 0;
@@ -2129,17 +2650,75 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       .sort((a, b) => sortKeyFor(layerById.get(a.layerId)) - sortKeyFor(layerById.get(b.layerId)));
 
     const hatchSpecs: HatchPatternSpec[] = [];
+    const corridorFeatures: GeoJSON.Feature[] = [];
+    const corridorArrowFeatures: GeoJSON.Feature[] = [];
+
     const geoFeatures = rendered.map((f) => {
       const layer = layerById.get(f.layerId);
       const layerOpacity = opacities[f.layerId] ?? 1;
+      const isSelected = props.selected === f.id || selectedSet.has(f.id);
+      const sortKey = sortKeyFor(layer);
       const { properties, hatchSpec } = resolveFeatureSymbology(
         f,
         layer,
         layerOpacity,
-        props.selected === f.id,
-        sortKeyFor(layer),
+        isSelected,
+        sortKey,
       );
       if (hatchSpec) hatchSpecs.push(hatchSpec);
+
+      // GP-11: Persistent metric right-of-way corridor rendering for saved LineString/MultiLineString routes.
+      if (f.geometry.type === "LineString" || f.geometry.type === "MultiLineString") {
+        const roadWidthMeters = resolveFeatureRoadWidth(f);
+        if (roadWidthMeters > 0) {
+          const oneway = resolveFeatureOneway(f);
+          try {
+            const built = buildStreetCorridor(f.geometry, roadWidthMeters, { oneway });
+            corridorFeatures.push(
+              {
+                type: "Feature",
+                geometry: built.corridor,
+                properties: {
+                  id: f.id,
+                  role: "corridor",
+                  color: properties.color,
+                  layerOpacity: properties.layerOpacity,
+                  selected: isSelected,
+                  sortKey,
+                },
+              },
+              {
+                type: "Feature",
+                geometry: f.geometry,
+                properties: {
+                  id: f.id,
+                  role: "centerline",
+                  color: properties.color,
+                  layerOpacity: properties.layerOpacity,
+                  selected: isSelected,
+                  sortKey,
+                },
+              },
+            );
+            if (oneway) {
+              for (const arrow of built.arrows) {
+                corridorArrowFeatures.push({
+                  type: "Feature",
+                  geometry: { type: "Point", coordinates: arrow.lngLat },
+                  properties: {
+                    id: f.id,
+                    bearing: arrow.bearingDeg,
+                    layerOpacity: properties.layerOpacity,
+                  },
+                });
+              }
+            }
+          } catch {
+            // Skip degenerate route corridor silently.
+          }
+        }
+      }
+
       return {
         type: "Feature" as const,
         id: f.id,
@@ -2166,12 +2745,21 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       type: "FeatureCollection",
       features: geoFeatures,
     });
+    m.getSource<GeoJSONSource>(savedCorridorsSourceId)?.setData({
+      type: "FeatureCollection",
+      features: corridorFeatures,
+    });
+    m.getSource<GeoJSONSource>(savedCorridorArrowsSourceId)?.setData({
+      type: "FeatureCollection",
+      features: corridorArrowFeatures,
+    });
   }, [
     props.features,
     props.layers,
     props.groups,
     props.layerOpacities,
     props.selected,
+    props.selectedIds,
     props.editing,
     teamZoom,
     ready,
@@ -2209,7 +2797,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             }),
     });
   }, [props.reference, props.referenceOpacity, props.referenceSelected, ready]);
-  // GP-05: Sync non-destructive basemap overrides (hide_building filter, clear-zone masks, ghost outlines).
+  // GP-05 & GP-11: Sync non-destructive basemap overrides (hide_building, hide_road, clear_zone, ghost outlines).
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
@@ -2221,6 +2809,21 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       m.setFilter(layerId, nextFilter ?? null);
     }
     m.getSource<GeoJSONSource>(clearZonesSourceId)?.setData(clearZonesCollection(overrides));
+    m.getSource<GeoJSONSource>(hideRoadsSourceId)?.setData({
+      type: "FeatureCollection",
+      features: overrides
+        .filter(
+          (o) =>
+            o.kind === "hide_road" &&
+            (o.geometry.type === "LineString" || o.geometry.type === "MultiLineString"),
+        )
+        .map((o) => ({
+          type: "Feature" as const,
+          id: o.id,
+          geometry: o.geometry,
+          properties: { id: o.id },
+        })),
+    });
     m.getSource<GeoJSONSource>(ghostSourceId)?.setData(ghostOverridesCollection(overrides));
   }, [props.overrides, ready]);
   // GP-05: Toggle dashed ghost preview visibility.
@@ -2275,6 +2878,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     src.setData(collection);
   }, [props.gridEnabled, props.displayCrs, ready]);
   useEffect(() => {
+    if ((current.current.selectedIds?.length ?? 0) > 1) return;
     const feature = current.current.features.find((f) => f.id === props.selected);
     if (!feature || !ready) return;
     const bounds = new LngLatBounds();
@@ -2316,6 +2920,92 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         : [],
     });
   }, [props.cogoPreview, ready]);
+  // GP-09: Live CAD metric transform preview overlay.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const src = m.getSource<GeoJSONSource>(cadPreviewSourceId);
+    if (!src) return;
+    src.setData({
+      type: "FeatureCollection",
+      features: (props.cadPreviewGeometries ?? []).map((geometry) => ({
+        type: "Feature" as const,
+        properties: {},
+        geometry,
+      })),
+    });
+  }, [props.cadPreviewGeometries, ready]);
+  // GP-11: Live Snap-to-Road A* route, corridor, arrows, and numbered waypoint preview.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const routeSrc = m.getSource<GeoJSONSource>(routePreviewSourceId);
+    const arrowSrc = m.getSource<GeoJSONSource>(routePreviewArrowsSourceId);
+    const wpSrc = m.getSource<GeoJSONSource>(routePreviewWaypointsSourceId);
+    if (!routeSrc || !arrowSrc || !wpSrc) return;
+
+    const preview = props.routePreview;
+    if (!preview) {
+      routeSrc.setData({ type: "FeatureCollection", features: [] });
+      arrowSrc.setData({ type: "FeatureCollection", features: [] });
+      wpSrc.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+
+    const lineAndCorridorFeatures: GeoJSON.Feature[] = [];
+    if (preview.corridor) {
+      lineAndCorridorFeatures.push({
+        type: "Feature",
+        geometry: preview.corridor.corridor,
+        properties: { role: "corridor" },
+      });
+    }
+    if (preview.routeLine) {
+      lineAndCorridorFeatures.push({
+        type: "Feature",
+        geometry: preview.routeLine,
+        properties: {
+          role: preview.corridor ? "centerline" : "route",
+          fallback: preview.isFallback,
+        },
+      });
+      if (preview.corridor && preview.isFallback) {
+        lineAndCorridorFeatures.push({
+          type: "Feature",
+          geometry: preview.routeLine,
+          properties: { role: "route", fallback: true },
+        });
+      }
+    }
+    routeSrc.setData({ type: "FeatureCollection", features: lineAndCorridorFeatures });
+
+    arrowSrc.setData({
+      type: "FeatureCollection",
+      features:
+        preview.corridor && preview.corridor.oneway
+          ? preview.corridor.arrows.map((arrow) => ({
+              type: "Feature" as const,
+              geometry: { type: "Point" as const, coordinates: arrow.lngLat },
+              properties: { bearing: arrow.bearingDeg },
+            }))
+          : [],
+    });
+
+    wpSrc.setData({
+      type: "FeatureCollection",
+      features: preview.waypoints.map((wp) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: wp.lngLat },
+        properties: { label: String(wp.index), snapped: wp.snapped },
+      })),
+    });
+  }, [props.routePreview, ready]);
+  // GP-11: Extract viewport roads immediately when Route Picker opens.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m || !props.routeMode || !props.onViewportRoads) return;
+    props.onViewportRoads(extractViewportRoadsFromMap(m));
+  }, [props.routeMode, ready]);
   // GP-07: Live per-edge ellipsoidal lengths and interior vertex angles on active draft, COGO preview, or selected shape.
   useEffect(() => {
     const m = map.current;
@@ -2340,20 +3030,20 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       src.setData({ type: "FeatureCollection", features: [] });
     }
   }, [sketch, props.cogoPreview, props.selected, props.features, ready]);
-  // GP-08: Crosshair cursor when picking a map coordinate for COGO.
+  // GP-08 / GP-09 / GP-11: Crosshair cursor when picking coordinates, CAD cutter, or route stops/roads.
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
     const canvasEl = m.getCanvas();
-    if (props.pickPointMode) {
+    if (props.pickPointMode || props.cadPickFeatureMode || Boolean(props.routeMode)) {
       canvasEl.style.cursor = "crosshair";
       return () => {
         canvasEl.style.cursor = "";
       };
     }
     canvasEl.style.cursor = "";
-  }, [props.pickPointMode, ready]);
-  // GP-07: Sync Brandkit Light/Dark overlay colors when root `.dark` class toggles.
+  }, [props.pickPointMode, props.cadPickFeatureMode, props.routeMode, ready]);
+  // GP-07 / GP-09 / GP-11: Sync Brandkit Light/Dark overlay colors when root `.dark` class toggles.
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
@@ -2364,6 +3054,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       const halo = dark ? "#0E1828" : "#FFFFFF";
       const edgeText = dark ? "#F0F4F8" : "#14305E";
       const angleText = dark ? "#5CC3CB" : "#037E87";
+      const routePrimary = dark ? "#5CC3CB" : "#037E87";
+      const routeWarn = dark ? "#F3D27A" : "#8A5A0B";
+      const centerline = dark ? "#E8EEF6" : "#14305E";
+      const arrowColor = dark ? "#5CC3CB" : "#14305E";
+      const wpText = dark ? "#0E1828" : "#FFFFFF";
+
       if (m.getLayer("gis-snap-ring")) m.setPaintProperty("gis-snap-ring", "circle-stroke-color", snapColor);
       if (m.getLayer("gis-snap-dot")) {
         m.setPaintProperty("gis-snap-dot", "circle-color", snapColor);
@@ -2383,6 +3079,58 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       if (m.getLayer("gis-cogo-preview-point")) {
         m.setPaintProperty("gis-cogo-preview-point", "circle-color", snapColor);
         m.setPaintProperty("gis-cogo-preview-point", "circle-stroke-color", halo);
+      }
+      if (m.getLayer("gis-cad-preview-fill")) m.setPaintProperty("gis-cad-preview-fill", "fill-color", orthoColor);
+      if (m.getLayer("gis-cad-preview-line")) m.setPaintProperty("gis-cad-preview-line", "line-color", orthoColor);
+      if (m.getLayer("gis-cad-preview-point")) {
+        m.setPaintProperty("gis-cad-preview-point", "circle-color", orthoColor);
+        m.setPaintProperty("gis-cad-preview-point", "circle-stroke-color", halo);
+      }
+      if (m.getLayer("gis-corridors-fill")) {
+        m.setPaintProperty("gis-corridors-fill", "fill-opacity", [
+          "*",
+          dark ? 0.3 : 0.22,
+          ["coalesce", ["get", "layerOpacity"], 1],
+        ]);
+      }
+      if (m.getLayer("gis-corridors-centerline")) {
+        m.setPaintProperty("gis-corridors-centerline", "line-color", centerline);
+      }
+      if (m.getLayer("gis-corridors-arrows")) {
+        m.setPaintProperty("gis-corridors-arrows", "icon-color", arrowColor);
+        m.setPaintProperty("gis-corridors-arrows", "icon-halo-color", halo);
+      }
+      if (m.getLayer("gis-route-preview-corridor-fill")) {
+        m.setPaintProperty("gis-route-preview-corridor-fill", "fill-color", routePrimary);
+        m.setPaintProperty("gis-route-preview-corridor-fill", "fill-opacity", dark ? 0.28 : 0.2);
+      }
+      if (m.getLayer("gis-route-preview-corridor-outline")) {
+        m.setPaintProperty("gis-route-preview-corridor-outline", "line-color", routePrimary);
+      }
+      if (m.getLayer("gis-route-preview-line")) {
+        m.setPaintProperty("gis-route-preview-line", "line-color", routePrimary);
+      }
+      if (m.getLayer("gis-route-preview-line-fallback")) {
+        m.setPaintProperty("gis-route-preview-line-fallback", "line-color", routeWarn);
+      }
+      if (m.getLayer("gis-route-preview-centerline")) {
+        m.setPaintProperty("gis-route-preview-centerline", "line-color", centerline);
+      }
+      if (m.getLayer("gis-route-preview-arrows")) {
+        m.setPaintProperty("gis-route-preview-arrows", "icon-color", arrowColor);
+        m.setPaintProperty("gis-route-preview-arrows", "icon-halo-color", halo);
+      }
+      if (m.getLayer("gis-route-preview-waypoints-circle")) {
+        m.setPaintProperty("gis-route-preview-waypoints-circle", "circle-color", [
+          "case",
+          ["get", "snapped"],
+          routePrimary,
+          routeWarn,
+        ]);
+        m.setPaintProperty("gis-route-preview-waypoints-circle", "circle-stroke-color", halo);
+      }
+      if (m.getLayer("gis-route-preview-waypoints-label")) {
+        m.setPaintProperty("gis-route-preview-waypoints-label", "text-color", wpText);
       }
     };
     const observer = new MutationObserver(syncColors);
