@@ -74,32 +74,63 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
     },
     { layerId, featureId, updatedAt },
   );
-  await page.goto("/admin/map");
+  await page.goto("/admin/map", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-ready", "true", {
     timeout: 45000,
   });
-  await page.evaluate(() => window.__gisMap!.jumpTo({ center: [36.26512, 33.49831], zoom: 18.1 }));
+  await page.evaluate(() => window.__gisMap!.jumpTo({ center: [36.26502, 33.49918], zoom: 16.5 }));
 
   await expect
-    .poll(() =>
-      page.evaluate((id) => {
-        const map = window.__gisMap!;
-        const roadPoint = map.project([36.26512, 33.498309]);
-        return {
-          zoning: map.getLayoutProperty("zoning-mask", "visibility"),
-          parcel: map
-            .queryRenderedFeatures(roadPoint, { layers: ["areas"] })
-            .some((f) => f.properties.id === id),
-          road:
-            map.queryRenderedFeatures(roadPoint, { layers: ["road_minor", "road_minor_casing"] })
-              .length > 0,
-          cover: map.queryRenderedFeatures(roadPoint, {
-            layers: ["zoning-mask", "zoning-park-mask"],
-          }).length,
-        };
-      }, featureId),
+    .poll(
+      () =>
+        page.evaluate((id) => {
+          const map = window.__gisMap!;
+          const roadPoint = map.project([36.26512, 33.498309]);
+          const street: [number, number][] = [
+            [36.2636, 33.498288],
+            [36.26447976, 33.49828183],
+            [36.26512, 33.498309],
+            [36.26606762, 33.49834893],
+            [36.2664, 33.498356],
+            [36.26447728, 33.49837724],
+            [36.26606607, 33.49841459],
+            [36.26446533, 33.498838],
+            [36.26444069, 33.499787],
+            [36.26605502, 33.49888],
+            [36.26603808, 33.499594],
+            [36.2660267, 33.500074],
+          ];
+          return {
+            zoning: map.getLayoutProperty("zoning-mask", "visibility"),
+            parcel: map
+              .queryRenderedFeatures(roadPoint, { layers: ["marota-areas"] })
+              .some((f) => f.properties.id === id),
+            roadOnTop: street.every((coordinate) => {
+              const hits = map.queryRenderedFeatures(map.project(coordinate), {
+                layers: [
+                  "road_minor",
+                  "marota-areas",
+                  "marota-lines",
+                  "areas",
+                  "lines",
+                  "zoning-park-mask",
+                  "zoning-park",
+                  "zoning-park-line",
+                  "marota-zoning-park-mask",
+                  "marota-zoning-park",
+                  "marota-zoning-park-line",
+                ],
+              });
+              return hits[0]?.layer.id === "road_minor";
+            }),
+            cover: map.queryRenderedFeatures(roadPoint, {
+              layers: ["zoning-mask", "zoning-park-mask"],
+            }).length,
+          };
+        }, featureId),
+      { timeout: 30_000 },
     )
-    .toEqual({ zoning: "visible", parcel: true, road: true, cover: 0 });
+    .toEqual({ zoning: "visible", parcel: true, roadOnTop: true, cover: 0 });
 });
 
 async function openAt(page: Page, locale: "en" | "ar", place = SA180) {

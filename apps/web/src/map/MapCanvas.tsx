@@ -7,6 +7,8 @@ import {
   type CSSProperties,
 } from "react";
 import { flushSync } from "react-dom";
+import { isMarotaImport } from "../lib/marota-registration";
+import { addRoadAwareLayer } from "./road-layer-order";
 import {
   Map,
   Marker,
@@ -1417,7 +1419,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "icon-opacity": ["coalesce", ["get", "layerOpacity"], 1],
             },
           });
-          instance.addLayer({
+          addRoadAwareLayer(instance, {
             id: "areas",
             type: "fill",
             source: sourceId,
@@ -1428,7 +1430,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.25],
             },
           });
-          instance.addLayer({
+          addRoadAwareLayer(instance, {
             id: "areas-hatch",
             type: "fill",
             source: sourceId,
@@ -1499,7 +1501,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "fill-extrusion-opacity": ["*", 0.85, ["coalesce", ["get", "layerOpacity"], 1]],
             },
           } as LayerSpecification);
-          instance.addLayer({
+          addRoadAwareLayer(instance, {
             id: "lines",
             type: "line",
             source: sourceId,
@@ -1525,7 +1527,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "line-opacity": ["coalesce", ["get", "layerOpacity"], 1],
             },
           });
-          instance.addLayer({
+          addRoadAwareLayer(instance, {
             id: "lines-dashed",
             type: "line",
             source: sourceId,
@@ -1544,7 +1546,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "line-dasharray": [3, 2],
             },
           });
-          instance.addLayer({
+          addRoadAwareLayer(instance, {
             id: "lines-dotted",
             type: "line",
             source: sourceId,
@@ -2264,6 +2266,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "gis-corridors-fill",
               "areas-hatch",
               "areas",
+              "marota-areas",
+              "marota-areas-hatch",
+              "marota-lines",
+              "marota-lines-dashed",
+              "marota-lines-dotted",
               "buildings-flat",
               "buildings",
             ].filter((id) => Boolean(instance?.getLayer(id)));
@@ -2737,7 +2744,13 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         type: "Feature" as const,
         id: f.id,
         geometry: f.geometry,
-        properties,
+        properties:
+          (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") &&
+          properties.height === undefined &&
+          f.properties["النوع"] === "مقسم مخطط" &&
+          isMarotaImport(f.properties)
+            ? { ...properties, belowBasemapRoads: true }
+            : properties,
       };
     });
 
@@ -2747,9 +2760,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     // Apply MapLibre match/case thematic expressions on team layers (never touches basemap layers).
     const colorExpr = buildLayersColorExpression(props.layers, "color");
     const fillOpacityExpr = buildLayersFillOpacityExpression(props.layers);
-    if (m.getLayer("areas")) {
-      m.setPaintProperty("areas", "fill-color", colorExpr);
-      m.setPaintProperty("areas", "fill-opacity", fillOpacityExpr);
+    for (const id of ["areas", "marota-areas"]) {
+      if (!m.getLayer(id)) continue;
+      m.setPaintProperty(id, "fill-color", colorExpr);
+      m.setPaintProperty(id, "fill-opacity", fillOpacityExpr);
     }
     if (m.getLayer("points")) {
       m.setPaintProperty("points", "circle-color", colorExpr);

@@ -1,6 +1,8 @@
 import type { FeatureCollection } from "geojson";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascus/shared";
+import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
+import { addRoadAwareLayer } from "./road-layer-order";
 
 // The zoning plan layer (مخطط تنظيمي) on the team map: islands, plots and buildings extracted
 // from the council's CAD file, read-only, with a card per plot or building. Staff only: the plans
@@ -11,7 +13,11 @@ import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascu
 // gardens have their own switch ("parks"), with their own clear zone.
 
 export const ZONING_SOURCE = "zoning";
-export const ZONING_MASK_LAYERS: readonly string[] = ["zoning-mask", "zoning-park-mask"];
+export const ZONING_MASK_LAYERS: readonly string[] = [
+  "zoning-mask",
+  "zoning-park-mask",
+  "marota-zoning-park-mask",
+];
 /** Every layer the switch shows and hides, bottom to top. */
 export const ZONING_LAYERS = [
   "zoning-mask",
@@ -26,9 +32,19 @@ export const ZONING_LAYERS = [
   "zoning-labels",
 ] as const;
 /** The parks switch's layers. */
-export const PARK_LAYERS = ["zoning-park-mask", "zoning-park", "zoning-park-line"] as const;
+export const PARK_LAYERS = [
+  "zoning-park-mask",
+  "zoning-park",
+  "zoning-park-line",
+  "marota-zoning-park-mask",
+  "marota-zoning-park",
+  "marota-zoning-park-line",
+] as const;
 /** Every layer, bottom to top. */
 const DRAW_ORDER = [
+  "marota-zoning-park-mask",
+  "marota-zoning-park",
+  "marota-zoning-park-line",
   "zoning-park-mask",
   "zoning-mask",
   "zoning-pavement",
@@ -51,6 +67,7 @@ export const ZONING_CLICKABLE = [
   "zoning-building",
   "zoning-plot-fill",
   "zoning-park",
+  "marota-zoning-park",
   "zoning-pavement",
 ] as const;
 
@@ -80,11 +97,21 @@ const listeners = new Set<() => void>();
 /** The plans' features, numbered so a click finds the full record (MapLibre flattens properties). */
 let indexed: { plan: ZoningPlan; feature: ZoningFeature }[] = [];
 
+// Plan 101's park records have no CAD IDs. Interior points identify the five pieces crossed
+// by the mapped access streets north of FA225 (Esri/Vantor, 2025-05-31).
+const fa225ParkInteriors = [
+  [36.2643836, 33.49884185],
+  [36.26435172, 33.4997866],
+  [36.26600685, 33.49888005],
+  [36.2659826, 33.4995946],
+  [36.26596687, 33.5000741],
+];
+
 export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
   indexed = list.flatMap((plan) => plan.features.map((feature) => ({ plan, feature })));
   const collection: FeatureCollection = {
     type: "FeatureCollection",
-    features: indexed.map(({ feature }, key) => {
+    features: indexed.map(({ plan, feature }, key) => {
       const p = feature.properties;
       return {
         type: "Feature",
@@ -92,6 +119,12 @@ export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
         properties: {
           key,
           level: p.level,
+          ...(plan.id === "plan-101" &&
+          p.level === "park" &&
+          p.kind === "central" &&
+          fa225ParkInteriors.some((point) => booleanPointInPolygon(point, feature.geometry))
+            ? { belowBasemapRoads: true }
+            : {}),
           derived: p.level === "plot" && p.derived,
           kind: p.level === "park" ? p.kind : "",
           label: p.level === "building" ? p.plot : "",
@@ -101,7 +134,7 @@ export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
   };
   // Only the plan's reviewed pavement and park outlines provide clear zones. Imported parcel
   // boundaries can cover existing roads and are not evidence for removing basemap features.
-  for (const { feature } of indexed) {
+  for (const [key, { feature }] of indexed.entries()) {
     const level = feature.properties.level;
     if (level === "pavement" || level === "park")
       collection.features.push({
@@ -110,6 +143,9 @@ export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
         properties: {
           key: -1,
           level: level === "park" ? "park-mask" : "mask",
+          ...(collection.features[key]?.properties?.belowBasemapRoads
+            ? { belowBasemapRoads: true }
+            : {}),
           derived: false,
           kind: "",
           label: "",
@@ -149,7 +185,8 @@ function addLayers(map: MapLibreMap): void {
   map.addSource(ZONING_SOURCE, { type: "geojson", data: zoningCollection(plans) });
   const under = insertionPoint(map);
   const level = (name: string): ExpressionSpecification => ["==", ["get", "level"], name];
-  map.addLayer(
+  addRoadAwareLayer(
+    map,
     {
       id: "zoning-park-mask",
       type: "fill",
@@ -202,7 +239,8 @@ function addLayers(map: MapLibreMap): void {
     },
     under,
   );
-  map.addLayer(
+  addRoadAwareLayer(
+    map,
     {
       id: "zoning-park",
       type: "fill",
@@ -222,7 +260,8 @@ function addLayers(map: MapLibreMap): void {
     },
     under,
   );
-  map.addLayer(
+  addRoadAwareLayer(
+    map,
     {
       id: "zoning-park-line",
       type: "line",
