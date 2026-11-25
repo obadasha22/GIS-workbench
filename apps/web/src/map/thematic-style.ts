@@ -408,18 +408,18 @@ export function buildThematicLegend(
 
 /** Cartographic palette used when auto-generating thematic rules from feature attribute values. */
 export const THEMATIC_PALETTE = [
-  "#1c6b4c",
-  "#2563eb",
+  "#037e87",
+  "#14305e",
+  "#4a7bb7",
+  "#76923a",
+  "#0e98a3",
+  "#93ae4f",
   "#d97706",
-  "#dc2626",
+  "#b42318",
   "#7c3aed",
-  "#0891b2",
-  "#db2777",
-  "#65a30d",
-  "#ea580c",
-  "#4f46e5",
-  "#0d9488",
-  "#b45309",
+  "#3c67a0",
+  "#607927",
+  "#64738d",
 ] as const;
 
 /** Extracts distinct attribute values from a layer's features to bootstrap thematic rules. */

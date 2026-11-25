@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
 import { Globe, Sun, Moon } from "lucide-react";
+import { GisLogo } from "@damascus/ui";
 import { applyLocale, storedLocale, type Locale } from "../i18n";
 import { applyTheme, storedTheme } from "../lib/theme";
 import { HeaderSlot } from "./header-slot";
@@ -24,37 +25,44 @@ export default function Shell() {
 
   return (
     <div className="gis-shell relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
-      {/* Top Glass Header Bar; a printed page has its own (see MapWorkspace) */}
-      <header className="gis-no-print glass-panel relative z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-line px-3 md:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="gis-header__logo shrink-0">
-            GIS
-          </span>
-          {/* Truncated beside the buttons; below 360px only the logo is left. */}
+      {/* Summit Navy Header Bar (identical #14305E in light & dark; 1px #2C3B55 bottom border in dark) */}
+      <header className="gis-no-print relative z-40 flex min-h-[60px] w-full shrink-0 items-center justify-between gap-2 bg-header text-on-header border-b border-header-line px-3 md:px-4">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <GisLogo
+            variant="horizontal"
+            onDark
+            alt={t("shortName")}
+            className="h-9 sm:h-10 w-auto shrink-0"
+          />
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block h-5 w-px shrink-0 bg-white/25"
+          />
+          {/* Truncated beside the controls; below 360px only the official horizontal logo stays visible. */}
           <div className="block min-w-0 max-[359px]:hidden">
-            <span className="block truncate text-xs md:text-sm font-bold text-ink leading-tight">
+            <span className="block truncate text-sm sm:text-base font-bold text-on-header leading-tight">
               {t("appName")}
             </span>
-            <span className="hidden lg:inline-block text-[10px] text-ink-muted">
+            <span className="hidden lg:inline-block text-sm font-medium text-on-header/75 leading-tight">
               {t("tools.workspaceBadge")}
             </span>
           </div>
         </div>
 
         {/* Page controls, such as the map's place search */}
-        {/* On phones the slot is only the search button; wider screens centre the search field. */}
+        {/* On phones the slot holds the search trigger button; wider screens centre the search field. */}
         <div
           ref={setSlot}
-          className="flex max-md:size-8 max-md:shrink-0 justify-end md:min-w-0 md:flex-1 md:justify-center md:px-2"
+          className="flex max-md:size-9 max-md:shrink-0 justify-end md:min-w-0 md:flex-1 md:justify-center md:px-3"
         />
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}
             title={t(isDark ? "theme.light" : "theme.dark")}
             aria-label={t(isDark ? "theme.light" : "theme.dark")}
-            className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-elevated hover:text-ink transition-colors"
+            className="flex size-9 items-center justify-center rounded-full border border-white/25 text-on-header hover:bg-white/12 hover:border-white/45 transition-colors cursor-pointer"
           >
             {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
@@ -64,9 +72,9 @@ export default function Shell() {
             data-testid="lang-toggle"
             onClick={toggleLocale}
             title={t("language.switch")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface transition-colors active:scale-95 shadow-xs max-md:h-8"
+            className="gis-header__action"
           >
-            <Globe className="size-3.5 text-primary" />
+            <Globe className="size-4 shrink-0" />
             <span>{t("language.short")}</span>
           </button>
         </div>

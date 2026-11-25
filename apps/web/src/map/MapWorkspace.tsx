@@ -42,6 +42,7 @@ import {
   type Place,
   type Project,
 } from "@damascus/shared";
+import { gisNumberLocale } from "@damascus/ui";
 import { Building2, EyeOff, Palette, PencilLine, RotateCcw, X } from "lucide-react";
 import { localMapError as mapError } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
@@ -412,7 +413,7 @@ export default function MapWorkspace({
   }
 
   function pointView(point: [number, number]): PlaceView {
-    const format = new Intl.NumberFormat(i18n.language, {
+    const format = new Intl.NumberFormat(gisNumberLocale(i18n.language), {
       minimumFractionDigits: 5,
       maximumFractionDigits: 5,
       useGrouping: false,
@@ -1686,11 +1687,14 @@ export default function MapWorkspace({
           <strong>{t("appName")}</strong>
           <span>
             {t("print.printed", {
-              // Syrian month names (تشرين الأول) and the British English of the interface.
-              date: new Intl.DateTimeFormat(i18n.language === "ar" ? "ar-SY" : "en-GB", {
-                dateStyle: "long",
-                timeStyle: "short",
-              }).format(printedAt),
+              // Syrian month names (تشرين الأول) with Western digits, and British English.
+              date: new Intl.DateTimeFormat(
+                i18n.language === "ar" ? "ar-SY-u-nu-latn" : "en-GB",
+                {
+                  dateStyle: "long",
+                  timeStyle: "short",
+                },
+              ).format(printedAt),
             })}
           </span>
         </div>
@@ -1961,7 +1965,7 @@ export default function MapWorkspace({
             setLayerForm({
               id: crypto.randomUUID(),
               name: "",
-              color: "#1C6B4C",
+              color: "#037E87",
               kind: "general",
               groupId: null,
               published: false,
@@ -2033,18 +2037,18 @@ export default function MapWorkspace({
           data-testid="basemap-building-card"
           role="dialog"
           aria-label={t("overrides.buildingCard.title")}
-          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line p-3.5 shadow-2xl space-y-3"
+          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface-raised p-3.5 shadow-2xl dark:shadow-none space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gold-subtle text-gold-ink">
                 <Building2 className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h3 className="truncate text-xs font-bold text-ink">
+                <h3 className="truncate text-sm font-bold text-ink">
                   {t("overrides.buildingCard.title")}
                 </h3>
-                <p className="truncate text-[11px] text-ink-muted">
+                <p className="truncate text-xs text-ink-muted">
                   {t(
                     pickedBuilding.source === "ai"
                       ? "identify.sources.ai"
@@ -2059,23 +2063,23 @@ export default function MapWorkspace({
               aria-label={t("tools.dismiss")}
               className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           </div>
 
-          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-line/60 bg-surface/60 p-2 text-[11px]">
+          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-line/60 bg-surface/60 p-2.5 text-xs">
             <div>
               <dt className="text-ink-muted">{t("tools.area")}</dt>
-              <dd className="font-semibold text-ink tabular-nums">
-                {new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(
-                  pickedBuilding.areaSqM,
-                )}{" "}
+              <dd className="font-bold text-ink tabular-nums">
+                {new Intl.NumberFormat(gisNumberLocale(i18n.language), {
+                  maximumFractionDigits: 0,
+                }).format(pickedBuilding.areaSqM)}{" "}
                 {t("tools.squareMeters")}
               </dd>
             </div>
             <div>
               <dt className="text-ink-muted">{t("map.floors")}</dt>
-              <dd className="font-semibold text-ink tabular-nums">
+              <dd className="font-bold text-ink tabular-nums">
                 {pickedBuilding.estimatedFloors}
                 {pickedBuilding.heightMeters
                   ? ` (${pickedBuilding.heightMeters} ${t("tools.meters")})`
@@ -2084,14 +2088,14 @@ export default function MapWorkspace({
             </div>
             <div className="col-span-2 flex items-center justify-between gap-2 border-t border-line/40 pt-1.5">
               <dt className="text-ink-muted">{t("overrides.buildingCard.sourceId")}</dt>
-              <dd dir="ltr" className="truncate font-mono text-[10px] text-ink">
+              <dd dir="ltr" className="truncate font-mono text-xs text-ink">
                 {pickedBuilding.sourceId}
               </dd>
             </div>
           </dl>
 
           {pickedBuilding.fragmentCount > 1 && (
-            <p className="text-[10px] text-primary font-medium">
+            <p className="text-xs text-primary font-bold">
               {t("overrides.buildingCard.stitched", { count: pickedBuilding.fragmentCount })}
             </p>
           )}
@@ -2103,9 +2107,9 @@ export default function MapWorkspace({
                 data-testid="basemap-hide-building"
                 disabled={saving}
                 onClick={() => void handleHideBuilding(pickedBuilding)}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 disabled:opacity-40"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
               >
-                <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <EyeOff className="size-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t("overrides.buildingCard.hide")}</span>
               </button>
               <button
@@ -2113,9 +2117,9 @@ export default function MapWorkspace({
                 data-testid="basemap-adopt-building"
                 disabled={saving}
                 onClick={() => void handleAdoptBuilding(pickedBuilding)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
               >
-                <PencilLine className="size-3.5 shrink-0" aria-hidden="true" />
+                <PencilLine className="size-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t("overrides.buildingCard.adopt")}</span>
               </button>
             </div>
@@ -2129,20 +2133,20 @@ export default function MapWorkspace({
           data-testid="ghost-override-card"
           role="dialog"
           aria-label={t("overrides.ghostCard.title")}
-          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line p-3.5 shadow-2xl space-y-2.5"
+          className="gis-no-print solid-panel absolute top-16 end-3 sm:end-4 md:top-20 md:end-20 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface-raised p-3.5 shadow-2xl dark:shadow-none space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold text-ink">{t("overrides.ghostCard.title")}</h3>
+            <h3 className="text-sm font-bold text-ink">{t("overrides.ghostCard.title")}</h3>
             <button
               type="button"
               onClick={() => setPickedGhostOverride(null)}
               aria-label={t("tools.dismiss")}
               className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           </div>
-          <p className="text-xs text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {pickedGhostOverride.reason?.trim() ||
               pickedGhostOverride.sourceId ||
               t("overrides.clearZone.label")}
@@ -2153,9 +2157,9 @@ export default function MapWorkspace({
               data-testid="ghost-restore-override"
               disabled={saving}
               onClick={() => void handleRestoreOverride(pickedGhostOverride)}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-40"
+              className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-danger bg-danger-subtle px-3 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <RotateCcw className="size-4" aria-hidden="true" />
               <span>{t("overrides.restore")}</span>
             </button>
           )}
@@ -2226,13 +2230,13 @@ export default function MapWorkspace({
       {/* 6. Layer Creation / Edit Modal */}
       {layerForm && (
         <div className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
-            <h2 className="text-base font-semibold text-ink">
+          <div className="w-full max-w-sm rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none space-y-4">
+            <h2 className="text-lg font-bold text-ink">
               {t(layerForm.version ? "map.editLayer" : "map.newLayer")}
             </h2>
             <form onSubmit={saveLayer} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label className="block text-sm font-bold text-ink-muted mb-1">
                   {t("map.name")}
                 </label>
                 <input
@@ -2242,12 +2246,12 @@ export default function MapWorkspace({
                   value={layerForm.name}
                   onChange={(e) => setLayerForm({ ...layerForm, name: e.target.value })}
                   disabled={saving}
-                  className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label className="block text-sm font-bold text-ink-muted mb-1">
                   {t("map.color")}
                 </label>
                 <div className="flex items-center gap-3">
@@ -2256,16 +2260,16 @@ export default function MapWorkspace({
                     value={layerForm.color}
                     onChange={(e) => setLayerForm({ ...layerForm, color: e.target.value })}
                     disabled={saving}
-                    className="size-10 cursor-pointer rounded-lg border border-line p-1 bg-surface-elevated"
+                    className="size-10 cursor-pointer rounded-lg border border-line p-1 bg-surface-sunken"
                   />
-                  <span className="font-mono text-xs text-ink uppercase">{layerForm.color}</span>
+                  <span className="font-mono text-sm text-ink uppercase">{layerForm.color}</span>
                 </div>
               </div>
 
               <div>
                 <label
                   htmlFor="layer-kind"
-                  className="block text-xs font-semibold text-ink-muted mb-1"
+                  className="block text-sm font-bold text-ink-muted mb-1"
                 >
                   {t("map.layerKind.label")}
                 </label>
@@ -2277,7 +2281,7 @@ export default function MapWorkspace({
                     setLayerForm({ ...layerForm, kind: e.target.value as MapLayerKind })
                   }
                   disabled={saving}
-                  className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                 >
                   {(LAYER_FORM_KINDS.includes(layerForm.kind)
                     ? LAYER_FORM_KINDS
@@ -2288,7 +2292,7 @@ export default function MapWorkspace({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[11px] text-ink-muted">
+                <p className="mt-1 text-xs text-ink-muted">
                   {t(`map.layerKind.hint.${layerForm.kind}`, { defaultValue: "" })}
                 </p>
               </div>
@@ -2297,7 +2301,7 @@ export default function MapWorkspace({
                 <div>
                   <label
                     htmlFor="layer-group-select"
-                    className="block text-xs font-semibold text-ink-muted mb-1"
+                    className="block text-sm font-bold text-ink-muted mb-1"
                   >
                     {t("layers.settings.folder")}
                   </label>
@@ -2309,7 +2313,7 @@ export default function MapWorkspace({
                       setLayerForm({ ...layerForm, groupId: e.target.value || null })
                     }
                     disabled={saving}
-                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <option value="">{t("layers.ungrouped")}</option>
                     {[...groups]
@@ -2325,18 +2329,18 @@ export default function MapWorkspace({
 
               {/* Only the shared map reaches the clients' map; switching it is a supervisor's call. */}
               {mapApi.shared && (
-                <label className="flex items-start gap-2 text-xs text-ink">
+                <label className="flex items-start gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
                     data-testid="layer-published"
                     checked={layerForm.published}
                     onChange={(e) => setLayerForm({ ...layerForm, published: e.target.checked })}
                     disabled={saving || !data?.canPublish}
-                    className="mt-0.5 accent-primary"
+                    className="mt-1 accent-primary"
                   />
                   <span>
-                    <span className="font-semibold">{t("map.published")}</span>
-                    <span className="block text-[11px] text-ink-muted">
+                    <span className="font-bold">{t("map.published")}</span>
+                    <span className="block text-xs text-ink-muted">
                       {t(data?.canPublish ? "map.publishedHint" : "map.publishNeedsSupervisor")}
                     </span>
                   </span>
@@ -2350,7 +2354,7 @@ export default function MapWorkspace({
                     data-testid="delete-layer"
                     onClick={() => void deleteLayer()}
                     disabled={saving || (layerForm.published && !data?.canPublish)}
-                    className="me-auto rounded-xl px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10 disabled:opacity-40"
+                    className="me-auto rounded-xl px-3 py-1.5 text-sm font-bold text-danger hover:bg-danger-subtle disabled:opacity-40"
                   >
                     {t("map.deleteLayer")}
                   </button>
@@ -2359,14 +2363,14 @@ export default function MapWorkspace({
                   type="button"
                   onClick={cancel}
                   disabled={saving}
-                  className="rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                  className="rounded-xl border border-line bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
                 >
                   {t("map.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong"
+                  className="rounded-xl bg-primary px-4 py-1.5 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover"
                 >
                   {t("map.save")}
                 </button>
@@ -2406,11 +2410,11 @@ export default function MapWorkspace({
           })}
           className="gis-no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-2 sm:p-4"
         >
-          <div className="solid-panel w-full max-w-sm rounded-2xl border border-line p-4 shadow-2xl space-y-3">
+          <div className="solid-panel w-full max-w-sm rounded-2xl border border-line bg-surface-raised p-4 shadow-2xl dark:shadow-none space-y-3">
             <div className="flex items-center justify-between gap-2 border-b border-line/60 pb-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Palette className="size-4 text-primary shrink-0" aria-hidden="true" />
-                <h2 className="truncate text-sm font-bold text-ink">
+                <h2 className="truncate text-base font-bold text-ink">
                   {t("map.reference.styleTitle", {
                     name: i18n.language.startsWith("en")
                       ? editingNamedArea.area.name.en
@@ -2445,16 +2449,16 @@ export default function MapWorkspace({
               return (
                 <form onSubmit={(e) => void handleSaveNamedAreaStyle(e)} className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="flex items-center gap-2 text-xs text-ink">
+                    <label className="flex items-center gap-2 text-sm text-ink">
                       <input
                         type="color"
                         data-testid="named-area-color"
                         value={effectiveStyle.color}
                         disabled={saving}
                         onChange={(e) => setAreaStyle({ color: e.target.value })}
-                        className="size-8 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5"
+                        className="size-8 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5"
                       />
-                      <span className="font-semibold text-ink-muted">
+                      <span className="font-bold text-ink-muted">
                         {t("admin.areas.style.color")}
                       </span>
                     </label>
@@ -2465,7 +2469,7 @@ export default function MapWorkspace({
                         onClick={() =>
                           setEditingNamedArea((prev) => (prev ? { ...prev, style: null } : null))
                         }
-                        className="text-[11px] font-medium text-primary hover:underline"
+                        className="text-sm font-bold text-link hover:underline"
                       >
                         {t("admin.areas.style.kindDefault")}
                       </button>
@@ -2473,7 +2477,7 @@ export default function MapWorkspace({
                   </div>
 
                   <label className="block space-y-1">
-                    <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                    <span className="flex items-center justify-between text-sm font-bold text-ink-muted">
                       <span>{t("admin.areas.style.fill")}</span>
                       <span className="font-mono tabular-nums text-ink">
                         {Math.round(effectiveStyle.fill * 100)}%
@@ -2493,7 +2497,7 @@ export default function MapWorkspace({
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block space-y-1">
-                      <span className="block text-xs font-semibold text-ink-muted">
+                      <span className="block text-sm font-bold text-ink-muted">
                         {t("admin.areas.style.outline")}
                       </span>
                       <select
@@ -2502,7 +2506,7 @@ export default function MapWorkspace({
                         onChange={(e) =>
                           setAreaStyle({ outline: e.target.value as NamedAreaOutline })
                         }
-                        className="w-full rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-xl border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
                       >
                         {NAMED_AREA_OUTLINES.map((o) => (
                           <option key={o} value={o}>
@@ -2512,7 +2516,7 @@ export default function MapWorkspace({
                       </select>
                     </label>
                     <label className="block space-y-1">
-                      <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                      <span className="flex items-center justify-between text-sm font-bold text-ink-muted">
                         <span>{t("admin.areas.style.width")}</span>
                         <span className="font-mono tabular-nums text-ink">
                           {effectiveStyle.width}
@@ -2531,7 +2535,7 @@ export default function MapWorkspace({
                     </label>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-ink">
+                  <label className="flex items-center gap-2 text-sm text-ink">
                     <input
                       type="checkbox"
                       checked={effectiveStyle.label}
@@ -2542,7 +2546,7 @@ export default function MapWorkspace({
                     <span>{t("admin.areas.style.label")}</span>
                   </label>
 
-                  <label className="flex items-start gap-2 text-xs text-ink">
+                  <label className="flex items-start gap-2 text-sm text-ink">
                     <input
                       type="checkbox"
                       data-testid="named-area-hidden-toggle"
@@ -2553,12 +2557,12 @@ export default function MapWorkspace({
                           prev ? { ...prev, hidden: e.target.checked } : null,
                         )
                       }
-                      className="mt-0.5 accent-primary"
+                      className="mt-1 accent-primary"
                     />
                     <span>
-                      <span className="font-semibold">{t("admin.areas.hidden")}</span>
+                      <span className="font-bold">{t("admin.areas.hidden")}</span>
                       {!canHideNamedAreas && (
-                        <span className="block text-[11px] text-ink-muted">
+                        <span className="block text-xs text-ink-muted">
                           {t("admin.areas.hiddenHint")}
                         </span>
                       )}
@@ -2570,7 +2574,7 @@ export default function MapWorkspace({
                       type="button"
                       onClick={() => setEditingNamedArea(null)}
                       disabled={saving}
-                      className="rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                      className="rounded-xl border border-line bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
                     >
                       {t("map.cancel")}
                     </button>
@@ -2578,7 +2582,7 @@ export default function MapWorkspace({
                       type="submit"
                       data-testid="named-area-style-save"
                       disabled={saving}
-                      className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                      className="rounded-xl bg-primary px-4 py-1.5 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
                     >
                       {t(saving ? "map.saving" : "map.save")}
                     </button>

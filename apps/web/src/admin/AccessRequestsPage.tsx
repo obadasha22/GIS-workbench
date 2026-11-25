@@ -41,15 +41,15 @@ function RequestsList() {
     <div className="p-4 md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">{t("admin.nav.requests")}</h1>
-          <p className="text-xs text-ink-muted">{t("admin.requests.subtitle")}</p>
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.requests")}</h1>
+          <p className="text-sm text-ink-muted">{t("admin.requests.subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
             aria-label={t("admin.requests.filterStatus")}
           >
             <option value="">{t("admin.requests.allStatuses")}</option>
@@ -64,54 +64,52 @@ function RequestsList() {
 
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs text-ink">
+          <table className="w-full text-start text-sm text-ink-body">
             <thead className="border-b border-line bg-surface text-ink-muted">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">
-                  {t("admin.requests.applicant")}
-                </th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.type")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.reason")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.requests.status")}</th>
-                <th className="px-4 py-3 text-end font-medium">{t("admin.requests.actions")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.requests.applicant")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.requests.type")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.requests.reason")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.requests.status")}</th>
+                <th className="px-4 py-3 text-end font-bold">{t("admin.requests.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {requests.map((req) => (
                 <tr key={req.id} className="hover:bg-surface/50">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-ink">{req.displayName}</p>
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="font-bold text-ink">{req.displayName}</p>
+                    <p className="text-sm text-ink-muted">
                       <span dir="ltr">{req.email}</span>{" "}
-                      <span className="rounded bg-warn-subtle px-1.5 py-0.5 text-[10px] text-warn">
+                      <span className="rounded-full bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
                         {t("admin.requests.emailUnverified")}
                       </span>
                     </p>
                     {/* Anyone can type someone else's address: the call is the check. */}
                     <a
                       href={`tel:${req.phone}`}
-                      className="text-[11px] font-medium text-primary"
+                      className="text-sm font-bold text-link hover:underline"
                       dir="ltr"
                     >
                       {req.phone}
                     </a>
-                    <p className="text-[10px] text-warn">{t("admin.requests.callFirst")}</p>
+                    <p className="text-sm font-medium text-warn">{t("admin.requests.callFirst")}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">
+                    <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
                       {t(`admin.roles.${req.kind}`)}
                     </span>
                     {req.agencyName && (
-                      <p className="mt-1 text-[11px] text-ink-muted">
+                      <p className="mt-1 text-sm text-ink-muted">
                         {req.agencyName}
                         {req.licenseNo ? ` (${req.licenseNo})` : ""}
                       </p>
                     )}
                   </td>
                   <td className="max-w-xs px-4 py-3">
-                    <p className="line-clamp-2 text-ink">{req.reason}</p>
+                    <p className="line-clamp-2 text-ink-body">{req.reason}</p>
                     {req.rejectionReason && (
-                      <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                      <p className="mt-1 text-sm font-medium text-danger">
                         {t("admin.requests.rejectionNote")}: {req.rejectionReason}
                       </p>
                     )}
@@ -123,7 +121,7 @@ function RequestsList() {
                     {req.status === "pending" && (
                       <div className="flex items-center justify-end gap-1.5">
                         {req.userId === user?.id ? (
-                          <span className="text-[11px] text-ink-muted italic">
+                          <span className="text-sm text-ink-muted italic">
                             {t("admin.requests.cannotDecideSelf")}
                           </span>
                         ) : (
@@ -153,7 +151,7 @@ function RequestsList() {
               ))}
               {requests.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-ink-muted">
+                  <td colSpan={5} className="px-4 py-8 text-center text-base text-ink-muted">
                     {t("admin.requests.noRequests")}
                   </td>
                 </tr>
@@ -236,13 +234,13 @@ function DecisionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
       <div
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-4 shadow-xl sm:p-6 ${
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-2xl border border-line bg-surface-raised p-5 shadow-xl dark:shadow-none sm:p-6 ${
           choosingAccess ? "max-w-2xl" : "max-w-md"
         }`}
       >
-        <h2 className="text-base font-bold text-ink">
+        <h2 className="text-lg font-bold text-ink">
           {decision === "approve"
             ? t("admin.requests.approveTitle", { name: request.displayName })
             : t("admin.requests.rejectTitle", { name: request.displayName })}

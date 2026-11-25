@@ -61,8 +61,8 @@ function InvitationsList() {
     <div className="p-4 md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">{t("admin.nav.invitations")}</h1>
-          <p className="text-xs text-ink-muted">{t("admin.invitations.subtitle")}</p>
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.invitations")}</h1>
+          <p className="text-base text-ink-muted">{t("admin.invitations.subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -72,7 +72,7 @@ function InvitationsList() {
               setStatus(e.target.value as InvitationStatus | "");
               setPage(1);
             }}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
             aria-label={t("admin.invitations.filterStatus")}
           >
             <option value="">{t("admin.invitations.allStatuses")}</option>
@@ -101,28 +101,28 @@ function InvitationsList() {
 
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs text-ink">
+          <table className="w-full text-start text-sm text-ink">
             <thead className="border-b border-line bg-surface text-ink-muted">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.email")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.invitations.role")}</th>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-4 py-3 text-start font-bold">{t("admin.invitations.email")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.invitations.role")}</th>
+                <th className="px-4 py-3 text-start font-bold">
                   {t("admin.invitations.status")}
                 </th>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-4 py-3 text-start font-bold">
                   {t("admin.invitations.expiresAt")}
                 </th>
-                <th className="px-4 py-3 text-end font-medium">{t("admin.invitations.actions")}</th>
+                <th className="px-4 py-3 text-end font-bold">{t("admin.invitations.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {items.map((inv) => (
                 <tr key={inv.id} className="hover:bg-surface/50">
-                  <td className="px-4 py-3 font-medium text-ink" dir="ltr">
+                  <td className="px-4 py-3 font-bold text-ink" dir="ltr">
                     {inv.email}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">
+                    <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
                       {t(`admin.roles.${inv.role}`)}
                     </span>
                   </td>
@@ -167,7 +167,7 @@ function InvitationsList() {
       </div>
 
       {pages > 1 && (
-        <div className="mt-3 flex items-center justify-end gap-2 text-xs text-ink-muted">
+        <div className="mt-3 flex items-center justify-end gap-2 text-sm text-ink-muted">
           <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             {t("admin.invitations.previous")}
           </Button>
@@ -232,7 +232,7 @@ function RowActions({
         </>
       )}
       {waiting && mine && (
-        <span className="text-[11px] text-ink-muted">{t("admin.invitations.waitingSecond")}</span>
+        <span className="text-sm text-ink-muted">{t("admin.invitations.waitingSecond")}</span>
       )}
       {canManage && (inv.status === "open" || inv.status === "expired" || waiting) && (
         <Button onClick={onRenew} disabled={busy}>
@@ -257,15 +257,15 @@ function LinkBox({ invitation, onClose }: { invitation: InvitationCreated; onClo
   const message = t("admin.invitations.shareText", { url });
   return (
     <div className="mt-4 rounded-xl border border-line bg-surface-elevated p-4">
-      <p className="text-sm font-bold text-ink">{t("admin.invitations.createdTitle")}</p>
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className="text-base font-bold text-ink">{t("admin.invitations.createdTitle")}</p>
+      <p className="mt-1 text-sm text-ink-muted">
         {t(
           invitation.status === "awaiting_approval"
             ? "admin.invitations.createdWaiting"
             : "admin.invitations.createdHint",
         )}
       </p>
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className="mt-1 text-sm text-ink-muted">
         {t("admin.invitations.expiresOn", { date: format.dateTime(invitation.expiresAt) })}
       </p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -273,7 +273,7 @@ function LinkBox({ invitation, onClose }: { invitation: InvitationCreated; onClo
           type="text"
           readOnly
           dir="ltr"
-          className={`${inputClass} font-mono text-xs`}
+          className={`${inputClass} font-mono text-sm`}
           value={url}
           onFocus={(e) => e.currentTarget.select()}
         />
@@ -289,7 +289,7 @@ function LinkBox({ invitation, onClose }: { invitation: InvitationCreated; onClo
             href={`https://wa.me/?text=${encodeURIComponent(message)}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+            className="inline-flex items-center rounded-lg border border-line px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
           >
             {t("admin.invitations.whatsapp")}
           </a>
@@ -354,9 +354,9 @@ function CreateModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-6 shadow-xl">
-        <h2 className="text-base font-bold text-ink">{t("admin.invitations.newTitle")}</h2>
-        <p className="mt-1 text-xs text-ink-muted">{t("admin.invitations.newHint")}</p>
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+        <h2 className="text-lg font-bold text-ink">{t("admin.invitations.newTitle")}</h2>
+        <p className="mt-1 text-sm text-ink-muted">{t("admin.invitations.newHint")}</p>
 
         {error && (
           <div className="mt-3">
@@ -392,7 +392,7 @@ function CreateModal({
           </Field>
 
           {role === "admin" && (
-            <p className="text-[11px] text-ink-muted">{t("admin.invitations.adminHint")}</p>
+            <p className="text-sm text-ink-muted">{t("admin.invitations.adminHint")}</p>
           )}
 
           {role === "agent" && (

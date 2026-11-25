@@ -28,7 +28,7 @@ export interface HatchMapLike {
   removeImage(id: string): void;
 }
 
-const DEFAULT_COLOR = "#1c6b4c";
+const DEFAULT_COLOR = "#037e87";
 const HEX_RE = /^#([0-9a-fA-F]{6})$/;
 
 /** Normalizes hatch pattern names, accepting `"cross"` as an alias for `"crosshatch"`. */
@@ -38,7 +38,7 @@ export function normalizeHatchPattern(value: string | undefined | null): HatchPa
   return (HATCH_PATTERNS as readonly string[]).includes(value) ? (value as HatchPattern) : "none";
 }
 
-/** Normalizes a `#rrggbb` hex colour, falling back to the platform primary green. */
+/** Normalizes a `#rrggbb` hex colour, falling back to the Brandkit primary teal. */
 export function normalizeHexColor(color: string | undefined | null): string {
   if (!color) return DEFAULT_COLOR;
   const trimmed = color.trim();

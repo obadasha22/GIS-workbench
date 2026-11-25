@@ -38,14 +38,15 @@ function ListingList() {
   );
   const listings = loaded.data;
   const filtered = !!(status || q || category);
-  const select = "rounded-lg border border-line bg-surface-elevated px-2 py-1.5 text-sm text-ink";
+  const select =
+    "rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none";
   return (
     <section className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold text-ink">{t("admin.nav.listings")}</h1>
+        <h1 className="text-2xl font-bold text-ink">{t("admin.nav.listings")}</h1>
         <Link
           to="/admin/listings/new"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-strong"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary transition-colors hover:bg-primary-hover"
         >
           <Plus className="size-4" aria-hidden="true" />
           {t("admin.listings.new")}
@@ -55,7 +56,7 @@ function ListingList() {
         <label className="relative min-w-0 flex-1 basis-56">
           <span className="sr-only">{t("admin.listings.search")}</span>
           <Search
-            className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint"
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
           />
           <input
@@ -64,10 +65,10 @@ function ListingList() {
             onChange={(e) => setTyped(e.target.value)}
             placeholder={t("admin.listings.search")}
             maxLength={100}
-            className={`${inputClass} ps-8`}
+            className={`${inputClass} ps-9`}
           />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <label className="flex items-center gap-1.5 text-sm text-ink-muted">
           <span className="sr-only">{t("admin.listings.categoryFilter")}</span>
           <select value={category} onChange={(e) => setCategory(e.target.value)} className={select}>
             <option value="">{t("admin.listings.allCategories")}</option>
@@ -78,7 +79,7 @@ function ListingList() {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <label className="flex items-center gap-1.5 text-sm text-ink-muted">
           <span className="sr-only">{t("admin.listings.statusFilter")}</span>
           <select
             value={status}
@@ -96,12 +97,12 @@ function ListingList() {
       </div>
       <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface-elevated">
         {loaded.error ? (
-          <li className="p-4 text-sm text-danger">{t(`admin.errors.${loaded.error}`)}</li>
+          <li className="p-4 text-base text-danger">{t(`admin.errors.${loaded.error}`)}</li>
         ) : (
-          !listings && <li className="p-4 text-sm text-ink-muted">{t("admin.loading")}</li>
+          !listings && <li className="p-4 text-base text-ink-muted">{t("admin.loading")}</li>
         )}
         {listings?.length === 0 && (
-          <li className="p-4 text-sm text-ink-muted">
+          <li className="p-4 text-base text-ink-muted">
             {t(filtered ? "admin.listings.noMatch" : "admin.listings.none")}
           </li>
         )}
@@ -110,28 +111,30 @@ function ListingList() {
             <li key={listing.id}>
               <Link
                 to={`/admin/listings/${listing.id}`}
-                className="flex items-center gap-3 p-3 hover:bg-surface"
+                className="flex items-center gap-3 p-3.5 transition-colors hover:bg-surface"
               >
                 <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface">
                   {listing.cover ? (
                     <MediaImage key={listing.cover.id} media={listing.cover} />
                   ) : (
                     <ImageOff
-                      className="size-5 text-ink-faint"
+                      className="size-5 text-ink-muted"
                       aria-label={t("admin.photos.none")}
                     />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">
+                  <span className="block truncate text-base font-bold text-ink">
                     {listing.title.ar}
                   </span>
-                  <span className="block truncate text-xs text-ink-muted">
+                  <span className="block truncate text-sm font-medium text-ink-muted">
                     {format.label("listing_subtype", listing.subtype)} ·{" "}
                     {format.label("deal_type", listing.dealType)} ·{" "}
-                    {listing.price
-                      ? format.money(listing.price.amount, listing.price.currency)
-                      : t("admin.listings.onRequest")}
+                    <span className="ltr-nums">
+                      {listing.price
+                        ? format.money(listing.price.amount, listing.price.currency)
+                        : t("admin.listings.onRequest")}
+                    </span>
                   </span>
                 </span>
                 <StatusBadge status={listing.status} />

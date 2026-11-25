@@ -22,8 +22,8 @@ export default function CategoriesPage() {
   return (
     <RequireAccess page="categories">
       <section className="p-4 md:p-6">
-        <h1 className="mb-1 text-xl font-bold">{t("admin.catalog.title")}</h1>
-        <p className="mb-5 text-sm text-ink-muted">{t("admin.catalog.intro")}</p>
+        <h1 className="mb-1 text-2xl font-bold text-ink">{t("admin.catalog.title")}</h1>
+        <p className="mb-5 text-base text-ink-muted">{t("admin.catalog.intro")}</p>
         <div className="grid gap-5 xl:grid-cols-[12rem_minmax(0,1fr)]">
           <div>
             <label className="sr-only" htmlFor="catalog-list">
@@ -50,7 +50,7 @@ export default function CategoriesPage() {
                   type="button"
                   aria-current={key === list ? "page" : undefined}
                   onClick={() => setList(key)}
-                  className={`block min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm ${key === list ? "bg-primary text-on-primary" : "hover:bg-surface"}`}
+                  className={`block min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm font-bold transition-colors ${key === list ? "bg-primary-subtle text-primary-strong" : "text-ink-muted hover:bg-surface hover:text-ink"}`}
                 >
                   {t(`admin.catalog.lists.${key}`)}
                 </button>
@@ -138,7 +138,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
               cell: (item) => (
                 <button
                   type="button"
-                  className="min-h-11 text-start font-semibold text-primary underline-offset-4 hover:underline"
+                  className="min-h-11 text-start font-bold text-link underline-offset-4 hover:underline"
                   onClick={() => setEditing(item)}
                 >
                   {item.label[lang]}
@@ -477,7 +477,7 @@ function EntryPanel({
               <input
                 className={`${inputClass} min-h-11`}
                 dir="ltr"
-                placeholder="#176B50"
+                placeholder="#037E87"
                 value={form.color ?? ""}
                 pattern="#[0-9A-Fa-f]{6}"
                 maxLength={7}
@@ -512,18 +512,20 @@ function EntryPanel({
                 />
               </Field>
             ))}
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
+                className="accent-primary"
                 checked={form.inFilters}
                 onChange={(e) => setForm({ ...form, inFilters: e.target.checked })}
               />
               {t("admin.catalog.filters")}
             </label>
             {item && !fixed && (
-              <label className="flex min-h-11 items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
+                  className="accent-primary"
                   checked={form.hidden}
                   onChange={(e) => setForm({ ...form, hidden: e.target.checked })}
                 />
@@ -535,7 +537,7 @@ function EntryPanel({
             className="rounded-lg border border-line p-3"
             aria-label={t("admin.catalog.preview")}
           >
-            <p className="mb-2 text-xs text-ink-muted">{t("admin.catalog.preview")}</p>
+            <p className="mb-2 text-sm text-ink-muted">{t("admin.catalog.preview")}</p>
             <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-line px-3 py-1 text-sm">
               <span
                 className={`size-3 rounded-full border border-line ${form.color ? "" : "bg-surface"}`}
@@ -566,23 +568,23 @@ function ItemHistory({ id }: { id: string }) {
   const log = useLoad((back) => back.history("catalog_item", id), [id]);
   return (
     <section className="mt-6 border-t border-line pt-4">
-      <h3 className="mb-2 font-semibold">{t("admin.review.history")}</h3>
+      <h3 className="mb-2 text-sm font-bold text-ink">{t("admin.review.history")}</h3>
       {log.error && <FormMessage tone="error">{t(`admin.errors.${log.error}`)}</FormMessage>}
       {log.data?.history.length === 0 && (
         <p className="text-sm text-ink-muted">{t("admin.review.noHistory")}</p>
       )}
       <ol className="space-y-2">
         {log.data?.history.map((entry) => (
-          <li key={entry.version} className="rounded-lg bg-surface p-2 text-xs">
-            <p>
+          <li key={entry.version} className="rounded-lg bg-surface p-2.5 text-sm">
+            <p className="font-medium text-ink">
               {t("admin.review.version", { version: entry.version })} ·{" "}
               {format.dateTime(entry.createdAt)}
             </p>
             <details>
-              <summary className="min-h-11 cursor-pointer py-3">
+              <summary className="min-h-11 cursor-pointer py-3 text-ink-muted">
                 {t("admin.catalog.snapshot")}
               </summary>
-              <pre dir="ltr" className="max-w-full overflow-auto text-start">
+              <pre dir="ltr" className="max-w-full overflow-auto text-start text-sm">
                 {JSON.stringify(entry.snapshot, null, 2)}
               </pre>
             </details>

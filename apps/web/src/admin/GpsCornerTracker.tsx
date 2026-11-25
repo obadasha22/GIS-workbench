@@ -134,21 +134,21 @@ export default function GpsCornerTracker({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-3.5 text-xs text-ink">
-      <div className="flex items-center justify-between">
+    <div className="rounded-xl border border-line bg-surface p-3.5 text-sm text-ink">
+      <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-bold text-ink">
           <MapPin className="size-4 text-primary" aria-hidden="true" />
           {t("admin.gps.title")}
         </span>
-        <span className="text-[11px] text-ink-muted">
+        <span className="text-sm text-ink-muted">
           {t("admin.gps.cornersCount", { count: corners.length })}
         </span>
       </div>
 
-      <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">{t("admin.gps.hint")}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t("admin.gps.hint")}</p>
 
       {liveAccuracy !== null && (
-        <p className="mt-1 font-mono text-[11px] text-primary">
+        <p className="mt-1 font-mono text-sm text-primary">
           {t("admin.gps.liveAccuracy", { accuracy: liveAccuracy })}
         </p>
       )}
@@ -160,16 +160,18 @@ export default function GpsCornerTracker({
       )}
 
       {corners.length > 0 && (
-        <div className="mt-3 max-h-40 overflow-y-auto space-y-1.5 rounded-lg border border-line bg-surface-elevated p-2">
+        <div className="mt-3 max-h-40 overflow-y-auto space-y-1.5 rounded-lg border border-line bg-surface-elevated p-2.5">
           {corners.map((c, i) => (
-            <div key={i} className="flex items-center justify-between text-[11px]">
+            <div key={i} className="flex items-center justify-between gap-2 text-sm">
               <span className="font-medium text-ink">
                 {t("admin.gps.cornerItem", { index: i + 1 })}:
               </span>
-              <span className="font-mono text-ink-muted">
+              <span dir="ltr" className="font-mono text-ink-muted">
                 {c.lat.toFixed(6)}, {c.lng.toFixed(6)}
               </span>
-              <span className="text-[10px] text-primary">±{c.accuracy}m</span>
+              <span dir="ltr" className="font-mono text-sm font-bold text-primary">
+                ±{c.accuracy}m
+              </span>
             </div>
           ))}
         </div>
@@ -178,26 +180,26 @@ export default function GpsCornerTracker({
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {sampling ? (
           <Button onClick={finishCapture} tone="primary">
-            <MapPin className="size-3.5 animate-pulse" aria-hidden="true" />
+            <MapPin className="size-4 animate-pulse" aria-hidden="true" />
             {t("admin.gps.samplingProgress", { seconds: elapsed, count: keptCount })}
           </Button>
         ) : (
           <Button onClick={startCapture} tone="primary">
-            <MapPin className="size-3.5" aria-hidden="true" />
+            <MapPin className="size-4" aria-hidden="true" />
             {t("admin.gps.capture")}
           </Button>
         )}
 
         {corners.length > 0 && (
           <Button onClick={removeLast} disabled={sampling} title={t("admin.gps.removeLast")}>
-            <Undo2 className="size-3.5" aria-hidden="true" />
+            <Undo2 className="size-4 gis-icon-rtl" aria-hidden="true" />
             {t("admin.gps.removeLast")}
           </Button>
         )}
 
         {corners.length > 0 && (
           <Button onClick={clearAll} disabled={sampling} title={t("admin.gps.clear")}>
-            <Trash2 className="size-3.5" aria-hidden="true" />
+            <Trash2 className="size-4" aria-hidden="true" />
           </Button>
         )}
       </div>

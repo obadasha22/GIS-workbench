@@ -13,6 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import type { Layer, MapFeature } from "@damascus/shared";
+import { gisNumberLocale } from "@damascus/ui";
 import { validateDraftAgainstSchema, type ScalarPropertyValue } from "../lib/field-schema";
 import MeasurementSummary from "./MeasurementSummary";
 import SchemaFieldsForm from "./SchemaFieldsForm";
@@ -72,7 +73,7 @@ export default function FeatureInspector({
   const validation = validateDraftAgainstSchema(draftProps, fieldSchema, strictSchema);
 
   const bufferLabel = t("tools.bufferWith", {
-    radius: new Intl.NumberFormat(i18n.language).format(bufferRadius),
+    radius: new Intl.NumberFormat(gisNumberLocale(i18n.language)).format(bufferRadius),
   });
 
   const coordinatesText =
@@ -99,27 +100,27 @@ export default function FeatureInspector({
   return (
     <aside
       aria-label={t("tools.selected")}
-      className="solid-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl"
+      className="solid-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl dark:shadow-none"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
         <div className="flex items-center gap-2 overflow-hidden">
           <span
             className="size-3.5 shrink-0 rounded-full"
-            style={{ background: layerColor || layer?.color || "#1C6B4C" }}
+            style={{ background: layerColor || layer?.color || "#037E87" }}
             aria-hidden="true"
           />
           <div className="truncate">
-            <h2 className="truncate text-base font-semibold leading-tight text-ink">
+            <h2 className="truncate text-base font-bold leading-tight text-ink">
               {featureName}
             </h2>
-            <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1 text-sm text-ink-muted">
               <span>
                 {layerName ? `${layerName} · ` : ""}
                 {t(`map.kinds.${feature.geometry.type}`, { defaultValue: feature.geometry.type })}
               </span>
               {layer?.locked && (
-                <Lock className="size-3 text-warn" aria-label={t("layers.badges.locked")} />
+                <Lock className="size-3.5 text-warn" aria-label={t("layers.badges.locked")} />
               )}
             </span>
           </div>
@@ -152,27 +153,27 @@ export default function FeatureInspector({
         <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-3 space-y-2">
           {feature.geometry.type === "Point" ? (
             <div>
-              <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+              <div className="flex items-center justify-between text-sm font-medium text-ink-muted">
                 <span>{t("tools.coordinates")}</span>
                 <button
                   type="button"
                   onClick={copyCoordinates}
-                  className="inline-flex items-center gap-1 text-primary hover:text-primary-strong transition-colors"
+                  className="inline-flex items-center gap-1 font-bold text-link hover:underline transition-colors"
                 >
                   {copied ? (
                     <>
-                      <CopyCheck className="size-3 text-emerald-500" />
-                      <span className="text-[11px] text-emerald-500">{t("tools.copied")}</span>
+                      <CopyCheck className="size-3.5 text-ok" />
+                      <span className="text-sm text-ok">{t("tools.copied")}</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="size-3" />
-                      <span className="text-[11px]">{t("tools.copyCoordinates")}</span>
+                      <Copy className="size-3.5" />
+                      <span className="text-sm">{t("tools.copyCoordinates")}</span>
                     </>
                   )}
                 </button>
               </div>
-              <div dir="ltr" className="mt-1 font-mono text-xs font-semibold text-ink">
+              <div dir="ltr" className="mt-1 font-mono text-sm font-bold text-ink">
                 {coordinatesText}
               </div>
             </div>
@@ -184,8 +185,8 @@ export default function FeatureInspector({
         {/* Core Properties + Typed Schema Fields */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-              <Tag className="size-3" />
+            <h3 className="text-sm font-bold text-ink-muted flex items-center gap-1.5">
+              <Tag className="size-3.5" />
               {t("tools.properties")}
             </h3>
             {editable && dirty && (
@@ -193,18 +194,18 @@ export default function FeatureInspector({
                 type="button"
                 disabled={disabled || !validation.valid}
                 onClick={handleSaveProps}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-strong disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
-                <Save className="size-3" aria-hidden="true" />
+                <Save className="size-3.5" aria-hidden="true" />
                 {t("map.save")}
               </button>
             )}
           </div>
 
           {/* Core name & notes */}
-          <div className="rounded-xl border border-line/60 bg-surface/40 p-2.5 space-y-2 text-xs">
+          <div className="rounded-xl border border-line/60 bg-surface/40 p-2.5 space-y-2 text-sm">
             <div>
-              <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">
+              <label className="block text-sm font-bold text-ink-muted mb-0.5">
                 {t("map.name")}
               </label>
               {editable ? (
@@ -213,7 +214,7 @@ export default function FeatureInspector({
                   value={String(draftProps.name ?? "")}
                   disabled={disabled}
                   onChange={(e) => setDraftProps((prev) => ({ ...prev, name: e.target.value }))}
-                  className="w-full rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none"
+                  className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:border-primary focus:outline-none"
                 />
               ) : (
                 <span className="text-ink font-medium">{String(draftProps.name || "—")}</span>
@@ -222,7 +223,7 @@ export default function FeatureInspector({
 
             {(editable || Boolean(draftProps.notes)) && (
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">
+                <label className="block text-sm font-bold text-ink-muted mb-0.5">
                   {t("map.notes")}
                 </label>
                 {editable ? (
@@ -231,7 +232,7 @@ export default function FeatureInspector({
                     value={String(draftProps.notes ?? "")}
                     disabled={disabled}
                     onChange={(e) => setDraftProps((prev) => ({ ...prev, notes: e.target.value }))}
-                    className="w-full rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:border-primary focus:outline-none"
                   />
                 ) : (
                   <span className="text-ink break-words">{String(draftProps.notes)}</span>
@@ -242,13 +243,13 @@ export default function FeatureInspector({
             {layer?.kind === "buildings" && (
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div>
-                  <span className="block text-[11px] font-semibold text-ink-muted">
+                  <span className="block text-sm font-bold text-ink-muted">
                     {t("map.floors")}
                   </span>
                   <span className="text-ink font-medium">{String(draftProps.floors ?? "—")}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-semibold text-ink-muted">
+                  <span className="block text-sm font-bold text-ink-muted">
                     {t("map.use")}
                   </span>
                   <span className="text-ink font-medium">
@@ -285,9 +286,9 @@ export default function FeatureInspector({
               feature.geometry.type === "MultiPolygon"
             }
             onClick={onEditGeometry}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong active:scale-95 transition-all disabled:opacity-40"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-40"
           >
-            <Edit3 className="size-3.5" />
+            <Edit3 className="size-4" />
             {t("map.editFeature")}
           </button>
 
@@ -297,9 +298,9 @@ export default function FeatureInspector({
             onClick={() => onDuplicate(false)}
             title={t("tools.duplicate")}
             aria-label={t("tools.duplicate")}
-            className="flex items-center justify-center size-8 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+            className="flex items-center justify-center size-9 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
           >
-            <Copy className="size-3.5" />
+            <Copy className="size-4" />
           </button>
 
           <button
@@ -308,28 +309,28 @@ export default function FeatureInspector({
             onClick={() => onDuplicate(true)}
             title={bufferLabel}
             aria-label={bufferLabel}
-            className="flex items-center justify-center size-8 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+            className="flex items-center justify-center size-9 rounded-xl border border-line bg-surface-elevated text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
           >
-            <CircleDot className="size-3.5" />
+            <CircleDot className="size-4" />
           </button>
 
           {showDeleteConfirm ? (
-            <div className="flex items-center gap-1 w-full justify-between pt-1 border-t border-line/40">
-              <span className="text-[11px] text-rose-500 font-medium">
+            <div className="flex items-center gap-1 w-full justify-between pt-1.5 border-t border-line/40">
+              <span className="text-sm text-danger font-bold">
                 {t("tools.removeConfirm")}
               </span>
-              <div className="flex gap-1">
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
+                  className="px-2.5 py-1 text-sm font-bold text-ink-muted hover:text-ink"
                 >
                   {t("map.cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={onDelete}
-                  className="px-2 py-0.5 text-xs bg-rose-500 text-white font-medium rounded-md hover:bg-rose-600"
+                  className="px-2.5 py-1 text-sm border border-danger bg-danger-subtle text-danger font-bold rounded-lg hover:bg-danger/15"
                 >
                   {t("tools.remove")}
                 </button>
@@ -342,9 +343,9 @@ export default function FeatureInspector({
               onClick={() => setShowDeleteConfirm(true)}
               title={t("tools.remove")}
               aria-label={t("tools.remove")}
-              className="flex items-center justify-center size-8 rounded-xl border border-line bg-surface-elevated text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-95 transition-all disabled:opacity-40"
+              className="flex items-center justify-center size-9 rounded-xl border border-line bg-surface-elevated text-danger hover:bg-danger-subtle active:scale-95 transition-all disabled:opacity-40"
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-4" />
             </button>
           )}
         </div>

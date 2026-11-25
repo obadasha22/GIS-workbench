@@ -15,16 +15,16 @@ const themeStates = new WeakMap<MapLibreMap, ThemeState>();
 // Dark values for the overlays MapCanvas adds to the style (region mask, boundaries and
 // their labels); the generated style only knows the basemap layers.
 const OVERLAY_DARK: DarkMetadata = {
-  "region-mask": { "fill-color": "#1c2024" },
-  "neighbourhood-lines": { "line-color": "#7d746b" },
-  "subdistrict-lines": { "line-color": "#5d8a81" },
-  "district-lines": { "line-color": "#6fa89d" },
-  "governorate-lines": { "line-color": "#6fa89d" },
-  "region-outline": { "line-color": "#5fb3a3" },
-  "neighbourhood-labels": { "text-color": "#b5aa9f", "text-halo-color": "#15181b" },
-  "subdistrict-labels": { "text-color": "#8fc0b5", "text-halo-color": "#15181b" },
-  "district-labels": { "text-color": "#9fd0c5", "text-halo-color": "#15181b" },
-  "governorate-labels": { "text-color": "#a9e0d4", "text-halo-color": "#15181b" },
+  "region-mask": { "fill-color": "#0E1828" },
+  "neighbourhood-lines": { "line-color": "#64738D" },
+  "subdistrict-lines": { "line-color": "#38AEB7" },
+  "district-lines": { "line-color": "#6A93C7" },
+  "governorate-lines": { "line-color": "#6A93C7" },
+  "region-outline": { "line-color": "#5CC3CB" },
+  "neighbourhood-labels": { "text-color": "#A9B6C9", "text-halo-color": "#172338" },
+  "subdistrict-labels": { "text-color": "#5CC3CB", "text-halo-color": "#172338" },
+  "district-labels": { "text-color": "#8BACD6", "text-halo-color": "#172338" },
+  "governorate-labels": { "text-color": "#E8EEF6", "text-halo-color": "#172338" },
 };
 
 function styleMetadata(map: MapLibreMap, key: string, overlay: DarkMetadata): DarkMetadata {
@@ -70,10 +70,10 @@ function applyContourTheme(map: MapLibreMap, state: ThemeState, dark: boolean): 
 
   if (dark) {
     if (map.getLayer("contour-lines")) {
-      setPaintProperty(map, "contour-lines", "line-color", "#6b5c46");
+      setPaintProperty(map, "contour-lines", "line-color", "#64738D");
     }
     if (map.getLayer("contour-labels")) {
-      setPaintProperty(map, "contour-labels", "text-halo-color", "#15181b");
+      setPaintProperty(map, "contour-labels", "text-halo-color", "#172338");
     }
   } else {
     const lineValues = state.lightValues.get("contour-lines");

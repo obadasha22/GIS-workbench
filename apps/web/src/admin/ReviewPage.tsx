@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, Check, Download, FileText, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, TriangleAlert, Undo2 } from "lucide-react";
 import type { HistoryEntry, Listing, Media, Parcel, StatusEvent } from "@damascus/shared";
 import MapCanvas from "../map/MapCanvas";
 import "../map/workspace.css";
@@ -46,10 +46,10 @@ function ReviewQueue() {
   ];
   return (
     <section className="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
-      <h1 className="text-lg font-bold text-ink">{t("admin.nav.review")}</h1>
+      <h1 className="text-2xl font-bold text-ink">{t("admin.nav.review")}</h1>
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       {queue && items.length === 0 && (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.review.empty")}
         </p>
       )}
@@ -58,7 +58,7 @@ function ReviewQueue() {
         if (group.length === 0) return null;
         return (
           <div key={type}>
-            <h2 className="mb-2 text-sm font-bold text-ink-muted">
+            <h2 className="mb-2 text-base font-bold text-ink-muted">
               {t(`admin.review.${type}s`)} ({group.length})
             </h2>
             <ul className="divide-y divide-line rounded-xl border border-line bg-surface-elevated">
@@ -70,7 +70,7 @@ function ReviewQueue() {
                       setMessage(null);
                       setOpen(item);
                     }}
-                    className="flex w-full items-center justify-between gap-3 p-3 text-start hover:bg-surface"
+                    className="flex w-full items-center justify-between gap-3 p-3.5 text-start transition-colors hover:bg-surface"
                   >
                     <ItemSummary item={item} />
                     <StatusBadge status={item.record.status} />
@@ -105,9 +105,9 @@ function ItemSummary({ item }: { item: Item }) {
         ];
   return (
     <span className="min-w-0">
-      <span className="block truncate text-sm font-medium text-ink">{itemTitle(item, t)}</span>
-      <span className="block text-xs text-ink-muted">{facts.join(" · ")}</span>
-      <span className="block text-xs text-ink-faint">
+      <span className="block truncate text-base font-bold text-ink">{itemTitle(item, t)}</span>
+      <span className="block text-sm font-medium text-ink-muted">{facts.join(" · ")}</span>
+      <span className="block text-sm text-ink-muted">
         {t("admin.review.by", { name: actorName(item.record.updatedBy, t) })} ·{" "}
         {t("admin.review.sent", { when: format.dateTime(item.record.updatedAt) })}
       </span>
@@ -129,12 +129,11 @@ function actorName(id: string, t: (key: string) => string): string {
 
 /** One waiting record: approve it, or send it back to draft with a note; then its history. */
 function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | null) => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { data, changed } = useSession();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const Back = i18n.dir() === "rtl" ? ArrowRight : ArrowLeft;
   const { record } = item;
   const editor =
     item.type === "listing" ? `/admin/listings/${record.id}` : `/admin/parcels?id=${record.id}`;
@@ -163,21 +162,21 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
           onClick={() => onDone(null)}
           title={t("admin.back")}
           aria-label={t("admin.back")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
         >
-          <Back className="size-4" />
+          <ArrowLeft className="size-4 gis-icon-rtl" />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink">{itemTitle(item, t)}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold text-ink">{itemTitle(item, t)}</h1>
         <StatusBadge status={record.status} />
       </div>
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-4">
         <ItemSummary item={item} />
-        <Link to={editor} className="shrink-0 text-sm font-medium text-primary hover:underline">
+        <Link to={editor} className="shrink-0 text-sm font-bold text-link hover:underline">
           {t("admin.review.openEditor")}
         </Link>
       </div>
       {item.type === "listing" && <ListingEvidence listing={item.record} />}
-      <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-3">
+      <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4">
         <Field label={t("admin.review.note")}>
           <textarea
             value={note}
@@ -186,7 +185,7 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
             maxLength={1000}
             className={inputClass}
           />
-          <span className="mt-1 block font-normal text-ink-faint">
+          <span className="mt-1 block text-sm font-normal text-ink-muted">
             {t("admin.review.noteHint")}
           </span>
         </Field>
@@ -197,7 +196,7 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
             {t("admin.review.approve")}
           </Button>
           <Button tone="danger" disabled={busy || !note.trim()} onClick={() => decide(false)}>
-            <Undo2 className="size-4" aria-hidden="true" />
+            <Undo2 className="size-4 gis-icon-rtl" aria-hidden="true" />
             {t("admin.review.return")}
           </Button>
         </div>
@@ -356,7 +355,7 @@ function AuthorityDocumentItem({ doc }: { doc: Media }) {
               type="button"
               disabled={loading}
               onClick={() => void openStaffDocument()}
-              className="text-primary underline disabled:opacity-50"
+              className="text-link underline disabled:opacity-50"
             >
               {name}
             </button>
@@ -373,7 +372,7 @@ function AuthorityDocumentItem({ doc }: { doc: Media }) {
             )}
           </>
         ) : publicHref ? (
-          <a href={publicHref} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+          <a href={publicHref} target="_blank" rel="noopener noreferrer" className="text-link underline">
             {name}
           </a>
         ) : (
@@ -403,7 +402,7 @@ function HistoryList({ type, id }: { type: Item["type"]; id: string }) {
         <ol className="space-y-2 border-s-2 border-line ps-3">
           {rows.map((row, index) => (
             <li key={index} className="text-sm">
-              <span className="block text-xs text-ink-faint">
+              <span className="block text-sm text-ink-muted">
                 {format.dateTime(row.at)} · {actorName(row.actorId, t)}
               </span>
               <span className="block text-ink">
@@ -415,7 +414,7 @@ function HistoryList({ type, id }: { type: Item["type"]; id: string }) {
                   : t("admin.review.version", { version: row.version })}
               </span>
               {row.event?.note && (
-                <span className="mt-0.5 block whitespace-pre-line rounded-lg bg-surface px-2 py-1 text-xs text-ink-muted">
+                <span className="mt-0.5 block whitespace-pre-line rounded-lg bg-surface px-2.5 py-1.5 text-sm text-ink-body">
                   {row.event.note}
                 </span>
               )}

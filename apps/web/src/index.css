@@ -105,8 +105,8 @@ body {
   background: var(--gis-ink-faint);
 }
 
-/* Phones: the shell is exactly the viewport and the map takes the space under the 48px
-   header, so the page itself does not scroll. map/workspace.css sizes the map and the sheet. */
+/* Phones: the shell is exactly the viewport and the map takes the space under the 60px
+   Summit Navy header, so the page itself does not scroll. map/workspace.css sizes the map and the sheet. */
 @media (max-width: 767px) {
   .gis-shell {
     height: 100vh;
@@ -133,7 +133,7 @@ body {
   body {
     min-height: 0;
     background: #ffffff !important;
-    color: #0f172a;
+    color: #14305e;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

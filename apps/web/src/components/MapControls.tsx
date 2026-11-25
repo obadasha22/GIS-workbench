@@ -65,7 +65,7 @@ export default function MapControls({
       className="pointer-events-auto flex flex-col gap-1.5"
     >
       {/* Zoom stack */}
-      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg">
+      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg dark:shadow-none">
         <button
           type="button"
           title={t("map.zoomIn")}
@@ -90,7 +90,7 @@ export default function MapControls({
       </div>
 
       {/* Navigation utilities */}
-      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg">
+      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg dark:shadow-none">
         <button
           type="button"
           title={t("map.resetBearing")}
@@ -141,12 +141,12 @@ export default function MapControls({
       </div>
 
       {/* Map layers */}
-      <div className="glass-panel relative flex flex-col rounded-xl shadow-lg">
+      <div className="glass-panel relative flex flex-col rounded-xl shadow-lg dark:shadow-none">
         <MapLayersMenu />
       </div>
 
       {/* Toggles */}
-      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg">
+      <div className="glass-panel flex flex-col overflow-hidden rounded-xl shadow-lg dark:shadow-none">
         <button
           type="button"
           title={t("tools.boundaries")}
@@ -156,7 +156,7 @@ export default function MapControls({
           onClick={toggleBoundaries}
           className={`flex size-9 items-center justify-center transition-colors ${
             boundariesVisible
-              ? "bg-primary/10 text-primary"
+              ? "bg-primary-subtle text-primary-strong"
               : "text-ink hover:bg-surface-elevated disabled:opacity-40"
           }`}
         >

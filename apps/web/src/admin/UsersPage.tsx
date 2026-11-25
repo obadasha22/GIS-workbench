@@ -65,8 +65,8 @@ function UsersList() {
     <div className="p-4 md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">{t("admin.nav.users")}</h1>
-          <p className="text-xs text-ink-muted">{t("admin.users.subtitle")}</p>
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.users")}</h1>
+          <p className="text-base text-ink-muted">{t("admin.users.subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -75,14 +75,14 @@ function UsersList() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("admin.users.searchPlaceholder")}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted"
             aria-label={t("admin.users.searchPlaceholder")}
           />
 
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
             aria-label={t("admin.users.filterRole")}
           >
             <option value="">{t("admin.users.allRoles")}</option>
@@ -96,7 +96,7 @@ function UsersList() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
             aria-label={t("admin.users.filterStatus")}
           >
             <option value="">{t("admin.users.allStatuses")}</option>
@@ -111,25 +111,25 @@ function UsersList() {
 
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs text-ink">
+          <table className="w-full text-start text-sm text-ink">
             <thead className="border-b border-line bg-surface text-ink-muted">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.users.name")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.users.email")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.users.role")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.users.status")}</th>
-                <th className="px-4 py-3 text-end font-medium">{t("admin.users.actions")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.users.name")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.users.email")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.users.role")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.users.status")}</th>
+                <th className="px-4 py-3 text-end font-bold">{t("admin.users.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {users.map((user) => (
                 <tr key={user.id} className="hover:bg-surface/50">
-                  <td className="px-4 py-3 font-medium text-ink">
+                  <td className="px-4 py-3 font-bold text-ink">
                     {user.displayName}
                     {user.phone && (
                       <a
                         href={`tel:${user.phone}`}
-                        className="mt-0.5 block text-[11px] font-normal text-primary"
+                        className="mt-0.5 block text-sm font-medium text-link hover:underline"
                         dir="ltr"
                         title={t("admin.users.callFirst")}
                       >
@@ -141,7 +141,7 @@ function UsersList() {
                     {user.email ? (
                       <>
                         <span dir="ltr">{user.email}</span>{" "}
-                        <span className="rounded bg-warn-subtle px-1.5 py-0.5 text-[10px] text-warn">
+                        <span className="rounded bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
                           {t("admin.users.emailUnverified")}
                         </span>
                       </>
@@ -151,7 +151,7 @@ function UsersList() {
                   </td>
                   <td className="px-4 py-3">
                     {user.role ? (
-                      <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">
+                      <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
                         {t(`admin.roles.${user.role}`)}
                       </span>
                     ) : (
@@ -164,7 +164,7 @@ function UsersList() {
                   <td className="px-4 py-3 text-end">
                     <div className="flex items-center justify-end gap-1.5">
                       {user.id === currentUser?.id ? (
-                        <span className="text-[11px] text-ink-muted italic">
+                        <span className="text-sm text-ink-muted italic">
                           {t("admin.users.cannotEditSelf")}
                         </span>
                       ) : (
@@ -282,8 +282,8 @@ function AccessModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-xl">
-        <h2 className="text-base font-bold text-ink">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+        <h2 className="text-lg font-bold text-ink">
           {t("admin.users.editAccessTitle", { name: user.displayName })}
         </h2>
 
@@ -308,7 +308,7 @@ function AccessModal({
               ))}
             </select>
             {user.role !== "admin" && (
-              <span className="mt-1 block text-[11px] text-ink-muted">
+              <span className="mt-1 block text-sm text-ink-muted">
                 {t("admin.users.adminByInvitation")}
               </span>
             )}
@@ -344,9 +344,10 @@ function AccessModal({
                 </select>
               </Field>
 
-              <label className="flex items-center gap-2 text-xs text-ink">
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
+                  className="accent-primary"
                   checked={agentVerified}
                   onChange={(e) => setAgentVerified(e.target.checked)}
                 />
@@ -398,25 +399,25 @@ function HistoryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-elevated p-6 shadow-xl">
-        <h2 className="text-base font-bold text-ink">
+      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+        <h2 className="text-lg font-bold text-ink">
           {t("admin.users.historyTitle", { name: user.displayName })}
         </h2>
 
         <div className="mt-4 max-h-80 overflow-y-auto">
           {loading ? (
-            <p className="py-4 text-center text-xs text-ink-muted">
+            <p className="py-4 text-center text-sm text-ink-muted">
               {t("admin.users.loadingHistory")}
             </p>
           ) : events.length === 0 ? (
-            <p className="py-4 text-center text-xs text-ink-muted">{t("admin.users.noHistory")}</p>
+            <p className="py-4 text-center text-sm text-ink-muted">{t("admin.users.noHistory")}</p>
           ) : (
-            <ul className="divide-y divide-line text-xs">
+            <ul className="divide-y divide-line text-sm">
               {events.map((e) => (
                 <li key={e.id} className="py-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-ink">{t(`admin.userEvents.${e.kind}`)}</span>
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="font-bold text-ink">{t(`admin.userEvents.${e.kind}`)}</span>
+                    <span className="text-sm text-ink-muted">
                       {format.dateTime(e.createdAt)}
                     </span>
                   </div>
@@ -430,7 +431,7 @@ function HistoryModal({
                       {t("admin.users.status")}: {t(`admin.statuses.${e.toStatus}`)}
                     </p>
                   )}
-                  {e.reason && <p className="mt-1 rounded bg-surface p-1.5 text-ink">{e.reason}</p>}
+                  {e.reason && <p className="mt-1 rounded bg-surface p-2 text-ink-body">{e.reason}</p>}
                 </li>
               ))}
             </ul>
@@ -492,14 +493,14 @@ function ClientAccessModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
       <form
         onSubmit={save}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-elevated shadow-xl sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-raised shadow-xl dark:shadow-none sm:rounded-2xl"
       >
         <div className="border-b border-line px-4 py-3 sm:px-6">
-          <h2 className="text-base font-bold text-ink">
+          <h2 className="text-lg font-bold text-ink">
             {t("admin.users.clientAccessTitle", { name: user.displayName })}
           </h2>
           {stored.data && (
-            <p className="mt-0.5 text-xs text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               {stored.data.expired ? `${t("admin.access.expired")} · ` : ""}
               <AccessSummary rules={stored.data.effective} />
             </p>

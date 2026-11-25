@@ -20,8 +20,8 @@ function TeamSettings() {
   return (
     <section className="max-w-2xl space-y-5 p-4 md:p-6">
       <div>
-        <h1 className="text-xl font-bold">{t("admin.settings.title")}</h1>
-        <p className="mt-2 text-sm text-ink-muted">{t("admin.settings.intro")}</p>
+        <h1 className="text-2xl font-bold text-ink">{t("admin.settings.title")}</h1>
+        <p className="mt-2 text-base text-ink-muted">{t("admin.settings.intro")}</p>
       </div>
       {settings.error && (
         <FormMessage tone="error">{t(`admin.errors.${settings.error}`)}</FormMessage>
@@ -95,7 +95,7 @@ function SettingForm({
           }}
         />
       </Field>
-      <p id={`${settingKey}-hint`} className="text-xs text-ink-muted">
+      <p id={`${settingKey}-hint`} className="text-sm text-ink-muted">
         {t("admin.settings.numberHint")}
       </p>
       {message && (

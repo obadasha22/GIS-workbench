@@ -38,23 +38,23 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
   }, [toast.id, onDismiss]);
 
   const icons = {
-    success: <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />,
-    error: <AlertCircle className="size-4 text-rose-500 shrink-0" />,
-    warning: <AlertTriangle className="size-4 text-amber-500 shrink-0" />,
+    success: <CheckCircle2 className="size-4 text-ok shrink-0" />,
+    error: <AlertCircle className="size-4 text-danger shrink-0" />,
+    warning: <AlertTriangle className="size-4 text-warn shrink-0" />,
     info: <Info className="size-4 text-primary shrink-0" />,
   };
 
   const bgStyles = {
-    success: "border-emerald-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
-    error: "border-rose-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
-    warning: "border-amber-500/30 bg-white/95 dark:bg-slate-900/95 text-ink",
-    info: "border-primary/30 bg-white/95 dark:bg-slate-900/95 text-ink",
+    success: "border-ok/40 bg-surface-raised text-ink",
+    error: "border-danger/40 bg-surface-raised text-ink",
+    warning: "border-warn/40 bg-surface-raised text-ink",
+    info: "border-primary/40 bg-surface-raised text-ink",
   };
 
   return (
     <div
       role={toast.type === "error" ? "alert" : "status"}
-      className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-2.5 shadow-xl backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 max-w-md ${
+      className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-2.5 shadow-xl dark:shadow-none transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 max-w-md ${
         bgStyles[toast.type]
       }`}
     >
@@ -64,7 +64,7 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
         type="button"
         aria-label={t("tools.dismiss")}
         onClick={() => onDismiss(toast.id)}
-        className="text-ink-faint hover:text-ink transition-colors ml-2"
+        className="ms-2 text-ink-faint transition-colors hover:text-ink"
       >
         <X className="size-3.5" />
       </button>

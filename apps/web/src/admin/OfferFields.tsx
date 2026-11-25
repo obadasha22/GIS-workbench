@@ -40,8 +40,8 @@ export default function OfferFields({
   const forms = catalogCodes(catalog, "investment_form");
 
   return (
-    <fieldset className="space-y-3 rounded-xl border border-line p-3">
-      <legend className="px-1 text-sm font-semibold text-ink">{t("admin.listings.offer")}</legend>
+    <fieldset className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4">
+      <legend className="px-1 text-base font-bold text-ink">{t("admin.listings.offer")}</legend>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t("admin.listings.fields.offerMethod")}>
           <select
@@ -161,7 +161,7 @@ export default function OfferFields({
           </Field>
         )}
       </div>
-      <p className="text-xs text-ink-muted">
+      <p className="text-sm text-ink-muted">
         {t(partyKind ? "admin.listings.partyHint" : "admin.listings.privateHint")}
       </p>
     </fieldset>

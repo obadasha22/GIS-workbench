@@ -24,10 +24,10 @@ describe("hatch-patterns", () => {
     expect(normalizeHatchPattern("diagonal")).toBe("diagonal");
     expect(normalizeHatchPattern("unknown")).toBe("none");
 
-    expect(hatchPatternImageId("none", "#1c6b4c")).toBeNull();
-    expect(hatchPatternImageId("diagonal", "#1C6B4C", 0.85)).toBe("gis-hatch-diagonal-1c6b4c-85");
-    expect(hatchPatternImageId("cross", "#1c6b4c", 0.85)).toBe("gis-hatch-crosshatch-1c6b4c-85");
-    expect(hatchPatternImageId("dots", "invalid", 0.5)).toBe("gis-hatch-dots-1c6b4c-50");
+    expect(hatchPatternImageId("none", "#037e87")).toBeNull();
+    expect(hatchPatternImageId("diagonal", "#037E87", 0.85)).toBe("gis-hatch-diagonal-037e87-85");
+    expect(hatchPatternImageId("cross", "#037e87", 0.85)).toBe("gis-hatch-crosshatch-037e87-85");
+    expect(hatchPatternImageId("dots", "invalid", 0.5)).toBe("gis-hatch-dots-037e87-50");
   });
 
   it("renders crisp DPR-aware RGBA tiles with distinct non-empty coverage per pattern", () => {

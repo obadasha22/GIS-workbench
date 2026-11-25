@@ -46,6 +46,7 @@ import {
   type Geometry,
   type Project,
 } from "@damascus/shared";
+import { gisNumberLocale } from "@damascus/ui";
 import { browserDrawings, markBrowserDrawingsMoved } from "../lib/local-map";
 import { useMapStore } from "../lib/map-store";
 import { layerName } from "../lib/names";
@@ -429,6 +430,7 @@ export default function WorkspacePanel({
   }
 
   // Numbers in a message are written the way the interface language writes them.
+  const numberLocale = gisNumberLocale(i18n.language);
   const errorText =
     error &&
     t(`map.errors.${error.code}`, {
@@ -436,7 +438,7 @@ export default function WorkspacePanel({
       ...Object.fromEntries(
         Object.entries(error.values ?? {}).map(([key, value]) => [
           key,
-          new Intl.NumberFormat(i18n.language).format(value),
+          new Intl.NumberFormat(numberLocale).format(value),
         ]),
       ),
     });
@@ -449,7 +451,7 @@ export default function WorkspacePanel({
          Not `gis-sheet`: packages/ui styles that class for the members app and makes it static
          on wide screens, which left this panel unpositioned and under the map. */
       data-sheet={sheet}
-      className={`gis-tools-sheet gis-no-print solid-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:absolute md:start-4 md:top-3 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl shadow-lg md:shadow-2xl transition-[width] duration-300 ${
+      className={`gis-tools-sheet gis-no-print solid-panel pointer-events-auto relative w-full border-t border-line md:border-0 md:absolute md:start-4 md:top-3 md:bottom-4 md:z-20 flex flex-col md:rounded-2xl shadow-lg md:shadow-2xl dark:shadow-none transition-[width] duration-300 ${
         collapsed ? "md:w-16" : "md:w-80 md:sm:w-96"
       }`}
     >
@@ -469,10 +471,10 @@ export default function WorkspacePanel({
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2.5">
         {!collapsed && (
           <div className="flex items-center gap-2 overflow-hidden">
-            <div className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <LayersIcon className="size-3.5" />
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+              <LayersIcon className="size-4" />
             </div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <h2 className="text-sm font-bold text-ink">
               {t("tools.workspace")}
             </h2>
           </div>
@@ -486,9 +488,9 @@ export default function WorkspacePanel({
           className="hidden md:flex size-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-elevated hover:text-ink transition-colors ms-auto"
         >
           {collapsed ? (
-            <ChevronRight className="size-4 rtl:rotate-180" />
+            <ChevronRight className="size-4 gis-icon-rtl" />
           ) : (
-            <ChevronLeft className="size-4 rtl:rotate-180" />
+            <ChevronLeft className="size-4 gis-icon-rtl" />
           )}
         </button>
       </div>
@@ -502,19 +504,19 @@ export default function WorkspacePanel({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
-              <h2 className="truncate text-sm font-bold text-ink">
+              <h2 className="truncate text-base font-bold text-ink">
                 {t("map.reference.editingOutlineTitle", { name: namedAreaOutlineDraft.name })}
               </h2>
               <button
                 type="button"
                 onClick={onCancelNamedAreaOutline}
-                className="text-xs text-ink-muted hover:text-ink font-medium shrink-0"
+                className="text-sm text-ink-muted hover:text-ink font-bold shrink-0"
               >
                 {t("map.cancel")}
               </button>
             </div>
             {namedAreaOutlineDraft.geometry && namedAreaOutlineDraft.geometry.type !== "Point" && (
-              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-sm">
                 <MeasurementSummary geometry={namedAreaOutlineDraft.geometry} />
               </div>
             )}
@@ -524,7 +526,7 @@ export default function WorkspacePanel({
                 type="submit"
                 data-testid="named-area-outline-save"
                 disabled={saving || !namedAreaOutlineDraft.geometry}
-                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                className="flex-1 rounded-xl bg-primary py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
               >
                 {t(saving ? "map.saving" : "map.reference.saveOutline")}
               </button>
@@ -532,7 +534,7 @@ export default function WorkspacePanel({
                 type="button"
                 onClick={onCancelNamedAreaOutline}
                 disabled={saving}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -545,7 +547,7 @@ export default function WorkspacePanel({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
-              <h2 className="text-sm font-bold text-ink">
+              <h2 className="text-base font-bold text-ink">
                 {t(
                   clearZoneDraft.version
                     ? "overrides.clearZone.editTitle"
@@ -555,14 +557,14 @@ export default function WorkspacePanel({
               <button
                 type="button"
                 onClick={onCancelClearZone}
-                className="text-xs text-ink-muted hover:text-ink font-medium"
+                className="text-sm text-ink-muted hover:text-ink font-bold"
               >
                 {t("map.cancel")}
               </button>
             </div>
 
             {clearZoneDraft.geometry && clearZoneDraft.geometry.type !== "Point" && (
-              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-sm">
                 <MeasurementSummary geometry={clearZoneDraft.geometry} />
               </div>
             )}
@@ -574,7 +576,7 @@ export default function WorkspacePanel({
             <div>
               <label
                 htmlFor="clear-zone-reason"
-                className="block text-xs font-semibold text-ink-muted mb-1"
+                className="block text-sm font-bold text-ink-muted mb-1"
               >
                 {t("overrides.reason")}
               </label>
@@ -589,12 +591,12 @@ export default function WorkspacePanel({
                 }
                 disabled={saving}
                 placeholder={t("overrides.reasonPlaceholder")}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
             </div>
 
             {store.shared && (
-              <label className="flex items-start gap-2 text-xs text-ink">
+              <label className="flex items-start gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   data-testid="clear-zone-published"
@@ -603,11 +605,11 @@ export default function WorkspacePanel({
                     onChangeClearZoneDraft?.({ ...clearZoneDraft, published: e.target.checked })
                   }
                   disabled={saving || !canPublish}
-                  className="mt-0.5 accent-primary"
+                  className="mt-1 accent-primary"
                 />
                 <span>
-                  <span className="font-semibold">{t("map.published")}</span>
-                  <span className="block text-[11px] text-ink-muted">
+                  <span className="font-bold">{t("map.published")}</span>
+                  <span className="block text-xs text-ink-muted">
                     {t(canPublish ? "overrides.publishedHint" : "map.publishNeedsSupervisor")}
                   </span>
                 </span>
@@ -619,7 +621,7 @@ export default function WorkspacePanel({
                 type="submit"
                 data-testid="clear-zone-save"
                 disabled={saving || !clearZoneDraft.geometry}
-                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                className="flex-1 rounded-xl bg-primary py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
               >
                 {t(saving ? "map.saving" : "map.save")}
               </button>
@@ -627,7 +629,7 @@ export default function WorkspacePanel({
                 type="button"
                 onClick={onCancelClearZone}
                 disabled={saving}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -639,20 +641,20 @@ export default function WorkspacePanel({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
-              <h2 className="text-sm font-bold text-ink">
+              <h2 className="text-base font-bold text-ink">
                 {t(drawingKind === "Polygon" ? "tools.measureArea" : "tools.measureDistance")}
               </h2>
               <button
                 type="button"
                 onClick={onCancelDraft}
-                className="text-xs text-ink-muted hover:text-ink font-medium"
+                className="text-sm text-ink-muted hover:text-ink font-bold"
               >
                 {t("map.cancel")}
               </button>
             </div>
 
             {draft.geometry && draft.geometry.type !== "Point" && (
-              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-sm">
                 <MeasurementSummary geometry={draft.geometry} />
               </div>
             )}
@@ -667,14 +669,14 @@ export default function WorkspacePanel({
                 data-testid="keep-measurement"
                 disabled={!draft.geometry}
                 onClick={onKeepMeasurement}
-                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                className="flex-1 rounded-xl bg-primary py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
               >
                 {t("tools.keepMeasurement")}
               </button>
               <button
                 type="button"
                 onClick={onCancelDraft}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -686,21 +688,21 @@ export default function WorkspacePanel({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-line/60 pb-2">
-              <h2 className="text-sm font-bold text-ink">
+              <h2 className="text-base font-bold text-ink">
                 {t(draft.version ? "map.editFeature" : "map.newFeature")}
               </h2>
               <button
                 type="button"
                 onClick={onCancelDraft}
-                className="text-xs text-ink-muted hover:text-ink font-medium"
+                className="text-sm text-ink-muted hover:text-ink font-bold"
               >
                 {t("map.cancel")}
               </button>
             </div>
 
             {draft.geometry && (
-              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-xs">
-                <span className="font-semibold text-primary block mb-1">
+              <div className="gis-measurements rounded-xl bg-surface/70 border border-line/60 p-2.5 text-sm">
+                <span className="font-bold text-primary block mb-1">
                   {t(`map.kinds.${draft.geometry.type}`)}
                 </span>
                 {draft.geometry.type !== "Point" && (
@@ -714,7 +716,7 @@ export default function WorkspacePanel({
             </p>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1">
+              <label className="block text-sm font-bold text-ink-muted mb-1">
                 {t("map.name")} *
               </label>
               <input
@@ -730,19 +732,19 @@ export default function WorkspacePanel({
                   })
                 }
                 disabled={saving}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1">
+              <label className="block text-sm font-bold text-ink-muted mb-1">
                 {t("map.layer")}
               </label>
               <select
                 value={draft.layerId}
                 onChange={(e) => onChangeDraft?.({ ...draft, layerId: e.target.value })}
                 disabled={saving}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 {layers.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -758,7 +760,7 @@ export default function WorkspacePanel({
                 <div>
                   <label
                     htmlFor="building-floors"
-                    className="block text-xs font-semibold text-ink-muted mb-1"
+                    className="block text-sm font-bold text-ink-muted mb-1"
                   >
                     {t("map.floors")}
                   </label>
@@ -780,13 +782,13 @@ export default function WorkspacePanel({
                       })
                     }
                     disabled={saving}
-                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="building-use"
-                    className="block text-xs font-semibold text-ink-muted mb-1"
+                    className="block text-sm font-bold text-ink-muted mb-1"
                   >
                     {t("map.use")}
                   </label>
@@ -800,7 +802,7 @@ export default function WorkspacePanel({
                       })
                     }
                     disabled={saving}
-                    className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <option value="">{t("map.useUnset")}</option>
                     {BUILDING_USES.map((use) => (
@@ -814,7 +816,7 @@ export default function WorkspacePanel({
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1">
+              <label className="block text-sm font-bold text-ink-muted mb-1">
                 {t("map.notes")}
               </label>
               <textarea
@@ -828,7 +830,7 @@ export default function WorkspacePanel({
                   })
                 }
                 disabled={saving}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
             </div>
 
@@ -837,18 +839,18 @@ export default function WorkspacePanel({
               (() => {
                 const layerShown = Boolean(layers.find((l) => l.id === draft.layerId)?.published);
                 return (
-                  <label className="flex items-start gap-2 text-xs text-ink">
+                  <label className="flex items-start gap-2 text-sm text-ink">
                     <input
                       type="checkbox"
                       data-testid="feature-published"
                       checked={layerShown || Boolean(draft.published)}
                       onChange={(e) => onChangeDraft?.({ ...draft, published: e.target.checked })}
                       disabled={saving || layerShown || !canPublish}
-                      className="mt-0.5 accent-primary"
+                      className="mt-1 accent-primary"
                     />
                     <span>
-                      <span className="font-semibold">{t("map.published")}</span>
-                      <span className="block text-[11px] text-ink-muted">
+                      <span className="font-bold">{t("map.published")}</span>
+                      <span className="block text-xs text-ink-muted">
                         {t(
                           layerShown
                             ? "map.layerShown"
@@ -887,7 +889,7 @@ export default function WorkspacePanel({
                   saving || !draft.geometry || (draftValidation !== null && !draftValidation.valid)
                 }
                 data-testid="feature-save"
-                className="flex-1 rounded-xl bg-primary py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                className="flex-1 rounded-xl bg-primary py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
               >
                 {t(saving ? "map.saving" : "map.save")}
               </button>
@@ -895,7 +897,7 @@ export default function WorkspacePanel({
                 type="button"
                 onClick={onCancelDraft}
                 disabled={saving}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -906,8 +908,8 @@ export default function WorkspacePanel({
             {/* 1. LAYERS SECTION (Collapsible Layer Tree) */}
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                  <LayersIcon className="size-3.5 text-primary" />
+                <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+                  <LayersIcon className="size-4 text-primary" />
                   <span>
                     {t("map.layers")} ({layers.length})
                   </span>
@@ -916,9 +918,9 @@ export default function WorkspacePanel({
                   <Link
                     to="/admin/layers"
                     title={t("admin.nav.layers")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-surface hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
                   >
-                    <Table2 className="size-3 text-primary" aria-hidden="true" />
+                    <Table2 className="size-3.5 text-primary" aria-hidden="true" />
                     <span>{t("admin.nav.layers")}</span>
                   </Link>
                   {canEdit && (
@@ -927,21 +929,21 @@ export default function WorkspacePanel({
                       data-testid="new-layer"
                       disabled={disabled || layers.length >= 500}
                       onClick={onStartNewLayer}
-                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-primary-strong active:scale-95 transition-all disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-40"
                     >
-                      <Plus className="size-3" />
+                      <Plus className="size-3.5" />
                       <span>{t("map.newLayer")}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {!layers.length && <p className="text-xs text-ink-muted">{t("map.emptyLayers")}</p>}
+              {!layers.length && <p className="text-sm text-ink-muted">{t("map.emptyLayers")}</p>}
 
               {browserOnly && (
                 <div
                   data-testid="browser-drawings"
-                  className="rounded-xl border border-primary/30 bg-primary/10 p-3 space-y-2 text-xs"
+                  className="rounded-xl border border-primary/30 bg-primary-subtle p-3 space-y-2 text-sm"
                 >
                   <p className="text-ink">
                     {t("map.browserDrawings", { count: browserOnly.features.length })}
@@ -970,7 +972,7 @@ export default function WorkspacePanel({
                           return moved;
                         })
                       }
-                      className="flex-1 rounded-lg bg-primary py-1.5 font-medium text-white hover:bg-primary-strong disabled:opacity-40"
+                      className="flex-1 rounded-lg bg-primary py-1.5 font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                     >
                       {t("map.moveBrowserDrawings")}
                     </button>
@@ -980,7 +982,7 @@ export default function WorkspacePanel({
                         markBrowserDrawingsMoved();
                         setBrowserOnly(null);
                       }}
-                      className="px-2 text-ink-muted hover:text-ink"
+                      className="px-2 text-ink-muted hover:text-ink font-bold"
                     >
                       {t("map.keepBrowserDrawings")}
                     </button>
@@ -1030,7 +1032,7 @@ export default function WorkspacePanel({
               {referenceLayer && (
                 <div
                   data-testid="reference-layer"
-                  className="space-y-2 rounded-xl border border-line/60 bg-surface/50 p-2"
+                  className="space-y-2 rounded-xl border border-line/60 bg-surface/50 p-2.5"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <button
@@ -1053,10 +1055,10 @@ export default function WorkspacePanel({
                       )}
                     </button>
                     <MapPinned className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                    <span className="truncate text-xs font-medium text-ink">
+                    <span className="truncate text-sm font-bold text-ink">
                       {t("map.reference.layer")}
                     </span>
-                    <span className="rounded-full border border-line/40 bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted shrink-0">
+                    <span className="rounded-full border border-line/40 bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-ink-muted shrink-0">
                       {referenceLayer.count}
                     </span>
                     <div className="ms-auto flex items-center gap-1 shrink-0">
@@ -1064,13 +1066,13 @@ export default function WorkspacePanel({
                         <Link
                           to={referenceLayer.manageHref}
                           data-testid="reference-manage-link"
-                          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10"
+                          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-bold text-link hover:bg-primary-subtle"
                         >
                           <span>{t("map.reference.manage")}</span>
-                          <ExternalLink className="size-2.5" aria-hidden="true" />
+                          <ExternalLink className="size-3" aria-hidden="true" />
                         </Link>
                       ) : (
-                        <span className="text-[10px] text-ink-muted">
+                        <span className="text-xs text-ink-muted">
                           {t("map.reference.readOnly")}
                         </span>
                       )}
@@ -1084,15 +1086,15 @@ export default function WorkspacePanel({
                           className="rounded p-0.5 text-ink-muted hover:bg-surface-elevated hover:text-ink"
                         >
                           {referenceListOpen ? (
-                            <ChevronDown className="size-3.5" />
+                            <ChevronDown className="size-4" />
                           ) : (
-                            <ChevronRight className="size-3.5 rtl:rotate-180" />
+                            <ChevronRight className="size-4 gis-icon-rtl" />
                           )}
                         </button>
                       )}
                     </div>
                   </div>
-                  <label className="flex items-center gap-2 text-[11px] text-ink-muted">
+                  <label className="flex items-center gap-2 text-xs font-medium text-ink-muted">
                     <span className="shrink-0">{t("map.reference.opacity")}</span>
                     <input
                       type="range"
@@ -1110,7 +1112,7 @@ export default function WorkspacePanel({
                       className="min-w-0 flex-1 accent-primary disabled:opacity-40"
                     />
                     <span className="w-9 shrink-0 text-end tabular-nums">
-                      {new Intl.NumberFormat(i18n.language, { style: "percent" }).format(
+                      {new Intl.NumberFormat(numberLocale, { style: "percent" }).format(
                         referenceLayer.opacity,
                       )}
                     </span>
@@ -1127,9 +1129,9 @@ export default function WorkspacePanel({
                           <div
                             key={item.id}
                             data-testid="named-area-row"
-                            className={`flex items-center justify-between gap-1 rounded-lg border px-1.5 py-1 text-[11px] ${
+                            className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-xs ${
                               focused
-                                ? "border-primary/50 bg-primary/10"
+                                ? "border-primary/50 bg-primary-subtle"
                                 : "border-line/40 bg-surface-elevated/60"
                             }`}
                           >
@@ -1156,9 +1158,9 @@ export default function WorkspacePanel({
                                   className="p-0.5 text-ink-muted hover:text-ink disabled:opacity-40 shrink-0"
                                 >
                                   {item.visible ? (
-                                    <Eye className="size-3 text-primary" />
+                                    <Eye className="size-3.5 text-primary" />
                                   ) : (
-                                    <EyeOff className="size-3 text-ink-faint" />
+                                    <EyeOff className="size-3.5 text-ink-faint" />
                                   )}
                                 </button>
                               )}
@@ -1177,7 +1179,7 @@ export default function WorkspacePanel({
                                 {item.name}
                               </button>
                               {item.muted && (
-                                <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-[9px] text-ink-faint border border-line/40">
+                                <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-[10px] text-ink-faint border border-line/40">
                                   {t("admin.areas.hiddenBadge")}
                                 </span>
                               )}
@@ -1195,7 +1197,7 @@ export default function WorkspacePanel({
                                     aria-label={`${t("map.reference.editStyle")}: ${item.name}`}
                                     className="rounded p-1 text-ink-muted hover:bg-surface hover:text-primary disabled:opacity-40"
                                   >
-                                    <Palette className="size-3" aria-hidden="true" />
+                                    <Palette className="size-3.5" aria-hidden="true" />
                                   </button>
                                 )}
                                 {item.canEditOutline && referenceLayer.onEditItemOutline && (
@@ -1208,7 +1210,7 @@ export default function WorkspacePanel({
                                     aria-label={`${t("map.reference.editOutline")}: ${item.name}`}
                                     className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
                                   >
-                                    <PencilLine className="size-3" aria-hidden="true" />
+                                    <PencilLine className="size-3.5" aria-hidden="true" />
                                   </button>
                                 )}
                               </div>
@@ -1224,14 +1226,14 @@ export default function WorkspacePanel({
               {/* Drawing layer selector */}
               {layers.length > 0 && (
                 <div className="rounded-xl border border-line/60 bg-surface/40 p-2.5 space-y-1">
-                  <label className="block text-[11px] font-semibold text-ink-muted">
+                  <label className="block text-xs font-bold text-ink-muted">
                     {t("map.drawingLayer")}
                   </label>
                   <select
                     value={activeLayer || layers[0]?.id || ""}
                     onChange={(e) => onChangeActiveLayer(e.target.value)}
                     disabled={!canEdit || disabled || !layers.length}
-                    className="w-full rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {layers.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1246,8 +1248,8 @@ export default function WorkspacePanel({
             {/* 2. FEATURES SECTION */}
             <section className="space-y-3 pt-2 border-t border-line/60">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                  <ListFilter className="size-3.5 text-primary" />
+                <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+                  <ListFilter className="size-4 text-primary" />
                   <span>
                     {t("map.features")} ({features.length})
                   </span>
@@ -1256,18 +1258,18 @@ export default function WorkspacePanel({
 
               {/* Search */}
               <div className="relative">
-                <Search className="size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+                <Search className="size-4 absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
                 <input
                   type="search"
                   placeholder={t("map.search")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-surface-elevated ps-8 pe-3 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full rounded-xl border border-line bg-surface-sunken ps-9 pe-3 py-1.5 text-sm font-medium text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               {!features.length && (
-                <p className="text-xs text-ink-muted">{t("map.emptyFeatures")}</p>
+                <p className="text-sm text-ink-muted">{t("map.emptyFeatures")}</p>
               )}
 
               {/* Feature List */}
@@ -1281,7 +1283,7 @@ export default function WorkspacePanel({
                       key={f.id}
                       className={`flex items-center justify-between rounded-xl border p-2 transition-all ${
                         isSelected
-                          ? "border-primary bg-primary/10 shadow-sm"
+                          ? "border-primary bg-primary-subtle shadow-sm dark:shadow-none"
                           : "border-line/40 bg-surface/40 hover:bg-surface-elevated"
                       }`}
                     >
@@ -1292,13 +1294,13 @@ export default function WorkspacePanel({
                         className="truncate text-start flex-1 flex items-center gap-2"
                       >
                         <span
-                          className="size-2 rounded-full shrink-0"
-                          style={{ background: layer?.color || "#1C6B4C" }}
+                          className="size-2.5 rounded-full shrink-0"
+                          style={{ background: layer?.color || "#037E87" }}
                           aria-hidden="true"
                         />
-                        <span className="truncate text-xs font-medium text-ink">{fName}</span>
+                        <span className="truncate text-sm font-medium text-ink">{fName}</span>
                       </button>
-                      <span className="text-[10px] text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded border border-line/40 shrink-0">
+                      <span className="text-xs text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded border border-line/40 shrink-0">
                         {t(`map.kinds.${f.geometry.type}`)}
                       </span>
                       {f.published && (
@@ -1352,19 +1354,19 @@ export default function WorkspacePanel({
                   onClick={() => setBasemapOpen((v) => !v)}
                   className="flex w-full items-center justify-between gap-2 text-start"
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                    <Globe className="size-3.5 text-primary" aria-hidden="true" />
+                  <span className="text-sm font-bold text-ink flex items-center gap-1.5">
+                    <Globe className="size-4 text-primary" aria-hidden="true" />
                     <span>{t("overrides.title")}</span>
                     {overrides.length > 0 && (
-                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
+                      <span className="rounded-full bg-primary-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary-strong">
                         {overrides.length}
                       </span>
                     )}
                   </span>
                   {basemapOpen ? (
-                    <ChevronDown className="size-3.5 text-ink-muted" />
+                    <ChevronDown className="size-4 text-ink-muted" />
                   ) : (
-                    <ChevronRight className="size-3.5 text-ink-muted rtl:rotate-180" />
+                    <ChevronRight className="size-4 text-ink-muted gis-icon-rtl" />
                   )}
                 </button>
 
@@ -1373,7 +1375,7 @@ export default function WorkspacePanel({
                     {/* Compact 10-group runtime Basemap Layer-Group Switches */}
                     {basemapGroups && onToggleBasemapGroup && (
                       <div className="space-y-1.5">
-                        <span className="block text-[11px] font-semibold text-ink-muted">
+                        <span className="block text-xs font-bold text-ink-muted">
                           {t("overrides.layerGroups.title")}
                         </span>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -1387,17 +1389,17 @@ export default function WorkspacePanel({
                                 aria-pressed={active}
                                 disabled={disabled}
                                 onClick={() => onToggleBasemapGroup(group, !active)}
-                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors ${
                                   active
-                                    ? "border-primary/40 bg-primary/10 text-ink"
+                                    ? "border-primary/40 bg-primary-subtle text-primary-strong"
                                     : "border-line/60 bg-surface/40 text-ink-muted hover:bg-surface-elevated"
                                 }`}
                               >
                                 {active ? (
-                                  <Eye className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                                  <Eye className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                                 ) : (
                                   <EyeOff
-                                    className="size-3 shrink-0 text-ink-faint"
+                                    className="size-3.5 shrink-0 text-ink-faint"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -1419,7 +1421,7 @@ export default function WorkspacePanel({
                           data-testid="draw-clear-zone"
                           disabled={!canEdit || disabled}
                           onClick={onStartClearZone}
-                          className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 disabled:opacity-40"
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-warn/40 bg-warn-subtle px-2.5 py-1.5 text-xs font-bold text-warn hover:bg-warn/15 disabled:opacity-40"
                         >
                           <Eraser className="size-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">{t("overrides.clearZone.draw")}</span>
@@ -1432,9 +1434,9 @@ export default function WorkspacePanel({
                           aria-pressed={ghostPreview}
                           disabled={disabled}
                           onClick={onToggleGhostPreview}
-                          className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
                             ghostPreview
-                              ? "border-primary bg-primary/15 text-primary"
+                              ? "border-primary bg-primary-subtle text-primary-strong"
                               : "border-line bg-surface-elevated text-ink hover:bg-surface"
                           }`}
                         >
@@ -1444,11 +1446,11 @@ export default function WorkspacePanel({
                       )}
                     </div>
 
-                    <p className="text-[11px] text-ink-muted">{t("overrides.pickHint")}</p>
+                    <p className="text-xs text-ink-muted">{t("overrides.pickHint")}</p>
 
                     {/* Active Overrides List */}
                     {overrides.length === 0 ? (
-                      <p className="text-[11px] text-ink-faint">{t("overrides.empty")}</p>
+                      <p className="text-xs text-ink-faint">{t("overrides.empty")}</p>
                     ) : (
                       <div className="space-y-1.5 max-h-44 overflow-y-auto">
                         {overrides.map((ov) => {
@@ -1460,10 +1462,10 @@ export default function WorkspacePanel({
                                 : "hide";
                           const badgeTone =
                             actionKey === "clear_zone"
-                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              ? "bg-warn-subtle text-warn"
                               : actionKey === "replace"
-                                ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                                : "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+                                ? "bg-gold-subtle text-gold-ink"
+                                : "bg-danger-subtle text-danger";
                           const label =
                             ov.reason?.trim() ||
                             ov.sourceId ||
@@ -1482,11 +1484,11 @@ export default function WorkspacePanel({
                                   className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
                                 >
                                   <span
-                                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${badgeTone}`}
+                                    className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${badgeTone}`}
                                   >
                                     {t(`overrides.actions.${actionKey}`)}
                                   </span>
-                                  <span className="truncate text-xs font-medium text-ink">
+                                  <span className="truncate text-sm font-medium text-ink">
                                     {label}
                                   </span>
                                 </button>
@@ -1499,7 +1501,7 @@ export default function WorkspacePanel({
                                       aria-label={t("map.edit")}
                                       className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink"
                                     >
-                                      <Edit2 className="size-3" />
+                                      <Edit2 className="size-3.5" />
                                     </button>
                                   )}
                                   {canMutateThis && onRestoreOverride && (
@@ -1509,15 +1511,15 @@ export default function WorkspacePanel({
                                       onClick={() => onRestoreOverride(ov)}
                                       title={t("overrides.restore")}
                                       aria-label={t("overrides.restore")}
-                                      className="rounded p-1 text-rose-600 hover:bg-rose-500/10"
+                                      className="rounded p-1 text-danger hover:bg-danger-subtle"
                                     >
-                                      <RotateCcw className="size-3" />
+                                      <RotateCcw className="size-3.5" />
                                     </button>
                                   )}
                                 </div>
                               </div>
                               {store.shared && onToggleOverridePublished && (
-                                <label className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+                                <label className="flex items-center gap-1.5 text-xs text-ink-muted">
                                   <input
                                     type="checkbox"
                                     checked={ov.published}
@@ -1542,8 +1544,8 @@ export default function WorkspacePanel({
 
             {/* 3. TOOLS & DATA SECTION */}
             <section className="space-y-3 pt-2 border-t border-line/60">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                <Wrench className="size-3.5 text-primary" />
+              <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+                <Wrench className="size-4 text-primary" />
                 <span>{t("tools.workspace")}</span>
               </h2>
 
@@ -1553,9 +1555,9 @@ export default function WorkspacePanel({
                   type="button"
                   disabled={disabled}
                   onClick={() => canvas.current?.fitRegion()}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all"
                 >
-                  <Navigation className="size-3.5 text-primary" />
+                  <Navigation className="size-4 text-primary" />
                   <span>{t("tools.home")}</span>
                 </button>
 
@@ -1563,9 +1565,9 @@ export default function WorkspacePanel({
                   type="button"
                   disabled={disabled || !features.length}
                   onClick={() => canvas.current?.fitFeatures()}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
-                  <Maximize2 className="size-3.5 text-primary" />
+                  <Maximize2 className="size-4 text-primary" />
                   <span>{t("tools.fit")}</span>
                 </button>
 
@@ -1573,9 +1575,9 @@ export default function WorkspacePanel({
                   type="button"
                   disabled={disabled || !store.canUndo}
                   onClick={() => void perform(() => store.history("undo"))}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
-                  <Undo2 className="size-3.5 text-ink-muted rtl:scale-x-[-1]" />
+                  <Undo2 className="size-4 text-ink-muted gis-icon-rtl" />
                   <span>{t("tools.undo")}</span>
                 </button>
 
@@ -1583,9 +1585,9 @@ export default function WorkspacePanel({
                   type="button"
                   disabled={disabled || !store.canRedo}
                   onClick={() => void perform(() => store.history("redo"))}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
-                  <Redo2 className="size-3.5 text-ink-muted rtl:scale-x-[-1]" />
+                  <Redo2 className="size-4 text-ink-muted gis-icon-rtl" />
                   <span>{t("tools.redo")}</span>
                 </button>
 
@@ -1595,9 +1597,9 @@ export default function WorkspacePanel({
                   data-testid="print-map"
                   disabled={disabled}
                   onClick={() => window.print()}
-                  className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
+                  className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all disabled:opacity-40"
                 >
-                  <Printer className="size-3.5 text-primary" />
+                  <Printer className="size-4 text-primary" />
                   <span>{t("tools.print")}</span>
                 </button>
               </div>
@@ -1609,7 +1611,7 @@ export default function WorkspacePanel({
                 disabled={disabled}
                 onClick={onOpenTable}
                 aria-expanded={tableOpen}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary/10 border border-primary/20 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/15 transition-all"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary-subtle border border-primary/20 px-3 py-2 text-sm font-bold text-primary-strong hover:bg-primary/15 transition-all"
               >
                 <Table className="size-4" />
                 <span>{t("tools.table")}</span>
@@ -1617,9 +1619,9 @@ export default function WorkspacePanel({
 
               {/* Buffer radius slider, used by the selected feature's buffer button */}
               <label className="block rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">
-                <span className="block text-xs font-semibold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("tools.bufferMeters")} (
-                  {new Intl.NumberFormat(i18n.language).format(bufferRadius)} {t("tools.meters")})
+                  {new Intl.NumberFormat(numberLocale).format(bufferRadius)} {t("tools.meters")})
                 </span>
                 <input
                   type="range"
@@ -1642,14 +1644,14 @@ export default function WorkspacePanel({
                       const geojson = JSON.stringify(exportGeoJSON(data), null, 2);
                       downloadFile("damascus-gis.geojson", geojson, "application/geo+json");
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all"
                   >
-                    <Download className="size-3.5 text-primary" />
+                    <Download className="size-4 text-primary" />
                     <span>{t("map.export")}</span>
                   </button>
 
-                  <label className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface active:scale-95 transition-all cursor-pointer">
-                    <Upload className="size-3.5 text-primary" />
+                  <label className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all cursor-pointer">
+                    <Upload className="size-4 text-primary" />
                     <span>{t("tools.import")}</span>
                     <input
                       ref={fileInputRef}
@@ -1666,7 +1668,7 @@ export default function WorkspacePanel({
                   <div
                     role="alert"
                     data-testid="panel-error"
-                    className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
+                    className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
                   >
                     <p className="flex-1">{errorText}</p>
                     <button
@@ -1674,17 +1676,17 @@ export default function WorkspacePanel({
                       onClick={() => setError(null)}
                       aria-label={t("tools.dismiss")}
                       title={t("tools.dismiss")}
-                      className="shrink-0 rounded p-0.5 hover:bg-rose-500/15"
+                      className="shrink-0 rounded p-0.5 hover:bg-danger/15"
                     >
-                      <X className="size-3.5" />
+                      <X className="size-4" />
                     </button>
                   </div>
                 )}
 
                 {/* Import Preview Banner */}
                 {pendingImport && (
-                  <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 space-y-2 text-xs">
-                    <p className="font-medium text-ink">
+                  <div className="rounded-xl border border-primary/30 bg-primary-subtle p-3 space-y-2 text-sm">
+                    <p className="font-bold text-ink">
                       {t("tools.importPreview", {
                         count:
                           pendingImport.data.features.length -
@@ -1703,7 +1705,7 @@ export default function WorkspacePanel({
                             return res;
                           })
                         }
-                        className="flex-1 rounded-lg bg-primary py-1.5 font-medium text-white hover:bg-primary-strong"
+                        className="flex-1 rounded-lg bg-primary py-1.5 font-bold text-on-primary hover:bg-primary-hover"
                       >
                         {t("tools.confirmImport")}
                       </button>
@@ -1711,7 +1713,7 @@ export default function WorkspacePanel({
                       <button
                         type="button"
                         onClick={() => setPendingImport(null)}
-                        className="px-2 text-ink-muted hover:text-ink"
+                        className="px-2 font-bold text-ink-muted hover:text-ink"
                       >
                         {t("map.cancel")}
                       </button>

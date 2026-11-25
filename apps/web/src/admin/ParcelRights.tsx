@@ -43,7 +43,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
 
   return (
     <section className="space-y-3 border-t border-line pt-4" aria-labelledby="rights-title">
-      <h2 id="rights-title" className="text-sm font-bold text-ink">
+      <h2 id="rights-title" className="text-base font-bold text-ink">
         {t("admin.rights.title")}
       </h2>
       <div>
@@ -60,7 +60,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
             style={{ width: `${Math.min(100, (held / SHARES_TOTAL) * 100)}%` }}
           />
         </div>
-        <p className="mt-1 text-xs text-ink-muted" data-testid="shares-total">
+        <p className="mt-1 text-sm text-ink-muted ltr-nums" data-testid="shares-total">
           {t("admin.rights.sharesSummary", {
             held: format.number(held),
             total: format.number(SHARES_TOTAL),
@@ -69,15 +69,15 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
       </div>
       <ul className="divide-y divide-line rounded-lg border border-line">
         {rights.length === 0 && (
-          <li className="p-3 text-xs text-ink-muted">{t("admin.rights.none")}</li>
+          <li className="p-3 text-sm text-ink-muted">{t("admin.rights.none")}</li>
         )}
         {rights.map((right) => (
-          <li key={right.id} className="flex items-center justify-between gap-2 p-2.5">
+          <li key={right.id} className="flex items-center justify-between gap-2 p-3">
             <span className="min-w-0">
-              <span className="block truncate text-sm text-ink">
+              <span className="block truncate text-base font-medium text-ink">
                 {name(parties.find((p) => p.id === right.partyId))}
               </span>
-              <span className="block text-xs text-ink-muted">
+              <span className="block text-sm text-ink-muted">
                 {format.label("right_type", right.type)}
                 {right.shares !== null &&
                   ` · ${t("admin.rights.sharesValue", { shares: format.number(right.shares) })}`}
@@ -88,7 +88,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
               onClick={() => remove(right.id)}
               title={t("admin.rights.delete")}
               aria-label={t("admin.rights.delete")}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-red-600"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-subtle hover:text-danger"
             >
               <Trash2 className="size-4" />
             </button>
@@ -187,11 +187,15 @@ function AddRight({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-line p-3">
+    <div className="space-y-3 rounded-lg border border-line bg-surface p-3.5">
       {party ? (
-        <div className="flex items-center justify-between gap-2 text-sm text-ink">
+        <div className="flex items-center justify-between gap-2 text-base font-medium text-ink">
           <span className="truncate">{party.name.ar}</span>
-          <button type="button" className="text-xs text-primary" onClick={() => setParty(null)}>
+          <button
+            type="button"
+            className="text-sm font-bold text-link hover:underline"
+            onClick={() => setParty(null)}
+          >
             {t("admin.rights.change")}
           </button>
         </div>
@@ -247,16 +251,16 @@ function AddRight({
               onChange={(e) => setQuery(e.target.value)}
             />
           </Field>
-          <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+          <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface-elevated">
             {found.slice(0, 8).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => setParty(p)}
-                  className="w-full px-2.5 py-2 text-start text-sm text-ink hover:bg-surface"
+                  className="w-full px-3 py-2 text-start text-sm font-medium text-ink hover:bg-surface"
                 >
                   {p.name.ar}
-                  <span className="ms-2 text-xs text-ink-muted">
+                  <span className="ms-2 text-sm text-ink-muted">
                     {format.label("party_kind", p.kind)}
                   </span>
                 </button>
@@ -265,7 +269,7 @@ function AddRight({
           </ul>
           <button
             type="button"
-            className="text-xs font-medium text-primary"
+            className="text-sm font-bold text-link hover:underline"
             onClick={() => setNewParty({ kind: "person", name: query, stateBody: "" })}
           >
             {t("admin.rights.newParty")}
@@ -302,7 +306,7 @@ function AddRight({
         )}
       </div>
       {type === "ownership" && (
-        <p className="text-xs text-ink-muted">
+        <p className="text-sm text-ink-muted">
           {t("admin.rights.free", { free: format.number(Math.max(0, free)) })}
         </p>
       )}

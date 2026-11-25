@@ -55,7 +55,7 @@ function Tick({
       onClick={() => onChange(!checked)}
       className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 py-1.5 text-start text-sm transition-colors ${
         checked
-          ? "border-primary bg-primary-subtle text-ink"
+          ? "border-primary bg-primary-subtle font-bold text-primary-strong"
           : "border-line bg-surface text-ink-muted hover:text-ink"
       } ${changed ? "ring-2 ring-gold ring-offset-1 ring-offset-surface-elevated" : ""}`}
     >
@@ -85,7 +85,7 @@ function Section({
   return (
     <section className="rounded-xl border border-line bg-surface p-3 sm:p-4">
       <h3 className="text-sm font-bold text-ink">{title}</h3>
-      {hint && <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>}
+      {hint && <p className="mt-0.5 text-sm text-ink-muted">{hint}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -148,20 +148,20 @@ export function AccessRulesEditor({
   return (
     <div className="space-y-3">
       <Section title={t("admin.access.types")} hint={t("admin.access.typesHint")}>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-medium text-ink">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-bold text-ink">
             {t("admin.access.someOf", { on: count.on, total: count.total })}
           </span>
           <button
             type="button"
-            className="min-h-9 rounded-lg px-2 font-medium text-primary hover:bg-primary-subtle"
+            className="min-h-9 rounded-lg px-2 font-bold text-link hover:bg-primary-subtle"
             onClick={() => toggle(allKeys, true)}
           >
             {t("admin.access.selectAll")}
           </button>
           <button
             type="button"
-            className="min-h-9 rounded-lg px-2 font-medium text-ink-muted hover:bg-surface-elevated"
+            className="min-h-9 rounded-lg px-2 font-bold text-ink-muted hover:bg-surface-elevated"
             onClick={() => toggle(allKeys, false)}
           >
             {t("admin.access.clear")}
@@ -187,10 +187,10 @@ export function AccessRulesEditor({
                     changed={subtypes.length === 0 && changed(keys[0]!)}
                     onChange={(checked) => toggle(keys, checked)}
                   >
-                    <span className="font-semibold">{label}</span>
+                    <span className="font-bold">{label}</span>
                   </Tick>
                   {subtypes.length > 0 && (
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="text-sm text-ink-muted">
                       {t("admin.access.someOf", { on, total: keys.length })}
                     </span>
                   )}
@@ -274,7 +274,7 @@ export function AccessRulesEditor({
             })}
         </div>
         {rules.teamLayers !== "all" && layers?.length === 0 && (
-          <p className="mt-2 text-xs text-ink-muted">{t("admin.access.noLayers")}</p>
+          <p className="mt-2 text-sm text-ink-muted">{t("admin.access.noLayers")}</p>
         )}
       </Section>
 
@@ -295,7 +295,7 @@ export function AccessRulesEditor({
             {t("admin.access.contact")}
           </Tick>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">{t("admin.access.pricesHint")}</p>
+        <p className="mt-2 text-sm text-ink-muted">{t("admin.access.pricesHint")}</p>
       </Section>
     </div>
   );
@@ -366,7 +366,7 @@ export function ClientAccessFields({
             ))}
         </select>
       </Field>
-      <p className="text-xs text-ink-muted">
+      <p className="text-sm text-ink-muted">
         <AccessSummary rules={rules} />
       </p>
 
@@ -378,7 +378,7 @@ export function ClientAccessFields({
           onChange={(e) => onChange({ ...value, until: e.target.value || null })}
         />
       </Field>
-      <p className="-mt-2 text-[11px] text-ink-muted">{t("admin.access.untilHint")}</p>
+      <p className="-mt-2 text-sm text-ink-muted">{t("admin.access.untilHint")}</p>
 
       <div className="rounded-xl border border-line">
         <button
@@ -388,10 +388,10 @@ export function ClientAccessFields({
             if (customizing) onChange({ ...value, overrides: null });
             setCustomizing(!customizing);
           }}
-          className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-start text-sm font-medium text-ink"
+          className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-start text-sm font-bold text-ink"
         >
           <span>{t("admin.access.customize")}</span>
-          <span className="text-xs text-ink-muted">
+          <span className="text-sm text-ink-muted">
             {customizing
               ? changes
                 ? t("admin.access.changes", { count: changes })
