@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Wave 4 headless geometry ops, viewport road router, and Helmert/Affine alignment engines](docs/handoffs/2026-11-25-102-gis-wave4-geo-ops-router.md).
+On branch `obada/gis-wave4-geo-ops-router` (off `origin/main` `3326ee1`, code commit `1c7cbca`).
+Adds `polygon-clipping@0.15.7` to `@damascus/web` and three pure headless TypeScript engines under
+`apps/web/src/map/` with zero UI/API overlap: `geo-ops.ts` (GP-09 split/merge/clip/erase/courtyard
+hole/metric transforms + batch transforms on a `10 µm` integer UTM 37N grid), `road-router.ts`
+(GP-11 viewport road graph noding, mid-edge snapping, A\* oneway-aware router with multi-waypoint
+stitching & fallback, and `1..120 m` metric street corridors with direction arrows), and
+`helmert.ts` (GP-12 prep 2D Helmert & 6-parameter Affine GCP alignment solvers + GeoJSON
+transformer). Verified locally with `pnpm typecheck` (5/5), `pnpm --filter @damascus/web test`
+(266/266 across 42 files, 32 new tests), `pnpm test` (587/587 across 86 files),
+`pnpm run test:basemap` (61/61), `pnpm build`, `pnpm run format:handoff`, and
+`pnpm run test:handoff`.
+
+Record before:
 [Consolidated GIS Brandkit v1.0 full UI redesign across packages/ui, apps/portal, and apps/web](docs/handoffs/2026-11-25-101-gis-brandkit-v1-consolidated.md).
 On branch `obada/gis-brandkit-v1` (linearly consolidating Brandkit v1.0 foundation record 99
 `e756bd4` + Agent A portal redesign record 100 `48e2f22` + Agent B web redesign `e492116` + Boss
