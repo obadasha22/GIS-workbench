@@ -13,11 +13,13 @@
   "dependencies": {
     "@damascus/shared": "workspace:*",
     "@damascus/ui": "workspace:*",
+    "@mlightcad/libredwg-web": "^0.9.3",
     "@neondatabase/auth": "0.7.0-beta",
     "@turf/area": "7.3.0",
     "@turf/boolean-point-in-polygon": "7.3.0",
     "@turf/buffer": "7.3.0",
     "@turf/length": "7.3.0",
+    "fflate": "^0.8.3",
     "i18next": "^26.4.7",
     "lucide-react": "^1.59.0",
     "maplibre-contour": "0.1.1",
