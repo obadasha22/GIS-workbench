@@ -54,6 +54,18 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated GIS Pro Wave 3 (GP-06 Layer Tree/Styles + GP-14 Portal Layers/Overrides)](docs/handoffs/2026-11-25-98-gis-wave3-layers-portal-consolidated.md).
+On branch `obada/gis-wave3-layers-portal` (linearly consolidating `GP-06` record 97 `40fedd9` +
+`GP-14` portal commit `abdf7cc` cherry-picked from `17b3797`; synced to `obadasha22/GIS-workbench`
+`main` while `SAAE-Syria/GIS` `main` remains at `47f8284`). Adds hierarchical Project Folders,
+thematic `StyleEditor`, DPR canvas hatches, and inline Named Areas on `/admin/map`, plus published
+basemap overrides (`hide_building` + `clear_zone`), styled GIS layers, `ClientLayerPanel`, and
+strict `showToClients` card filtering on `/`. Verified locally with `pnpm typecheck` (5/5),
+`pnpm test` (545/545 across 80 files), `pnpm run test:basemap` (61/61), `pnpm build`,
+`pnpm run test:handoff`, and live Playwright desktop + `375 px` mobile Arabic RTL QA (0 console
+errors).
+
+Record before:
 [GIS Pro GP-06 — hierarchical layer tree, thematic style editor, canvas hatch patterns, and inline Named Areas](docs/handoffs/2026-11-24-97-gis-wave3-layer-tree-styles.md).
 On branch `obada/gis-wave3-layer-tree-styles` (off `origin/main` `47f8284`, code commit `f540fa5`),
 wires `/manage/map/groups/:id` CRUD + supervisor-only `published` RBAC and `!API_MODE` localStorage
