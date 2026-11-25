@@ -54,6 +54,21 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated GIS Pro Wave 5 (GP-09 CAD Ops UI, GP-11 Snap-to-Road & Corridors UI, GP-12 Importers/Exporters)](docs/handoffs/2026-11-25-105-gis-wave5-consolidated.md).
+On branch `obada/gis-wave5-consolidated` (linearly consolidating Agent A `GP-09`/`GP-11` UI record
+104 `7030939` + Agent B `GP-12` headless CAD/GIS importers & exporters `e3cc17f` + Boss desktop
+panel top-clearance polish; pushed to `SAAE-Syria/GIS` feature branch and synced to
+`obadasha22/GIS-workbench` `main` while `SAAE-Syria/GIS` `main` stays at `47f8284`). Adds
+`CadToolsPanel` + Shift/checkbox multi-select + undoable split/merge/clip/erase/courtyard/transform,
+`RoutePickerPanel` + viewport `openmaptiles:transportation` A* snap-to-road routing & metric street
+corridors + `hide_road` adopt/hide, and isolated `apps/web/src/map/importers/**` (lazy DWG worker
+via `@mlightcad/libredwg-web`, pure TS DXF, Shapefile, KML/KMZ, GeoJSON, CSV, Damascus post-processor
+with Legend outlier filter & `TEXT` parcel-code join, and GeoJSON/DXF/KML/CSV exporters). Verified
+locally with `pnpm typecheck` (5/5), `pnpm test` (643/643 across 99 files), `pnpm run test:basemap`
+(61/61), `pnpm build`, `pnpm run test:handoff` (9/9), and live Playwright Light/Dark desktop +
+`375 px` mobile AR RTL QA (0 console/page errors, 0 mobile overflow).
+
+Record before:
 [Wave 5 Agent A — GP-09 CAD Geometry Operations UI & GP-11 Snap-to-Road Corridors UI](docs/handoffs/2026-11-25-104-gis-wave5-geo-ops-routes-ui.md).
 On branch `obada/gis-wave5-geo-ops-routes-ui` (off `origin/main` `401a1ec`, code commit `44dd227`).
 Wires `geo-ops.ts` into `/admin/map` via Brandkit v1.0 `CadToolsPanel` + Shift+Click / checkbox
