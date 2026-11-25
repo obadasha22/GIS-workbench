@@ -54,6 +54,23 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Wave 6 Agent A — GP-13 Master Plan Import Wizard, Multi-Format Export & `/admin/*` WASM CSP](docs/handoffs/2026-11-25-106-gis-wave6-master-plan-import-ui.md).
+On branch `obada/gis-wave6-master-plan-import-ui` (off `origin/main` `4896ebb`, code commit
+`ffe8a47`). Adds `/admin/*`-only `'wasm-unsafe-eval'` CSP in `apps/web/public/_headers` (keeping
+`/*` unchanged), sequential chunked `POST /manage/map/import` batch wiring (`<= 450` features and
+`< 1.5 MiB` per request with progress callback and store reload across `gis-layers.ts`,
+`map-store.ts`, and `!API_MODE` `local-map.ts`), Brandkit v1.0 5-step `MasterPlanImportModal.tsx`
+(+ 12 tests, wiring `parseSpatialFile`, `postprocessDocument`, Damascus CRS/Legend outlier preview,
+CAD layer checklist with frozen/off defaults and `TEXT`/`MTEXT` parcel-code join, optional
+2-pt Helmert / 3-pt Affine GCP alignment with live RMS error, and target Project Folder / chunked
+import + viewport fit), and multi-format `ExportModal.tsx` (+ 7 tests, GeoJSON / metric Syrian DXF
+/ KML / UTF-8 BOM CSV accessible from `LayerTree.tsx` & `WorkspacePanel.tsx`) with full AR/EN i18n.
+Verified locally with `pnpm typecheck` (5/5), `pnpm --filter @damascus/web test` (341/341 across 57
+files), `pnpm test` (662/662 across 101 files), `pnpm run test:basemap` (61/61), `pnpm build`, and
+`pnpm run test:handoff`. Playwright E2E, live browser `.dwg` WASM run, and real-device checks were
+not run.
+
+Record before:
 [Consolidated GIS Pro Wave 5 (GP-09 CAD Ops UI, GP-11 Snap-to-Road & Corridors UI, GP-12 Importers/Exporters)](docs/handoffs/2026-11-25-105-gis-wave5-consolidated.md).
 On branch `obada/gis-wave5-consolidated` (linearly consolidating Agent A `GP-09`/`GP-11` UI record
 104 `7030939` + Agent B `GP-12` headless CAD/GIS importers & exporters `e3cc17f` + Boss desktop
