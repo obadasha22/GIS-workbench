@@ -54,6 +54,22 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated GIS Pro Wave 6 (GP-13 Master Plan Import, Export & Promotion) & Full Live Rollout](docs/handoffs/2026-11-25-107-gis-wave6-complete.md).
+On branch `obada/gis-wave6-complete` (linearly consolidating Wave 6 Agent A `GP-13` Part 1 record
+106 `e046cd4` + Agent B `GP-13` Part 2 feature-to-parcel/listing promotion `420ff5b` + Boss
+`scripts/build-preview.mjs` `_headers` CSP restore fix `8d03ada`; completes all 14 GIS Pro packets
+`GP-01`–`GP-14` + Brandkit v1.0 for owner-approved fast-forward to `SAAE-Syria/GIS` `main`,
+`obadasha22/GIS-workbench` `main` sync, and `damascus-gis-preview` deploy). Verified locally with
+`pnpm typecheck` (5/5), `pnpm -r --workspace-concurrency=1 --if-present test` (689/689 across 103
+files), `pnpm run test:basemap` (61/61), `pnpm build`, `MEDIA_BASE_URL=... pnpm build:preview`
+(verified `apps/api/dist/_headers` keeps `/` strict without `'wasm-unsafe-eval'` and `/admin/*` with
+`'wasm-unsafe-eval'` + Esri + Neon media origin), live Playwright Chromium Light/Dark + `375 px` AR
+RTL QA (real `EPSG:22780` DXF import + `PromoteFeatureModal` + `ExportModal`, 0 console/page errors,
+0 mobile overflow), and `pnpm run test:handoff`. Live `damascus-gis-preview` deploy + HTTP/CSP smoke
+check run immediately after this tip commit; signed-in live `.dwg` WASM run and real iPhone Safari
+check remain owed.
+
+Record before:
 [Wave 6 Agent A — GP-13 Master Plan Import Wizard, Multi-Format Export & `/admin/*` WASM CSP](docs/handoffs/2026-11-25-106-gis-wave6-master-plan-import-ui.md).
 On branch `obada/gis-wave6-master-plan-import-ui` (off `origin/main` `4896ebb`, code commit
 `ffe8a47`). Adds `/admin/*`-only `'wasm-unsafe-eval'` CSP in `apps/web/public/_headers` (keeping
@@ -70,7 +86,7 @@ files), `pnpm test` (662/662 across 101 files), `pnpm run test:basemap` (61/61),
 `pnpm run test:handoff`. Playwright E2E, live browser `.dwg` WASM run, and real-device checks were
 not run.
 
-Record before:
+Earlier record:
 [Consolidated GIS Pro Wave 5 (GP-09 CAD Ops UI, GP-11 Snap-to-Road & Corridors UI, GP-12 Importers/Exporters)](docs/handoffs/2026-11-25-105-gis-wave5-consolidated.md).
 On branch `obada/gis-wave5-consolidated` (linearly consolidating Agent A `GP-09`/`GP-11` UI record
 104 `7030939` + Agent B `GP-12` headless CAD/GIS importers & exporters `e3cc17f` + Boss desktop
