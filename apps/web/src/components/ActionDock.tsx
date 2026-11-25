@@ -107,7 +107,7 @@ export default function ActionDock({
         ref={bar}
         role="toolbar"
         aria-label={t("tools.workspace")}
-        className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-xl transition-all duration-200 [scrollbar-width:none] *:shrink-0"
+        className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-xl dark:shadow-none transition-all duration-200 [scrollbar-width:none] *:shrink-0"
       >
         {/* Select / Default Pointer Mode */}
         <button
@@ -117,7 +117,7 @@ export default function ActionDock({
           onClick={onCancelDraw}
           className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
             !activeKind && !measuring
-              ? "bg-primary text-white shadow-md shadow-primary/25"
+              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
               : "text-ink hover:bg-surface-elevated/80 active:scale-95"
           }`}
         >
@@ -141,7 +141,7 @@ export default function ActionDock({
               onClick={() => onBeginDraw(tool.kind, false)}
               className={`relative flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
                 isActive
-                  ? "bg-primary text-white shadow-md shadow-primary/25 ring-2 ring-primary/30"
+                  ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
                   : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
               }`}
             >
@@ -161,7 +161,7 @@ export default function ActionDock({
           onClick={() => onBeginDraw("LineString", true)}
           className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
             measuring && activeKind === "LineString"
-              ? "bg-primary text-white shadow-md shadow-primary/25 ring-2 ring-primary/30"
+              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
               : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
           }`}
         >
@@ -176,7 +176,7 @@ export default function ActionDock({
           onClick={() => onBeginDraw("Polygon", true)}
           className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
             measuring && activeKind === "Polygon"
-              ? "bg-primary text-white shadow-md shadow-primary/25 ring-2 ring-primary/30"
+              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
               : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
           }`}
         >
@@ -194,7 +194,7 @@ export default function ActionDock({
           onClick={onUndo}
           className="flex size-10 items-center justify-center rounded-xl text-ink transition-all hover:bg-surface-elevated/80 disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
         >
-          <Undo2 className="size-4 rtl:scale-x-[-1]" />
+          <Undo2 className="size-4 gis-icon-rtl" />
         </button>
 
         <button
@@ -205,7 +205,7 @@ export default function ActionDock({
           onClick={onRedo}
           className="flex size-10 items-center justify-center rounded-xl text-ink transition-all hover:bg-surface-elevated/80 disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
         >
-          <Redo2 className="size-4 rtl:scale-x-[-1]" />
+          <Redo2 className="size-4 gis-icon-rtl" />
         </button>
       </div>
     </div>

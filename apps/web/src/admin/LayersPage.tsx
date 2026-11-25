@@ -36,6 +36,7 @@ import {
   type LayerGroup,
   type MapLayerKind,
 } from "@damascus/shared";
+import { formatGisDate, gisNumberLocale } from "@damascus/ui";
 import { RequireAccess } from "./AdminLayout";
 import { useCan, useSession } from "./session";
 import { createGisLayersClient, GisLayersError } from "./data/gis-layers";
@@ -382,7 +383,7 @@ function LayersConsole() {
     },
   ];
 
-  const numFmt = new Intl.NumberFormat(i18n.language);
+  const numFmt = new Intl.NumberFormat(gisNumberLocale(i18n.language));
 
   function renderLayerActions(layer: LayerCatalogItem) {
     const busy = busyId === layer.id;
@@ -393,7 +394,7 @@ function LayersConsole() {
       <div className="flex flex-wrap items-center gap-1.5">
         <Link
           to={`/admin/layers/${layer.id}`}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
         >
           <Table2 className="size-3.5 text-primary" aria-hidden="true" />
           <span>{t("layers.actions.manageFeatures")}</span>
@@ -401,7 +402,7 @@ function LayersConsole() {
 
         <Link
           to={`/admin/map?layer=${encodeURIComponent(layer.id)}`}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
           title={t("layers.actions.openOnMap")}
         >
           <MapIcon className="size-3.5 text-primary" aria-hidden="true" />
@@ -414,7 +415,7 @@ function LayersConsole() {
             setEditingLayer(layer);
             setDrawerOpen(true);
           }}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
           title={t("layers.actions.settings")}
         >
           <Settings2 className="size-3.5" aria-hidden="true" />
@@ -432,7 +433,7 @@ function LayersConsole() {
                 copyFeatures: false,
               })
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
             title={t("layers.actions.duplicate")}
           >
             <Copy className="size-3.5" aria-hidden="true" />
@@ -451,9 +452,9 @@ function LayersConsole() {
                   t("layers.governance.submittedForReview"),
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary-subtle px-2 py-1 text-xs font-medium text-primary hover:bg-primary/15 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary-subtle px-2.5 py-1.5 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
             >
-              <Send className="size-3.5" aria-hidden="true" />
+              <Send className="size-3.5 gis-icon-rtl" aria-hidden="true" />
               <span>{t("layers.actions.submitReview")}</span>
             </button>
           )}
@@ -471,7 +472,7 @@ function LayersConsole() {
                     t("layers.governance.approvedPublished"),
                   )
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2 py-1 text-xs font-medium text-on-primary hover:bg-primary-strong disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 <span>{t("layers.actions.approvePublish")}</span>
@@ -483,7 +484,7 @@ function LayersConsole() {
                 type="button"
                 disabled={busy}
                 onClick={() => setChangesModal({ layer, note: layer.reviewNote ?? "" })}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-warn hover:bg-warn-subtle disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-warn hover:bg-warn-subtle disabled:opacity-40"
                 title={t("layers.actions.requestChanges")}
               >
                 <MessageSquareWarning className="size-3.5" aria-hidden="true" />
@@ -500,7 +501,7 @@ function LayersConsole() {
                   t(layer.locked ? "layers.governance.unlocked" : "layers.governance.locked"),
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
               title={t(layer.locked ? "layers.actions.unlock" : "layers.actions.lock")}
             >
               {layer.locked ? (
@@ -517,7 +518,7 @@ function LayersConsole() {
             type="button"
             disabled={busy}
             onClick={() => void handleDeleteLayer(layer)}
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-danger hover:bg-danger-subtle disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-danger hover:bg-danger-subtle disabled:opacity-40"
             title={t("map.deleteLayer")}
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
@@ -532,8 +533,8 @@ function LayersConsole() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-lg font-bold text-ink">{t("admin.nav.layers")}</h1>
-          <p className="mt-0.5 text-xs text-ink-muted">
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.layers")}</h1>
+          <p className="mt-0.5 text-base text-ink-muted">
             {t("layers.subtitle", {
               layers: numFmt.format(counts.all),
               features: numFmt.format(counts.features),
@@ -585,7 +586,7 @@ function LayersConsole() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("layers.searchPlaceholder")}
-              className="w-full rounded-lg border border-line bg-surface ps-9 pe-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
             />
           </div>
 
@@ -593,7 +594,7 @@ function LayersConsole() {
             aria-label={t("map.layerKind.label")}
             value={kindFilter}
             onChange={(e) => setKindFilter(e.target.value as MapLayerKind | "all")}
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink sm:w-44"
+            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink sm:w-48"
           >
             <option value="all">{t("layers.filters.allKinds")}</option>
             {MAP_LAYER_KINDS.map((k) => (
@@ -612,14 +613,14 @@ function LayersConsole() {
                 key={pill.key}
                 type="button"
                 onClick={() => setStatusFilter(pill.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold transition-colors ${
                   active
-                    ? "border-primary bg-primary-subtle text-primary"
+                    ? "border-primary bg-primary-subtle text-primary-strong"
                     : "border-line bg-surface text-ink-muted hover:text-ink"
                 }`}
               >
                 <span>{pill.label}</span>
-                <span className="font-mono text-[11px]">{pill.count}</span>
+                <span className="font-mono text-sm">{numFmt.format(pill.count)}</span>
               </button>
             );
           })}
@@ -655,18 +656,18 @@ function LayersConsole() {
                     className="flex items-center gap-2 text-start text-sm font-bold text-ink"
                   >
                     {collapsed ? (
-                      <ChevronRight className="size-4 text-ink-muted rtl:rotate-180" />
+                      <ChevronRight className="size-4 text-ink-muted gis-icon-rtl" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="size-4 text-ink-muted" />
+                      <ChevronDown className="size-4 text-ink-muted" aria-hidden="true" />
                     )}
                     <Folder className="size-4 text-primary" aria-hidden="true" />
                     <span>{group ? group.name : t("layers.ungrouped")}</span>
-                    <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted">
-                      {sectionLayers.length}
+                    <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-sm font-bold text-ink-muted">
+                      {numFmt.format(sectionLayers.length)}
                     </span>
                     {group?.published && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-ok-subtle px-2 py-0.5 text-[11px] font-medium text-ok">
-                        <Globe className="size-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-ok-subtle px-2.5 py-0.5 text-sm font-bold text-ok">
+                        <Globe className="size-3.5" aria-hidden="true" />
                         {t("admin.status.published")}
                       </span>
                     )}
@@ -681,7 +682,7 @@ function LayersConsole() {
                           setNewLayerGroupId(group?.id ?? null);
                           setDrawerOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
                       >
                         <Plus className="size-3.5 text-primary" aria-hidden="true" />
                         <span className="hidden sm:inline">{t("map.newLayer")}</span>
@@ -753,22 +754,22 @@ function LayersConsole() {
 
                 {!collapsed &&
                   (sectionLayers.length === 0 ? (
-                    <p className="p-4 text-xs text-ink-muted">{t("layers.emptySection")}</p>
+                    <p className="p-4 text-sm text-ink-muted">{t("layers.emptySection")}</p>
                   ) : (
                     <>
                       {/* Desktop table */}
                       <div className="hidden md:block overflow-x-auto">
-                        <table className="w-full border-collapse text-start text-xs">
+                        <table className="w-full border-collapse text-start text-sm">
                           <thead className="border-b border-line bg-surface/60 text-ink-muted">
                             <tr>
-                              <th className="px-3.5 py-2 font-semibold">{t("map.layer")}</th>
-                              <th className="px-3 py-2 font-semibold">{t("map.features")}</th>
-                              <th className="px-3 py-2 font-semibold">{t("layers.crsZoom")}</th>
-                              <th className="px-3 py-2 font-semibold">
+                              <th className="px-3.5 py-2.5 font-bold">{t("map.layer")}</th>
+                              <th className="px-3 py-2.5 font-bold">{t("map.features")}</th>
+                              <th className="px-3 py-2.5 font-bold">{t("layers.crsZoom")}</th>
+                              <th className="px-3 py-2.5 font-bold">
                                 {t("layers.governanceHeader")}
                               </th>
-                              <th className="px-3 py-2 font-semibold">{t("layers.updatedAt")}</th>
-                              <th className="px-3.5 py-2 font-semibold text-end">
+                              <th className="px-3 py-2.5 font-bold">{t("layers.updatedAt")}</th>
+                              <th className="px-3.5 py-2.5 font-bold text-end">
                                 {t("admin.users.actions")}
                               </th>
                             </tr>
@@ -789,32 +790,32 @@ function LayersConsole() {
                                     <div className="min-w-0">
                                       <Link
                                         to={`/admin/layers/${layer.id}`}
-                                        className="font-semibold text-ink hover:text-primary hover:underline"
+                                        className="font-bold text-ink hover:text-link hover:underline"
                                       >
                                         {layer.name}
                                       </Link>
-                                      <div className="text-[11px] text-ink-muted">
+                                      <div className="text-sm text-ink-muted">
                                         {t(`map.layerKind.${layer.kind}`, {
                                           defaultValue: layer.kind,
                                         })}
                                       </div>
                                       {layer.description && (
-                                        <p className="mt-0.5 line-clamp-1 max-w-xs text-[11px] text-ink-faint">
+                                        <p className="mt-0.5 line-clamp-1 max-w-xs text-sm text-ink-faint">
                                           {layer.description}
                                         </p>
                                       )}
                                       {layer.reviewNote && (
-                                        <p className="mt-0.5 text-[11px] text-warn">
+                                        <p className="mt-0.5 text-sm text-warn">
                                           {layer.reviewNote}
                                         </p>
                                       )}
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-3 py-3 align-top font-mono font-semibold text-ink tabular-nums">
+                                <td className="px-3 py-3 align-top font-mono font-bold text-ink tabular-nums">
                                   {numFmt.format(layer.featureCount)}
                                 </td>
-                                <td className="px-3 py-3 align-top text-[11px] text-ink-muted space-y-0.5">
+                                <td className="px-3 py-3 align-top text-sm text-ink-muted space-y-0.5">
                                   <div className="font-mono">{layer.crsSource ?? "EPSG:4326"}</div>
                                   {(layer.minZoom !== null && layer.minZoom !== undefined) ||
                                   (layer.maxZoom !== null && layer.maxZoom !== undefined) ? (
@@ -828,18 +829,18 @@ function LayersConsole() {
                                     <StatusBadge status={layer.reviewStatus} />
                                     {layer.published && <StatusBadge status="published" />}
                                     {layer.locked && (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-[11px] font-medium text-warn">
-                                        <Lock className="size-3" aria-hidden="true" />
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                                        <Lock className="size-3.5" aria-hidden="true" />
                                         {t("layers.badges.locked")}
                                       </span>
                                     )}
                                     {layer.accessPackageIds.length > 0 && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted"
+                                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted"
                                         title={t("layers.badges.accessPackagesHint")}
                                       >
                                         <ShieldCheck
-                                          className="size-3 text-primary"
+                                          className="size-3.5 text-primary"
                                           aria-hidden="true"
                                         />
                                         {t("layers.badges.accessPackages", {
@@ -849,8 +850,8 @@ function LayersConsole() {
                                     )}
                                   </div>
                                 </td>
-                                <td className="px-3 py-3 align-top text-[11px] text-ink-muted tabular-nums">
-                                  {new Date(layer.updatedAt).toLocaleDateString(i18n.language)}
+                                <td className="px-3 py-3 align-top text-sm text-ink-muted tabular-nums">
+                                  {formatGisDate(layer.updatedAt, i18n.language)}
                                 </td>
                                 <td className="px-3.5 py-3 align-top">
                                   <div className="flex justify-end">
@@ -875,11 +876,11 @@ function LayersConsole() {
                                 <div className="min-w-0">
                                   <Link
                                     to={`/admin/layers/${layer.id}`}
-                                    className="block truncate text-sm font-semibold text-ink hover:text-primary"
+                                    className="block truncate text-base font-bold text-ink hover:text-link"
                                   >
                                     {layer.name}
                                   </Link>
-                                  <div className="text-[11px] text-ink-muted">
+                                  <div className="text-sm text-ink-muted">
                                     {t(`map.layerKind.${layer.kind}`, { defaultValue: layer.kind })}{" "}
                                     · {numFmt.format(layer.featureCount)} {t("map.features")} ·{" "}
                                     <span className="font-mono">
@@ -891,21 +892,21 @@ function LayersConsole() {
                             </div>
 
                             {layer.description && (
-                              <p className="text-xs text-ink-muted">{layer.description}</p>
+                              <p className="text-sm text-ink-muted">{layer.description}</p>
                             )}
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               <StatusBadge status={layer.reviewStatus} />
                               {layer.published && <StatusBadge status="published" />}
                               {layer.locked && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-[11px] font-medium text-warn">
-                                  <Lock className="size-3" aria-hidden="true" />
+                                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                                  <Lock className="size-3.5" aria-hidden="true" />
                                   {t("layers.badges.locked")}
                                 </span>
                               )}
                               {layer.accessPackageIds.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted">
-                                  <ShieldCheck className="size-3 text-primary" aria-hidden="true" />
+                                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
+                                  <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
                                   {t("layers.badges.accessPackages", {
                                     count: layer.accessPackageIds.length,
                                   })}
@@ -949,9 +950,9 @@ function LayersConsole() {
         >
           <form
             onSubmit={(e) => void saveFolder(e)}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-elevated p-5 shadow-2xl"
+            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
           >
-            <h2 className="text-base font-bold text-ink">
+            <h2 className="text-lg font-bold text-ink">
               {t(folderModal.version ? "layers.folders.rename" : "layers.folders.new")}
             </h2>
             <Field label={t("map.name")}>
@@ -965,7 +966,7 @@ function LayersConsole() {
               />
             </Field>
             {canPublish && (
-              <label className="flex items-center gap-2 text-xs text-ink">
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={folderModal.published}
@@ -994,9 +995,9 @@ function LayersConsole() {
         >
           <form
             onSubmit={(e) => void handleDuplicateSubmit(e)}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-elevated p-5 shadow-2xl"
+            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
           >
-            <h2 className="text-base font-bold text-ink">{t("layers.actions.duplicate")}</h2>
+            <h2 className="text-lg font-bold text-ink">{t("layers.actions.duplicate")}</h2>
             <Field label={t("map.name")}>
               <input
                 type="text"
@@ -1007,7 +1008,7 @@ function LayersConsole() {
                 className={inputClass}
               />
             </Field>
-            <label className="flex items-center gap-2 text-xs text-ink">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={duplicateModal.copyFeatures}
@@ -1051,9 +1052,9 @@ function LayersConsole() {
                 t("layers.governance.changesRequested"),
               ).then(() => setChangesModal(null));
             }}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-elevated p-5 shadow-2xl"
+            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
           >
-            <h2 className="text-base font-bold text-ink">{t("layers.actions.requestChanges")}</h2>
+            <h2 className="text-lg font-bold text-ink">{t("layers.actions.requestChanges")}</h2>
             <Field label={t("layers.settings.reviewNote")}>
               <textarea
                 rows={3}

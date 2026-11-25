@@ -41,6 +41,7 @@ import {
   type ReviewStatus,
   type ThematicRule,
 } from "@damascus/shared";
+import { gisNumberLocale } from "@damascus/ui";
 import { inferFieldSchemaFromFeatures } from "../lib/field-schema";
 import { GisLayersError, type GisLayersApi } from "./data/gis-layers";
 import { Button, Field, FormMessage, inputClass } from "./ui";
@@ -97,7 +98,7 @@ function toDraft(layer: Layer | null, defaultGroupId?: string | null): LayerDraf
       description: "",
       groupId: defaultGroupId ?? "",
       kind: "general",
-      color: "#1c6b4c",
+      color: "#037E87",
       zIndex: 0,
       crsSource: "EPSG:4326",
       minZoom: "",
@@ -451,7 +452,7 @@ export default function LayerSettingsDrawer({
   }
 
   function addThematicRule() {
-    const nextRule: ThematicRule = { value: "", label: "", color: "#1c6b4c", fillOpacity: 0.4 };
+    const nextRule: ThematicRule = { value: "", label: "", color: "#037E87", fillOpacity: 0.4 };
     setDraft((prev) => ({
       ...prev,
       style: { ...prev.style, rules: [...(prev.style.rules ?? []), nextRule] },
@@ -521,7 +522,7 @@ export default function LayerSettingsDrawer({
         data-testid="layer-settings-drawer"
         className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
       >
-        <div className="solid-panel flex h-full w-full max-w-2xl flex-col border-s border-line bg-surface-elevated shadow-2xl">
+        <div className="solid-panel flex h-full w-full max-w-2xl flex-col border-s border-line bg-surface-raised shadow-2xl dark:shadow-none">
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
             <div className="flex items-center gap-2 min-w-0">
@@ -530,12 +531,12 @@ export default function LayerSettingsDrawer({
                 style={{ background: draft.color }}
                 aria-hidden="true"
               />
-              <h2 className="truncate text-sm font-bold text-ink">
+              <h2 className="truncate text-base font-bold text-ink">
                 {layer ? layer.name : t("layers.settings.titleNew")}
               </h2>
               {draft.locked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-[11px] font-medium text-warn">
-                  <Lock className="size-3" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                  <Lock className="size-3.5" aria-hidden="true" />
                   {t("layers.badges.locked")}
                 </span>
               )}
@@ -559,13 +560,13 @@ export default function LayerSettingsDrawer({
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition-colors ${
                     tab === key
-                      ? "bg-primary-subtle text-primary"
+                      ? "bg-primary-subtle text-primary-strong"
                       : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
                   }`}
                 >
-                  <Icon className="size-3.5" aria-hidden="true" />
+                  <Icon className="size-4" aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               ))}
@@ -695,7 +696,7 @@ export default function LayerSettingsDrawer({
 
                 {/* Governance block */}
                 <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
-                  <h3 className="text-xs font-bold text-ink">{t("layers.settings.governance")}</h3>
+                  <h3 className="text-sm font-bold text-ink">{t("layers.settings.governance")}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Field label={t("layers.settings.reviewStatus")}>
                       <select
@@ -725,18 +726,18 @@ export default function LayerSettingsDrawer({
                     </Field>
                   </div>
 
-                  <div className="space-y-2 text-xs text-ink">
+                  <div className="space-y-2 text-sm text-ink">
                     <label className="flex items-start gap-2">
                       <input
                         type="checkbox"
                         checked={draft.published}
                         disabled={!canPublish}
                         onChange={(e) => setDraft({ ...draft, published: e.target.checked })}
-                        className="mt-0.5 accent-primary"
+                        className="mt-1 accent-primary"
                       />
                       <span>
-                        <span className="font-semibold">{t("map.published")}</span>
-                        <span className="block text-[11px] text-ink-muted">
+                        <span className="font-bold">{t("map.published")}</span>
+                        <span className="block text-sm text-ink-muted">
                           {t(canPublish ? "map.publishedHint" : "map.publishNeedsSupervisor")}
                         </span>
                       </span>
@@ -748,11 +749,11 @@ export default function LayerSettingsDrawer({
                         checked={draft.locked}
                         disabled={!canPublish}
                         onChange={(e) => setDraft({ ...draft, locked: e.target.checked })}
-                        className="mt-0.5 accent-primary"
+                        className="mt-1 accent-primary"
                       />
                       <span>
-                        <span className="font-semibold">{t("layers.settings.lockLayer")}</span>
-                        <span className="block text-[11px] text-ink-muted">
+                        <span className="font-bold">{t("layers.settings.lockLayer")}</span>
+                        <span className="block text-sm text-ink-muted">
                           {t("layers.settings.lockHint")}
                         </span>
                       </span>
@@ -764,11 +765,11 @@ export default function LayerSettingsDrawer({
                         checked={draft.strictSchema}
                         disabled={readOnly}
                         onChange={(e) => setDraft({ ...draft, strictSchema: e.target.checked })}
-                        className="mt-0.5 accent-primary"
+                        className="mt-1 accent-primary"
                       />
                       <span>
-                        <span className="font-semibold">{t("layers.settings.strictSchema")}</span>
-                        <span className="block text-[11px] text-ink-muted">
+                        <span className="font-bold">{t("layers.settings.strictSchema")}</span>
+                        <span className="block text-sm text-ink-muted">
                           {t("layers.settings.strictSchemaHint")}
                         </span>
                       </span>
@@ -778,7 +779,7 @@ export default function LayerSettingsDrawer({
 
                 {/* ISO-lite Metadata */}
                 <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
-                  <h3 className="text-xs font-bold text-ink">{t("layers.settings.metadata")}</h3>
+                  <h3 className="text-sm font-bold text-ink">{t("layers.settings.metadata")}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Field label={t("layers.metadata.source")}>
                       <input
@@ -835,7 +836,7 @@ export default function LayerSettingsDrawer({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-xs font-medium text-ink-muted">
+                    <span className="mb-1.5 block text-sm font-bold text-ink-muted">
                       {t("layers.metadata.allowedGeometries")}
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -844,7 +845,7 @@ export default function LayerSettingsDrawer({
                         return (
                           <label
                             key={gType}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-xs text-ink"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm text-ink"
                           >
                             <input
                               type="checkbox"
@@ -860,7 +861,7 @@ export default function LayerSettingsDrawer({
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-ink">
+                  <label className="flex items-center gap-2 text-sm text-ink">
                     <input
                       type="checkbox"
                       disabled={readOnly}
@@ -899,14 +900,14 @@ export default function LayerSettingsDrawer({
             {tab === "schema" && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ink-muted">{t("layers.schema.intro")}</p>
+                  <p className="text-sm text-ink-muted">{t("layers.schema.intro")}</p>
                   {!readOnly && (
                     <div className="flex flex-wrap gap-2">
                       {layer && (
                         <Button
                           onClick={() => void handleAutoInferSchema()}
                           disabled={inferring}
-                          className="text-xs py-1.5"
+                          className="text-sm py-1.5"
                         >
                           <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
                           {t(inferring ? "layers.schema.inferring" : "layers.schema.autoInfer")}
@@ -916,7 +917,7 @@ export default function LayerSettingsDrawer({
                         tone="primary"
                         onClick={addSchemaField}
                         disabled={draft.fieldSchema.length >= 50}
-                        className="text-xs py-1.5"
+                        className="text-sm py-1.5"
                       >
                         <Plus className="size-3.5" aria-hidden="true" />
                         {t("layers.schema.addField")}
@@ -926,7 +927,7 @@ export default function LayerSettingsDrawer({
                 </div>
 
                 {draft.fieldSchema.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-line bg-surface p-4 text-center text-xs text-ink-muted">
+                  <p className="rounded-xl border border-dashed border-line bg-surface p-4 text-center text-sm text-ink-muted">
                     {t("layers.schema.empty")}
                   </p>
                 ) : (
@@ -937,7 +938,7 @@ export default function LayerSettingsDrawer({
                         className="rounded-xl border border-line bg-surface p-3 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-semibold text-ink-muted">
+                          <span className="font-mono text-sm font-bold text-ink-muted">
                             #{idx + 1} {field.key || t("layers.schema.newField")}
                           </span>
                           {!readOnly && (
@@ -1069,7 +1070,7 @@ export default function LayerSettingsDrawer({
                               className={inputClass}
                             />
                           </Field>
-                          <div className="space-y-1.5 pt-2 text-xs text-ink">
+                          <div className="space-y-1.5 pt-2 text-sm text-ink">
                             <label className="flex items-center gap-2">
                               <input
                                 type="checkbox"
@@ -1090,13 +1091,13 @@ export default function LayerSettingsDrawer({
                                 onChange={(e) =>
                                   updateSchemaField(idx, { showToClients: e.target.checked })
                                 }
-                                className="mt-0.5 accent-primary"
+                                className="mt-1 accent-primary"
                               />
                               <span>
-                                <span className="font-medium">
+                                <span className="font-bold">
                                   {t("layers.schema.showToClients")}
                                 </span>
-                                <span className="block text-[10px] text-ink-muted">
+                                <span className="block text-sm text-ink-muted">
                                   {t("layers.schema.showToClientsHint")}
                                 </span>
                               </span>
@@ -1114,9 +1115,9 @@ export default function LayerSettingsDrawer({
             {tab === "symbology" && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ink-muted">{t("layers.symbology.intro")}</p>
+                  <p className="text-sm text-ink-muted">{t("layers.symbology.intro")}</p>
                   <div className="flex gap-2">
-                    <Button onClick={copyStyle} className="text-xs py-1.5">
+                    <Button onClick={copyStyle} className="text-sm py-1.5">
                       {copiedStyle ? (
                         <ClipboardCheck className="size-3.5 text-ok" aria-hidden="true" />
                       ) : (
@@ -1125,7 +1126,7 @@ export default function LayerSettingsDrawer({
                       {t(copiedStyle ? "tools.copied" : "layers.symbology.copyStyle")}
                     </Button>
                     {!readOnly && (
-                      <Button onClick={pasteStyle} className="text-xs py-1.5">
+                      <Button onClick={pasteStyle} className="text-sm py-1.5">
                         {t("layers.symbology.pasteStyle")}
                       </Button>
                     )}
@@ -1140,9 +1141,9 @@ export default function LayerSettingsDrawer({
                         disabled={readOnly}
                         value={draft.color}
                         onChange={(e) => setDraft({ ...draft, color: e.target.value })}
-                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5"
+                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5"
                       />
-                      <span className="font-mono text-xs text-ink uppercase">{draft.color}</span>
+                      <span className="font-mono text-sm text-ink uppercase">{draft.color}</span>
                     </div>
                   </Field>
 
@@ -1163,7 +1164,7 @@ export default function LayerSettingsDrawer({
                         }
                         className="flex-1 accent-primary"
                       />
-                      <span className="w-10 text-end font-mono text-xs tabular-nums">
+                      <span className="w-11 text-end font-mono text-sm tabular-nums">
                         {Math.round((draft.style.fillOpacity ?? 0.25) * 100)}%
                       </span>
                     </div>
@@ -1181,9 +1182,9 @@ export default function LayerSettingsDrawer({
                             style: { ...draft.style, outlineColor: e.target.value },
                           })
                         }
-                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5"
+                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5"
                       />
-                      <span className="font-mono text-xs text-ink uppercase">
+                      <span className="font-mono text-sm text-ink uppercase">
                         {draft.style.outlineColor ?? draft.color}
                       </span>
                     </div>
@@ -1267,7 +1268,7 @@ export default function LayerSettingsDrawer({
                   </Field>
 
                   <div className="flex items-end pb-1">
-                    <label className="flex items-center gap-2 text-xs text-ink">
+                    <label className="flex items-center gap-2 text-sm text-ink">
                       <input
                         type="checkbox"
                         disabled={readOnly}
@@ -1288,9 +1289,9 @@ export default function LayerSettingsDrawer({
                 {/* Categorized Thematic Rules */}
                 <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-ink">{t("layers.symbology.thematic")}</h3>
+                    <h3 className="text-sm font-bold text-ink">{t("layers.symbology.thematic")}</h3>
                     {!readOnly && (
-                      <Button onClick={addThematicRule} className="text-xs py-1">
+                      <Button onClick={addThematicRule} className="text-sm py-1.5">
                         <Plus className="size-3.5" aria-hidden="true" />
                         {t("layers.symbology.addRule")}
                       </Button>
@@ -1324,7 +1325,7 @@ export default function LayerSettingsDrawer({
                             disabled={readOnly}
                             value={rule.color}
                             onChange={(e) => updateThematicRule(idx, { color: e.target.value })}
-                            className="size-7 shrink-0 cursor-pointer rounded border border-line"
+                            className="size-8 shrink-0 cursor-pointer rounded border border-line bg-surface-sunken"
                           />
                           <input
                             type="text"
@@ -1332,7 +1333,7 @@ export default function LayerSettingsDrawer({
                             value={rule.value}
                             onChange={(e) => updateThematicRule(idx, { value: e.target.value })}
                             placeholder={t("layers.symbology.ruleValue")}
-                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink"
+                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
                           />
                           <input
                             type="text"
@@ -1340,7 +1341,7 @@ export default function LayerSettingsDrawer({
                             value={rule.label ?? ""}
                             onChange={(e) => updateThematicRule(idx, { label: e.target.value })}
                             placeholder={t("layers.symbology.ruleLabel")}
-                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink"
+                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
                           />
                           {!readOnly && (
                             <button
@@ -1349,7 +1350,7 @@ export default function LayerSettingsDrawer({
                               aria-label={t("layers.symbology.removeRule")}
                               className="rounded p-1 text-ink-muted hover:text-danger"
                             >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
+                              <Trash2 className="size-4" aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -1364,9 +1365,9 @@ export default function LayerSettingsDrawer({
             {tab === "history" && (
               <div className="space-y-3">
                 {historyLoading ? (
-                  <p className="text-xs text-ink-muted">{t("admin.loading")}</p>
+                  <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
                 ) : history.length === 0 ? (
-                  <p className="rounded-xl border border-line bg-surface p-4 text-center text-xs text-ink-muted">
+                  <p className="rounded-xl border border-line bg-surface p-4 text-center text-sm text-ink-muted">
                     {t("layers.history.empty")}
                   </p>
                 ) : (
@@ -1382,30 +1383,32 @@ export default function LayerSettingsDrawer({
                       return (
                         <div
                           key={entry.id}
-                          className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2">
-                              <span className="rounded-full bg-surface-elevated border border-line px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                              <span className="rounded-full bg-surface-elevated border border-line px-2.5 py-0.5 font-mono text-sm font-bold text-ink">
                                 v{entry.version}
                               </span>
-                              <span className="truncate font-semibold text-ink">{snapName}</span>
+                              <span className="truncate font-bold text-ink">{snapName}</span>
                               {isDeleted && (
-                                <span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[10px] font-medium text-danger">
+                                <span className="rounded-full bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
                                   {t("layers.history.deleted")}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-ink-muted">
+                            <p className="text-sm text-ink-muted">
                               {entry.actorId} ·{" "}
-                              {new Date(entry.createdAt).toLocaleString(i18n.language)}
+                              {new Date(entry.createdAt).toLocaleString(
+                                gisNumberLocale(i18n.language),
+                              )}
                             </p>
                           </div>
                           {canRestoreRow && (
                             <Button
                               disabled={restoringId !== null}
                               onClick={() => void handleRestore(entry)}
-                              className="text-xs py-1 px-2.5"
+                              className="text-sm py-1.5 px-2.5"
                             >
                               <RotateCcw className="size-3.5" aria-hidden="true" />
                               {t("layers.history.restore")}

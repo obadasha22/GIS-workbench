@@ -82,8 +82,10 @@ function AdminFrame() {
   // The team map fills the column beside the menu instead of scrolling with the page.
   const mapPage = location.pathname === "/admin/map";
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-      isActive ? "bg-primary-subtle text-primary" : "text-ink-muted hover:bg-surface hover:text-ink"
+    `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+      isActive
+        ? "bg-primary-subtle text-primary-strong font-bold"
+        : "font-medium text-ink-body hover:bg-surface hover:text-ink"
     }`;
 
   return (
@@ -93,15 +95,15 @@ function AdminFrame() {
       <nav
         ref={nav}
         aria-label={t("admin.title")}
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface-elevated p-2 md:w-56 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-e"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface-elevated p-2.5 md:w-60 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-e"
       >
-        <span className="hidden px-3 pb-2 pt-1 text-xs font-bold text-ink-faint md:block">
+        <span className="hidden px-3 pb-1.5 pt-1 text-sm font-bold text-ink md:block">
           {t("admin.title")}
         </span>
         {user && (
           <span
             data-testid="signed-in-as"
-            className="hidden shrink-0 truncate px-3 pb-2 text-xs text-ink-muted md:block"
+            className="hidden shrink-0 truncate px-3 pb-2 text-sm font-medium text-ink-muted md:block"
           >
             {t("admin.signedInAs", {
               name: user.displayName,
@@ -110,15 +112,15 @@ function AdminFrame() {
           </span>
         )}
         <NavLink to="/admin" end className={link}>
-          <LayoutDashboard className="size-4" aria-hidden="true" />
+          <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
           {t("admin.nav.home")}
         </NavLink>
         {/* The clients' app lives on the same origin; a plain link crosses over to it. */}
         <a
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+          className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
         >
-          <Globe className="size-4" aria-hidden="true" />
+          <Globe className="size-4 shrink-0" aria-hidden="true" />
           {t("admin.nav.clientMap")}
         </a>
         {/* Pinned entries first, then the groups; hidden ones only while open (home lists all). */}
@@ -141,9 +143,9 @@ function AdminFrame() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink md:mt-2"
+            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-body hover:bg-surface hover:text-ink md:mt-2"
           >
-            <LogOut className="size-4" aria-hidden="true" />
+            <LogOut className="size-4 shrink-0 gis-icon-rtl" aria-hidden="true" />
             {t("account.signOut")}
           </button>
         )}
@@ -158,7 +160,7 @@ function AdminFrame() {
         ) : user?.status === "active" ? (
           <Notice>
             {t("admin.staffOnly")}{" "}
-            <a href="/" className="font-semibold text-primary underline">
+            <a href="/" className="font-bold text-link underline">
               {t("admin.toMembersApp")}
             </a>
           </Notice>
@@ -167,7 +169,7 @@ function AdminFrame() {
         ) : (
           <Notice>
             {t("admin.signInPrompt")}{" "}
-            <a href="/sign-in?next=/admin" className="font-semibold text-primary underline">
+            <a href="/sign-in?next=/admin" className="font-bold text-link underline">
               {t("login.title")}
             </a>
           </Notice>
@@ -195,10 +197,8 @@ export function arrangeMenu(entries: MenuEntry[], prefs: AdminPrefs, current: st
 
 function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={title} className="contents md:block md:pt-2">
-      <span className="hidden px-3 pb-1 text-[11px] font-semibold text-ink-faint md:block">
-        {title}
-      </span>
+    <div role="group" aria-label={title} className="contents md:block md:pt-2.5">
+      <span className="hidden px-3 pb-1 text-sm font-bold text-ink-muted md:block">{title}</span>
       {children}
     </div>
   );
@@ -215,7 +215,7 @@ function MenuLink({
   const Icon = icons[entry];
   return (
     <NavLink to={`/admin/${entry}`} className={className}>
-      <Icon className="size-4" aria-hidden="true" />
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
       {t(`admin.nav.${entry}`)}
     </NavLink>
   );
@@ -226,14 +226,14 @@ function DevRoleSwitcher() {
   const { t } = useTranslation();
   const { user, data, switchUser, changed } = useSession();
   return (
-    <div className="ms-auto flex shrink-0 items-center gap-1 md:ms-0 md:mt-auto md:flex-col md:items-stretch md:gap-2 md:border-t md:border-line md:px-1 md:pt-3">
-      <label className="flex items-center gap-1.5 text-xs text-ink-muted md:flex-col md:items-stretch">
+    <div className="ms-auto flex shrink-0 items-center gap-1.5 md:ms-0 md:mt-auto md:flex-col md:items-stretch md:gap-2 md:border-t md:border-line md:px-1 md:pt-3">
+      <label className="flex items-center gap-1.5 text-sm font-medium text-ink-muted md:flex-col md:items-stretch">
         <span className="max-md:sr-only">{t("admin.devRole")}</span>
         <select
           data-testid="dev-role"
           value={user?.id ?? ""}
           onChange={(event) => switchUser(event.target.value)}
-          className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink"
+          className="rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
         >
           {devUsers.map((u) => (
             <option key={u.id} value={u.id}>
@@ -250,12 +250,12 @@ function DevRoleSwitcher() {
           data.reset?.();
           changed();
         }}
-        className="flex items-center justify-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-muted hover:bg-surface hover:text-ink"
+        className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
       >
-        <RotateCcw className="size-3.5" aria-hidden="true" />
+        <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
         <span className="max-md:sr-only">{t("admin.resetSample")}</span>
       </button>
-      <span className="hidden text-[10px] leading-snug text-ink-faint md:block">
+      <span className="hidden text-sm leading-snug text-ink-muted md:block">
         {t("admin.devRoleHint")}
       </span>
     </div>
@@ -276,7 +276,7 @@ export function RequireAccess({ page, children }: { page: AdminPage; children: R
 
 export function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p className="m-4 rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+    <p className="m-4 rounded-xl border border-line bg-surface-elevated p-4 text-base font-medium text-ink-body">
       {children}
     </p>
   );

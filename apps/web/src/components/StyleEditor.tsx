@@ -31,14 +31,14 @@ export interface StyleEditorDraft {
 }
 
 const QUICK_COLORS = [
-  "#1c6b4c",
-  "#2563eb",
+  "#037e87",
+  "#14305e",
+  "#4a7bb7",
+  "#76923a",
+  "#0e98a3",
+  "#93ae4f",
   "#d97706",
-  "#dc2626",
-  "#7c3aed",
-  "#0891b2",
-  "#db2777",
-  "#475569",
+  "#b42318",
 ] as const;
 
 /** Initializes a StyleEditorDraft from a layer and its existing `style`. */
@@ -226,14 +226,14 @@ export default function StyleEditor({
       aria-label={t("layers.symbology.title", { name: layerName(layer.name, t) })}
       className="gis-no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-2 sm:p-4"
     >
-      <div className="solid-panel flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-line shadow-2xl overflow-hidden">
+      <div className="solid-panel flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-line/60 px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary-strong">
               <Palette className="size-4" aria-hidden="true" />
             </span>
-            <h2 className="truncate text-sm font-bold text-ink">
+            <h2 className="truncate text-base font-bold text-ink">
               {t("layers.symbology.title", { name: layerName(layer.name, t) })}
             </h2>
           </div>
@@ -253,7 +253,7 @@ export default function StyleEditor({
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
         >
           {layer.locked && !canPublish && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+            <p className="rounded-xl border border-warn/30 bg-warn-subtle p-2.5 text-sm font-medium text-warn">
               {t("layers.settings.lockedNotice")}
             </p>
           )}
@@ -262,7 +262,7 @@ export default function StyleEditor({
           <div className="flex items-center gap-3 rounded-xl border border-line/60 bg-surface/60 p-3">
             <div
               data-testid="style-preview"
-              className="relative size-12 shrink-0 rounded-xl overflow-hidden bg-white dark:bg-slate-900"
+              className="relative size-12 shrink-0 rounded-xl overflow-hidden bg-surface-elevated"
               style={{
                 borderStyle,
                 borderWidth: draft.outlineStyle === "none" ? 0 : Math.min(5, draft.outlineWidth),
@@ -284,15 +284,15 @@ export default function StyleEditor({
               )}
             </div>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-xs font-semibold text-ink">{t("layers.symbology.preview")}</p>
-              <p className="text-[11px] text-ink-muted">{t("layers.symbology.intro")}</p>
+              <p className="text-sm font-bold text-ink">{t("layers.symbology.preview")}</p>
+              <p className="text-sm text-ink-muted">{t("layers.symbology.intro")}</p>
             </div>
           </div>
 
           {/* Fill colour + opacity */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-ink-muted">
+              <label className="block text-sm font-bold text-ink-muted">
                 {layer.kind === "buildings"
                   ? t("layers.symbology.buildingColor")
                   : t("layers.symbology.fillColor")}
@@ -304,7 +304,7 @@ export default function StyleEditor({
                   value={draft.color}
                   disabled={readOnly}
                   onChange={(e) => updateDraft({ color: e.target.value })}
-                  className="size-9 shrink-0 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5 disabled:opacity-40"
+                  className="size-9 shrink-0 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5 disabled:opacity-40"
                 />
                 <div className="flex flex-wrap gap-1">
                   {QUICK_COLORS.map((hex) => (
@@ -325,7 +325,7 @@ export default function StyleEditor({
             </div>
 
             <label className="block space-y-1.5">
-              <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+              <span className="flex items-center justify-between text-sm font-bold text-ink-muted">
                 <span>{t("layers.symbology.fillOpacity")}</span>
                 <span className="font-mono tabular-nums text-ink">
                   {Math.round(draft.fillOpacity * 100)}%
@@ -347,7 +347,7 @@ export default function StyleEditor({
 
           {/* Buildings custom colour toggle */}
           {layer.kind === "buildings" && (
-            <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-xs text-ink">
+            <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-sm text-ink">
               <input
                 type="checkbox"
                 data-testid="style-building-color-toggle"
@@ -363,7 +363,7 @@ export default function StyleEditor({
           {/* Outline controls */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="block space-y-1">
-              <span className="block text-xs font-semibold text-ink-muted">
+              <span className="block text-sm font-bold text-ink-muted">
                 {t("layers.symbology.outlineColor")}
               </span>
               <div className="flex items-center gap-2">
@@ -373,16 +373,16 @@ export default function StyleEditor({
                   value={draft.outlineColor}
                   disabled={readOnly}
                   onChange={(e) => updateDraft({ outlineColor: e.target.value })}
-                  className="size-8 shrink-0 cursor-pointer rounded-lg border border-line bg-surface-elevated p-0.5 disabled:opacity-40"
+                  className="size-8 shrink-0 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5 disabled:opacity-40"
                 />
-                <span dir="ltr" className="font-mono text-[11px] text-ink-muted uppercase">
+                <span dir="ltr" className="font-mono text-sm text-ink-muted uppercase">
                   {draft.outlineColor}
                 </span>
               </div>
             </label>
 
             <label className="block space-y-1">
-              <span className="block text-xs font-semibold text-ink-muted">
+              <span className="block text-sm font-bold text-ink-muted">
                 {t("layers.symbology.outlineStyle")}
               </span>
               <select
@@ -390,7 +390,7 @@ export default function StyleEditor({
                 value={draft.outlineStyle}
                 disabled={readOnly}
                 onChange={(e) => updateDraft({ outlineStyle: e.target.value as OutlineStyle })}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 {OUTLINE_STYLES.map((os) => (
                   <option key={os} value={os}>
@@ -401,7 +401,7 @@ export default function StyleEditor({
             </label>
 
             <label className="block space-y-1">
-              <span className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+              <span className="flex items-center justify-between text-sm font-bold text-ink-muted">
                 <span>{t("layers.symbology.outlineWidth")}</span>
                 <span className="font-mono tabular-nums text-ink">{draft.outlineWidth}</span>
               </span>
@@ -421,7 +421,7 @@ export default function StyleEditor({
 
           {/* Hatch pattern picker */}
           <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-ink-muted">
+            <span className="block text-sm font-bold text-ink-muted">
               {t("layers.symbology.hatch")}
             </span>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
@@ -436,14 +436,14 @@ export default function StyleEditor({
                     aria-pressed={active}
                     disabled={readOnly}
                     onClick={() => updateDraft({ hatch: pattern })}
-                    className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[11px] font-medium transition-colors ${
+                    className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs font-bold transition-colors ${
                       active
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-primary bg-primary-subtle text-primary-strong"
                         : "border-line/60 bg-surface/50 text-ink-muted hover:bg-surface-elevated"
                     }`}
                   >
                     <span
-                      className="h-5 w-full rounded border border-line/60 bg-white dark:bg-slate-900"
+                      className="h-5 w-full rounded border border-line/60 bg-surface-elevated"
                       style={
                         css
                           ? {
@@ -467,7 +467,7 @@ export default function StyleEditor({
           {/* Labels */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <label className="block space-y-1">
-              <span className="block text-xs font-semibold text-ink-muted">
+              <span className="block text-sm font-bold text-ink-muted">
                 {t("layers.symbology.labelField")}
               </span>
               <select
@@ -475,7 +475,7 @@ export default function StyleEditor({
                 value={draft.labelField}
                 disabled={readOnly}
                 onChange={(e) => updateDraft({ labelField: e.target.value })}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <option value="">{t("layers.symbology.labelFieldDefault")}</option>
                 {attributeKeys.map((key) => (
@@ -486,7 +486,7 @@ export default function StyleEditor({
               </select>
             </label>
 
-            <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-xs text-ink">
+            <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-sm text-ink">
               <input
                 type="checkbox"
                 data-testid="style-label-visible"
@@ -502,7 +502,7 @@ export default function StyleEditor({
           {/* Thematic attribute rules */}
           <div className="space-y-2.5 rounded-xl border border-line/60 bg-surface/40 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold text-ink">{t("layers.symbology.thematic")}</h3>
+              <h3 className="text-sm font-bold text-ink">{t("layers.symbology.thematic")}</h3>
               {!readOnly && (
                 <div className="flex items-center gap-1.5">
                   <button
@@ -510,9 +510,9 @@ export default function StyleEditor({
                     data-testid="style-autogenerate-rules"
                     disabled={!draft.colorBy.trim() || layerFeatures.length === 0}
                     onClick={handleAutoGenerateRules}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
                   >
-                    <Sparkles className="size-3 text-primary" aria-hidden="true" />
+                    <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
                     <span>{t("layers.symbology.autoGenerateRules")}</span>
                   </button>
                   <button
@@ -520,9 +520,9 @@ export default function StyleEditor({
                     data-testid="style-add-rule"
                     disabled={draft.rules.length >= 64}
                     onClick={handleAddRule}
-                    className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg bg-primary-subtle px-2.5 py-1 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
                   >
-                    <Plus className="size-3" aria-hidden="true" />
+                    <Plus className="size-3.5" aria-hidden="true" />
                     <span>{t("layers.symbology.addRule")}</span>
                   </button>
                 </div>
@@ -530,7 +530,7 @@ export default function StyleEditor({
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-semibold text-ink-muted">
+              <label className="block text-sm font-bold text-ink-muted">
                 {t("layers.symbology.colorBy")}
               </label>
               <input
@@ -542,18 +542,18 @@ export default function StyleEditor({
                 disabled={readOnly}
                 onChange={(e) => updateDraft({ colorBy: e.target.value })}
                 placeholder={t("layers.symbology.colorByPlaceholder")}
-                className="w-full rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-xl border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <datalist id={`style-attrs-${layer.id}`}>
                 {attributeKeys.map((key) => (
                   <option key={key} value={key} />
                 ))}
               </datalist>
-              <p className="text-[10px] text-ink-faint">{t("layers.symbology.rangeHint")}</p>
+              <p className="text-xs text-ink-faint">{t("layers.symbology.rangeHint")}</p>
             </div>
 
             {draft.rules.length === 0 ? (
-              <p className="text-[11px] text-ink-faint">{t("layers.symbology.noRulesYet")}</p>
+              <p className="text-sm text-ink-faint">{t("layers.symbology.noRulesYet")}</p>
             ) : (
               <div className="space-y-1.5 max-h-48 overflow-y-auto">
                 {draft.rules.map((rule, idx) => (
@@ -567,7 +567,7 @@ export default function StyleEditor({
                       value={rule.color}
                       disabled={readOnly}
                       onChange={(e) => handleUpdateRule(idx, { color: e.target.value })}
-                      className="size-7 shrink-0 cursor-pointer rounded border border-line p-0.5"
+                      className="size-7 shrink-0 cursor-pointer rounded border border-line bg-surface-sunken p-0.5"
                     />
                     <input
                       type="text"
@@ -576,7 +576,7 @@ export default function StyleEditor({
                       disabled={readOnly}
                       onChange={(e) => handleUpdateRule(idx, { value: e.target.value })}
                       placeholder={t("layers.symbology.ruleValue")}
-                      className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink"
+                      className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm text-ink"
                     />
                     <input
                       type="text"
@@ -585,7 +585,7 @@ export default function StyleEditor({
                       disabled={readOnly}
                       onChange={(e) => handleUpdateRule(idx, { label: e.target.value })}
                       placeholder={t("layers.symbology.ruleLabel")}
-                      className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink"
+                      className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm text-ink"
                     />
                     <select
                       value={rule.hatch ?? "none"}
@@ -594,7 +594,7 @@ export default function StyleEditor({
                       onChange={(e) =>
                         handleUpdateRule(idx, { hatch: e.target.value as HatchPattern })
                       }
-                      className="rounded-lg border border-line bg-surface px-1.5 py-1 text-[11px] text-ink"
+                      className="rounded-lg border border-line bg-surface-sunken px-2 py-1 text-xs font-medium text-ink"
                     >
                       {HATCH_PATTERNS.map((h) => (
                         <option key={h} value={h}>
@@ -608,9 +608,9 @@ export default function StyleEditor({
                         onClick={() => handleRemoveRule(idx)}
                         aria-label={t("layers.symbology.removeRule")}
                         title={t("layers.symbology.removeRule")}
-                        className="rounded p-1 text-rose-600 hover:bg-rose-500/10 shrink-0"
+                        className="rounded p-1 text-danger hover:bg-danger-subtle shrink-0"
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -626,7 +626,7 @@ export default function StyleEditor({
                 type="button"
                 data-testid="style-reset"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-sm font-bold text-ink-muted hover:text-ink"
               >
                 <RotateCcw className="size-3.5" aria-hidden="true" />
                 <span>{t("layers.symbology.resetDefaults")}</span>
@@ -637,7 +637,7 @@ export default function StyleEditor({
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                className="rounded-xl border border-line bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -646,7 +646,7 @@ export default function StyleEditor({
                   type="submit"
                   data-testid="style-save"
                   disabled={saving}
-                  className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-strong disabled:opacity-40"
+                  className="rounded-xl bg-primary px-4 py-1.5 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
                 >
                   {t(saving ? "map.saving" : "map.save")}
                 </button>

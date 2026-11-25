@@ -26,6 +26,7 @@ import {
   type LayerCatalog,
   type MapFeature,
 } from "@damascus/shared";
+import { formatGisDate, gisNumberLocale } from "@damascus/ui";
 import { RequireAccess } from "./AdminLayout";
 import { useCan, useSession } from "./session";
 import { createGisLayersClient, GisLayersError } from "./data/gis-layers";
@@ -352,12 +353,12 @@ function LayerFeatureManager() {
     <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
       {/* Breadcrumb & Header */}
       <div className="space-y-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <Link to="/admin/layers" className="hover:text-primary hover:underline">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-ink-muted">
+          <Link to="/admin/layers" className="hover:text-link hover:underline">
             {t("admin.nav.layers")}
           </Link>
-          <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
-          <span className="truncate font-semibold text-ink">{layer?.name ?? id}</span>
+          <ChevronRight className="size-4 gis-icon-rtl" aria-hidden="true" />
+          <span className="truncate font-bold text-ink">{layer?.name ?? id}</span>
         </nav>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -370,18 +371,18 @@ function LayerFeatureManager() {
                   aria-hidden="true"
                 />
               )}
-              <h1 className="text-lg font-bold text-ink">{layer?.name ?? t("admin.loading")}</h1>
+              <h1 className="text-2xl font-bold text-ink">{layer?.name ?? t("admin.loading")}</h1>
               {layer && <StatusBadge status={layer.reviewStatus} />}
               {layer?.published && <StatusBadge status="published" />}
               {layer?.locked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-[11px] font-medium text-warn">
-                  <Lock className="size-3" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                  <Lock className="size-3.5" aria-hidden="true" />
                   {t("layers.badges.locked")}
                 </span>
               )}
             </div>
             {layer && (
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 {t(`map.layerKind.${layer.kind}`, { defaultValue: layer.kind })} ·{" "}
                 <span className="font-mono">{layer.crsSource ?? "EPSG:4326"}</span> ·{" "}
                 {t("layers.detail.featureCount", { count: total })}
@@ -393,31 +394,23 @@ function LayerFeatureManager() {
             {id && (
               <Link
                 to={`/admin/map?layer=${encodeURIComponent(id)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
               >
                 <MapIcon className="size-4 text-primary" aria-hidden="true" />
                 {t("layers.actions.openOnMap")}
               </Link>
             )}
             {layer && (
-              <Button onClick={() => setSettingsOpen(true)} className="text-xs">
+              <Button onClick={() => setSettingsOpen(true)}>
                 <Settings2 className="size-4" aria-hidden="true" />
                 {t("layers.actions.settings")}
               </Button>
             )}
-            <Button
-              onClick={exportFilteredGeoJson}
-              disabled={features.length === 0}
-              className="text-xs"
-            >
+            <Button onClick={exportFilteredGeoJson} disabled={features.length === 0}>
               <Download className="size-4 text-primary" aria-hidden="true" />
               {t("map.export")}
             </Button>
-            <Button
-              onClick={exportFilteredCsv}
-              disabled={features.length === 0}
-              className="text-xs"
-            >
+            <Button onClick={exportFilteredCsv} disabled={features.length === 0}>
               <Download className="size-4 text-primary" aria-hidden="true" />
               {t("layers.exportCsv")}
             </Button>
@@ -437,11 +430,11 @@ function LayerFeatureManager() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("map.search")}
-              className="w-full rounded-lg border border-line bg-surface ps-9 pe-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-ink-muted">
+          <div className="flex items-center gap-2 text-sm text-ink-muted">
             <span>
               {t("layers.detail.showing", {
                 shown: features.length,
@@ -456,16 +449,16 @@ function LayerFeatureManager() {
         {canEditLayer && selectedIds.length > 0 && (
           <div
             data-testid="detail-batch-bar"
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary-subtle/50 p-2.5 text-xs"
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary-subtle/50 p-2.5 text-sm"
           >
-            <span className="font-semibold text-primary">
+            <span className="font-bold text-primary-strong">
               {t("layers.bulk.selected", { count: selectedIds.length })}
             </span>
 
             <Button
               disabled={busy}
               onClick={() => setBatchPanel((p) => (p === "move" ? "none" : "move"))}
-              className="py-1 px-2.5 text-xs"
+              className="py-1.5 px-2.5 text-sm"
             >
               <FolderInput className="size-3.5" aria-hidden="true" />
               {t("layers.bulk.moveToLayer")}
@@ -474,7 +467,7 @@ function LayerFeatureManager() {
             <Button
               disabled={busy}
               onClick={() => setBatchPanel((p) => (p === "update" ? "none" : "update"))}
-              className="py-1 px-2.5 text-xs"
+              className="py-1.5 px-2.5 text-sm"
             >
               <Pencil className="size-3.5" aria-hidden="true" />
               {t("layers.bulk.updateField")}
@@ -487,7 +480,7 @@ function LayerFeatureManager() {
                   onClick={() =>
                     void runBatch({ action: "set_published", ids: selectedIds, published: true })
                   }
-                  className="py-1 px-2.5 text-xs"
+                  className="py-1.5 px-2.5 text-sm"
                 >
                   <Globe className="size-3.5 text-primary" aria-hidden="true" />
                   {t("layers.bulk.publish")}
@@ -497,7 +490,7 @@ function LayerFeatureManager() {
                   onClick={() =>
                     void runBatch({ action: "set_published", ids: selectedIds, published: false })
                   }
-                  className="py-1 px-2.5 text-xs"
+                  className="py-1.5 px-2.5 text-sm"
                 >
                   {t("layers.bulk.unpublish")}
                 </Button>
@@ -512,7 +505,7 @@ function LayerFeatureManager() {
                   return;
                 void runBatch({ action: "delete", ids: selectedIds });
               }}
-              className="py-1 px-2.5 text-xs"
+              className="py-1.5 px-2.5 text-sm"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
               {t("layers.bulk.delete")}
@@ -523,7 +516,7 @@ function LayerFeatureManager() {
                 <select
                   value={moveTargetId}
                   onChange={(e) => setMoveTargetId(e.target.value)}
-                  className="rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink"
+                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 >
                   <option value="">{t("layers.bulk.chooseLayer")}</option>
                   {allLayers
@@ -544,7 +537,7 @@ function LayerFeatureManager() {
                       layerId: moveTargetId,
                     })
                   }
-                  className="py-1.5 px-3 text-xs"
+                  className="py-1.5 px-3 text-sm"
                 >
                   {t("layers.bulk.apply")}
                 </Button>
@@ -559,7 +552,7 @@ function LayerFeatureManager() {
                   value={bulkKey}
                   onChange={(e) => setBulkKey(e.target.value)}
                   placeholder={t("tools.propertyKey")}
-                  className="rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink"
+                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 />
                 <datalist id="schema-field-keys">
                   {fieldSchema.map((f) => (
@@ -571,7 +564,7 @@ function LayerFeatureManager() {
                   value={bulkVal}
                   onChange={(e) => setBulkVal(e.target.value)}
                   placeholder={t("tools.propertyValue")}
-                  className="rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink"
+                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 />
                 <Button
                   tone="primary"
@@ -583,7 +576,7 @@ function LayerFeatureManager() {
                       set: { [bulkKey.trim()]: bulkVal },
                     })
                   }
-                  className="py-1.5 px-3 text-xs"
+                  className="py-1.5 px-3 text-sm"
                 >
                   {t("layers.bulk.apply")}
                 </Button>
@@ -600,7 +593,7 @@ function LayerFeatureManager() {
           className="rounded-2xl border-2 border-primary/50 bg-surface-elevated p-4 space-y-3"
         >
           <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
-            <h2 className="text-sm font-bold text-ink">
+            <h2 className="text-base font-bold text-ink">
               {t("map.editFeature")}: {String(editing.properties.name || t("map.unnamed"))}
             </h2>
             <button
@@ -614,7 +607,7 @@ function LayerFeatureManager() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block text-xs font-medium text-ink-muted">
+            <label className="block text-sm font-bold text-ink-muted">
               <span className="mb-1 block">{t("map.name")}</span>
               <input
                 type="text"
@@ -625,10 +618,10 @@ function LayerFeatureManager() {
                     properties: { ...editing.properties, name: e.target.value },
                   })
                 }
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                className="w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
               />
             </label>
-            <label className="block text-xs font-medium text-ink-muted">
+            <label className="block text-sm font-bold text-ink-muted">
               <span className="mb-1 block">{t("map.notes")}</span>
               <input
                 type="text"
@@ -639,7 +632,7 @@ function LayerFeatureManager() {
                     properties: { ...editing.properties, notes: e.target.value },
                   })
                 }
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                className="w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
               />
             </label>
           </div>
@@ -653,7 +646,7 @@ function LayerFeatureManager() {
           />
 
           {canPublish && (
-            <label className="flex items-center gap-2 text-xs text-ink">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={editing.published}
@@ -685,7 +678,7 @@ function LayerFeatureManager() {
         ) : (
           <>
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full border-collapse text-start text-xs">
+              <table className="w-full border-collapse text-start text-sm">
                 <thead className="border-b border-line bg-surface text-ink-muted">
                   <tr>
                     {canEditLayer && (
@@ -699,7 +692,7 @@ function LayerFeatureManager() {
                         />
                       </th>
                     )}
-                    <th className="px-3 py-2.5 font-semibold">
+                    <th className="px-3 py-2.5 font-bold">
                       <button
                         type="button"
                         onClick={() => toggleSort("name")}
@@ -709,14 +702,14 @@ function LayerFeatureManager() {
                         <SortIcon col="name" />
                       </button>
                     </th>
-                    <th className="px-3 py-2.5 font-semibold">{t("layers.table.geometry")}</th>
+                    <th className="px-3 py-2.5 font-bold">{t("layers.table.geometry")}</th>
                     {fieldSchema.map((field) => (
-                      <th key={field.key} className="px-3 py-2.5 font-semibold">
+                      <th key={field.key} className="px-3 py-2.5 font-bold">
                         {isArabic ? field.labelAr : field.labelEn}
                       </th>
                     ))}
-                    <th className="px-3 py-2.5 font-semibold">{t("admin.users.status")}</th>
-                    <th className="px-3 py-2.5 font-semibold">
+                    <th className="px-3 py-2.5 font-bold">{t("admin.users.status")}</th>
+                    <th className="px-3 py-2.5 font-bold">
                       <button
                         type="button"
                         onClick={() => toggleSort("updated_at")}
@@ -726,7 +719,7 @@ function LayerFeatureManager() {
                         <SortIcon col="updated_at" />
                       </button>
                     </th>
-                    <th className="px-3 py-2.5 font-semibold text-end">
+                    <th className="px-3 py-2.5 font-bold text-end">
                       {t("admin.users.actions")}
                     </th>
                   </tr>
@@ -745,7 +738,7 @@ function LayerFeatureManager() {
                           />
                         </td>
                       )}
-                      <td className="px-3 py-2.5 font-medium text-ink">
+                      <td className="px-3 py-2.5 font-bold text-ink">
                         {String(f.properties.name || t("map.unnamed"))}
                       </td>
                       <td className="px-3 py-2.5 text-ink-muted">
@@ -766,7 +759,7 @@ function LayerFeatureManager() {
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-ink-muted tabular-nums">
-                        {new Date(f.updatedAt).toLocaleDateString(i18n.language)}
+                        {formatGisDate(f.updatedAt, i18n.language)}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex items-center justify-end gap-1.5">
@@ -775,7 +768,7 @@ function LayerFeatureManager() {
                             className="rounded-lg border border-line bg-surface-elevated p-1.5 text-primary hover:bg-surface"
                             title={t("layers.actions.openOnMap")}
                           >
-                            <MapIcon className="size-3.5" aria-hidden="true" />
+                            <MapIcon className="size-4" aria-hidden="true" />
                           </Link>
                           {canEditLayer && (
                             <button
@@ -784,7 +777,7 @@ function LayerFeatureManager() {
                               className="rounded-lg border border-line bg-surface-elevated p-1.5 text-ink hover:bg-surface"
                               title={t("map.edit")}
                             >
-                              <Pencil className="size-3.5" aria-hidden="true" />
+                              <Pencil className="size-4" aria-hidden="true" />
                             </button>
                           )}
                           <button
@@ -793,7 +786,7 @@ function LayerFeatureManager() {
                             className="rounded-lg border border-line bg-surface-elevated p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
                             title={t("layers.settings.tabs.history")}
                           >
-                            <History className="size-3.5" aria-hidden="true" />
+                            <History className="size-4" aria-hidden="true" />
                           </button>
                         </div>
                       </td>
@@ -806,7 +799,7 @@ function LayerFeatureManager() {
             {/* Mobile 375px cards */}
             <div className="divide-y divide-line md:hidden">
               {features.map((f) => (
-                <div key={f.id} className="space-y-2 p-3.5 text-xs">
+                <div key={f.id} className="space-y-2 p-3.5 text-sm">
                   <div className="flex items-start justify-between gap-2">
                     <label className="flex items-start gap-2 min-w-0">
                       {canEditLayer && (
@@ -818,12 +811,12 @@ function LayerFeatureManager() {
                         />
                       )}
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold text-ink">
+                        <span className="block truncate text-base font-bold text-ink">
                           {String(f.properties.name || t("map.unnamed"))}
                         </span>
-                        <span className="text-[11px] text-ink-muted">
+                        <span className="text-sm text-ink-muted">
                           {t(`map.kinds.${f.geometry.type}`, { defaultValue: f.geometry.type })} ·{" "}
-                          {new Date(f.updatedAt).toLocaleDateString(i18n.language)}
+                          {formatGisDate(f.updatedAt, i18n.language)}
                         </span>
                       </span>
                     </label>
@@ -831,13 +824,13 @@ function LayerFeatureManager() {
                   </div>
 
                   {fieldSchema.length > 0 && (
-                    <dl className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface p-2 text-[11px]">
+                    <dl className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface p-2.5 text-sm">
                       {fieldSchema.slice(0, 6).map((field) => (
                         <div key={field.key} className="min-w-0">
                           <dt className="truncate text-ink-muted">
                             {isArabic ? field.labelAr : field.labelEn}
                           </dt>
-                          <dd className="truncate font-medium text-ink">
+                          <dd className="truncate font-bold text-ink">
                             {f.properties[field.key] === undefined ||
                             f.properties[field.key] === null
                               ? "—"
@@ -851,7 +844,7 @@ function LayerFeatureManager() {
                   <div className="flex flex-wrap gap-1.5">
                     <Link
                       to={`/admin/map?layer=${encodeURIComponent(f.layerId)}&feature=${encodeURIComponent(f.id)}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 font-medium text-primary"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-link"
                     >
                       <MapIcon className="size-3.5" aria-hidden="true" />
                       {t("layers.actions.openOnMap")}
@@ -860,7 +853,7 @@ function LayerFeatureManager() {
                       <button
                         type="button"
                         onClick={() => startInlineEdit(f)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 font-medium text-ink"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink"
                       >
                         <Pencil className="size-3.5" aria-hidden="true" />
                         {t("map.edit")}
@@ -869,7 +862,7 @@ function LayerFeatureManager() {
                     <button
                       type="button"
                       onClick={() => void openHistory(f)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 font-medium text-ink-muted"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink-muted"
                     >
                       <History className="size-3.5" aria-hidden="true" />
                       {t("layers.settings.tabs.history")}
@@ -881,13 +874,13 @@ function LayerFeatureManager() {
 
             {/* Cursor Pagination */}
             {(cursorStack.length > 1 || nextCursor) && (
-              <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2.5 text-xs">
+              <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2.5 text-sm">
                 <Button
                   disabled={cursorStack.length <= 1 || loading}
                   onClick={() => setCursorStack((s) => s.slice(0, -1))}
-                  className="py-1.5 text-xs"
+                  className="py-1.5 text-sm"
                 >
-                  <ChevronLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                  <ChevronLeft className="size-4 gis-icon-rtl" aria-hidden="true" />
                   {t("tools.previous")}
                 </Button>
                 <span className="text-ink-muted">
@@ -896,10 +889,10 @@ function LayerFeatureManager() {
                 <Button
                   disabled={!nextCursor || loading}
                   onClick={() => nextCursor && setCursorStack((s) => [...s, nextCursor])}
-                  className="py-1.5 text-xs"
+                  className="py-1.5 text-sm"
                 >
                   {t("tools.next")}
-                  <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                  <ChevronRight className="size-4 gis-icon-rtl" aria-hidden="true" />
                 </Button>
               </div>
             )}
@@ -928,9 +921,9 @@ function LayerFeatureManager() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="solid-panel flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface-elevated shadow-2xl">
+          <div className="solid-panel flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="truncate text-sm font-bold text-ink">
+              <h2 className="truncate text-base font-bold text-ink">
                 {t("layers.history.featureTitle", {
                   name: String(historyModal.feature.properties.name || t("map.unnamed")),
                 })}
@@ -946,35 +939,36 @@ function LayerFeatureManager() {
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               {historyModal.loading ? (
-                <p className="text-xs text-ink-muted">{t("admin.loading")}</p>
+                <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
               ) : historyModal.entries.length === 0 ? (
-                <p className="text-xs text-ink-muted">{t("layers.history.empty")}</p>
+                <p className="text-sm text-ink-muted">{t("layers.history.empty")}</p>
               ) : (
                 historyModal.entries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-sm"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-semibold">
+                        <span className="rounded-full border border-line bg-surface-elevated px-2.5 py-0.5 font-mono text-sm font-bold">
                           v{entry.version}
                         </span>
                         {entry.snapshot.deleted === true && (
-                          <span className="rounded-full bg-danger-subtle px-2 py-0.5 text-[10px] font-medium text-danger">
+                          <span className="rounded-full bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
                             {t("layers.history.deleted")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-ink-muted">
-                        {entry.actorId} · {new Date(entry.createdAt).toLocaleString(i18n.language)}
+                      <p className="mt-1 text-sm text-ink-muted">
+                        {entry.actorId} ·{" "}
+                        {new Date(entry.createdAt).toLocaleString(gisNumberLocale(i18n.language))}
                       </p>
                     </div>
                     {canEditLayer && (!layer?.published || canPublish) && (
                       <Button
                         disabled={busy}
                         onClick={() => void handleRestoreFeature(entry)}
-                        className="py-1 px-2.5 text-xs"
+                        className="py-1.5 px-2.5 text-sm"
                       >
                         <RotateCcw className="size-3.5" aria-hidden="true" />
                         {t("layers.history.restore")}

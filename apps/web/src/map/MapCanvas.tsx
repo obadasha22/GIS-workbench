@@ -43,6 +43,7 @@ import {
   type LayerGroup,
   type NamedAreaStyle,
 } from "@damascus/shared";
+import { gisNumberLocale } from "@damascus/ui";
 import { useTranslation } from "react-i18next";
 import type { i18n as I18n } from "i18next";
 import type {
@@ -227,7 +228,9 @@ function referenceCard(reference: ReferenceArea, i18n: I18n) {
   const square =
     g.type === "Polygon" || g.type === "MultiPolygon" ? measurement(g).area : 0;
   const format = (value: number) =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(value);
+    new Intl.NumberFormat(gisNumberLocale(i18n.language), { maximumFractionDigits: 0 }).format(
+      value,
+    );
   const size = [
     `${format(square)} ${i18n.t("tools.squareMeters")}`,
     `${format(square / 1000)} ${i18n.t("map.reference.dunums")}`,
@@ -340,7 +343,7 @@ function identifyCard(found: Identified, point: [number, number], i18n: I18n) {
     .flatMap((kind) => [`identify.kinds.${kind}`, `search.kinds.${kind}`])
     .find((key) => i18n.exists(key));
   const kind = known ? i18n.t(known) : found.kinds[0]!.replaceAll("_", " ");
-  const format = new Intl.NumberFormat(i18n.language, {
+  const format = new Intl.NumberFormat(gisNumberLocale(i18n.language), {
     minimumFractionDigits: 5,
     maximumFractionDigits: 5,
     useGrouping: false,
@@ -375,7 +378,7 @@ function printed(map: Map, i18n: I18n): Printed {
     element.clientHeight,
     metresPerPixel(map.getCenter().lat, map.getZoom()),
   );
-  const format = new Intl.NumberFormat(i18n.language).format;
+  const format = new Intl.NumberFormat(gisNumberLocale(i18n.language)).format;
   return {
     width: element.clientWidth,
     height: element.clientHeight,
@@ -2059,7 +2062,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           <aside
             data-testid="thematic-legend"
             aria-label={t("layers.symbology.legendTitle")}
-            className="gis-thematic-legend gis-no-print solid-panel rounded-xl border border-line/80 shadow-lg text-xs"
+            className="gis-thematic-legend gis-no-print solid-panel rounded-xl border border-line/80 shadow-lg dark:shadow-none text-xs"
           >
             <button
               type="button"
@@ -2073,7 +2076,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               onClick={() => setLegendCollapsed((v) => !v)}
               className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-start font-bold text-ink"
             >
-              <span className="truncate text-[11px]">{t("layers.symbology.legendTitle")}</span>
+              <span className="truncate text-xs">{t("layers.symbology.legendTitle")}</span>
               {legendCollapsed ? (
                 <ChevronUp className="size-3.5 shrink-0 text-ink-muted" />
               ) : (
@@ -2084,9 +2087,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               <div className="max-h-44 overflow-y-auto border-t border-line/50 px-2.5 py-2 space-y-2">
                 {legendGroups.map((group) => (
                   <div key={group.layerId} className="space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-ink-muted">
+                    <div className="flex items-center justify-between gap-1 text-xs font-bold text-ink-muted">
                       <span className="truncate">{layerName(group.layerName, t)}</span>
-                      <span dir="ltr" className="shrink-0 font-mono text-[9px] text-ink-faint">
+                      <span dir="ltr" className="shrink-0 font-mono text-[10px] text-ink-faint">
                         {group.colorBy}
                       </span>
                     </div>
@@ -2096,10 +2099,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                         return (
                           <li
                             key={`${group.layerId}:${entry.value}`}
-                            className="flex items-center gap-1.5 text-[11px] text-ink"
+                            className="flex items-center gap-1.5 text-xs text-ink"
                           >
                             <span
-                              className="relative size-3.5 shrink-0 rounded border border-black/20 overflow-hidden bg-white dark:bg-slate-900"
+                              className="relative size-3.5 shrink-0 rounded border border-black/20 overflow-hidden bg-surface-elevated"
                               aria-hidden="true"
                             >
                               <span
@@ -2121,7 +2124,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                             </span>
                             <span className="truncate flex-1">{entry.label}</span>
                             {entry.count > 0 && (
-                              <span className="shrink-0 font-mono text-[10px] text-ink-faint tabular-nums">
+                              <span className="shrink-0 font-mono text-xs text-ink-faint tabular-nums">
                                 {entry.count}
                               </span>
                             )}

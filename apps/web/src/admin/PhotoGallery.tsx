@@ -86,7 +86,7 @@ export default function PhotoGallery({
       onFiles={readOnly || full ? null : add}
     >
       {loaded && photos.length === 0 && (
-        <p className="text-xs text-ink-muted">{t("admin.photos.none")}</p>
+        <p className="text-sm text-ink-muted">{t("admin.photos.none")}</p>
       )}
       <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {photos.map((photo, index) => (
@@ -119,14 +119,14 @@ export default function PhotoGallery({
                     disabled={!!busy || index === 0}
                     onClick={() => move(index, index - 1)}
                   >
-                    <ChevronRight className="size-4 ltr:rotate-180" />
+                    <ChevronLeft className="size-4 gis-icon-rtl" />
                   </IconButton>
                   <IconButton
                     label={t("admin.photos.later")}
                     disabled={!!busy || index === photos.length - 1}
                     onClick={() => move(index, index + 1)}
                   >
-                    <ChevronLeft className="size-4 ltr:rotate-180" />
+                    <ChevronRight className="size-4 gis-icon-rtl" />
                   </IconButton>
                   {index > 0 && (
                     <IconButton
@@ -215,7 +215,7 @@ function PhotoSection(props: {
   };
   return (
     <section className="space-y-3 border-t border-line pt-5" aria-labelledby="photos-title">
-      <h2 id="photos-title" className="text-sm font-bold text-ink">
+      <h2 id="photos-title" className="text-base font-bold text-ink">
         {t("admin.photos.title")}
       </h2>
       {props.onFiles && (
@@ -232,7 +232,7 @@ function PhotoSection(props: {
           } ${accept ? "" : "pointer-events-none opacity-60"}`}
         >
           <ImagePlus className="size-6 text-primary" aria-hidden="true" />
-          <span className="text-sm font-medium text-ink">
+          <span className="text-base font-medium text-ink">
             {props.busy?.total
               ? t("admin.photos.uploading", {
                   done: props.busy.done,
@@ -240,7 +240,7 @@ function PhotoSection(props: {
                 })
               : t("admin.photos.drop")}
           </span>
-          {props.hint && <span className="text-xs text-ink-muted">{props.hint}</span>}
+          {props.hint && <span className="text-sm text-ink-muted">{props.hint}</span>}
           <input
             type="file"
             accept="image/*"
@@ -324,7 +324,7 @@ function Thumb({ cover, children }: { cover: boolean; children: ReactNode }) {
     <div className="relative aspect-[4/3] bg-surface">
       {children}
       {cover && (
-        <span className="absolute start-1.5 top-1.5 rounded-full bg-primary px-2 py-0.5 text-[11px] text-white">
+        <span className="absolute start-1.5 top-1.5 rounded-full bg-primary px-2.5 py-0.5 text-sm font-bold text-on-primary">
           {t("admin.photos.cover")}
         </span>
       )}

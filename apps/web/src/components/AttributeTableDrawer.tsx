@@ -23,6 +23,7 @@ import {
   type Layer,
   type MapFeature,
 } from "@damascus/shared";
+import { formatGisDate, gisNumberLocale } from "@damascus/ui";
 import { featuresToCsv } from "../lib/field-schema";
 import { layerName } from "../lib/names";
 import { downloadFile } from "../map/spatial";
@@ -160,8 +161,9 @@ export default function AttributeTableDrawer({
 
   if (!open) return null;
 
-  const numFmt = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
-  const dunumFmt = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const numberLocale = gisNumberLocale(i18n.language);
+  const numFmt = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
+  const dunumFmt = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 2 });
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -215,7 +217,7 @@ export default function AttributeTableDrawer({
     <section
       aria-label={t("tools.table")}
       data-testid="attribute-table-drawer"
-      className={`gis-no-print solid-panel pointer-events-auto fixed bottom-0 start-0 end-0 z-30 flex flex-col border-t border-line bg-surface-elevated shadow-2xl transition-[height] duration-200 md:absolute ${
+      className={`gis-no-print solid-panel pointer-events-auto fixed bottom-0 start-0 end-0 z-30 flex flex-col border-t border-line bg-surface-elevated shadow-2xl dark:shadow-none transition-[height] duration-200 md:absolute ${
         minimized
           ? "h-11"
           : size === "tall"
@@ -225,16 +227,16 @@ export default function AttributeTableDrawer({
     >
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 bg-surface">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
           <Table className="size-4 text-primary" aria-hidden="true" />
           <span>{t("tools.table")}</span>
-          <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted">
+          <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-xs font-bold text-ink-muted">
             {summary.count}
           </span>
         </div>
 
         {/* Summary pills */}
-        <div className="hidden sm:flex items-center gap-2 text-[11px] text-ink-muted">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-ink-muted">
           <span>
             {t("layers.table.totalArea", {
               sqm: numFmt.format(summary.totalSqM),
@@ -258,7 +260,7 @@ export default function AttributeTableDrawer({
                   setLayerFilter(e.target.value);
                   setCheckedIds([]);
                 }}
-                className="max-w-36 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink"
+                className="max-w-36 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm font-medium text-ink"
               >
                 <option value="all">{t("layers.table.allLayers")}</option>
                 {layers.map((l) => (
@@ -269,13 +271,13 @@ export default function AttributeTableDrawer({
               </select>
 
               <div className="relative hidden sm:block">
-                <Search className="size-3.5 absolute start-2 top-1/2 -translate-y-1/2 text-ink-muted" />
+                <Search className="size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("map.search")}
-                  className="w-40 rounded-lg border border-line bg-surface-elevated ps-7 pe-2 py-1 text-xs text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
+                  className="w-40 rounded-lg border border-line bg-surface-sunken ps-8 pe-2 py-1 text-sm font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
                 />
               </div>
 
@@ -284,7 +286,7 @@ export default function AttributeTableDrawer({
                 onClick={handleExportCsv}
                 disabled={filtered.length === 0}
                 title={t("layers.exportCsv")}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
               >
                 <Download className="size-3.5 text-primary" aria-hidden="true" />
                 <span className="hidden md:inline">{t("layers.exportCsv")}</span>
@@ -302,9 +304,9 @@ export default function AttributeTableDrawer({
                 className="rounded-lg p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
               >
                 {size === "compact" ? (
-                  <Maximize2 className="size-3.5" aria-hidden="true" />
+                  <Maximize2 className="size-4" aria-hidden="true" />
                 ) : (
-                  <Minimize2 className="size-3.5" aria-hidden="true" />
+                  <Minimize2 className="size-4" aria-hidden="true" />
                 )}
               </button>
             </>
@@ -339,16 +341,16 @@ export default function AttributeTableDrawer({
           {/* Mobile search + summary row */}
           <div className="flex sm:hidden items-center justify-between gap-2 border-b border-line/60 px-3 py-1.5 bg-surface/60">
             <div className="relative flex-1">
-              <Search className="size-3.5 absolute start-2 top-1/2 -translate-y-1/2 text-ink-muted" />
+              <Search className="size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("map.search")}
-                className="w-full rounded-lg border border-line bg-surface-elevated ps-7 pe-2 py-1 text-xs text-ink"
+                className="w-full rounded-lg border border-line bg-surface-sunken ps-8 pe-2 py-1 text-sm font-medium text-ink"
               />
             </div>
-            <span className="shrink-0 text-[11px] text-ink-muted">
+            <span className="shrink-0 text-xs text-ink-muted">
               {dunumFmt.format(summary.totalDunums)} {t("map.reference.dunums")}
             </span>
           </div>
@@ -357,9 +359,9 @@ export default function AttributeTableDrawer({
           {canEdit && activeChecked.length > 0 && (
             <div
               data-testid="table-batch-bar"
-              className="flex flex-wrap items-center gap-2 border-b border-primary/30 bg-primary-subtle/40 px-3 py-1.5 text-xs"
+              className="flex flex-wrap items-center gap-2 border-b border-primary/30 bg-primary-subtle/40 px-3 py-1.5 text-sm"
             >
-              <span className="font-semibold text-primary">
+              <span className="font-bold text-primary-strong">
                 {t("layers.bulk.selected", { count: activeChecked.length })}
               </span>
 
@@ -367,7 +369,7 @@ export default function AttributeTableDrawer({
                 type="button"
                 disabled={busy || batchBusy}
                 onClick={() => setBatchAction((a) => (a === "move" ? "none" : "move"))}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
               >
                 <FolderInput className="size-3.5" aria-hidden="true" />
                 {t("layers.bulk.moveToLayer")}
@@ -377,7 +379,7 @@ export default function AttributeTableDrawer({
                 type="button"
                 disabled={busy || batchBusy}
                 onClick={() => setBatchAction((a) => (a === "update" ? "none" : "update"))}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
               >
                 <Pencil className="size-3.5" aria-hidden="true" />
                 {t("layers.bulk.updateField")}
@@ -395,7 +397,7 @@ export default function AttributeTableDrawer({
                         published: true,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <Globe className="size-3.5 text-primary" aria-hidden="true" />
                     {t("layers.bulk.publish")}
@@ -410,7 +412,7 @@ export default function AttributeTableDrawer({
                         published: false,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-surface"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
                   >
                     {t("layers.bulk.unpublish")}
                   </button>
@@ -427,7 +429,7 @@ export default function AttributeTableDrawer({
                     return;
                   void runBatch({ action: "delete", ids: activeChecked });
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-danger bg-surface-elevated px-2 py-1 text-xs font-medium text-danger hover:bg-danger-subtle"
+                className="inline-flex items-center gap-1 rounded-lg border border-danger bg-surface-elevated px-2.5 py-1 text-sm font-bold text-danger hover:bg-danger-subtle"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 {t("layers.bulk.delete")}
@@ -438,7 +440,7 @@ export default function AttributeTableDrawer({
                   <select
                     value={targetLayerId}
                     onChange={(e) => setTargetLayerId(e.target.value)}
-                    className="rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink"
+                    className="rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm font-medium text-ink"
                   >
                     <option value="">{t("layers.bulk.chooseLayer")}</option>
                     {layers.map((l) => (
@@ -457,7 +459,7 @@ export default function AttributeTableDrawer({
                         layerId: targetLayerId,
                       })
                     }
-                    className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary disabled:opacity-40"
+                    className="rounded-lg bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                   >
                     {t("layers.bulk.apply")}
                   </button>
@@ -471,14 +473,14 @@ export default function AttributeTableDrawer({
                     value={fieldKey}
                     onChange={(e) => setFieldKey(e.target.value)}
                     placeholder={t("tools.propertyKey")}
-                    className="w-28 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink"
+                    className="w-28 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm text-ink"
                   />
                   <input
                     type="text"
                     value={fieldValue}
                     onChange={(e) => setFieldValue(e.target.value)}
                     placeholder={t("tools.propertyValue")}
-                    className="w-28 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs text-ink"
+                    className="w-28 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm text-ink"
                   />
                   <button
                     type="button"
@@ -490,7 +492,7 @@ export default function AttributeTableDrawer({
                         set: { [fieldKey.trim()]: fieldValue },
                       })
                     }
-                    className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary disabled:opacity-40"
+                    className="rounded-lg bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                   >
                     {t("layers.bulk.apply")}
                   </button>
@@ -501,7 +503,7 @@ export default function AttributeTableDrawer({
 
           {/* Table content */}
           <div className="flex-1 min-h-0 overflow-auto">
-            <table className="w-full border-collapse text-start text-xs">
+            <table className="w-full border-collapse text-start text-sm">
               <thead className="sticky top-0 z-10 border-b border-line bg-surface text-ink-muted">
                 <tr>
                   {canEdit && (
@@ -515,7 +517,7 @@ export default function AttributeTableDrawer({
                       />
                     </th>
                   )}
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort("name")}
@@ -525,7 +527,7 @@ export default function AttributeTableDrawer({
                       <SortIcon col="name" />
                     </button>
                   </th>
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort("layer")}
@@ -535,7 +537,7 @@ export default function AttributeTableDrawer({
                       <SortIcon col="layer" />
                     </button>
                   </th>
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort("type")}
@@ -545,7 +547,7 @@ export default function AttributeTableDrawer({
                       <SortIcon col="type" />
                     </button>
                   </th>
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort("area")}
@@ -556,7 +558,7 @@ export default function AttributeTableDrawer({
                     </button>
                   </th>
                   {schemaFields.slice(0, 6).map((field) => (
-                    <th key={field.key} className="px-2.5 py-2 font-semibold">
+                    <th key={field.key} className="px-2.5 py-2 font-bold">
                       <button
                         type="button"
                         onClick={() => toggleSort(`prop:${field.key}`)}
@@ -567,7 +569,7 @@ export default function AttributeTableDrawer({
                       </button>
                     </th>
                   ))}
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort("updatedAt")}
@@ -595,7 +597,7 @@ export default function AttributeTableDrawer({
                     >
                       {canEdit && (
                         <td
-                          className="px-2.5 py-1.5 text-center"
+                          className="px-2.5 py-2 text-center"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <input
@@ -607,11 +609,11 @@ export default function AttributeTableDrawer({
                           />
                         </td>
                       )}
-                      <td className="px-2.5 py-1.5 font-medium text-ink">
+                      <td className="px-2.5 py-2 font-bold text-ink">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className="size-2 shrink-0 rounded-full"
-                            style={{ background: layer?.color ?? "#1C6B4C" }}
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{ background: layer?.color ?? "#037E87" }}
                             aria-hidden="true"
                           />
                           <span className="truncate max-w-44">
@@ -619,13 +621,13 @@ export default function AttributeTableDrawer({
                           </span>
                         </div>
                       </td>
-                      <td className="px-2.5 py-1.5 text-ink-muted">
+                      <td className="px-2.5 py-2 text-ink-muted">
                         {layer ? layerName(layer.name, t) : "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-ink-muted">
+                      <td className="px-2.5 py-2 text-ink-muted">
                         {t(`map.kinds.${f.geometry.type}`, { defaultValue: f.geometry.type })}
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
+                      <td className="px-2.5 py-2 font-mono text-xs text-ink-muted tabular-nums">
                         {metrics && metrics.areaSqM > 0
                           ? `${numFmt.format(metrics.areaSqM)} ${t("tools.squareMeters")}`
                           : metrics && metrics.lengthMeters > 0
@@ -633,16 +635,14 @@ export default function AttributeTableDrawer({
                             : "—"}
                       </td>
                       {schemaFields.slice(0, 6).map((field) => (
-                        <td key={field.key} className="px-2.5 py-1.5 text-ink">
+                        <td key={field.key} className="px-2.5 py-2 text-ink">
                           {f.properties[field.key] === undefined || f.properties[field.key] === null
                             ? "—"
                             : String(f.properties[field.key])}
                         </td>
                       ))}
-                      <td className="px-2.5 py-1.5 text-ink-faint tabular-nums">
-                        {f.updatedAt
-                          ? new Date(f.updatedAt).toLocaleDateString(i18n.language)
-                          : "—"}
+                      <td className="px-2.5 py-2 text-ink-faint tabular-nums">
+                        {f.updatedAt ? formatGisDate(f.updatedAt, i18n.language) : "—"}
                       </td>
                     </tr>
                   );

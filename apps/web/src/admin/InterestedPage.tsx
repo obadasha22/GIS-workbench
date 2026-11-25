@@ -46,13 +46,13 @@ function InterestedList() {
     <div className="p-4 md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">{t("admin.nav.interested")}</h1>
-          <p className="text-xs text-ink-muted">{t("admin.interested.subtitle")}</p>
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.interested")}</h1>
+          <p className="text-sm text-ink-muted">{t("admin.interested.subtitle")}</p>
         </div>
         <select
           value={state}
           onChange={(event) => setState(event.target.value as "" | ContactRevealState)}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+          className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
           aria-label={t("admin.interested.filterState")}
         >
           <option value="open">{t("admin.interested.open")}</option>
@@ -61,18 +61,18 @@ function InterestedList() {
         </select>
       </div>
 
-      {error && <p className="mt-3 text-xs text-danger">{error}</p>}
+      {error && <p className="mt-3 text-sm font-medium text-danger">{error}</p>}
 
       <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs text-ink">
+          <table className="w-full text-start text-sm text-ink-body">
             <thead className="border-b border-line bg-surface text-ink-muted">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.interested.client")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.interested.listing")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.interested.taps")}</th>
-                <th className="px-4 py-3 text-start font-medium">{t("admin.interested.lastTap")}</th>
-                <th className="px-4 py-3 text-end font-medium">{t("admin.interested.actions")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.interested.client")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.interested.listing")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.interested.taps")}</th>
+                <th className="px-4 py-3 text-start font-bold">{t("admin.interested.lastTap")}</th>
+                <th className="px-4 py-3 text-end font-bold">{t("admin.interested.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -81,34 +81,36 @@ function InterestedList() {
                 return (
                   <tr key={key} className="hover:bg-surface/50">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-ink">{row.viewerName}</p>
+                      <p className="font-bold text-ink">{row.viewerName}</p>
                       {row.viewerPhone && (
                         <a
                           href={`tel:${row.viewerPhone}`}
-                          className="mt-0.5 flex items-center gap-1 text-[11px] text-primary"
+                          className="mt-0.5 flex items-center gap-1 text-sm font-medium text-link hover:underline"
                           title={t("admin.interested.callHint")}
                         >
-                          <Phone className="size-3" aria-hidden />
+                          <Phone className="size-3.5" aria-hidden />
                           <span dir="ltr">{row.viewerPhone}</span>
                         </a>
                       )}
                       {row.viewerEmail && (
-                        <p className="text-[11px] text-ink-muted" dir="ltr">
+                        <p className="text-sm text-ink-muted" dir="ltr">
                           {row.viewerEmail}
                         </p>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="line-clamp-2 text-ink">{title(row)}</p>
+                      <p className="line-clamp-2 font-medium text-ink">{title(row)}</p>
                       {row.followedUpAt && (
-                        <p className="mt-0.5 text-[11px] text-ok">
+                        <p className="mt-0.5 text-sm font-medium text-ok">
                           {t("admin.interested.followedUp", {
                             date: format.dateTime(row.followedUpAt),
                           })}
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 ltr-nums">{format.number(row.reveals)}</td>
+                    <td className="px-4 py-3 font-bold text-ink ltr-nums">
+                      {format.number(row.reveals)}
+                    </td>
                     <td className="px-4 py-3 text-ink-muted">
                       {format.dateTime(row.lastRevealedAt)}
                     </td>
@@ -119,7 +121,7 @@ function InterestedList() {
                           onClick={() => void mark(row)}
                           disabled={marking === key}
                         >
-                          <PhoneCall className="size-3.5" aria-hidden />
+                          <PhoneCall className="size-4" aria-hidden />
                           {marking === key
                             ? t("admin.interested.marking")
                             : t("admin.interested.mark")}
@@ -131,7 +133,7 @@ function InterestedList() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-ink-muted">
+                  <td colSpan={5} className="px-4 py-8 text-center text-base text-ink-muted">
                     {t("admin.interested.empty")}
                   </td>
                 </tr>

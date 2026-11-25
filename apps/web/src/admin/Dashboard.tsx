@@ -54,11 +54,13 @@ export default function Dashboard() {
   return (
     <section className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       <div>
-        <h1 className="text-lg font-bold text-ink">
+        <h1 className="text-2xl font-bold text-ink">
           {t("admin.home.welcome", { name: t(`admin.roles.${user.role}`) })}
         </h1>
         {/* Sample mode only: on the API the data is real and shared. */}
-        {!API_MODE && <p className="mt-1 text-sm text-ink-muted">{t("admin.sampleData")}</p>}
+        {!API_MODE && (
+          <p className="mt-1 text-base font-medium text-ink-muted">{t("admin.sampleData")}</p>
+        )}
       </div>
       {on("actions") && actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -66,9 +68,9 @@ export default function Dashboard() {
             <Link
               key={key}
               to={to}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[15px] font-bold transition-colors ${
                 index === 0
-                  ? "bg-primary text-white hover:bg-primary-strong"
+                  ? "bg-primary text-on-primary hover:bg-primary-hover"
                   : "border border-line bg-surface-elevated text-ink hover:border-primary"
               }`}
             >
@@ -106,9 +108,9 @@ function Waiting() {
   return (
     <HomeBlock title={t("admin.home.sections.waiting")}>
       {!data ? (
-        <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
+        <p className="text-base text-ink-muted">{t("admin.loading")}</p>
       ) : waiting.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.home.nothingWaiting")}
         </p>
       ) : (
@@ -119,7 +121,9 @@ function Waiting() {
               to={card.to}
               className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-4 transition-colors hover:border-primary"
             >
-              <span className="text-sm text-ink">{t(`admin.home.${card.key}`)}</span>
+              <span className="text-base font-medium text-ink-body">
+                {t(`admin.home.${card.key}`)}
+              </span>
               <span className="text-2xl font-bold text-primary ltr-nums">
                 {format.number(data[card.key])}
               </span>
@@ -141,9 +145,9 @@ function Recent() {
       more={{ to: "/admin/listings", label: t("admin.home.allListings") }}
     >
       {!listings ? (
-        <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
+        <p className="text-base text-ink-muted">{t("admin.loading")}</p>
       ) : listings.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-sm text-ink-muted">
+        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.listings.none")}
         </p>
       ) : (
@@ -165,11 +169,11 @@ function Recent() {
                       <StatusBadge status={listing.status} />
                     </span>
                   </span>
-                  <span className="block p-2">
-                    <span className="block truncate text-xs font-medium text-ink">
+                  <span className="block p-2.5">
+                    <span className="block truncate text-sm font-bold text-ink">
                       {listing.title.ar}
                     </span>
-                    <span className="block truncate text-[11px] text-ink-muted">
+                    <span className="block truncate text-sm font-medium text-ink-muted ltr-nums">
                       {listing.price
                         ? format.money(listing.price.amount, listing.price.currency)
                         : t("admin.listings.onRequest")}
@@ -192,7 +196,7 @@ function Customize() {
   const [prefs, update] = useAdminPrefs(user?.id);
   const entries = entriesFor(user);
   const button =
-    "flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink";
+    "flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink";
   const pin = (entry: MenuEntry) => update((p) => ({ ...p, pinned: toggle(p.pinned, entry) }));
   const hide = (entry: MenuEntry) =>
     update((p) => ({
@@ -203,23 +207,26 @@ function Customize() {
     }));
   return (
     <details className="group rounded-xl border border-line bg-surface-elevated">
-      <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold text-ink">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-base font-bold text-ink">
         <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
         {t("admin.home.customize.title")}
       </summary>
       <div className="space-y-5 border-t border-line p-4">
         <fieldset>
-          <legend className="text-xs font-semibold text-ink-muted">
+          <legend className="text-sm font-bold text-ink-muted">
             {t("admin.home.customize.sections")}
           </legend>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
             {HOME_SECTIONS.map((section) => (
-              <label key={section} className="flex items-center gap-2 text-sm text-ink">
+              <label
+                key={section}
+                className="flex items-center gap-2 text-base font-medium text-ink-body"
+              >
                 <input
                   type="checkbox"
                   checked={!prefs.homeOff.includes(section)}
                   onChange={() => update((p) => ({ ...p, homeOff: toggle(p.homeOff, section) }))}
-                  className="size-4 accent-[var(--color-primary)]"
+                  className="size-4 accent-primary"
                 />
                 {t(`admin.home.sections.${section}`)}
               </label>
@@ -227,8 +234,8 @@ function Customize() {
           </div>
         </fieldset>
         <div>
-          <p className="text-xs font-semibold text-ink-muted">{t("admin.home.customize.menu")}</p>
-          <p className="mt-0.5 text-xs text-ink-faint">{t("admin.home.customize.menuHint")}</p>
+          <p className="text-sm font-bold text-ink-muted">{t("admin.home.customize.menu")}</p>
+          <p className="mt-0.5 text-sm text-ink-muted">{t("admin.home.customize.menuHint")}</p>
           <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
             {entries.map((entry) => {
               const pinned = prefs.pinned.includes(entry);
@@ -240,11 +247,11 @@ function Customize() {
                 page: t(`admin.nav.${entry}`),
               });
               return (
-                <li key={entry} className="flex items-center gap-2 px-2 py-1">
+                <li key={entry} className="flex items-center gap-2 px-3 py-1.5">
                   <Link
                     to={`/admin/${entry}`}
-                    className={`min-w-0 flex-1 truncate text-sm hover:text-primary ${
-                      hidden ? "text-ink-faint line-through" : "text-ink"
+                    className={`min-w-0 flex-1 truncate text-base font-medium hover:text-primary ${
+                      hidden ? "text-ink-disabled line-through" : "text-ink-body"
                     }`}
                   >
                     {t(`admin.nav.${entry}`)}
@@ -278,9 +285,9 @@ function Customize() {
         <button
           type="button"
           onClick={() => update(() => DEFAULT_PREFS)}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-ink-muted hover:bg-surface hover:text-ink"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
         >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
+          <RotateCcw className="size-4" aria-hidden="true" />
           {t("admin.home.customize.reset")}
         </button>
       </div>
@@ -296,9 +303,9 @@ function HomeBlock(props: {
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-ink">{props.title}</h2>
+        <h2 className="text-lg font-bold text-ink">{props.title}</h2>
         {props.more && (
-          <Link to={props.more.to} className="text-xs font-medium text-primary hover:underline">
+          <Link to={props.more.to} className="text-sm font-bold text-link hover:underline">
             {props.more.label}
           </Link>
         )}

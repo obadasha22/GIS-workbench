@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Pencil, Plus, Send } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Send } from "lucide-react";
 import {
   CONFIDENCE_LEVELS,
   LEGAL_CLASSES,
@@ -91,8 +91,6 @@ function ParcelsEditor() {
       draft?.geometry ? overlappingParcels(draft.geometry, parcels, draft.id) : ([] as string[]),
     [draft?.geometry, draft?.id, parcels],
   );
-  const Back = i18n.dir() === "rtl" ? ArrowRight : ArrowLeft;
-
   function open(parcel: Parcel) {
     canvas.current?.cancel();
     setReshaping(false);
@@ -165,7 +163,7 @@ function ParcelsEditor() {
         {!draft ? (
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
-              <h1 className="text-base font-bold text-ink">{t("admin.nav.parcels")}</h1>
+              <h1 className="text-xl font-bold text-ink">{t("admin.nav.parcels")}</h1>
               <Button tone="primary" onClick={startNew} disabled={!ready}>
                 <Plus className="size-4" aria-hidden="true" />
                 {t("admin.parcels.new")}
@@ -177,13 +175,13 @@ function ParcelsEditor() {
                   <button
                     type="button"
                     onClick={() => open(parcel)}
-                    className="flex w-full items-center justify-between gap-2 py-2.5 text-start hover:text-primary"
+                    className="flex w-full items-center justify-between gap-2 py-3 text-start hover:text-primary"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-ink">
+                      <span className="block truncate text-base font-bold text-ink">
                         {label(parcel)}
                       </span>
-                      <span className="block text-xs text-ink-muted">
+                      <span className="block text-sm text-ink-muted">
                         {t("admin.parcels.areaValue", {
                           area: format.number(parcel.areaMeasuredM2),
                         })}
@@ -205,22 +203,22 @@ function ParcelsEditor() {
                 onClick={close}
                 title={t("admin.back")}
                 aria-label={t("admin.back")}
-                className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+                className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
               >
-                <Back className="size-4" />
+                <ArrowLeft className="size-4 gis-icon-rtl" />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-base font-bold text-ink">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink">
                 {saved ? label(saved) : t("admin.parcels.new")}
               </h1>
               {saved && <StatusBadge status={saved.status} />}
             </div>
 
             {!draft.geometry ? (
-              <p className="rounded-lg bg-primary-subtle p-3 text-xs text-primary">
+              <p className="rounded-lg bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
                 {t("admin.parcels.drawHint")}
               </p>
             ) : (
-              <p className="text-sm text-ink" data-testid="parcel-area">
+              <p className="text-base font-medium text-ink" data-testid="parcel-area">
                 {t("admin.parcels.areaValue", { area: format.number(areaM2(draft.geometry)) })}
               </p>
             )}
@@ -244,10 +242,10 @@ function ParcelsEditor() {
                   {t("admin.parcels.reshape")}
                 </Button>
               ) : (
-                <p className="text-xs text-ink-muted">{t("admin.parcels.multiShape")}</p>
+                <p className="text-sm text-ink-muted">{t("admin.parcels.multiShape")}</p>
               ))}
             {reshaping && (
-              <p className="text-xs text-ink-muted">{t("admin.parcels.reshapeHint")}</p>
+              <p className="text-sm text-ink-muted">{t("admin.parcels.reshapeHint")}</p>
             )}
 
             <GpsCornerTracker
@@ -313,17 +311,17 @@ function ParcelsEditor() {
                 </select>
               </Field>
             </div>
-            <label className="flex items-start gap-2 text-sm text-ink">
+            <label className="flex items-start gap-2 text-base font-medium text-ink-body">
               <input
                 type="checkbox"
-                className="mt-1"
+                className="mt-1 size-4 accent-primary"
                 checked={draft.approximate}
                 disabled={draft.source !== "registry"}
                 onChange={(e) => setDraft({ ...draft, approximate: e.target.checked })}
               />
               <span>
                 {t("admin.parcels.approximate")}
-                <span className="block text-xs text-ink-muted">
+                <span className="block text-sm text-ink-muted">
                   {t("admin.parcels.approximateHint")}
                 </span>
               </span>
@@ -340,7 +338,7 @@ function ParcelsEditor() {
               </Button>
               {saved?.status === "draft" && !unsaved && (
                 <Button onClick={() => sendToReview(saved)} disabled={busy}>
-                  <Send className="size-4" aria-hidden="true" />
+                  <Send className="size-4 gis-icon-rtl" aria-hidden="true" />
                   {t("admin.sendToReview")}
                 </Button>
               )}

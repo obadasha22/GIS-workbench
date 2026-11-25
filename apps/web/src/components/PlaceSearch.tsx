@@ -41,6 +41,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { gisNumberLocale } from "@damascus/ui";
 import {
   inLanguage,
   loadPlaceIndex,
@@ -216,7 +217,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
     }
   }
 
-  const format = new Intl.NumberFormat(i18n.language, {
+  const format = new Intl.NumberFormat(gisNumberLocale(i18n.language), {
     maximumFractionDigits: 5,
     minimumFractionDigits: 5,
     useGrouping: false,
@@ -234,7 +235,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
         if (!root.current?.contains(event.relatedTarget as Node | null)) collapse();
       }}
     >
-      {/* Phones: a button opens the field over the top bar. */}
+      {/* Phones: a high-contrast button on the Summit Navy bar opens the field over the bar. */}
       <button
         type="button"
         onClick={() => {
@@ -243,24 +244,24 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
         }}
         aria-label={t("search.label")}
         title={t("search.label")}
-        className={`${expanded ? "hidden" : "flex"} size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink md:hidden`}
+        className={`${expanded ? "hidden" : "flex"} size-9 shrink-0 items-center justify-center rounded-full border border-white/25 text-on-header transition-colors hover:bg-white/12 hover:border-white/45 md:hidden cursor-pointer`}
       >
         <Search className="size-4" />
       </button>
 
       <div
-        className={`${expanded ? "flex" : "hidden"} absolute inset-0 z-50 items-center gap-1.5 bg-surface-elevated px-2 md:static md:z-auto md:flex md:w-full md:bg-transparent md:px-0`}
+        className={`${expanded ? "flex" : "hidden"} absolute inset-0 z-50 items-center gap-2 bg-header px-2.5 md:static md:z-auto md:flex md:w-full md:bg-transparent md:px-0`}
       >
         <button
           type="button"
           onClick={collapse}
           aria-label={t("search.close")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-ink md:hidden"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/25 text-on-header hover:bg-white/12 md:hidden"
         >
-          <ArrowLeft className="size-4 rtl:rotate-180" />
+          <ArrowLeft className="size-4 gis-icon-rtl" />
         </button>
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
           <input
             ref={input}
             type="text"
@@ -290,7 +291,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
               if (query) setOpen(true);
             }}
             onKeyDown={onKeyDown}
-            className="w-full rounded-lg border border-line bg-surface-elevated py-1.5 ps-8 pe-8 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary/40 md:text-xs"
+            className="w-full rounded-xl border border-white/25 bg-surface-elevated py-1.5 ps-9 pe-9 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/40 md:text-sm"
           />
           {query && (
             <button
@@ -298,38 +299,35 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
               onClick={clear}
               aria-label={t("search.clear")}
               title={t("search.clear")}
-              /* Phones: a 32px hit area, which the field's pe-8 already reserves; wider
-                 screens keep the smaller button and their exact current look. */
-              className="absolute end-1.5 top-1/2 flex size-6 max-md:end-0.5 max-md:size-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:bg-surface hover:text-ink"
+              /* Phones: a 32px hit area, which the field's pe-9 already reserves. */
+              className="absolute end-1.5 top-1/2 flex size-7 max-md:end-1 max-md:size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           )}
 
           {panel && (
-            // Opaque: a see-through panel inside the blurred top bar shows the map controls
-            // under it unblurred.
-            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-surface-elevated p-1 shadow-2xl">
+            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-surface-raised p-1.5 shadow-xl dark:shadow-none">
               {status === "loading" && options.length === 0 && (
-                <p className="flex items-center gap-2 px-3 py-2 text-xs text-ink-muted">
-                  <LoaderCircle className="size-3.5 animate-spin" />
+                <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-muted">
+                  <LoaderCircle className="size-4 animate-spin" />
                   {t("search.loading")}
                 </p>
               )}
               {status === "failed" && options.length === 0 && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-ink-muted">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-ink-muted">
                   <span>{t("search.failed")}</span>
                   <button
                     type="button"
                     onClick={ensureIndex}
-                    className="rounded-md px-2 py-1 font-semibold text-primary hover:bg-primary/10"
+                    className="rounded-lg px-2.5 py-1 font-bold text-primary hover:bg-primary-subtle"
                   >
                     {t("map.retry")}
                   </button>
                 </div>
               )}
               {empty && (
-                <p className="px-3 py-2 text-xs text-ink-muted">{t("search.empty", { query })}</p>
+                <p className="px-3 py-2 text-sm text-ink-muted">{t("search.empty", { query })}</p>
               )}
               <ul id={listId} role="listbox" aria-label={t("search.results")}>
                 {options.map((option, i) => {
@@ -345,36 +343,36 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
                       onMouseMove={() => setActive(i)}
                       onClick={() => !disabled && choose(option)}
                       className={`flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 ${
-                        i === active ? "bg-primary/10" : "hover:bg-surface"
+                        i === active ? "bg-primary-subtle" : "hover:bg-surface"
                       }`}
                     >
                       <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                       {option.type === "place" ? (
                         <span className="min-w-0 flex-1">
                           <span className="flex min-w-0 items-baseline gap-1.5">
-                            <span dir="auto" className="truncate text-sm font-semibold text-ink">
+                            <span dir="auto" className="truncate text-sm font-bold text-ink">
                               {option.place.name}
                             </span>
                             {option.place.otherName && (
-                              <span dir="auto" className="truncate text-[11px] text-ink-muted">
+                              <span dir="auto" className="truncate text-sm text-ink-muted">
                                 {option.place.otherName}
                               </span>
                             )}
                           </span>
-                          <span className="block truncate text-[11px] text-ink-muted">
+                          <span className="block truncate text-sm text-ink-muted">
                             {t(`search.kinds.${option.place.kind}`)}
                             {option.place.context && ` · ${option.place.context}`}
                           </span>
                         </span>
                       ) : (
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-ink">
+                          <span className="block text-sm font-bold text-ink">
                             {t("search.goTo", {
                               lat: format.format(option.point[1]),
                               lon: format.format(option.point[0]),
                             })}
                           </span>
-                          <span className="block text-[11px] text-ink-muted">
+                          <span className="block text-sm text-ink-muted">
                             {t("search.coordinatesHint")}
                           </span>
                         </span>

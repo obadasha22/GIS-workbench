@@ -86,7 +86,7 @@ export default function SchemaFieldsForm({
   }
 
   const inputCls =
-    "w-full rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-xs text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60";
+    "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60";
 
   return (
     <div className="space-y-3" data-testid="schema-fields-form">
@@ -106,16 +106,16 @@ export default function SchemaFieldsForm({
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={`sf-${field.key}`}
-                    className="text-xs font-semibold text-ink-muted"
+                    className="text-sm font-bold text-ink-muted"
                   >
                     {label}
                     {field.required && <span className="ms-0.5 text-danger">*</span>}
                   </label>
-                  <span className="font-mono text-[10px] text-ink-faint">{field.key}</span>
+                  <span className="font-mono text-xs text-ink-faint">{field.key}</span>
                 </div>
 
                 {readOnly ? (
-                  <div className="rounded-lg border border-line/60 bg-surface px-2.5 py-1.5 text-xs text-ink">
+                  <div className="rounded-lg border border-line/60 bg-surface px-2.5 py-1.5 text-sm text-ink">
                     {field.type === "boolean"
                       ? currentVal === true
                         ? t("layers.fields.yes")
@@ -125,7 +125,7 @@ export default function SchemaFieldsForm({
                       : displayVal || "—"}
                   </div>
                 ) : field.type === "boolean" ? (
-                  <label className="inline-flex items-center gap-2 text-xs text-ink">
+                  <label className="inline-flex items-center gap-2 text-sm text-ink">
                     <input
                       id={`sf-${field.key}`}
                       type="checkbox"
@@ -188,11 +188,11 @@ export default function SchemaFieldsForm({
 
                 {issue && (
                   <p
-                    className={`flex items-center gap-1 text-[11px] ${
+                    className={`flex items-center gap-1 text-sm ${
                       issue.blocking ? "text-danger" : "text-warn"
                     }`}
                   >
-                    <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
+                    <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t(`layers.validation.${issue.reason}`)}</span>
                   </p>
                 )}
@@ -205,31 +205,31 @@ export default function SchemaFieldsForm({
       {/* Advanced / Unmapped Fields section */}
       {(unmappedEntries.length > 0 || !readOnly) && (
         <details
-          className="rounded-xl border border-line/70 bg-surface/40 p-2.5 text-xs"
+          className="rounded-xl border border-line/70 bg-surface/40 p-2.5 text-sm"
           data-testid="unmapped-fields-details"
         >
-          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-ink-muted">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink-muted">
             <span>
               {t("layers.fields.advancedUnmapped")} ({unmappedEntries.length})
             </span>
-            <ChevronDown className="size-3.5" aria-hidden="true" />
+            <ChevronDown className="size-4" aria-hidden="true" />
           </summary>
 
           <div className="mt-2.5 space-y-2">
             {unmappedEntries.length === 0 ? (
-              <p className="text-[11px] text-ink-faint">{t("layers.fields.noUnmapped")}</p>
+              <p className="text-sm text-ink-faint">{t("layers.fields.noUnmapped")}</p>
             ) : (
               <div className="space-y-1.5">
                 {unmappedEntries.map(([key, value]) => (
                   <div key={key} className="flex items-center gap-1.5">
                     <span
-                      className="w-24 shrink-0 truncate font-mono text-[11px] text-ink-muted"
+                      className="w-24 shrink-0 truncate font-mono text-xs text-ink-muted"
                       title={key}
                     >
                       {key}
                     </span>
                     {readOnly ? (
-                      <span className="min-w-0 flex-1 break-all rounded bg-surface-elevated px-2 py-1 text-[11px] text-ink">
+                      <span className="min-w-0 flex-1 break-all rounded bg-surface-elevated px-2 py-1 text-sm text-ink">
                         {String(value ?? "")}
                       </span>
                     ) : (
@@ -239,7 +239,7 @@ export default function SchemaFieldsForm({
                           value={value === null || value === undefined ? "" : String(value)}
                           disabled={disabled}
                           onChange={(e) => updateUnmapped(key, e.target.value)}
-                          className="min-w-0 flex-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] text-ink focus:border-primary focus:outline-none"
+                          className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
                         />
                         <button
                           type="button"
@@ -247,7 +247,7 @@ export default function SchemaFieldsForm({
                           disabled={disabled}
                           title={t("tools.removeProperty")}
                           aria-label={t("tools.removeProperty")}
-                          className="rounded p-1 text-ink-faint hover:bg-surface-elevated hover:text-danger"
+                          className="rounded p-1 text-ink-faint hover:bg-danger-subtle hover:text-danger"
                         >
                           <X className="size-3.5" aria-hidden="true" />
                         </button>
@@ -266,7 +266,7 @@ export default function SchemaFieldsForm({
                   disabled={disabled}
                   onChange={(e) => setNewKey(e.target.value)}
                   placeholder={t("tools.propertyKey")}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] text-ink focus:border-primary focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
                 />
                 <input
                   type="text"
@@ -274,15 +274,15 @@ export default function SchemaFieldsForm({
                   disabled={disabled}
                   onChange={(e) => setNewVal(e.target.value)}
                   placeholder={t("tools.propertyValue")}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-[11px] text-ink focus:border-primary focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={disabled || !newKey.trim()}
                   onClick={addUnmapped}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-surface disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-link hover:bg-surface disabled:opacity-40"
                 >
-                  <Plus className="size-3" aria-hidden="true" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                   {t("layers.fields.addCustom")}
                 </button>
               </div>

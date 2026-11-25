@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { gisNumberLocale } from "@damascus/ui";
 import {
   NAMED_AREA_KINDS,
   NAMED_AREA_MAX_FILL,
@@ -155,7 +156,6 @@ function NamedAreasEditor() {
       });
     return referenceAreas(shown, i18n.language, t);
   }, [areas, draft, reshaping, i18n.language, t]);
-  const Back = i18n.dir() === "rtl" ? ArrowRight : ArrowLeft;
 
   function open(area: NamedArea) {
     canvas.current?.cancel();
@@ -227,7 +227,7 @@ function NamedAreasEditor() {
         {!draft ? (
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
-              <h1 className="text-base font-bold text-ink">{t("admin.nav.areas")}</h1>
+              <h1 className="text-lg font-bold text-ink">{t("admin.nav.areas")}</h1>
               {canEdit && (
                 <Button tone="primary" onClick={startNew} disabled={!ready}>
                   <Plus className="size-4" aria-hidden="true" />
@@ -235,7 +235,7 @@ function NamedAreasEditor() {
                 </Button>
               )}
             </div>
-            <p className="mt-2 text-xs text-ink-muted">{t("admin.areas.intro")}</p>
+            <p className="mt-2 text-sm text-ink-muted">{t("admin.areas.intro")}</p>
             {loaded.error && (
               <div className="mt-3">
                 <FormMessage tone="error">{t(`admin.errors.${loaded.error}`)}</FormMessage>
@@ -252,15 +252,15 @@ function NamedAreasEditor() {
                   <button
                     type="button"
                     onClick={() => open(area)}
-                    className="flex w-full items-center justify-between gap-2 py-2.5 text-start hover:text-primary"
+                    className="flex w-full items-center justify-between gap-2 py-2.5 text-start hover:text-link"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <StyleSwatch style={namedAreaStyle(area)} muted={area.hidden} />
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-ink">
+                        <span className="block truncate text-sm font-bold text-ink">
                           {label(area)}
                         </span>
-                        <span className="block truncate text-xs text-ink-muted">
+                        <span className="block truncate text-sm text-ink-muted">
                           {t(`admin.areas.kinds.${area.kind}`)} · {en ? area.name.ar : area.name.en}
                         </span>
                       </span>
@@ -281,16 +281,16 @@ function NamedAreasEditor() {
                 aria-label={t("admin.back")}
                 className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
               >
-                <Back className="size-4" />
+                <ArrowLeft className="size-4 gis-icon-rtl" aria-hidden="true" />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-base font-bold text-ink">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink">
                 {saved ? label(saved) : t("admin.areas.new")}
               </h1>
               {saved?.hidden && <HiddenBadge />}
             </div>
 
             {!draft.geometry && (
-              <p className="rounded-lg bg-primary-subtle p-3 text-xs text-primary">
+              <p className="rounded-lg bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
                 {t("admin.areas.drawHint")}
               </p>
             )}
@@ -303,9 +303,9 @@ function NamedAreasEditor() {
                   {t("admin.areas.reshape")}
                 </Button>
               ) : (
-                <p className="text-xs text-ink-muted">{t("admin.areas.multiShape")}</p>
+                <p className="text-sm text-ink-muted">{t("admin.areas.multiShape")}</p>
               ))}
-            {reshaping && <p className="text-xs text-ink-muted">{t("admin.areas.reshapeHint")}</p>}
+            {reshaping && <p className="text-sm text-ink-muted">{t("admin.areas.reshapeHint")}</p>}
 
             <Field label={t("admin.areas.nameAr")}>
               <input
@@ -357,14 +357,14 @@ function NamedAreasEditor() {
               <label className="flex items-start gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  className="mt-1 accent-primary"
                   checked={draft.hidden}
                   disabled={!canHide}
                   onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })}
                 />
                 <span>
                   {t("admin.areas.hidden")}
-                  <span className="block text-xs text-ink-muted">
+                  <span className="block text-sm text-ink-muted">
                     {t("admin.areas.hiddenHint")}
                   </span>
                 </span>
@@ -428,14 +428,14 @@ function NamedAreasEditor() {
 function HiddenBadge() {
   const { t } = useTranslation();
   return (
-    <span className="inline-block shrink-0 rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-faint">
+    <span className="inline-block shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
       {t("admin.areas.hiddenBadge")}
     </span>
   );
 }
 
 /** Quick colours that read well over the basemap; any other comes from the colour picker. */
-const PRESETS = ["#7c3aed", "#0e7490", "#b45309", "#be123c", "#15803d", "#1d4ed8", "#334155"];
+const PRESETS = ["#037e87", "#14305e", "#4a7bb7", "#76923a", "#b45309", "#be123c", "#7c3aed"];
 
 /** A small sample of a style: its fill, and its outline's colour and line style. */
 function StyleSwatch({ style, muted = false }: { style: NamedAreaStyle; muted?: boolean }) {
@@ -481,19 +481,20 @@ function StyleEditor({
       : current.fill === 0
         ? "name"
         : "custom";
-  const percent = new Intl.NumberFormat(i18n.language, { style: "percent" });
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const numberLocale = gisNumberLocale(i18n.language);
+  const percent = new Intl.NumberFormat(numberLocale, { style: "percent" });
+  const number = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
   return (
     <fieldset
       className="space-y-3 rounded-xl border border-line p-3"
       disabled={disabled}
       data-testid="area-style"
     >
-      <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-ink">
+      <legend className="flex items-center gap-2 px-1 text-sm font-bold text-ink">
         <StyleSwatch style={current} />
         {t("admin.areas.style.title")}
       </legend>
-      <p className="text-xs text-ink-muted">{t("admin.areas.style.hint")}</p>
+      <p className="text-sm text-ink-muted">{t("admin.areas.style.hint")}</p>
       <Field label={t("admin.areas.style.display")}>
         <select
           className={inputClass}
@@ -520,7 +521,7 @@ function StyleEditor({
         </select>
       </Field>
       <div>
-        <span className="mb-1 block text-xs font-medium text-ink-muted">
+        <span className="mb-1 block text-sm font-bold text-ink-muted">
           {t("admin.areas.style.color")}
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -533,7 +534,7 @@ function StyleEditor({
                 onClick={() => set({ color })}
                 aria-label={t("admin.areas.style.preset", { color })}
                 aria-pressed={chosen}
-                className={`size-7 rounded-full border-2 ${chosen ? "border-ink" : "border-surface-elevated"} shadow-sm disabled:opacity-50`}
+                className={`size-7 rounded-full border-2 ${chosen ? "border-ink" : "border-surface-elevated"} shadow-sm dark:shadow-none disabled:opacity-50`}
                 style={{ background: color }}
               />
             );
@@ -543,11 +544,11 @@ function StyleEditor({
             value={current.color}
             onChange={(e) => set({ color: e.target.value })}
             aria-label={t("admin.areas.style.color")}
-            className="h-7 w-10 cursor-pointer rounded border border-line bg-surface p-0.5 disabled:opacity-50"
+            className="h-7 w-10 cursor-pointer rounded border border-line bg-surface-sunken p-0.5 disabled:opacity-50"
           />
         </div>
       </div>
-      <label className="block text-xs font-medium text-ink-muted">
+      <label className="block text-sm font-bold text-ink-muted">
         <span className="mb-1 flex justify-between gap-2">
           <span>{t("admin.areas.style.fill")}</span>
           <span className="tabular-nums">{percent.format(current.fill)}</span>
@@ -576,7 +577,7 @@ function StyleEditor({
             ))}
           </select>
         </Field>
-        <label className="block text-xs font-medium text-ink-muted">
+        <label className="block text-sm font-bold text-ink-muted">
           <span className="mb-1 flex justify-between gap-2">
             <span>{t("admin.areas.style.width")}</span>
             <span className="tabular-nums">{number.format(current.width)}</span>
@@ -596,6 +597,7 @@ function StyleEditor({
       <label className="flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
+          className="accent-primary"
           checked={current.label}
           onChange={(e) => set({ label: e.target.checked })}
         />
@@ -605,12 +607,12 @@ function StyleEditor({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+          className="text-sm font-bold text-link hover:underline disabled:opacity-50"
         >
           {t("admin.areas.style.kindDefault")}
         </button>
       ) : (
-        <p className="text-xs text-ink-muted">{t("admin.areas.style.usesKind")}</p>
+        <p className="text-sm text-ink-muted">{t("admin.areas.style.usesKind")}</p>
       )}
     </fieldset>
   );

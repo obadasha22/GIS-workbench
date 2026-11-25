@@ -11,11 +11,11 @@ const layer = (id: string, color: string): Layer => ({
   version: 1,
   updatedAt: "2026-11-01T00:00:00Z",
 });
-// Published parcels in the map green, the agent's own outlines in gold.
-export const PUBLISHED = layer("00000000-0000-4000-8000-00000000c001", "#1C6B4C");
+// Published parcels in Brandkit Teal, the agent's own outlines in gold.
+export const PUBLISHED = layer("00000000-0000-4000-8000-00000000c001", "#037E87");
 export const MINE = layer("00000000-0000-4000-8000-00000000c002", "#C8961E");
 
-/** Outlines as map features: the agent's own (`mine`) in gold, the rest in green. */
+/** Outlines as map features: the agent's own (`mine`) in gold, the rest in teal. */
 export function outlineFeatures(
   parcels: Pick<SelectableParcel, "id" | "geometry" | "mine">[],
 ): MapFeature[] {

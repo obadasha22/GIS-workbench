@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { LineString, MultiLineString, MultiPolygon, Polygon } from "geojson";
+import { gisNumberLocale } from "@damascus/ui";
 import { measurement } from "../map/spatial";
 
 interface MeasurementSummaryProps {
@@ -13,8 +14,9 @@ export default function MeasurementSummary({ geometry, inline }: MeasurementSumm
   const { t, i18n } = useTranslation();
   const { length, area, dunums, hectares, vertices } = measurement(geometry);
   const isArea = geometry.type === "Polygon" || geometry.type === "MultiPolygon";
+  const numberLocale = gisNumberLocale(i18n.language);
   const format = (value: number, digits: number) =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: digits }).format(value);
+    new Intl.NumberFormat(numberLocale, { maximumFractionDigits: digits }).format(value);
   const items: [string, string][] = [
     [
       t(isArea ? "tools.perimeter" : "tools.distance"),
@@ -39,14 +41,14 @@ export default function MeasurementSummary({ geometry, inline }: MeasurementSumm
     <dl
       className={
         inline
-          ? "flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs"
-          : "grid grid-cols-2 gap-x-3 gap-y-2 text-xs"
+          ? "flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+          : "grid grid-cols-2 gap-x-3 gap-y-2 text-sm"
       }
     >
       {items.map(([label, value]) => (
         <div key={label} className={inline ? "flex items-baseline gap-1.5" : undefined}>
           <dt className="font-medium text-ink-muted">{label}</dt>
-          <dd className="font-semibold text-ink tabular-nums">{value}</dd>
+          <dd className="font-bold text-ink tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>

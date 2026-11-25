@@ -114,14 +114,35 @@ describe("map theme", () => {
     fake.map.getLayer = ((id: string) =>
       id === "contour-lines" || id === "contour-labels" ? ({ id } as never) : undefined) as never;
     refreshMapTheme(fake.map);
-    expect(fake.setPaintProperty).toHaveBeenCalledWith("contour-lines", "line-color", "#6b5c46");
+    expect(fake.setPaintProperty).toHaveBeenCalledWith("contour-lines", "line-color", "#64738D");
     expect(fake.setPaintProperty).toHaveBeenCalledWith(
       "contour-labels",
       "text-halo-color",
-      "#15181b",
+      "#172338",
     );
   });
 
+  it("applies Brandkit Navy-Slate dark overlay colors for mask, boundaries, and halos", () => {
+    classList.add("dark");
+    const fake = fakeMap({
+      layers: {
+        "region-mask": { "fill-color": "#f5f7fa" },
+        "region-outline": { "line-color": "#037e87" },
+        "district-lines": { "line-color": "#14305e" },
+        "governorate-labels": { "text-color": "#14305e", "text-halo-color": "#ffffff" },
+      },
+    });
+    const cleanup = installMapTheme(fake.map);
+    expect(fake.setPaintProperty).toHaveBeenCalledWith("region-mask", "fill-color", "#0E1828");
+    expect(fake.setPaintProperty).toHaveBeenCalledWith("region-outline", "line-color", "#5CC3CB");
+    expect(fake.setPaintProperty).toHaveBeenCalledWith("district-lines", "line-color", "#6A93C7");
+    expect(fake.setPaintProperty).toHaveBeenCalledWith(
+      "governorate-labels",
+      "text-halo-color",
+      "#172338",
+    );
+    cleanup();
+  });
 
   it("restores contour light colors after the dark class is removed", async () => {
     classList.add("dark");

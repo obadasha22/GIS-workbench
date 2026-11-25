@@ -153,12 +153,12 @@ export default function AgentListingWizard() {
 
   return (
     <section className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
-      <h1 className="text-lg font-bold text-ink">{t("admin.agentFlow.title")}</h1>
+      <h1 className="text-2xl font-bold text-ink">{t("admin.agentFlow.title")}</h1>
       <Stepper steps={STEPS.map((key) => t(`admin.agentFlow.steps.${key}`))} current={step} />
 
       {step === 0 && (
-        <div className="space-y-2">
-          <p className="text-sm text-ink-muted">{t("admin.agentFlow.landHint")}</p>
+        <div className="space-y-2.5">
+          <p className="text-base font-medium text-ink-body">{t("admin.agentFlow.landHint")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() => {
@@ -172,7 +172,9 @@ export default function AgentListingWizard() {
               {t("admin.agentFlow.drawNew")}
             </Button>
             {drawing && (
-              <span className="text-xs text-primary">{t("admin.agentFlow.drawHint")}</span>
+              <span className="text-sm font-medium text-primary">
+                {t("admin.agentFlow.drawHint")}
+              </span>
             )}
           </div>
           <div className="gis-map-plain relative h-80 overflow-hidden rounded-xl border border-line">
@@ -215,7 +217,7 @@ export default function AgentListingWizard() {
               onReady={setReady}
             />
           </div>
-          <p className="text-sm text-ink" data-testid="chosen-land">
+          <p className="text-base font-medium text-ink" data-testid="chosen-land">
             {chosen
               ? t(chosen.mine ? "admin.agentFlow.chosenMine" : "admin.agentFlow.chosen", {
                   area: format.number(Math.round(chosen.areaMeasuredM2)),
@@ -332,11 +334,12 @@ export default function AgentListingWizard() {
               </select>
             </Field>
           )}
-          <label className="flex items-center gap-2 text-sm text-ink">
+          <label className="flex items-center gap-2 text-base font-medium text-ink-body">
             <input
               type="checkbox"
               checked={form.onRequest}
               onChange={(e) => set({ onRequest: e.target.checked })}
+              className="size-4 accent-primary"
             />
             {t(form.offerMethod === "direct" ? "admin.listings.onRequest" : "admin.listings.byBid")}
           </label>
@@ -361,11 +364,12 @@ export default function AgentListingWizard() {
               />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-ink">
+          <label className="flex items-center gap-2 text-base font-medium text-ink-body">
             <input
               type="checkbox"
               checked={form.whatsapp}
               onChange={(e) => set({ whatsapp: e.target.checked })}
+              className="size-4 accent-primary"
             />
             {t("admin.listings.whatsapp")}
           </label>
@@ -375,16 +379,16 @@ export default function AgentListingWizard() {
       {step === 2 && stored && (
         <div className="space-y-4">
           <PhotoGallery owner={{ type: "listing", id: stored.id }} />
-          <div className="space-y-2 rounded-xl border border-line p-3">
-            <h2 className="text-sm font-semibold text-ink">{t("admin.agentFlow.document")}</h2>
-            <p className="text-xs text-ink-muted">{t("admin.agentFlow.documentHint")}</p>
+          <div className="space-y-2 rounded-xl border border-line bg-surface-elevated p-4">
+            <h2 className="text-base font-bold text-ink">{t("admin.agentFlow.document")}</h2>
+            <p className="text-sm text-ink-muted">{t("admin.agentFlow.documentHint")}</p>
             {documents.length > 0 ? (
-              <p className="flex items-center gap-1.5 text-sm text-ok" data-testid="authority">
+              <p className="flex items-center gap-1.5 text-base font-medium text-ok" data-testid="authority">
                 <FileText className="size-4" aria-hidden="true" />
                 {t("admin.agentFlow.documentAdded")}
               </p>
             ) : (
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-surface">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface-elevated">
                 <FileText className="size-4" aria-hidden="true" />
                 {t("admin.agentFlow.documentUpload")}
                 <input
@@ -405,10 +409,10 @@ export default function AgentListingWizard() {
       )}
 
       {step === 3 && stored && (
-        <div className="space-y-2 text-sm text-ink">
+        <div className="space-y-2 rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-body">
           <p>{t("admin.agentFlow.sendHint")}</p>
-          <p className="font-semibold">{form.title}</p>
-          <p className="text-ink-muted">
+          <p className="font-bold text-ink">{form.title}</p>
+          <p className="text-sm text-ink-muted">
             {format.label("deal_type", form.dealType)} ·{" "}
             {format.label("offer_method", form.offerMethod)} ·{" "}
             {format.label("owner_kind", form.ownerKind)}
@@ -429,7 +433,7 @@ export default function AgentListingWizard() {
           </Button>
         ) : (
           <Button tone="primary" onClick={() => void send()} disabled={busy}>
-            <Send className="size-4" aria-hidden="true" />
+            <Send className="size-4 gis-icon-rtl" aria-hidden="true" />
             {t("admin.sendToReview")}
           </Button>
         )}

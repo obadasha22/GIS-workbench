@@ -30,8 +30,8 @@ function PackagesList() {
     <div className="p-4 md:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">{t("admin.nav.access")}</h1>
-          <p className="max-w-prose text-xs text-ink-muted">{t("admin.access.subtitle")}</p>
+          <h1 className="text-2xl font-bold text-ink">{t("admin.nav.access")}</h1>
+          <p className="max-w-prose text-base text-ink-muted">{t("admin.access.subtitle")}</p>
         </div>
         <Button tone="primary" onClick={() => setEditing("new")}>
           <Plus className="size-4" aria-hidden="true" />
@@ -58,15 +58,15 @@ function PackagesList() {
                   {en && p.name.en ? p.name.en : p.name.ar}
                 </span>
                 {p.isDefault && (
-                  <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[11px] font-medium text-primary">
+                  <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-sm font-bold text-primary-strong">
                     {t("admin.access.default")}
                   </span>
                 )}
               </span>
-              <span className="text-xs text-ink-muted">
+              <span className="text-sm text-ink-muted">
                 <AccessSummary rules={p.rules} />
               </span>
-              <span className="text-[11px] text-ink-faint">
+              <span className="text-sm text-ink-faint">
                 {p.isDefault
                   ? t("admin.access.defaultUsers")
                   : t("admin.access.users", { count: p.users })}
@@ -148,9 +148,9 @@ function PackageDialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
       <form
         onSubmit={save}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-elevated shadow-xl sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-raised shadow-xl dark:shadow-none sm:rounded-2xl"
       >
-        <h2 className="border-b border-line px-4 py-3 text-base font-bold text-ink sm:px-6">
+        <h2 className="border-b border-line px-4 py-3 text-lg font-bold text-ink sm:px-6">
           {current ? t("admin.access.editPackage") : t("admin.access.newPackage")}
         </h2>
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
@@ -179,15 +179,15 @@ function PackageDialog({
           <label className="flex min-h-11 items-start gap-2 rounded-xl border border-line bg-surface p-3 text-sm text-ink">
             <input
               type="checkbox"
-              className="mt-0.5 size-5 accent-[var(--color-primary)]"
+              className="mt-0.5 size-5 accent-primary"
               checked={form.isDefault}
               // The default moves to another package; it is never just unticked.
               disabled={current?.isDefault}
               onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
             />
             <span>
-              <span className="block font-medium">{t("admin.access.default")}</span>
-              <span className="block text-xs text-ink-muted">{t("admin.access.defaultHint")}</span>
+              <span className="block font-bold">{t("admin.access.default")}</span>
+              <span className="block text-sm text-ink-muted">{t("admin.access.defaultHint")}</span>
             </span>
           </label>
           <AccessRulesEditor rules={form.rules} onChange={(rules) => setForm({ ...form, rules })} />

@@ -62,7 +62,7 @@ function Loaded({ id }: { id: string }) {
 const LOCATION_LAYER: Layer = {
   id: "00000000-0000-4000-8000-00000000b001",
   name: "listing",
-  color: "#1C6B4C",
+  color: "#037E87",
   kind: "general",
   published: false,
   version: 1,
@@ -181,7 +181,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
   return (
     <section className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold text-ink">
           {stored ? stored.title.ar : t("admin.listings.new")}
         </h1>
         {stored && <StatusBadge status={stored.status} />}
@@ -189,7 +189,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
       {stored &&
         (stored.status === "active" || stored.status === "under_offer") &&
         user?.role === "agent" && (
-          <p className="text-xs text-ink-muted">{t("admin.listings.editGoesToReview")}</p>
+          <p className="text-sm text-ink-muted">{t("admin.listings.editGoesToReview")}</p>
         )}
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -315,11 +315,12 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
           />
         </Field>
       </div>
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label className="flex items-center gap-2 text-base font-medium text-ink-body">
         <input
           type="checkbox"
           checked={form.onRequest}
           onChange={(e) => set({ onRequest: e.target.checked })}
+          className="size-4 accent-primary"
         />
         {t(form.offerMethod === "direct" ? "admin.listings.onRequest" : "admin.listings.byBid")}
       </label>
@@ -327,8 +328,8 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
       <OfferFields form={form} set={set} />
 
       <div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-ink-muted">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-ink-muted">
             {t("admin.listings.fields.location")}
           </span>
           <Button
@@ -343,7 +344,11 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
             {t(form.location ? "admin.listings.moveLocation" : "admin.listings.setLocation")}
           </Button>
         </div>
-        {placing && <p className="mb-1 text-xs text-primary">{t("admin.listings.locationHint")}</p>}
+        {placing && (
+          <p className="mb-1.5 text-sm font-medium text-primary">
+            {t("admin.listings.locationHint")}
+          </p>
+        )}
         <div className="gis-map-plain relative h-72 overflow-hidden rounded-xl border border-line">
           <MapCanvas
             ref={canvas}
@@ -383,15 +388,16 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
           />
         </Field>
       </div>
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label className="flex items-center gap-2 text-base font-medium text-ink-body">
         <input
           type="checkbox"
           checked={form.whatsapp}
           onChange={(e) => set({ whatsapp: e.target.checked })}
+          className="size-4 accent-primary"
         />
         {t("admin.listings.whatsapp")}
       </label>
-      <p className="text-xs text-ink-muted">
+      <p className="text-sm text-ink-muted">
         {stored
           ? t("admin.listings.validUntil", { day: format.date(stored.validUntil) })
           : t("admin.listings.validDays", { days: format.number(LISTING_DAYS) })}
@@ -404,7 +410,7 @@ function ListingEditor({ stored }: { stored: Listing | undefined }) {
         </Button>
         {canSend && !unsaved && (
           <Button onClick={() => sendToReview(stored)} disabled={busy}>
-            <Send className="size-4" aria-hidden="true" />
+            <Send className="size-4 gis-icon-rtl" aria-hidden="true" />
             {t("admin.sendToReview")}
           </Button>
         )}
