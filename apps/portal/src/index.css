@@ -120,6 +120,42 @@
   }
 }
 
+/* MapLibre controls & attribution: match Brandkit Light & Dark Navy surfaces. */
+.gis-results-map .maplibregl-ctrl-group {
+  background: var(--gis-surface-raised);
+  border: 1px solid var(--gis-line);
+  border-radius: var(--gis-radius);
+  box-shadow: var(--gis-shadow);
+  overflow: hidden;
+}
+.gis-results-map .maplibregl-ctrl-group button {
+  background: transparent;
+  color: var(--gis-ink);
+}
+.gis-results-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--gis-line);
+}
+.gis-results-map .maplibregl-ctrl-group button:hover {
+  background: var(--gis-page);
+}
+.dark .gis-results-map .maplibregl-ctrl-icon,
+[data-theme="dark"] .gis-results-map .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.92);
+}
+.gis-results-map .maplibregl-ctrl-attrib {
+  background: var(--gis-surface-raised);
+  color: var(--gis-ink-muted);
+  border: 1px solid var(--gis-line);
+}
+.gis-results-map .maplibregl-ctrl-attrib a {
+  color: var(--gis-link);
+}
+.dark .gis-results-map .maplibregl-ctrl-attrib-button,
+[data-theme="dark"] .gis-results-map .maplibregl-ctrl-attrib-button {
+  background-color: var(--gis-surface-raised);
+  filter: invert(1) brightness(0.92);
+}
+
 /* MapLibre popups (named areas, team shapes): raised surface in Light & Dark Navy modes. */
 .maplibregl-popup-content {
   background: var(--gis-surface-raised);

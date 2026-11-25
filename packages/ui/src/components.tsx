@@ -355,19 +355,24 @@ export function GisLogo({
   );
 }
 
-/** The Summit Navy header brand lockup (horizontal on-dark logo + product name). */
+/** The Summit Navy header brand lockup (horizontal on-dark logo + optional distinct product name). */
 export function BrandMark({ name, short }: { name: string; short?: string }) {
+  const showName = name.trim().toUpperCase() !== "GIS";
   return (
     <>
-      <GisLogo variant="horizontal" onDark alt="" aria-hidden className="gis-header__logo-img" />
-      <span className="gis-header__divider" aria-hidden />
-      {short ? (
+      <GisLogo variant="horizontal" onDark alt={showName ? "" : name} aria-hidden={showName || undefined} className="gis-header__logo-img" />
+      {showName && (
         <>
-          <span className="gis-header__name gis-header__name--short">{short}</span>
-          <span className="gis-header__name gis-header__name--long">{name}</span>
+          <span className="gis-header__divider" aria-hidden />
+          {short ? (
+            <>
+              <span className="gis-header__name gis-header__name--short">{short}</span>
+              <span className="gis-header__name gis-header__name--long">{name}</span>
+            </>
+          ) : (
+            <span className="gis-header__name">{name}</span>
+          )}
         </>
-      ) : (
-        <span className="gis-header__name">{name}</span>
       )}
     </>
   );

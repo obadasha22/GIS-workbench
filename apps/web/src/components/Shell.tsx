@@ -40,10 +40,12 @@ export default function Shell() {
           />
           {/* Truncated beside the controls; below 360px only the official horizontal logo stays visible. */}
           <div className="block min-w-0 max-[359px]:hidden">
-            <span className="block truncate text-sm sm:text-base font-bold text-on-header leading-tight">
-              {t("appName")}
-            </span>
-            <span className="hidden lg:inline-block text-sm font-medium text-on-header/75 leading-tight">
+            {t("appName").trim().toUpperCase() !== "GIS" && (
+              <span className="block truncate text-sm sm:text-base font-bold text-on-header leading-tight">
+                {t("appName")}
+              </span>
+            )}
+            <span className="hidden lg:inline-block text-sm font-medium text-on-header/80 leading-tight">
               {t("tools.workspaceBadge")}
             </span>
           </div>
@@ -59,6 +61,7 @@ export default function Shell() {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
+            data-testid="theme-toggle"
             onClick={toggleTheme}
             title={t(isDark ? "theme.light" : "theme.dark")}
             aria-label={t(isDark ? "theme.light" : "theme.dark")}
