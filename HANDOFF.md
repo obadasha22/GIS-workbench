@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Brandkit v1.0 UI redesign of apps/web](docs/handoffs/2026-11-25-100-gis-brandkit-web.md).
+On branch `obada/gis-brandkit-web` (off `origin/main` `e756bd4`, code commit `777aabb`, strictly
+within `apps/web/src/**`). Applies Brandkit v1.0 across the back office and GIS workspace: unified
+Summit Navy `#14305E` header with `<GisLogo variant="horizontal" onDark />` and crisp `PlaceSearch`,
+semantic Brandkit light & dark navy tokens (`dark:shadow-none`, `#037E87` default UI teal replacing
+legacy `#1C6B4C`/hardcoded Tailwind colors), Tajawal `>= 14 px` typography and `16 px` inputs across
+`AdminLayout` and all admin pages, Brandkit Navy-Slate dark map overlays (`map-theme.ts`),
+Brandkit-led swatches (`StyleEditor`, `thematic-style.ts`, `hatch-patterns.ts`), `gis-icon-rtl` on
+all directional icons, and Western-digit formatting via `gisNumberLocale`. Verified locally with
+`pnpm typecheck`, `pnpm --filter @damascus/web test` (234/234 across 39 files), `pnpm test`
+(550/550 across 81 files), `pnpm run test:basemap` (61/61), `pnpm build`, and
+`pnpm run test:handoff`. Playwright E2E and real-device checks not run in this session.
+
+Record before:
 [GIS Brandkit v1.0 UI foundation in packages/ui](docs/handoffs/2026-11-25-99-gis-brandkit-v1-foundation.md).
 On branch `obada/gis-brandkit-foundation` (off consolidated Wave 3 `733aa62`; synced to
 `obadasha22/GIS-workbench` `main` while `SAAE-Syria/GIS` `main` stays at `47f8284`). Bundles
