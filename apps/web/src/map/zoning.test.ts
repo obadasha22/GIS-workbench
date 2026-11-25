@@ -10,7 +10,6 @@ import {
   ZONING_LAYERS,
   hasZoningPlans,
   installZoning,
-  setMarotaClearZones,
   setParksVisible,
   setZoningPlans,
   setZoningSatellite,
@@ -164,61 +163,6 @@ describe("parks", () => {
 });
 
 describe("zoning over the basemap", () => {
-  it("masks visible Marota CAD parcels while preserving plan holes and unrelated features", () => {
-    const fake = fakeMap();
-    setZoningPlans([]);
-    installZoning(fake.map);
-    const geometry = {
-      type: "Polygon" as const,
-      coordinates: [
-        [
-          [36.26, 33.49],
-          [36.27, 33.49],
-          [36.27, 33.5],
-          [36.26, 33.49],
-        ],
-        [
-          [36.265, 33.491],
-          [36.266, 33.492],
-          [36.266, 33.491],
-          [36.265, 33.491],
-        ],
-      ] as [number, number][][],
-    };
-    const properties = {
-      المصدر: "المخطط التنظيمي الكامل (DWG)",
-      "حالة المطابقة": "مطابقة تسجيل المخطط التنظيمي 101 (EPSG:22780، غرب 33.5 م، شمال 27.5 م)",
-      "مرجع CAD": "2D5CD7",
-      النوع: "مقسم مخطط",
-    };
-    const feature = {
-      id: "fa225",
-      layerId: "plots",
-      version: 1,
-      updatedAt: "2026-11-25T00:00:00Z",
-      geometry,
-      properties,
-    };
-    setMarotaClearZones(fake.map, [
-      feature,
-      { ...feature, properties: { النوع: "مقسم مخطط" } },
-      { ...feature, properties: { ...properties, النوع: "مسقط مخطط" } },
-    ]);
-    expect(fake.data()).toEqual(zoningCollection([]));
-    setZoningPlans([plan]);
-    const baseline = zoningCollection([plan]);
-    expect(fake.data()).toEqual({
-      ...baseline,
-      features: [
-        ...baseline.features,
-        { type: "Feature", geometry, properties: { key: -1, level: "mask" } },
-      ],
-    });
-    setMarotaClearZones(fake.map, []);
-    expect(fake.data()).toEqual(baseline);
-    setZoningPlans([]);
-  });
-
   it("draws above the basemap's buildings and under its names, with the clear zone first", () => {
     const fake = fakeMap();
     fake.layers.splice(1, 0, { id: "building" }, { id: "building-3d" }, { id: "boundary_3" });

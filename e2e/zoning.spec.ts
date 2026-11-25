@@ -1,4 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { DevMap } from "./fixtures";
+
+declare global {
+  interface Window {
+    __gisMap?: DevMap;
+  }
+}
 
 test.skip(Boolean(process.env.E2E_BASE_URL), "The sample roles exist only in sample mode.");
 
@@ -11,6 +18,89 @@ test.skip(Boolean(process.env.E2E_BASE_URL), "The sample roles exist only in sam
 const SA180 = "33.493438, 36.26965";
 // Inside the plan's biggest central-park piece (about 1.5 ha).
 const CENTRAL_PARK = "33.492122, 36.265279";
+
+test("FA225 leaves the existing basemap road visible in the zoning view", async ({ page }) => {
+  const layerId = "32ed4ac8-b876-4c17-9f77-dac9a3cd2bcb";
+  const featureId = "50b580c6-affa-441b-b1ba-395468afaf1b";
+  const updatedAt = "2026-11-25T00:00:00Z";
+  await page.addInitScript(
+    ({ layerId, featureId, updatedAt }) => {
+      localStorage.setItem("admin.devUser", "sample-admin-1");
+      localStorage.setItem("gis.mapLayers", JSON.stringify({ zoning: true, parks: true }));
+      localStorage.setItem(
+        "syria-gis-workspace-v1",
+        JSON.stringify({
+          role: "editor",
+          layers: [
+            {
+              id: layerId,
+              name: "Marota plots",
+              kind: "general",
+              color: "#617758",
+              version: 1,
+              updatedAt,
+            },
+          ],
+          features: [
+            {
+              id: featureId,
+              layerId,
+              version: 1,
+              updatedAt,
+              geometry: {
+                type: "Polygon",
+                coordinates: [
+                  [
+                    [36.263461078, 33.497282994],
+                    [36.266623621, 33.497357338],
+                    [36.266587822, 33.498426846],
+                    [36.263425241, 33.498352499],
+                    [36.263461078, 33.497282994],
+                  ],
+                ],
+              },
+              properties: {
+                name: "FA225",
+                المصدر: "المخطط التنظيمي الكامل (DWG)",
+                "حالة المطابقة":
+                  "مطابقة تسجيل المخطط التنظيمي 101 (EPSG:22780، غرب 33.5 م، شمال 27.5 م)",
+                "مرجع CAD": "2D5CD7",
+                النوع: "مقسم مخطط",
+              },
+            },
+          ],
+        }),
+      );
+    },
+    { layerId, featureId, updatedAt },
+  );
+  await page.goto("/admin/map");
+  await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-ready", "true", {
+    timeout: 45000,
+  });
+  await page.evaluate(() => window.__gisMap!.jumpTo({ center: [36.26512, 33.49831], zoom: 18.1 }));
+
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const map = window.__gisMap!;
+        const roadPoint = map.project([36.26512, 33.498309]);
+        return {
+          zoning: map.getLayoutProperty("zoning-mask", "visibility"),
+          parcel: map
+            .queryRenderedFeatures(roadPoint, { layers: ["areas"] })
+            .some((f) => f.properties.id === id),
+          road:
+            map.queryRenderedFeatures(roadPoint, { layers: ["road_minor", "road_minor_casing"] })
+              .length > 0,
+          cover: map.queryRenderedFeatures(roadPoint, {
+            layers: ["zoning-mask", "zoning-park-mask"],
+          }).length,
+        };
+      }, featureId),
+    )
+    .toEqual({ zoning: "visible", parcel: true, road: true, cover: 0 });
+});
 
 async function openAt(page: Page, locale: "en" | "ar", place = SA180) {
   await page.addInitScript((l) => {

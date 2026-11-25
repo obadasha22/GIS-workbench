@@ -109,7 +109,6 @@ import {
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   installZoning,
-  setMarotaClearZones,
   ZONING_CLICKABLE,
   ZONING_MASK_LAYERS,
   zoningCard,
@@ -2664,7 +2663,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       })
       .sort((a, b) => sortKeyFor(layerById.get(a.layerId)) - sortKeyFor(layerById.get(b.layerId)));
 
-    setMarotaClearZones(m, rendered);
     const hatchSpecs: HatchPatternSpec[] = [];
     const corridorFeatures: GeoJSON.Feature[] = [];
     const corridorArrowFeatures: GeoJSON.Feature[] = [];

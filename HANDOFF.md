@@ -54,10 +54,13 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Marota FA225 road visibility](docs/handoffs/2026-11-25-109-marota-fa225-road.md).
+The local `obada/marota-ground-check` branch now keeps basemap roads visible beneath imported
+Marota parcel outlines. FA225's north-edge track was checked against the compiled basemap and
+dated satellite imagery.
+
+Previous Marota record:
 [Marota DWG and satellite alignment](docs/handoffs/2026-11-25-108-marota-ground-check.md).
-The local `obada/marota-ground-check` branch uses registered CAD plots and islands as clear zones
-for the team map. FA225 retained its Plan 101 geometry. The district imagery comparison was
-registered independently for review.
 
 Previous record:
 [Consolidated GIS Pro Wave 6 (GP-13 Master Plan Import, Export & Promotion) & Full Live Rollout](docs/handoffs/2026-11-25-107-gis-wave6-complete.md).

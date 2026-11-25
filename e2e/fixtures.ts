@@ -58,7 +58,11 @@ export type DevMap = {
   getPaintProperty(layer: string, name: string): unknown;
   getSource(id: string): unknown;
   isSourceLoaded(id: string): boolean;
-  queryRenderedFeatures(options?: { layers?: string[] }): {
+  queryRenderedFeatures(
+    ...args:
+      | [options?: { layers?: string[] }]
+      | [point: { x: number; y: number }, options: { layers: string[] }]
+  ): {
     source: string;
     sourceLayer?: string;
     layer: { id: string; type: string };

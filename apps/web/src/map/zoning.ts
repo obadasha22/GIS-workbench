@@ -1,19 +1,12 @@
 import type { FeatureCollection } from "geojson";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import {
-  setbackShortfalls,
-  type MapFeature,
-  type ZoningFeature,
-  type ZoningPlan,
-} from "@damascus/shared";
-import { isMarotaImport } from "../lib/marota-registration";
+import { setbackShortfalls, type ZoningFeature, type ZoningPlan } from "@damascus/shared";
 
 // The zoning plan layer (مخطط تنظيمي) on the team map: islands, plots and buildings extracted
 // from the council's CAD file, read-only, with a card per plot or building. Staff only: the plans
 // come from GET /manage/zoning on the team map page. Drawn above the basemap's roads and buildings
 // and under its names, over a "clear zone" (each island out to its kerb, in the map's land colour)
 // that hides what the basemap still shows there (old roads and buildings of a redeveloped area).
-// Visible imported Marota plots and island boundaries use the same clear zone outside those islands.
 // With the satellite on, the clear zone steps aside so the photo shows. The plan's parks and
 // gardens have their own switch ("parks"), with their own clear zone.
 
@@ -83,15 +76,11 @@ let parksVisible = true;
 let satellite = false;
 let activeMap: MapLibreMap | undefined;
 const listeners = new Set<() => void>();
-const marotaMasks = new WeakMap<MapLibreMap, FeatureCollection["features"]>();
 
 /** The plans' features, numbered so a click finds the full record (MapLibre flattens properties). */
 let indexed: { plan: ZoningPlan; feature: ZoningFeature }[] = [];
 
-export function zoningCollection(
-  list: ZoningPlan[],
-  supplement: FeatureCollection["features"] = [],
-): FeatureCollection {
+export function zoningCollection(list: ZoningPlan[]): FeatureCollection {
   indexed = list.flatMap((plan) => plan.features.map((feature) => ({ plan, feature })));
   const collection: FeatureCollection = {
     type: "FeatureCollection",
@@ -110,7 +99,8 @@ export function zoningCollection(
       };
     }),
   };
-  // The clear zones: each pavement's and each park's outer ring, with no hole; not clickable.
+  // Only the plan's reviewed pavement and park outlines provide clear zones. Imported parcel
+  // boundaries can cover existing roads and are not evidence for removing basemap features.
   for (const { feature } of indexed) {
     const level = feature.properties.level;
     if (level === "pavement" || level === "park")
@@ -126,29 +116,7 @@ export function zoningCollection(
         },
       });
   }
-  if (list.some(({ id }) => id === "plan-101")) collection.features.push(...supplement);
   return collection;
-}
-
-/** Use visible, registered CAD boundaries where plan 101 has no pavement clear zone. */
-export function setMarotaClearZones(map: MapLibreMap, features: readonly MapFeature[]): void {
-  const source = map.getSource<GeoJSONSource>(ZONING_SOURCE);
-  if (!source) return;
-  const masks: FeatureCollection["features"] = [];
-  for (const { geometry, properties } of features) {
-    if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon") continue;
-    const kind = properties["النوع"];
-    if (kind !== "مقسم مخطط" && kind !== "حد الكتلة المخطط") continue;
-    if (isMarotaImport(properties))
-      masks.push({
-        type: "Feature",
-        geometry,
-        properties: { key: -1, level: "mask" },
-      });
-  }
-  if (masks.length === 0 && !marotaMasks.has(map)) return;
-  marotaMasks.set(map, masks);
-  source.setData(zoningCollection(plans, masks));
 }
 
 /** Just above the basemap's buildings (and the roads under them), else under its first names. */
@@ -355,9 +323,7 @@ export function installZoning(map: MapLibreMap): () => void {
 export function setZoningPlans(list: ZoningPlan[]): void {
   plans = list;
   if (activeMap) {
-    activeMap
-      .getSource<GeoJSONSource>(ZONING_SOURCE)
-      ?.setData(zoningCollection(plans, marotaMasks.get(activeMap)));
+    activeMap.getSource<GeoJSONSource>(ZONING_SOURCE)?.setData(zoningCollection(plans));
     applyVisibility(activeMap);
   }
   for (const listener of listeners) listener();
