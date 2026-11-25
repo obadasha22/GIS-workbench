@@ -54,6 +54,11 @@ cpSync(webPublic, apiDist, { recursive: true });
 // Copy portal build to root (/)
 cpSync(portalDist, apiDist, { recursive: true });
 
+// Restore the combined root + /admin/* _headers (portalDist includes a portal-only _headers
+// that would otherwise strip /admin/* CSP rules like Esri imagery + DWG wasm-unsafe-eval and
+// /basemap/* + /data/* cache headers).
+cpSync(new URL("_headers", webPublic), new URL("_headers", apiDist));
+
 // Copy web build to (/admin)
 const adminDist = new URL("admin/", apiDist);
 mkdirSync(adminDist, { recursive: true });
