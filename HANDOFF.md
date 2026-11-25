@@ -54,6 +54,22 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Wave 6 Agent B — GP-13 Part 2 One-Click GIS Feature to Parcel / Listing Promotion](docs/handoffs/2026-11-25-106-gis-wave6-promote-feature-modal.md).
+On branch `obada/gis-wave6-promote-feature-modal` (off `origin/main` `4896ebb`, code commit `5e744be`).
+Adds `apps/web/src/admin/data/promote.ts` (+ 17 tests in `promote.test.ts`) for schema-aligned GIS
+feature default extraction, Karney ellipsoidal area/dunums & geometry eligibility validation,
+`promoteFeatureToParcel` (creating `realestate.parcels` via `BackOffice.putParcel` and persisting
+`linkedParcelId` back onto the GIS feature), and `promoteFeatureToListingDraft` (reusing or
+auto-creating the linked parcel and creating `realestate.listings` drafts via
+`BackOffice.putListing`); adds self-contained AR/EN `apps/web/src/i18n/promote-strings.ts`; adds
+Brandkit v1.0 `PromoteFeatureModal.tsx` (+ 10 tests in `PromoteFeatureModal.test.tsx`); and wires
+the `ok-subtle` linked-parcel badge (`/admin/parcels` link) and Promote CTA into
+`FeatureInspector.tsx` with safe `SessionProvider` fallback and zero overlap with Agent A's files.
+Verified locally with `pnpm typecheck` (5/5), `pnpm --filter @damascus/web test` (349/349 across 57
+files), `pnpm test` (670/670 across 101 files), `pnpm run test:basemap` (61/61), `pnpm build`, and
+`pnpm run test:handoff`. Playwright E2E and live API/device checks not run.
+
+Record before:
 [Consolidated GIS Pro Wave 5 (GP-09 CAD Ops UI, GP-11 Snap-to-Road & Corridors UI, GP-12 Importers/Exporters)](docs/handoffs/2026-11-25-105-gis-wave5-consolidated.md).
 On branch `obada/gis-wave5-consolidated` (linearly consolidating Agent A `GP-09`/`GP-11` UI record
 104 `7030939` + Agent B `GP-12` headless CAD/GIS importers & exporters `e3cc17f` + Boss desktop
