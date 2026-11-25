@@ -9,8 +9,8 @@ import { signIn, signUp } from "../lib/auth";
 import { formatDate } from "../lib/format";
 
 const primary =
-  "w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-50";
-const textLink = "font-semibold text-primary underline";
+  "gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none";
+const textLink = "font-bold text-link underline hover:text-primary-hover";
 
 /**
  * The one page an invited person needs. The link is the key: signed out, they create their
@@ -129,26 +129,26 @@ export default function InvitePage() {
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
         <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary-subtle text-primary">
           <Mail className="size-6" aria-hidden />
         </div>
-        <h1 className="mt-4 text-center text-xl font-bold text-ink">{t("invite.title")}</h1>
+        <h1 className="gis-h2 mt-4 text-center text-ink">{t("invite.title")}</h1>
 
         {preview && (
-          <div className="mt-5 rounded-xl border border-line bg-surface p-4 text-start text-xs">
+          <div className="mt-5 rounded-xl border border-line bg-surface-sunken p-4 text-start text-sm">
             <p className="text-ink-muted">
               {t("invite.from")}:{" "}
-              <strong className="font-semibold text-ink">{preview.inviterName}</strong>
+              <strong className="font-bold text-ink">{preview.inviterName}</strong>
             </p>
-            <p className="mt-1.5 text-ink-muted">
+            <p className="mt-2 text-ink-muted">
               {t("invite.role")}:{" "}
-              <span className="rounded bg-surface-elevated px-2 py-0.5 font-medium text-primary">
+              <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong">
                 {t(`roles.${preview.role}`)}
               </span>
             </p>
-            <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-muted">
-              <Clock className="size-3.5" aria-hidden />
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-muted">
+              <Clock className="size-4 shrink-0" aria-hidden />
               {t("invite.expiresAt", { date: formatDate(preview.expiresAt, i18n.language) })}
             </p>
           </div>
@@ -157,7 +157,7 @@ export default function InvitePage() {
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-start text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-start text-sm font-medium text-danger"
           >
             <AlertCircle className="size-4 shrink-0" aria-hidden />
             <span>{error}</span>
@@ -167,7 +167,7 @@ export default function InvitePage() {
         {accepted && (
           <div
             role="status"
-            className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-start text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-ok/30 bg-ok-subtle p-3 text-start text-sm font-medium text-ok"
           >
             <CheckCircle2 className="size-4 shrink-0" aria-hidden />
             <span>{t("invite.acceptedSuccess")}</span>
@@ -175,7 +175,7 @@ export default function InvitePage() {
         )}
 
         {preview && preview.status !== "open" && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
+          <div className="mt-4 rounded-xl border border-warn/30 bg-warn-subtle p-3 text-sm font-medium text-warn">
             {t(`invite.state.${preview.status}`)}
           </div>
         )}
@@ -188,7 +188,7 @@ export default function InvitePage() {
             }}
             className="mt-5 space-y-4"
           >
-            <p className="text-xs leading-relaxed text-ink-muted">
+            <p className="text-sm leading-relaxed text-ink-body">
               {t(newAccount ? "invite.createHint" : "invite.signInHint")}
             </p>
             <AccountFields
@@ -207,7 +207,7 @@ export default function InvitePage() {
                 ? t("invite.accepting")
                 : t(newAccount ? "invite.createAndJoin" : "invite.signInAndJoin")}
             </button>
-            <p className="text-center text-xs text-ink-muted">
+            <p className="text-center text-sm text-ink-muted">
               <button
                 type="button"
                 className={textLink}
@@ -234,7 +234,7 @@ export default function InvitePage() {
         )}
 
         {open && status === "authenticated" && !promotion && (
-          <div className="mt-5 space-y-3 text-center text-xs text-ink-muted">
+          <div className="mt-5 space-y-3 text-center text-sm text-ink-muted">
             <p>{t("invite.alreadyMember")}</p>
             <Link to="/" className={textLink}>
               {t("invite.goHome")}
@@ -243,7 +243,7 @@ export default function InvitePage() {
         )}
 
         {open && status === "blocked" && (
-          <p className="mt-5 text-center text-xs text-ink-muted">
+          <p className="mt-5 text-center text-sm text-ink-muted">
             {t("pending.blockedDescription")}
           </p>
         )}

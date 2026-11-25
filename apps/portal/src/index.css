@@ -41,6 +41,35 @@
   --radius-card: var(--gis-radius-lg);
 }
 
+/* Compact mobile header adjustments so 375px Arabic/English never overflows. */
+.portal-shell .gis-header__action--icon {
+  min-inline-size: 38px;
+  padding-inline: 0.55rem;
+  justify-content: center;
+}
+@media (max-width: 639px) {
+  .portal-shell .gis-header {
+    padding-inline: 0.75rem;
+    gap: 0.5rem;
+  }
+  .portal-shell .gis-header__logo-img {
+    block-size: 32px;
+  }
+  .portal-shell .gis-header__action {
+    padding-inline: 0.6rem;
+  }
+  .portal-shell .gis-header__action--compact {
+    min-inline-size: 38px;
+    padding-inline: 0.55rem;
+    justify-content: center;
+  }
+}
+
+/* Official stacked logo size on the landing hero (preserves exact SVG aspect ratio). */
+.portal-landing-logo .gis-logo--stacked {
+  block-size: 96px;
+}
+
 /* The legend button sits above the phone results sheet, whose height the page sets. */
 .gis-map-legend {
   bottom: calc(var(--sheet-height, 0px) + 0.75rem);
@@ -91,42 +120,84 @@
   }
 }
 
+/* MapLibre popups (named areas, team shapes): raised surface in Light & Dark Navy modes. */
+.maplibregl-popup-content {
+  background: var(--gis-surface-raised);
+  color: var(--gis-ink-body);
+  border: 1px solid var(--gis-line);
+  border-radius: var(--gis-radius-lg);
+  box-shadow: var(--gis-shadow);
+  font-family: var(--gis-font-ui);
+}
+.maplibregl-popup-close-button {
+  color: var(--gis-ink-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.maplibregl-popup-close-button:hover {
+  background: var(--gis-page);
+  color: var(--gis-ink);
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--gis-surface-raised);
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--gis-surface-raised);
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--gis-surface-raised);
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--gis-surface-raised);
+}
+
 /* A named area's card on the map: name, kind and size. The close button sits on the right. */
 .named-area-popup .maplibregl-popup-content {
-  padding: 10px 28px 10px 12px;
-  border-radius: 12px;
+  padding: 12px 32px 12px 14px;
+  border-radius: var(--gis-radius-lg);
 }
 .named-area-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--color-ink-muted);
+  gap: 3px;
+  font-size: var(--gis-small-size);
+  line-height: var(--gis-small-line);
+  font-weight: var(--gis-small-weight);
+  color: var(--gis-ink-muted);
 }
 .named-area-card strong {
-  font-size: 14px;
-  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--gis-ink);
 }
 .team-card-attrs {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-block-start: 6px;
-  padding-block-start: 6px;
-  border-block-start: 1px solid var(--color-line);
+  gap: 4px;
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--gis-line);
 }
 .team-card-attr-row {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
+  gap: 10px;
+  font-size: var(--gis-small-size);
+  line-height: var(--gis-small-line);
 }
 .team-card-attr-row dt {
-  color: var(--color-ink-muted);
+  color: var(--gis-ink-muted);
 }
 .team-card-attr-row dd {
   margin: 0;
-  font-weight: 600;
-  color: var(--color-ink);
+  font-weight: 700;
+  color: var(--gis-ink);
   text-align: end;
 }

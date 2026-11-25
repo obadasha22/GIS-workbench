@@ -1,7 +1,14 @@
 import { type CatalogList, catalogStore, inFilters, type Money } from "@damascus/shared";
+import {
+  formatGisCompact,
+  formatGisDate,
+  formatGisNumber,
+  gisLang,
+  type GisLang,
+} from "@damascus/ui";
 
-export type Lang = "ar" | "en";
-export const lang = (language: string): Lang => (language === "en" ? "en" : "ar");
+export type Lang = GisLang;
+export const lang = gisLang;
 
 /**
  * A code's label from the catalog (`GET /catalog`, or the compiled seed in sample mode and
@@ -27,18 +34,17 @@ export function catalogColor(list: CatalogList, code: string): string | undefine
   return catalogStore.get().lists[list].find((item) => item.code === code)?.color;
 }
 
-const locale = (language: string) => (lang(language) === "ar" ? "ar-SY-u-nu-latn" : "en-GB");
-
-export function formatNumber(value: number, language: string): string {
-  return new Intl.NumberFormat(locale(language), { maximumFractionDigits: 0 }).format(value);
+export function formatNumber(
+  value: number,
+  language: string,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return formatGisNumber(value, language, options);
 }
 
 /** Whole numbers in a short form for map pills: 95K, 2.5M. */
 export function formatCompact(value: number, language: string): string {
-  return new Intl.NumberFormat(locale(language), {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+  return formatGisCompact(value, language);
 }
 
 /** `t` with the "money.USD" / "money.SYP" patterns from the translation files. */
@@ -54,6 +60,10 @@ export function formatMoney(
   return t(`money.${money.currency}`, { amount });
 }
 
-export function formatDate(iso: string, language: string): string {
-  return new Intl.DateTimeFormat(locale(language), { dateStyle: "medium" }).format(new Date(iso));
+export function formatDate(
+  iso: string | Date,
+  language: string,
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  return formatGisDate(iso, language, options);
 }

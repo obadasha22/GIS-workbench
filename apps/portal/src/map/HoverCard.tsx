@@ -103,22 +103,22 @@ export default function HoverCard({
   return (
     <div
       data-testid="hover-card"
-      className="pointer-events-none absolute z-[7] overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-xl"
+      className="pointer-events-none absolute z-[7] overflow-hidden rounded-xl border border-line bg-surface-raised shadow-xl dark:shadow-none"
       style={{ left, top, width: WIDTH }}
     >
       <Photo category={listing.category} coverKey={listing.coverKey} className="h-28 w-full" />
-      <div className="flex flex-col gap-1 p-2.5">
-        <span className="line-clamp-1 text-sm font-semibold">
+      <div className="flex flex-col gap-1.5 p-3">
+        <span className="line-clamp-1 text-base font-bold text-ink">
           {localized(listing.title, i18n.language)}
         </span>
-        <span className="flex items-center gap-1 text-xs text-ink-muted">
-          <Ruler className="size-3.5 shrink-0" aria-hidden />
+        <span className="flex items-center gap-1 text-sm text-ink-muted">
+          <Ruler className="size-4 shrink-0" aria-hidden />
           <span className="ltr-nums">{formatNumber(listing.areaM2, i18n.language)}</span>
           {t("listing.m2")}
           {areaName && <span className="truncate"> · {areaName}</span>}
         </span>
-        <Price item={listing} className="font-bold" />
-        <span className="flex text-xs">
+        <Price item={listing} className="gis-number text-ink" />
+        <span className="flex text-sm">
           <OwnerTag kind={listing.ownerKind} />
         </span>
       </div>

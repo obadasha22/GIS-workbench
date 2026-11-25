@@ -104,17 +104,20 @@ export default function RequestAccessPage() {
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-ink">{t("accessRequest.title")}</h1>
-        <p className="mt-1 text-xs text-ink-muted">{t("accessRequest.subtitle")}</p>
+      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
+        <h1 className="gis-h2 text-ink">{t("accessRequest.title")}</h1>
+        <p className="mt-1.5 text-sm text-ink-muted">{t("accessRequest.subtitle")}</p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
+          >
             {error}
             {hasAccount && (
               <>
                 {" "}
-                <Link to="/sign-in?next=/request-access" className="font-semibold underline">
+                <Link to="/sign-in?next=/request-access" className="font-bold underline">
                   {t("auth.signInButton")}
                 </Link>
               </>
@@ -122,7 +125,7 @@ export default function RequestAccessPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-sm">
           {signedOut && (
             <AccountFields
               values={account}
@@ -134,15 +137,17 @@ export default function RequestAccessPage() {
           )}
 
           <div>
-            <label className="block font-medium text-ink">{t("accessRequest.kindLabel")}</label>
+            <label className="block text-sm font-medium text-ink">
+              {t("accessRequest.kindLabel")}
+            </label>
             <div className="mt-1.5 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setKind("member")}
-                className={`rounded-xl border p-2.5 text-center font-medium transition-colors ${
+                className={`min-h-11 rounded-xl border p-2.5 text-center text-sm font-bold transition-colors ${
                   kind === "member"
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-line bg-surface text-ink hover:bg-surface-elevated"
+                    ? "border-primary bg-primary-subtle text-primary-strong"
+                    : "border-line bg-surface-sunken text-ink hover:border-line-strong"
                 }`}
               >
                 {t("accessRequest.kindMember")}
@@ -150,10 +155,10 @@ export default function RequestAccessPage() {
               <button
                 type="button"
                 onClick={() => setKind("agent")}
-                className={`rounded-xl border p-2.5 text-center font-medium transition-colors ${
+                className={`min-h-11 rounded-xl border p-2.5 text-center text-sm font-bold transition-colors ${
                   kind === "agent"
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-line bg-surface text-ink hover:bg-surface-elevated"
+                    ? "border-primary bg-primary-subtle text-primary-strong"
+                    : "border-line bg-surface-sunken text-ink hover:border-line-strong"
                 }`}
               >
                 {t("accessRequest.kindAgent")}
@@ -163,13 +168,15 @@ export default function RequestAccessPage() {
 
           {!signedOut && (
             <div>
-              <label className="block font-medium text-ink">{t("accessRequest.nameLabel")}</label>
+              <label className="block text-sm font-medium text-ink">
+                {t("accessRequest.nameLabel")}
+              </label>
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder={t("accessRequest.namePlaceholder")}
-                className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
+                className="gis-input mt-1.5"
                 required
                 maxLength={100}
               />
@@ -177,13 +184,16 @@ export default function RequestAccessPage() {
           )}
 
           <div>
-            <label className="block font-medium text-ink">{t("accessRequest.phoneLabel")}</label>
+            <label className="block text-sm font-medium text-ink">
+              {t("accessRequest.phoneLabel")}
+            </label>
             <input
               type="tel"
+              dir="ltr"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+963911223344"
-              className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 font-mono text-xs text-ink outline-none focus:border-primary"
+              className="gis-input mt-1.5 ltr-nums"
               required
             />
           </div>
@@ -191,7 +201,7 @@ export default function RequestAccessPage() {
           {kind === "agent" && (
             <>
               <div>
-                <label className="block font-medium text-ink">
+                <label className="block text-sm font-medium text-ink">
                   {t("accessRequest.agencyLabel")}
                 </label>
                 <input
@@ -199,13 +209,13 @@ export default function RequestAccessPage() {
                   value={agencyName}
                   onChange={(e) => setAgencyName(e.target.value)}
                   placeholder={t("accessRequest.agencyPlaceholder")}
-                  className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
+                  className="gis-input mt-1.5"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-medium text-ink">
+                <label className="block text-sm font-medium text-ink">
                   {t("accessRequest.licenseLabel")}
                 </label>
                 <input
@@ -213,31 +223,35 @@ export default function RequestAccessPage() {
                   value={licenseNo}
                   onChange={(e) => setLicenseNo(e.target.value)}
                   placeholder={t("accessRequest.licensePlaceholder")}
-                  className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
+                  className="gis-input mt-1.5"
                 />
               </div>
             </>
           )}
 
           <div>
-            <label className="block font-medium text-ink">{t("accessRequest.reasonLabel")}</label>
+            <label className="block text-sm font-medium text-ink">
+              {t("accessRequest.reasonLabel")}
+            </label>
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={t("accessRequest.reasonPlaceholder")}
-              className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 text-xs text-ink outline-none focus:border-primary"
+              className="gis-input mt-1.5 py-2.5"
               rows={3}
               required
               minLength={10}
               maxLength={500}
             />
-            <span className="text-[10px] text-ink-faint">{t("accessRequest.reasonHint")}</span>
+            <span className="mt-1.5 block text-sm text-ink-muted">
+              {t("accessRequest.reasonHint")}
+            </span>
           </div>
 
           <button
             type="submit"
             disabled={busy || !ready}
-            className="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-50"
+            className="gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none"
           >
             {busy ? t("accessRequest.submitting") : t("accessRequest.submitButton")}
           </button>

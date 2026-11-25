@@ -67,15 +67,12 @@ function Viewer({
   const move = (step: number) => setIndex((i) => (i + step + images.length) % images.length);
   const rtl = i18n.language === "ar";
   const image = images[index]!;
-  // In RTL the next photo is to the left: the left button goes forward.
-  const Back = rtl ? ChevronRight : ChevronLeft;
-  const Forward = rtl ? ChevronLeft : ChevronRight;
   return (
     <div
       role="dialog"
       aria-modal
       aria-label={image.alt}
-      className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0E1828]/95 text-[#E8EEF6]"
       onPointerDown={(event) => (swipeFrom.current = event.clientX)}
       onPointerUp={(event) => {
         const from = swipeFrom.current;
@@ -87,7 +84,7 @@ function Viewer({
       }}
     >
       <div className="flex items-center gap-3 p-3 text-sm">
-        <span className="rounded bg-white/15 px-2 py-0.5">{kinds[index]}</span>
+        <span className="rounded bg-white/15 px-2.5 py-0.5 font-bold">{kinds[index]}</span>
         <span className="ltr-nums">
           {t("listing.photo", { value: index + 1, total: images.length })}
         </span>
@@ -107,18 +104,18 @@ function Viewer({
             <button
               type="button"
               onClick={() => move(-1)}
-              className="absolute start-2 rounded-full bg-white/15 p-2 hover:bg-white/25"
+              className="absolute start-2 rounded-full bg-white/15 p-2.5 hover:bg-white/25"
               aria-label={t("listing.previousPhoto")}
             >
-              <Back className="size-6" aria-hidden />
+              <ChevronLeft className="size-6 gis-icon-rtl" aria-hidden />
             </button>
             <button
               type="button"
               onClick={() => move(1)}
-              className="absolute end-2 rounded-full bg-white/15 p-2 hover:bg-white/25"
+              className="absolute end-2 rounded-full bg-white/15 p-2.5 hover:bg-white/25"
               aria-label={t("listing.nextPhoto")}
             >
-              <Forward className="size-6" aria-hidden />
+              <ChevronRight className="size-6 gis-icon-rtl" aria-hidden />
             </button>
           </>
         )}

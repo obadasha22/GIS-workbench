@@ -4,9 +4,10 @@ import { Link, useNavigate } from "react-router";
 import { Clock, LogOut } from "lucide-react";
 import type { AccessRequest } from "@damascus/shared";
 import { usePortalSession } from "../data/session";
+import { formatDate } from "../lib/format";
 
 export default function PendingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { api, status, signOut, refreshUser } = usePortalSession();
   const blocked = status === "blocked";
@@ -80,60 +81,63 @@ export default function PendingPage() {
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 text-center shadow-sm">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 text-center shadow-sm dark:shadow-none">
+        <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-warn-subtle text-warn">
           <Clock className="size-6" aria-hidden />
         </div>
 
-        <h1 className="mt-4 text-xl font-bold text-ink">
+        <h1 className="gis-h2 mt-4 text-ink">
           {t(
             blocked ? "pending.blockedTitle" : waiting ? "pending.title" : "pending.noAccessTitle",
           )}
         </h1>
-        <p className="mt-2 text-xs leading-relaxed text-ink-muted">{t(message)}</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-body">{t(message)}</p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
+          >
             {error}
           </div>
         )}
 
         {rejected && req?.rejectionReason && (
-          <p className="mt-3 rounded-xl border border-line bg-surface p-3 text-start text-xs text-ink">
+          <p className="mt-3 rounded-xl border border-line bg-surface-sunken p-3 text-start text-sm text-ink">
             {t("pending.rejectionReason")}: {req?.rejectionReason}
           </p>
         )}
 
         {waiting && req && (
-          <div className="mt-5 rounded-xl border border-line bg-surface p-3.5 text-start text-xs">
-            <div className="flex items-center justify-between font-medium text-ink">
+          <div className="mt-5 rounded-xl border border-line bg-surface-sunken p-4 text-start text-sm">
+            <div className="flex items-center justify-between gap-2 font-bold text-ink">
               <span>{req.displayName}</span>
-              <span className="rounded bg-surface-elevated px-2 py-0.5 text-[11px] text-primary">
+              <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-sm font-bold text-primary-strong">
                 {t(`accessRequest.kind${req.kind === "agent" ? "Agent" : "Member"}`)}
               </span>
             </div>
             {req.agencyName && (
-              <p className="mt-1 text-ink-muted">
+              <p className="mt-1.5 text-ink-body">
                 {t("accessRequest.agencyLabel")}: {req.agencyName}
               </p>
             )}
-            <p className="mt-1 text-ink-muted">
-              {t("accessRequest.phoneLabel")}: {req.phone}
+            <p className="mt-1.5 text-ink-body">
+              {t("accessRequest.phoneLabel")}: <span className="ltr-nums">{req.phone}</span>
             </p>
-            <p className="mt-2 line-clamp-2 rounded bg-surface-elevated p-2 text-[11px] text-ink-muted">
+            <p className="mt-2.5 line-clamp-2 rounded-lg border border-line bg-surface-elevated p-2.5 text-sm text-ink-muted">
               "{req.reason}"
             </p>
-            <p className="mt-2 text-[10px] text-ink-faint">
-              {t("pending.submittedAt", { date: new Date(req.createdAt).toLocaleDateString() })}
+            <p className="mt-2.5 text-sm text-ink-muted">
+              {t("pending.submittedAt", { date: formatDate(req.createdAt, i18n.language) })}
             </p>
           </div>
         )}
 
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="mt-6 flex flex-col gap-2.5">
           {canAsk && (
             <Link
               to="/request-access"
-              className="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90"
+              className="gis-button-text inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover dark:shadow-none"
             >
               {t(rejected ? "pending.askAgain" : "landing.requestAccess")}
             </Link>
@@ -142,7 +146,7 @@ export default function PendingPage() {
             type="button"
             onClick={handleCheckStatus}
             disabled={busy}
-            className="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-50"
+            className="gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none"
           >
             {busy ? t("pending.checking") : t("pending.checkStatus")}
           </button>
@@ -152,7 +156,7 @@ export default function PendingPage() {
               type="button"
               onClick={handleWithdraw}
               disabled={busy}
-              className="w-full rounded-xl border border-line py-2 text-xs font-medium text-red-600 hover:bg-surface dark:text-red-400"
+              className="gis-button-text min-h-11 w-full rounded-xl border border-danger/35 bg-surface-elevated px-4 py-2.5 text-danger transition-colors hover:bg-danger-subtle"
             >
               {t("pending.withdrawButton")}
             </button>
@@ -163,9 +167,9 @@ export default function PendingPage() {
             onClick={() => {
               void signOut().then(() => navigate("/", { replace: true }));
             }}
-            className="flex items-center justify-center gap-1.5 py-2 text-xs text-ink-muted hover:text-ink"
+            className="flex min-h-11 items-center justify-center gap-2 py-2 text-sm font-medium text-ink-muted hover:text-ink"
           >
-            <LogOut className="size-3.5" aria-hidden />
+            <LogOut className="size-4 gis-icon-rtl" aria-hidden />
             {t("account.signOut")}
           </button>
         </div>

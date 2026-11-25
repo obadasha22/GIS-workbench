@@ -3,8 +3,7 @@ import Turnstile, { TURNSTILE_ENABLED } from "./Turnstile";
 import { API_MODE } from "../lib/auth";
 
 export const PASSWORD_MIN = 8;
-export const fieldClass =
-  "mt-1.5 w-full rounded-xl border border-line bg-surface p-2.5 text-sm text-ink outline-none focus:border-primary";
+export const fieldClass = "gis-input mt-1.5";
 
 export type AccountValues = {
   name: string;
@@ -55,7 +54,7 @@ export default function AccountFields({
   return (
     <>
       {newAccount && (
-        <label className="block text-xs font-medium text-ink">
+        <label className="block text-sm font-medium text-ink">
           {t("auth.name")}
           <input
             type="text"
@@ -69,7 +68,7 @@ export default function AccountFields({
           />
         </label>
       )}
-      <label className="block text-xs font-medium text-ink">
+      <label className="block text-sm font-medium text-ink">
         {t("auth.email")}
         <input
           type="email"
@@ -82,7 +81,7 @@ export default function AccountFields({
           className={fieldClass}
         />
       </label>
-      <label className="block text-xs font-medium text-ink">
+      <label className="block text-sm font-medium text-ink">
         {t("auth.password")}
         <input
           type="password"
@@ -96,7 +95,7 @@ export default function AccountFields({
           className={fieldClass}
         />
         {newAccount && (
-          <span className="mt-1 block text-[11px] font-normal text-ink-muted">
+          <span className="mt-1.5 block text-sm font-medium text-ink-muted">
             {t("auth.passwordHint", { count: PASSWORD_MIN })}
           </span>
         )}

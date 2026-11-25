@@ -34,7 +34,7 @@ export function deadlineSoon(now = new Date()): string {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="border-b border-line py-4 last:border-b-0">
-      <legend className="mb-2 font-semibold text-ink">{title}</legend>
+      <legend className="mb-2 text-base font-bold text-ink">{title}</legend>
       {children}
     </fieldset>
   );
@@ -42,7 +42,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Count({ value }: { value: number | undefined }) {
   return (
-    <span className="ms-auto text-sm text-ink-faint">
+    <span className="ms-auto text-sm text-ink-muted">
       <span className="ltr-nums">{value ?? 0}</span>
     </span>
   );
@@ -78,7 +78,7 @@ function Options({
         return (
           <li key={code}>
             <label
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
                 count === 0 && !checked ? "opacity-50" : ""
               }`}
             >
@@ -111,7 +111,7 @@ function Options({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="min-h-9 px-1 text-sm text-primary"
+            className="min-h-10 px-1.5 text-sm font-bold text-link hover:text-primary-hover"
           >
             {t("filters.showAll", { value: hidden.length })}
           </button>
@@ -140,7 +140,7 @@ function NumberBox({
     );
   };
   return (
-    <label className="flex flex-1 flex-col gap-1 text-sm text-ink-muted">
+    <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-ink-muted">
       {label}
       <input
         type="number"
@@ -150,7 +150,7 @@ function NumberBox({
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => event.key === "Enter" && commit()}
-        className="w-full rounded-md border border-line bg-surface-elevated px-2 py-1.5 text-ink ltr-nums"
+        className="gis-input ltr-nums"
       />
     </label>
   );
@@ -345,7 +345,7 @@ export function PriceSection({ query, facets, update }: SectionProps) {
     formatMoney({ amount: Math.max(amount, 1), currency: query.currency }, t, language, true);
   return (
     <Section title={t("filters.price")}>
-      <div className="mb-3 flex gap-1 rounded-lg bg-surface p-1" role="radiogroup">
+      <div className="mb-3 flex gap-1 rounded-lg bg-surface-sunken p-1" role="radiogroup">
         {(["USD", "SYP"] as const).map((currency) => (
           <button
             key={currency}
@@ -353,10 +353,10 @@ export function PriceSection({ query, facets, update }: SectionProps) {
             role="radio"
             aria-checked={query.currency === currency}
             onClick={() => update({ currency, priceMin: undefined, priceMax: undefined })}
-            className={`flex-1 rounded-md py-1 text-sm ${
+            className={`min-h-9 flex-1 rounded-md py-1.5 text-sm transition-colors ${
               query.currency === currency
-                ? "bg-surface-elevated font-semibold shadow-sm"
-                : "text-ink-muted"
+                ? "bg-surface-elevated font-bold text-ink shadow-sm dark:shadow-none"
+                : "font-medium text-ink-muted hover:text-ink"
             }`}
           >
             {t(`filters.currency.${currency}`)}
@@ -370,7 +370,7 @@ export function PriceSection({ query, facets, update }: SectionProps) {
           return (
             <li key={bucket.min}>
               <label
-                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface ${
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
                   bucket.count === 0 && !checked ? "opacity-50" : ""
                 }`}
               >
@@ -441,14 +441,14 @@ export function RoomsSection({ query, facets, update }: SectionProps) {
                       : { roomsMin: Number(bucket), roomsMax: Number(bucket) },
                 )
               }
-              className={`flex min-w-12 flex-col items-center rounded-lg border px-2 py-1 text-sm ${
+              className={`flex min-w-12 flex-col items-center rounded-lg border px-2.5 py-1.5 text-sm transition-colors ${
                 checked
-                  ? "border-primary bg-primary-subtle font-semibold text-primary-strong"
-                  : "border-line"
+                  ? "border-primary bg-primary-subtle font-bold text-primary-strong"
+                  : "border-line bg-surface-elevated text-ink hover:border-line-strong"
               } ${count === 0 && !checked ? "opacity-50" : ""}`}
             >
               <span className="ltr-nums">{bucket}</span>
-              <span className="text-xs text-ink-faint ltr-nums">{count}</span>
+              <span className="text-sm font-normal text-ink-muted ltr-nums">{count}</span>
             </button>
           );
         })}

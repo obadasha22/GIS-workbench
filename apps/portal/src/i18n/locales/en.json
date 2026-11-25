@@ -5,6 +5,10 @@
     "shortName": "GIS",
     "switchLanguage": "العربية"
   },
+  "theme": {
+    "light": "Light mode",
+    "dark": "Dark mode"
+  },
   "money": {
     "USD": "${{amount}}",
     "SYP": "{{amount}} SYP"

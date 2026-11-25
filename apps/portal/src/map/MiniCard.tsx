@@ -39,7 +39,7 @@ export default function MiniCard({
     <div className="absolute inset-x-3 bottom-[10rem] z-10 mx-auto max-w-sm lg:bottom-12">
       <div
         data-testid="mini-card"
-        className="relative flex gap-3 rounded-xl border border-line bg-surface-elevated p-2.5 shadow-xl"
+        className="relative flex gap-3 rounded-xl border border-line bg-surface-raised p-3 shadow-xl dark:shadow-none"
       >
         <Photo
           category={listing.category}
@@ -49,22 +49,22 @@ export default function MiniCard({
         <Link
           to={`/listings/${listing.id}`}
           state={{ search }}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 pe-6"
+          className="flex min-w-0 flex-1 flex-col gap-1 pe-6"
         >
-          <span className="text-xs text-ink-muted">
+          <span className="text-sm text-ink-muted">
             {catalogLabel("listing_subtype", listing.subtype, i18n.language)} ·{" "}
             {catalogLabel("deal_type", listing.dealType, i18n.language)} ·{" "}
             <span className="ltr-nums">{formatNumber(listing.areaM2, i18n.language)}</span>{" "}
             {t("listing.m2")}
           </span>
-          <span className="line-clamp-2 text-sm font-semibold">
+          <span className="line-clamp-2 text-base font-bold text-ink">
             {localized(listing.title, i18n.language)}
           </span>
-          <Price item={listing} className="font-bold" />
-          <span className="flex flex-wrap gap-1.5 text-xs">
+          <Price item={listing} className="gis-number text-ink" />
+          <span className="flex flex-wrap items-center gap-1.5 text-sm">
             <OwnerTag kind={listing.owner.kind} />
             {listing.offerDeadline && (
-              <span className="rounded bg-gold-subtle px-1.5 py-0.5 font-semibold text-gold-ink">
+              <span className="rounded-md bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
                 {t("listing.deadline", {
                   value: formatDate(listing.offerDeadline, i18n.language),
                 })}
@@ -75,7 +75,7 @@ export default function MiniCard({
         <button
           type="button"
           onClick={onClose}
-          className="absolute end-1.5 top-1.5 rounded-full p-1 text-ink-muted hover:bg-surface"
+          className="absolute end-1.5 top-1.5 rounded-full p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
           aria-label={t("filters.close")}
         >
           <X className="size-4" aria-hidden />

@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from "react-router";
 import { queryFromSearch, searchFromQuery } from "../data";
 import { useAreaName } from "../lib/areas";
 import { useClientAccess } from "../lib/access";
-import { catalogLabel, formatNumber } from "../lib/format";
+import { catalogLabel, formatDate, formatNumber } from "../lib/format";
 import FilterDrawer from "../search/FilterDrawer";
 import Filters from "../search/Filters";
 import QuickFilters from "../search/QuickFilters";
@@ -336,7 +336,7 @@ export default function SearchPage() {
   }
 
   return (
-    <div className="flex h-[calc(100svh-3.5rem)] min-h-0 flex-col">
+    <div className="flex h-[calc(100svh-3.75rem)] min-h-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface-elevated px-4 py-3">
         <form
           role="search"
@@ -357,12 +357,12 @@ export default function SearchPage() {
           <button
             type="button"
             onClick={() => setSheet(true)}
-            className="relative flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-sm lg:hidden"
+            className="relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface-elevated px-3.5 py-2 text-sm font-bold text-ink hover:border-line-strong lg:hidden"
           >
             <SlidersHorizontal className="size-4" aria-hidden />
             {t("filters.title")}
             {filterCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-xs text-white ltr-nums">
+              <span className="rounded-full bg-primary px-2 text-sm font-bold text-on-primary ltr-nums">
                 {filterCount}
               </span>
             )}
@@ -370,19 +370,19 @@ export default function SearchPage() {
         </form>
 
         {access.restricted && (
-          <p className="text-xs text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {access.until
               ? t("search.accessUntil", {
-                  date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(
-                    new Date(`${access.until}T12:00:00`),
-                  ),
+                  date: formatDate(new Date(`${access.until}T12:00:00`), i18n.language, {
+                    dateStyle: "long",
+                  }),
                 })
               : t("search.accessNote")}
           </p>
         )}
 
         <div
-          className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]"
           role="tablist"
           aria-label={t("filters.dealType")}
         >
@@ -405,13 +405,15 @@ export default function SearchPage() {
                     priceMax: undefined,
                   })
                 }
-                className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
-                  chosen ? "bg-ink font-semibold text-white" : "text-ink-muted hover:bg-surface"
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm transition-colors ${
+                  chosen
+                    ? "bg-primary font-bold text-on-primary"
+                    : "font-medium text-ink-muted hover:bg-surface hover:text-ink"
                 }`}
               >
                 {deal ? catalogLabel("deal_type", deal, language) : t("filters.allDeals")}
                 {count !== undefined && count > 0 && (
-                  <span className="ms-1.5 opacity-70">
+                  <span className="ms-1.5 opacity-80">
                     <span className="ltr-nums">{count}</span>
                   </span>
                 )}
@@ -422,20 +424,20 @@ export default function SearchPage() {
 
         {chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {inter && <span className="text-xs text-ink-muted">{t("search.interpreted")}:</span>}
+            {inter && <span className="text-sm text-ink-muted">{t("search.interpreted")}:</span>}
             {chips.map((chip) => (
               <span
                 key={chip.id}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-0.5 text-sm font-medium text-ink"
               >
                 <span>{chip.label}</span>
                 <button
                   type="button"
                   onClick={chip.onRemove}
-                  className="rounded-full p-0.5 hover:text-primary"
+                  className="rounded-full p-0.5 text-ink-muted hover:text-primary"
                   aria-label={`${t("search.removeChip")} ${chip.label}`}
                 >
-                  <X className="size-3" aria-hidden />
+                  <X className="size-3.5" aria-hidden />
                 </button>
               </span>
             ))}
@@ -466,8 +468,8 @@ export default function SearchPage() {
             className="lg:min-h-0 lg:flex-1"
           >
             <div className="flex flex-col py-3 lg:py-3" aria-busy={list.loading}>
-              <div className="mb-3 flex items-center gap-3">
-                <h1 className="font-semibold" aria-live="polite">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <h1 className="gis-h3 text-ink" aria-live="polite">
                   {result
                     ? t("search.results", { value: formatNumber(result.total, language) })
                     : t("search.loading")}
@@ -476,7 +478,7 @@ export default function SearchPage() {
                   <button
                     type="button"
                     onClick={() => navigate({ search: "" }, { replace: true })}
-                    className="flex items-center gap-1 text-sm text-primary"
+                    className="flex items-center gap-1 text-sm font-bold text-link hover:text-primary-hover"
                   >
                     <X className="size-4" aria-hidden />
                     {t("filters.clear")}
@@ -489,7 +491,7 @@ export default function SearchPage() {
                     onChange={(event) =>
                       update({ sort: event.target.value as ListingSearchQuery["sort"] })
                     }
-                    className="rounded-md border border-line bg-surface-elevated px-2 py-1 text-ink"
+                    className="rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink focus:border-primary sm:text-sm"
                   >
                     {SORTS.filter((sort) => rules.prices || !sort.startsWith("price")).map(
                       (sort) => (
@@ -503,7 +505,9 @@ export default function SearchPage() {
               </div>
 
               {list.failed ? (
-                <p className="rounded-lg bg-warn-subtle p-4 text-warn">{t("search.busy")}</p>
+                <p className="rounded-xl border border-warn/30 bg-warn-subtle p-4 text-sm font-medium text-warn">
+                  {t("search.busy")}
+                </p>
               ) : !result && list.loading ? (
                 // Skeleton cards: the first answer after Neon wakes can take a few seconds.
                 <ul className="flex flex-col gap-3" aria-hidden>
@@ -519,7 +523,7 @@ export default function SearchPage() {
                   ))}
                 </ul>
               ) : result && result.items.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
+                <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-muted">
                   <p>{t(isFiltering ? "search.emptyFiltered" : "search.emptyPlatform")}</p>
                   {isFiltering && (
                     <button
@@ -528,7 +532,7 @@ export default function SearchPage() {
                         setText("");
                         navigate({ search: "" }, { replace: true });
                       }}
-                      className="mt-3 rounded-lg border border-line px-4 py-2 text-sm text-primary"
+                      className="mt-3 min-h-11 rounded-lg border border-line bg-surface-elevated px-4 py-2 text-sm font-bold text-link hover:border-primary"
                     >
                       {t("filters.clear")}
                     </button>
@@ -560,18 +564,18 @@ export default function SearchPage() {
                     type="button"
                     disabled={query.page <= 1}
                     onClick={() => update({ page: query.page - 1 })}
-                    className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+                    className="min-h-10 rounded-lg border border-line bg-surface-elevated px-3.5 py-1.5 font-bold text-ink hover:border-primary disabled:opacity-40"
                   >
                     {t("search.previous")}
                   </button>
-                  <span className="ltr-nums">
+                  <span className="font-medium text-ink-muted ltr-nums">
                     {query.page} / {pages}
                   </span>
                   <button
                     type="button"
                     disabled={query.page >= pages}
                     onClick={() => update({ page: query.page + 1 })}
-                    className="rounded-md border border-line px-3 py-1 disabled:opacity-40"
+                    className="min-h-10 rounded-lg border border-line bg-surface-elevated px-3.5 py-1.5 font-bold text-ink hover:border-primary disabled:opacity-40"
                   >
                     {t("search.next")}
                   </button>
@@ -587,29 +591,21 @@ export default function SearchPage() {
             <button
               type="button"
               onClick={toggleList}
-              className="absolute top-1/2 start-0 z-10 hidden -translate-y-1/2 items-center rounded-e-lg border border-s-0 border-line bg-surface-elevated px-1 py-3 text-ink-muted shadow lg:flex"
+              className="absolute top-1/2 start-0 z-10 hidden -translate-y-1/2 items-center rounded-e-lg border border-s-0 border-line bg-surface-raised px-1.5 py-3 text-ink-muted shadow hover:text-ink dark:shadow-none lg:flex"
               title={t("search.listHide")}
               aria-label={t("search.listHide")}
             >
-              {language === "ar" ? (
-                <ChevronRight className="size-4" aria-hidden />
-              ) : (
-                <ChevronLeft className="size-4" aria-hidden />
-              )}
+              <ChevronLeft className="size-4 gis-icon-rtl" aria-hidden />
             </button>
           )}
           {listHidden && (
             <button
               type="button"
               onClick={toggleList}
-              className="absolute top-3 start-2 z-10 hidden items-center gap-1 rounded-full border border-line bg-surface-elevated px-2.5 py-1.5 text-xs shadow lg:flex"
+              className="absolute top-3 start-2 z-10 hidden items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none lg:flex"
               title={t("search.listShow")}
             >
-              {language === "ar" ? (
-                <ChevronLeft className="size-3.5" aria-hidden />
-              ) : (
-                <ChevronRight className="size-3.5" aria-hidden />
-              )}
+              <ChevronRight className="size-4 gis-icon-rtl" aria-hidden />
               {t("search.listShow")}
             </button>
           )}
@@ -665,14 +661,14 @@ export default function SearchPage() {
             <button
               type="button"
               onClick={() => navigate({ search: "" }, { replace: true })}
-              className="rounded-lg border border-line px-4 py-2.5"
+              className="gis-button-text min-h-11 rounded-lg border border-line bg-surface-elevated px-4 py-2.5 text-ink hover:border-primary hover:text-primary"
             >
               {t("filters.clear")}
             </button>
             <button
               type="button"
               onClick={() => setDrawer(false)}
-              className="flex-1 rounded-lg bg-primary py-2.5 font-semibold text-white"
+              className="gis-button-text min-h-12 flex-1 rounded-lg bg-primary py-2.5 text-on-primary transition-colors hover:bg-primary-hover"
             >
               {result
                 ? t("filters.show", { value: formatNumber(result.total, language) })
@@ -686,17 +682,17 @@ export default function SearchPage() {
 
       {sheet && (
         <div
-          className="fixed inset-0 z-40 flex flex-col bg-surface-elevated lg:hidden"
+          className="fixed inset-0 z-40 flex flex-col bg-surface-raised lg:hidden"
           role="dialog"
           aria-modal
           aria-label={t("filters.title")}
         >
           <div className="flex h-14 shrink-0 items-center border-b border-line px-4">
-            <h2 className="font-semibold">{t("filters.title")}</h2>
+            <h2 className="gis-h3 text-ink">{t("filters.title")}</h2>
             <button
               type="button"
               onClick={() => setSheet(false)}
-              className="ms-auto rounded-full p-2 hover:bg-surface"
+              className="ms-auto rounded-full p-2 text-ink-muted hover:bg-surface hover:text-ink"
               aria-label={t("filters.close")}
             >
               <X className="size-5" aria-hidden />
@@ -707,14 +703,14 @@ export default function SearchPage() {
             <button
               type="button"
               onClick={() => navigate({ search: "" }, { replace: true })}
-              className="rounded-lg border border-line px-4 py-2.5"
+              className="gis-button-text min-h-11 rounded-lg border border-line bg-surface-elevated px-4 py-2.5 text-ink hover:border-primary hover:text-primary"
             >
               {t("filters.clear")}
             </button>
             <button
               type="button"
               onClick={() => setSheet(false)}
-              className="flex-1 rounded-lg bg-primary py-2.5 font-semibold text-white"
+              className="gis-button-text min-h-12 flex-1 rounded-lg bg-primary py-2.5 text-on-primary transition-colors hover:bg-primary-hover"
             >
               {result
                 ? t("filters.show", { value: formatNumber(result.total, language) })

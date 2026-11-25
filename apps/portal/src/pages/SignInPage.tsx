@@ -7,11 +7,10 @@ import { API_MODE, resetPassword, safeNext, sendResetCode, signIn } from "../lib
 // New accounts start on /request-access (or on an invitation link), never here.
 type Mode = "signIn" | "forgot" | "reset";
 const PASSWORD_MIN = 8;
-const field =
-  "mt-1.5 w-full rounded-xl border border-line bg-surface p-2.5 text-sm text-ink outline-none focus:border-primary";
+const field = "gis-input mt-1.5";
 const primary =
-  "w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-50";
-const textLink = "font-semibold text-primary underline";
+  "gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none";
+const textLink = "font-bold text-link underline hover:text-primary-hover";
 
 export default function SignInPage() {
   const { t } = useTranslation();
@@ -102,13 +101,13 @@ export default function SignInPage() {
   if (!API_MODE) {
     return (
       <Card title={t("auth.signInTitle")} subtitle={t("auth.sampleSubtitle")}>
-        <div className="mt-5 flex flex-col gap-1.5">
+        <div className="mt-5 flex flex-col gap-2">
           {sampleUsers.map((sample) => (
             <button
               key={sample.id}
               type="button"
               onClick={() => useSample(sample.id)}
-              className="rounded-lg border border-line bg-surface px-3 py-2 text-start text-xs text-ink hover:bg-surface-elevated"
+              className="min-h-11 rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5 text-start text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary-subtle"
             >
               {sample.displayName}
             </button>
@@ -123,7 +122,7 @@ export default function SignInPage() {
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+          className="mt-4 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
         >
           {error}
         </div>
@@ -131,7 +130,7 @@ export default function SignInPage() {
       {notice && (
         <div
           role="status"
-          className="mt-4 rounded-xl border border-line bg-surface p-3 text-xs text-ink"
+          className="mt-4 rounded-xl border border-primary/25 bg-primary-subtle p-3 text-sm font-medium text-primary-strong"
         >
           {notice}
         </div>
@@ -144,7 +143,7 @@ export default function SignInPage() {
         }}
         className="mt-5 space-y-4"
       >
-        <label className="block text-xs font-medium text-ink">
+        <label className="block text-sm font-medium text-ink">
           {t("auth.email")}
           <input
             type="email"
@@ -158,7 +157,7 @@ export default function SignInPage() {
           />
         </label>
         {needsCode && (
-          <label className="block text-xs font-medium text-ink">
+          <label className="block text-sm font-medium text-ink">
             {t("auth.code")}
             <input
               inputMode="numeric"
@@ -173,7 +172,7 @@ export default function SignInPage() {
           </label>
         )}
         {needsPassword && (
-          <label className="block text-xs font-medium text-ink">
+          <label className="block text-sm font-medium text-ink">
             {t(mode === "reset" ? "auth.newPassword" : "auth.password")}
             <input
               type="password"
@@ -187,7 +186,7 @@ export default function SignInPage() {
               className={field}
             />
             {mode !== "signIn" && (
-              <span className="mt-1 block text-[11px] font-normal text-ink-muted">
+              <span className="mt-1.5 block text-sm font-medium text-ink-muted">
                 {t("auth.passwordHint", { count: PASSWORD_MIN })}
               </span>
             )}
@@ -199,7 +198,7 @@ export default function SignInPage() {
         </button>
       </form>
 
-      <div className="mt-5 space-y-2 text-center text-xs text-ink-muted">
+      <div className="mt-5 space-y-2.5 text-center text-sm text-ink-muted">
         {mode === "signIn" && (
           <>
             <p>
@@ -238,9 +237,9 @@ function Card({
 }) {
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-ink">{title}</h1>
-        <p className="mt-1 text-xs text-ink-muted">{subtitle}</p>
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
+        <h1 className="gis-h2 text-ink">{title}</h1>
+        <p className="mt-1.5 text-sm text-ink-muted">{subtitle}</p>
         {children}
       </div>
     </div>

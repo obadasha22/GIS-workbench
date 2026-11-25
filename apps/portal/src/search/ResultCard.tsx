@@ -41,9 +41,9 @@ export function Price({
 export function OwnerTag({ kind }: { kind: string }) {
   const { i18n } = useTranslation();
   return (
-    <span className="flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-ink">
+    <span className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-sm font-medium text-ink">
       <span
-        className="size-2.5 rounded-sm"
+        className="size-2.5 shrink-0 rounded-sm"
         style={{ background: catalogColor("owner_kind", kind) }}
         aria-hidden
       />
@@ -77,8 +77,8 @@ export default function ResultCard({
         onFocus={() => onHover(item.id)}
         onBlur={() => onHover(null)}
         data-listing={item.id}
-        className={`flex gap-3 rounded-xl border bg-surface-elevated p-2.5 transition-shadow hover:shadow-md ${
-          active ? "border-primary ring-2 ring-primary/30" : "border-line"
+        className={`flex gap-3 rounded-xl border bg-surface-elevated p-3 shadow-sm transition-colors hover:shadow-md dark:shadow-none dark:hover:shadow-none ${
+          active ? "border-primary ring-2 ring-primary/30" : "border-line hover:border-line-strong"
         }`}
       >
         <Photo
@@ -86,57 +86,55 @@ export default function ResultCard({
           coverKey={item.coverKey}
           className="h-28 w-28 shrink-0 rounded-lg sm:h-32 sm:w-36"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-primary-strong">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap gap-1.5 text-sm">
+            <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong">
               {catalogLabel("listing_subtype", item.subtype, i18n.language)} ·{" "}
               {catalogLabel("deal_type", item.dealType, i18n.language)}
             </span>
             {item.status === "under_offer" && (
-              <span className="rounded-full bg-warn-subtle px-2 py-0.5 text-warn">
+              <span className="rounded-full bg-warn-subtle px-2.5 py-0.5 font-bold text-warn">
                 {t("listing.underOffer")}
               </span>
             )}
           </div>
-          <h3 className="line-clamp-2 font-semibold leading-snug text-ink">
-            {localized(item.title, i18n.language)}
-          </h3>
-          <Price item={item} className="text-lg font-bold text-ink" />
+          <h3 className="gis-h3 line-clamp-2 text-ink">{localized(item.title, i18n.language)}</h3>
+          <Price item={item} className="gis-number text-ink" />
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink-muted">
             <span className="flex items-center gap-1">
-              <Ruler className="size-4" aria-hidden />
+              <Ruler className="size-4 shrink-0" aria-hidden />
               <span className="ltr-nums">{formatNumber(item.areaM2, i18n.language)}</span>
               {t("listing.m2")}
             </span>
             {item.rooms !== null && (
               <span className="flex items-center gap-1">
-                <BedDouble className="size-4" aria-hidden />
+                <BedDouble className="size-4 shrink-0" aria-hidden />
                 {t("listing.roomsValue", { value: item.rooms })}
               </span>
             )}
             {areaName && (
               <span className="flex items-center gap-1">
-                <MapPin className="size-4" aria-hidden />
+                <MapPin className="size-4 shrink-0" aria-hidden />
                 {areaName}
                 {item.locationPrecision === "approximate" && ` (${t("listing.approximate")})`}
               </span>
             )}
           </div>
-          <div className="mt-auto flex flex-wrap gap-2 text-xs">
+          <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
             <OwnerTag kind={item.ownerKind} />
             {item.offerDeadline && (
-              <span className="rounded bg-gold-subtle px-1.5 py-0.5 font-semibold text-gold-ink">
+              <span className="rounded-md bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
                 {t("listing.deadline", { value: formatDate(item.offerDeadline, i18n.language) })}
               </span>
             )}
             {item.legalClass && (
-              <span className="rounded border border-line px-1.5 py-0.5 text-ink-muted">
+              <span className="rounded-md border border-line px-2 py-0.5 text-ink-muted">
                 {catalogLabel("legal_class", item.legalClass, i18n.language)}
               </span>
             )}
             {item.agentVerified && (
-              <span className="flex items-center gap-1 text-ok">
-                <BadgeCheck className="size-4" aria-hidden />
+              <span className="flex items-center gap-1 font-medium text-ok">
+                <BadgeCheck className="size-4 shrink-0" aria-hidden />
                 {t("listing.verifiedAgent")}
               </span>
             )}

@@ -52,14 +52,14 @@ function ChipButton({
       type="button"
       aria-expanded={pressed}
       onClick={onClick}
-      className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${
+      className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors ${
         pressed || value
           ? "border-primary bg-primary-subtle text-primary-strong"
-          : "border-line bg-surface-elevated text-ink"
+          : "border-line bg-surface-elevated text-ink hover:border-line-strong"
       }`}
     >
       <span>{value ? t("filters.chip", { label, value }) : label}</span>
-      <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+      <ChevronDown className="size-4 opacity-70" aria-hidden />
     </button>
   );
 }
@@ -115,7 +115,7 @@ function Popover({
       role="dialog"
       aria-label={title}
       tabIndex={-1}
-      className="fixed z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface-elevated p-3 shadow-lg outline-none"
+      className="fixed z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface-raised p-3 shadow-lg outline-none dark:shadow-none"
       style={
         position ? { top: position.top, left: position.left, width: position.width } : undefined
       }
@@ -210,13 +210,13 @@ export default function QuickFilters({
       <button
         type="button"
         onClick={onMore}
-        className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${
+        className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors ${
           more > 0
             ? "border-primary bg-primary-subtle text-primary-strong"
-            : "border-line bg-surface-elevated text-ink"
+            : "border-line bg-surface-elevated text-ink hover:border-line-strong"
         }`}
       >
-        <SlidersHorizontal className="size-3.5" aria-hidden />
+        <SlidersHorizontal className="size-4" aria-hidden />
         {more > 0
           ? t("filters.moreCount", { value: formatNumber(more, language) })
           : t("filters.more")}

@@ -4,7 +4,7 @@ import type {
   PublishedLayerGroup,
   ThematicRule,
 } from "@damascus/shared";
-import { ChevronDown, ChevronLeft, ChevronRight, Layers, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers, X } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -154,7 +154,7 @@ function LayerRow({
           checked={visible}
           onChange={onToggle}
           aria-label={t("map.clientLayers.toggleLayer", { name: layer.name })}
-          className="size-3.5 shrink-0 accent-primary"
+          className="size-4 shrink-0 accent-primary"
         />
         <span
           className="size-3.5 shrink-0 rounded-sm border"
@@ -164,10 +164,10 @@ function LayerRow({
           })}
           aria-hidden
         />
-        <span className="min-w-0 flex-1 truncate text-start text-xs font-medium text-ink">
+        <span className="min-w-0 flex-1 truncate text-start text-sm font-medium text-ink">
           {layer.name}
         </span>
-        <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-muted">
+        <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-sm text-ink-muted">
           {t(`map.clientLayers.kinds.${layer.kind}`)}
         </span>
       </label>
@@ -177,9 +177,9 @@ function LayerRow({
           data-testid={`client-layer-legend-${layer.id}`}
         >
           {rules.map((rule) => (
-            <li key={rule.value} className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <li key={rule.value} className="flex items-center gap-1.5 text-sm text-ink-muted">
               <span
-                className="size-2.5 shrink-0 rounded-[2px] border"
+                className="size-3 shrink-0 rounded-[2px] border"
                 style={swatchStyle(rule.color, { hatch: rule.hatch })}
                 aria-hidden
               />
@@ -207,7 +207,7 @@ export default function ClientLayerPanel({
   defaultOpen = false,
   onOpenChange,
 }: ClientLayerPanelProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(defaultOpen);
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const containerRef = useRef<HTMLDivElement>(null);
@@ -242,7 +242,6 @@ export default function ClientLayerPanel({
 
   const visibleCount = layers.filter((layer) => !hiddenLayerIds.has(layer.id)).length;
   const allVisible = visibleCount === layers.length;
-  const isRtl = i18n.language.startsWith("ar");
 
   const toggleCollapse = (groupId: string) => {
     setCollapsedGroups((prev) => {
@@ -261,17 +260,17 @@ export default function ClientLayerPanel({
         aria-controls="client-layers-drawer"
         onClick={() => setPanelOpen(!open)}
         data-testid="client-layer-panel-toggle"
-        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow ${
+        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
           open
             ? "border-primary bg-primary text-on-primary"
-            : "border-line bg-surface-elevated text-ink hover:bg-surface"
+            : "border-line bg-surface-raised text-ink hover:bg-surface"
         }`}
       >
         <Layers className="size-4 shrink-0" aria-hidden />
         <span>{t("map.clientLayers.button")}</span>
         <span
-          className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ltr-nums ${
-            open ? "bg-white/20 text-on-primary" : "bg-surface text-ink-muted"
+          className={`rounded-full px-2 py-0.5 text-sm leading-none ltr-nums ${
+            open ? "bg-on-primary/15 text-on-primary" : "bg-surface text-ink-muted"
           }`}
         >
           {`${visibleCount}/${layers.length}`}
@@ -284,18 +283,18 @@ export default function ClientLayerPanel({
           role="region"
           aria-label={t("map.clientLayers.title")}
           data-testid="client-layer-panel-drawer"
-          className="absolute start-0 top-full z-[9] mt-1.5 flex w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(52svh,24rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface-elevated text-ink shadow-xl lg:start-auto lg:end-0"
+          className="absolute start-0 top-full z-[9] mt-1.5 flex w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(52svh,24rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface-raised text-ink shadow-xl dark:shadow-none lg:start-auto lg:end-0"
         >
-          <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+          <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
             <Layers className="size-4 shrink-0 text-primary" aria-hidden />
-            <h2 className="min-w-0 flex-1 truncate text-start text-xs font-semibold">
+            <h2 className="min-w-0 flex-1 truncate text-start text-sm font-bold text-ink">
               {t("map.clientLayers.title")}
             </h2>
             {layers.length > 1 && (onShowAll || onHideAll) && (
               <button
                 type="button"
                 onClick={() => (allVisible ? onHideAll?.() : onShowAll?.())}
-                className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-surface"
+                className="shrink-0 rounded px-2 py-0.5 text-sm font-bold text-link hover:bg-surface"
               >
                 {t(allVisible ? "map.clientLayers.hideAll" : "map.clientLayers.showAll")}
               </button>
@@ -306,7 +305,7 @@ export default function ClientLayerPanel({
               aria-label={t("map.clientLayers.close")}
               className="shrink-0 rounded-full p-1 text-ink-muted hover:bg-surface hover:text-ink"
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="size-4" aria-hidden />
             </button>
           </div>
 
@@ -323,7 +322,7 @@ export default function ClientLayerPanel({
                   className="mb-1.5 last:mb-0"
                   data-testid={`client-layer-group-${group.id}`}
                 >
-                  <div className="flex items-center gap-1 rounded-md bg-surface/60 px-1.5 py-1">
+                  <div className="flex items-center gap-1.5 rounded-md bg-surface/70 px-1.5 py-1.5">
                     <button
                       type="button"
                       onClick={() => toggleCollapse(group.id)}
@@ -332,13 +331,9 @@ export default function ClientLayerPanel({
                       className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface hover:text-ink"
                     >
                       {collapsed ? (
-                        isRtl ? (
-                          <ChevronLeft className="size-3.5" aria-hidden />
-                        ) : (
-                          <ChevronRight className="size-3.5" aria-hidden />
-                        )
+                        <ChevronRight className="size-4 gis-icon-rtl" aria-hidden />
                       ) : (
-                        <ChevronDown className="size-3.5" aria-hidden />
+                        <ChevronDown className="size-4" aria-hidden />
                       )}
                     </button>
                     <input
@@ -350,12 +345,12 @@ export default function ClientLayerPanel({
                       }}
                       onChange={() => onToggleGroup(ids, state !== "all")}
                       aria-label={t("map.clientLayers.toggleGroup", { name: group.name })}
-                      className="size-3.5 shrink-0 accent-primary"
+                      className="size-4 shrink-0 accent-primary"
                     />
-                    <span className="min-w-0 flex-1 truncate text-start text-xs font-semibold text-ink">
+                    <span className="min-w-0 flex-1 truncate text-start text-sm font-bold text-ink">
                       {group.name}
                     </span>
-                    <span className="shrink-0 text-[10px] text-ink-muted ltr-nums">
+                    <span className="shrink-0 text-sm text-ink-muted ltr-nums">
                       {`${groupVisibleCount}/${groupLayers.length}`}
                     </span>
                   </div>
@@ -378,7 +373,7 @@ export default function ClientLayerPanel({
             {tree.ungrouped.length > 0 && (
               <div className={tree.grouped.length > 0 ? "mt-2 border-t border-line pt-1.5" : ""}>
                 {tree.grouped.length > 0 && (
-                  <p className="px-1.5 pb-1 text-start text-[11px] font-semibold text-ink-muted">
+                  <p className="px-1.5 pb-1 text-start text-sm font-bold text-ink-muted">
                     {t("map.clientLayers.ungrouped")}
                   </p>
                 )}

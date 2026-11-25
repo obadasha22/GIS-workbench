@@ -124,11 +124,11 @@ export default function SearchBox({
   };
 
   const row = (on: boolean) =>
-    `flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm ${on ? "bg-primary-subtle" : ""}`;
+    `flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-ink-body ${on ? "bg-primary-subtle text-ink" : ""}`;
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 focus-within:border-primary">
+      <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface-sunken px-3.5 py-2 focus-within:border-primary">
         <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
         <span className="sr-only">{t("search.box")}</span>
         <input
@@ -152,7 +152,7 @@ export default function SearchBox({
           placeholder={t("search.placeholder")}
           maxLength={200}
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-faint"
+          className="min-w-0 flex-1 bg-transparent text-base font-medium text-ink outline-none placeholder:text-ink-muted"
         />
       </label>
       {shown && (
@@ -162,7 +162,7 @@ export default function SearchBox({
           aria-label={t("places.label")}
           // Keeps the focus in the box while a row is clicked.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[60svh] overflow-y-auto rounded-xl border border-line bg-surface-elevated py-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[60svh] overflow-y-auto rounded-xl border border-line bg-surface-raised py-1 shadow-lg dark:shadow-none"
         >
           <li
             id={optionId(0)}
@@ -173,7 +173,9 @@ export default function SearchBox({
             className={row(active === 0)}
           >
             <Search className="size-4 shrink-0 text-primary" aria-hidden />
-            <span className="truncate font-medium">{t("places.opportunities", { q: query })}</span>
+            <span className="truncate font-bold text-ink">
+              {t("places.opportunities", { q: query })}
+            </span>
           </li>
           {matches.map((area, i) => {
             const n = i + 1;
@@ -192,13 +194,13 @@ export default function SearchBox({
               >
                 <LandPlot className="size-4 shrink-0 text-primary" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">
+                  <span className="block truncate font-bold text-ink">
                     {name}
                     {otherName !== name && (
-                      <span className="text-xs font-normal text-ink-muted"> {otherName}</span>
+                      <span className="text-sm font-medium text-ink-muted"> {otherName}</span>
                     )}
                   </span>
-                  <span className="block truncate text-xs text-ink-muted">
+                  <span className="block truncate text-sm text-ink-muted">
                     {t(`places.kinds.${area.kind}`)}
                   </span>
                 </span>
@@ -217,25 +219,25 @@ export default function SearchBox({
             >
               <MapPin className="size-4 shrink-0 text-ink-muted" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate">
+                <span className="block truncate font-medium text-ink">
                   {place.name}
                   {place.otherName && (
-                    <span className="text-xs text-ink-muted"> {place.otherName}</span>
+                    <span className="text-sm font-normal text-ink-muted"> {place.otherName}</span>
                   )}
                 </span>
-                <span className="block truncate text-xs text-ink-muted">
+                <span className="block truncate text-sm text-ink-muted">
                   {[t(`places.kinds.${place.kind}`), place.context].filter(Boolean).join(" · ")}
                 </span>
               </span>
             </li>
           ))}
           {status !== "idle" && (
-            <li role="presentation" className="px-3 py-2 text-xs text-ink-muted">
+            <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">
               {t(status === "loading" ? "places.loading" : "places.failed")}
             </li>
           )}
           {index && places.length === 0 && matches.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-xs text-ink-muted">
+            <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">
               {t("places.none")}
             </li>
           )}

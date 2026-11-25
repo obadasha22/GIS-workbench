@@ -29,7 +29,7 @@ import {
 import { Check, Maximize2, Minimize2, PenLine, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { catalogCodes, catalogColor, catalogLabel, formatMoney } from "../lib/format";
+import { catalogCodes, catalogColor, catalogLabel, formatMoney, formatNumber } from "../lib/format";
 import {
   basemapPaint,
   loadWhenZoomed,
@@ -145,14 +145,14 @@ function viewBox(instance: MapLibreMap): [number, number, number, number] {
 const sheetCover = (instance: MapLibreMap) =>
   matchMedia("(max-width: 1023px)").matches ? instance.getContainer().clientHeight / 2 : 0;
 
-/** Text on the tags: white on the owner colours, ink on the gold of the active tag. */
+/** Text on the tags: white on the owner colours and Ridge Blue active tag. */
 const TAG_TEXT = "#ffffff";
-const INK = "#0f172a";
-const CLUSTER_COLOR = "#1C6B4C";
+const INK = "#14305E";
+const CLUSTER_COLOR = "#037E87";
 const EMPTY: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 const NO_SHAPES: FeatureCollection<Geometry> = { type: "FeatureCollection", features: [] };
-/** The gold of the tokens: the hovered or opened outline. */
-const GOLD = "#E8B53A";
+/** Brandkit Ridge Blue: the hovered or opened outline and active price tag. */
+const GOLD = "#4A7BB7";
 const OTHER_OWNER = "#78827D";
 /** Below this zoom an outlined listing is a dot as well, so it can be found. */
 const DOT_MAX_ZOOM = 13;
@@ -170,21 +170,21 @@ const NAMED_LAYERS = ["named-fill", ...NAMED_OUTLINES.map(([outline]) => `named-
 
 /** A size line: square metres and dunums. */
 function sizeText(squareMetres: number, i18n: I18n) {
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format;
   return [
-    `${format(squareMetres)} ${i18n.t("map.namedArea.squareMeters")}`,
-    `${format(squareMetres / 1000)} ${i18n.t("map.namedArea.dunums")}`,
+    `${formatNumber(squareMetres, i18n.language)} ${i18n.t("map.namedArea.squareMeters")}`,
+    `${formatNumber(squareMetres / 1000, i18n.language)} ${i18n.t("map.namedArea.dunums")}`,
   ].join(" · ");
 }
 
 /** A route's length line in metres or kilometres. */
 function lengthText(lengthMeters: number, i18n: I18n) {
-  const fmt = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format;
   if (lengthMeters >= 1000) {
-    return i18n.t("map.teamLayer.lengthKm", { value: fmt(lengthMeters / 1000) });
+    return i18n.t("map.teamLayer.lengthKm", {
+      value: formatNumber(lengthMeters / 1000, i18n.language, { maximumFractionDigits: 1 }),
+    });
   }
   return i18n.t("map.teamLayer.lengthMeters", {
-    value: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(lengthMeters),
+    value: formatNumber(lengthMeters, i18n.language),
   });
 }
 
@@ -203,9 +203,7 @@ function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18
       : null,
     data.roadWidthMeters !== null
       ? i18n.t("map.teamLayer.roadWidth", {
-          value: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(
-            data.roadWidthMeters,
-          ),
+          value: formatNumber(data.roadWidthMeters, i18n.language, { maximumFractionDigits: 1 }),
         })
       : null,
   ].filter(Boolean);
@@ -227,7 +225,6 @@ function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18
   if (data.attributes.length > 0) {
     const list = document.createElement("dl");
     list.className = "team-card-attrs";
-    const numFormat = new Intl.NumberFormat(i18n.language);
     for (const attr of data.attributes) {
       const row = document.createElement("div");
       row.className = "team-card-attr-row";
@@ -239,7 +236,7 @@ function teamShapeCard(layer: PublishedLayer, shape: PublishedFeature, i18n: I18
         typeof attr.value === "boolean"
           ? i18n.t(attr.value ? "map.teamLayer.boolYes" : "map.teamLayer.boolNo")
           : typeof attr.value === "number"
-            ? numFormat.format(attr.value)
+            ? formatNumber(attr.value, i18n.language, { maximumFractionDigits: 3 })
             : String(attr.value);
       dd.setAttribute("dir", "auto");
       row.append(dt, dd);
@@ -805,7 +802,7 @@ export default function ResultsMap(props: ResultsMapProps) {
             paint: { "text-color": "#ffffff" },
           },
           priceLayer("pin-prices", ["!", ["has", "point_count"]], ["get", "tag"], TAG_TEXT),
-          priceLayer("pin-prices-active", ACTIVE_NONE, "tag-active", INK),
+          priceLayer("pin-prices-active", ACTIVE_NONE, "tag-active", TAG_TEXT),
           // The shape being drawn: its edges, the next edge to the pointer, and its points.
           {
             id: "draft-line",
@@ -1382,10 +1379,10 @@ export default function ResultsMap(props: ResultsMapProps) {
             setDrawing(true);
             onDrawStart?.();
           }}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow ${
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
             drawing
-              ? "border-ink bg-ink text-white"
-              : "border-line bg-surface-elevated text-ink hover:bg-surface"
+              ? "border-primary bg-primary text-on-primary"
+              : "border-line bg-surface-raised text-ink hover:bg-surface"
           }`}
         >
           <PenLine className="size-4" aria-hidden />
@@ -1395,7 +1392,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           type="button"
           aria-pressed={full}
           onClick={() => (full ? exitFull() : enterFull())}
-          className="flex items-center gap-1.5 rounded-full border border-line bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink shadow hover:bg-surface"
+          className="flex items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
         >
           {full ? (
             <Minimize2 className="size-4" aria-hidden />
@@ -1409,16 +1406,16 @@ export default function ResultsMap(props: ResultsMapProps) {
       {drawing && (
         <div
           role="status"
-          className="absolute start-1/2 top-3 z-[7] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1.5 ps-3.5 pe-1.5 text-xs text-white shadow-lg rtl:translate-x-1/2"
+          className="absolute start-1/2 top-3 z-[7] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-header-line bg-header py-1.5 ps-3.5 pe-1.5 text-sm font-medium text-on-header shadow-lg dark:shadow-none rtl:translate-x-1/2"
         >
           <span>{t("map.drawHint")}</span>
           <button
             type="button"
             onClick={() => finishRef.current()}
             disabled={draft.length < 3}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-gold px-2.5 py-1 font-semibold text-gold-ink disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
-            <Check className="size-3.5" aria-hidden />
+            <Check className="size-4" aria-hidden />
             {t("map.drawDone")}
           </button>
           <button
@@ -1441,19 +1438,19 @@ export default function ResultsMap(props: ResultsMapProps) {
             setMoved(false);
             handlers.current.onSearchArea(viewBox(instance));
           }}
-          className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-lg rtl:translate-x-1/2"
+          className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-lg transition-colors hover:bg-primary-hover dark:shadow-none rtl:translate-x-1/2"
         >
           {t("search.searchArea")}
         </button>
       )}
       {(mapFailed || failed) && (
-        <p className="absolute inset-x-4 top-4 rounded-lg bg-warn-subtle p-3 text-sm text-warn shadow">
+        <p className="absolute inset-x-4 top-4 rounded-xl border border-warn/30 bg-warn-subtle p-3 text-sm font-medium text-warn shadow dark:shadow-none">
           {t(mapFailed ? "map.failed" : "search.busy")}
         </p>
       )}
       <div className="gis-map-legend absolute start-2 z-[6]">
         {legendOpen && (
-          <div className="mb-2 rounded-lg border border-line bg-surface-elevated p-2 shadow-lg">
+          <div className="mb-2">
             <Legend
               title={t("map.legend")}
               items={catalogCodes("owner_kind").map((kind) => ({
@@ -1467,7 +1464,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           type="button"
           aria-expanded={legendOpen}
           onClick={() => setLegendOpen(!legendOpen)}
-          className="rounded-full border border-line bg-surface-elevated px-2.5 py-1 text-xs font-medium shadow"
+          className="rounded-full border border-line bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
         >
           {t("map.legend")}
         </button>

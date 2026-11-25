@@ -1,7 +1,6 @@
 import type { ListingPublic } from "@damascus/shared";
 import {
   ArrowLeft,
-  ArrowRight,
   BadgeCheck,
   CalendarClock,
   Check,
@@ -29,17 +28,17 @@ type Row = [label: string, value: React.ReactNode];
 
 function Facts({ title, rows }: { title: string; rows: Row[] }) {
   return (
-    <section className="rounded-xl border border-line bg-surface-elevated p-4">
-      <h2 className="mb-3 font-semibold">{title}</h2>
-      <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+    <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+      <h2 className="gis-h3 mb-3 text-ink">{title}</h2>
+      <dl className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
         {/* Labels can repeat in a language ("Area" is both the size and the place). */}
         {rows.map(([label, value], index) => (
           <div
             key={`${index}:${label}`}
-            className="flex justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
+            className="flex justify-between gap-3 border-b border-line py-2.5 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
           >
             <dt className="text-ink-muted">{label}</dt>
-            <dd className="text-end font-medium">{value}</dd>
+            <dd className="text-end font-medium text-ink">{value}</dd>
           </div>
         ))}
       </dl>
@@ -68,7 +67,7 @@ function ShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={() => void share()}
-      className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm hover:bg-surface"
+      className="flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink transition-colors hover:border-primary hover:text-primary"
     >
       {copied ? (
         <Check className="size-4 text-ok" aria-hidden />
@@ -80,18 +79,21 @@ function ShareButton({ title }: { title: string }) {
   );
 }
 
-/** The deadline of an auction or tender, in gold, with the days left or "closed". */
+/** The deadline of an auction or tender, in Brandkit accent, with the days left or "closed". */
 function Deadline({ listing }: { listing: ListingPublic }) {
   const { t, i18n } = useTranslation();
   if (!listing.offerDeadline) return null;
   const left = daysLeft(listing.offerDeadline);
   return (
-    <div className="rounded-lg bg-gold-subtle p-3 text-gold-ink" data-testid="deadline">
-      <p className="flex items-center gap-1.5 font-semibold">
-        <CalendarClock className="size-4" aria-hidden />
+    <div
+      className="rounded-lg border border-gold/25 bg-gold-subtle p-3 text-gold-ink"
+      data-testid="deadline"
+    >
+      <p className="flex items-center gap-1.5 text-sm font-bold">
+        <CalendarClock className="size-4 shrink-0" aria-hidden />
         {t("listing.closesOn", { value: formatDate(listing.offerDeadline, i18n.language) })}
       </p>
-      <p className="text-sm">
+      <p className="mt-0.5 text-sm">
         {left === null ? (
           t("listing.closed")
         ) : (
@@ -136,11 +138,11 @@ function Contact({ listing }: { listing: ListingPublic }) {
     }
   };
   const button =
-    "flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 font-semibold disabled:opacity-60";
+    "gis-button-text flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg py-2.5 transition-colors disabled:opacity-60";
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-elevated p-4 lg:sticky lg:top-18">
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none lg:sticky lg:top-20">
       <Deadline listing={listing} />
-      <Price item={listing} className="text-2xl font-bold" />
+      <Price item={listing} className="gis-h2 text-ink" />
       {listing.negotiable && (
         <span className="text-sm text-ink-muted">{t("listing.negotiable")}</span>
       )}
@@ -152,9 +154,9 @@ function Contact({ listing }: { listing: ListingPublic }) {
         <>
           <div className="border-t border-line pt-3">
             <p className="text-sm text-ink-muted">{t("listing.advertiser")}</p>
-            <p className="font-semibold">{listing.contactName}</p>
+            <p className="text-base font-bold text-ink">{listing.contactName}</p>
             {listing.agency && (
-              <p className="flex items-center gap-1 text-sm">
+              <p className="flex items-center gap-1 text-sm text-ink-body">
                 {localized(listing.agency.name, i18n.language)}
                 {listing.agency.verified && (
                   <BadgeCheck className="size-4 text-ok" aria-label={t("listing.verifiedAgency")} />
@@ -162,7 +164,7 @@ function Contact({ listing }: { listing: ListingPublic }) {
               </p>
             )}
             {listing.agentVerified && (
-              <p className="mt-1 flex items-center gap-1 text-sm text-ok">
+              <p className="mt-1 flex items-center gap-1 text-sm font-medium text-ok">
                 <BadgeCheck className="size-4" aria-hidden />
                 {t("listing.verifiedAgent")}
               </p>
@@ -171,7 +173,10 @@ function Contact({ listing }: { listing: ListingPublic }) {
           {contact ? (
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">
-                <a href={`tel:${contact.phone}`} className={`${button} bg-primary text-on-primary`}>
+                <a
+                  href={`tel:${contact.phone}`}
+                  className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}
+                >
                   <Phone className="size-4" aria-hidden />
                   {t("listing.call")}
                 </a>
@@ -180,14 +185,14 @@ function Contact({ listing }: { listing: ListingPublic }) {
                     href={whatsappUrl(contact.phone)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${button} border border-primary text-primary`}
+                    className={`${button} border border-primary text-primary hover:bg-primary-subtle`}
                   >
                     <MessageCircle className="size-4" aria-hidden />
                     {t("listing.whatsapp")}
                   </a>
                 )}
               </div>
-              <p dir="ltr" className="text-center font-semibold ltr-nums">
+              <p dir="ltr" className="text-center text-base font-bold text-ink ltr-nums">
                 {contact.phone}
               </p>
             </div>
@@ -197,7 +202,7 @@ function Contact({ listing }: { listing: ListingPublic }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void reveal()}
-                className={`${button} bg-primary text-on-primary`}
+                className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}
               >
                 <Phone className="size-4" aria-hidden />
                 {t("listing.call")}
@@ -207,7 +212,7 @@ function Contact({ listing }: { listing: ListingPublic }) {
                   type="button"
                   disabled={busy}
                   onClick={() => void reveal()}
-                  className={`${button} border border-primary text-primary`}
+                  className={`${button} border border-primary text-primary hover:bg-primary-subtle`}
                 >
                   <MessageCircle className="size-4" aria-hidden />
                   {t("listing.whatsapp")}
@@ -216,7 +221,7 @@ function Contact({ listing }: { listing: ListingPublic }) {
             </div>
           )}
           {failure ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm font-medium text-danger">
               {t(failure)}
             </p>
           ) : (
@@ -236,31 +241,34 @@ function Nearby({ listing }: { listing: ListingPublic }) {
     m < 1000
       ? t("listing.distanceM", { value: formatNumber(Math.round(m / 10) * 10, i18n.language) })
       : t("listing.distanceKm", {
-          value: new Intl.NumberFormat(i18n.language === "ar" ? "ar-SY-u-nu-latn" : "en-GB", {
-            maximumFractionDigits: 1,
-          }).format(m / 1000),
+          value: formatNumber(m / 1000, i18n.language, { maximumFractionDigits: 1 }),
         });
   return (
-    <section className="rounded-xl border border-line bg-surface-elevated p-4" data-testid="nearby">
-      <h2 className="mb-2 font-semibold">{t("listing.nearby.title")}</h2>
+    <section
+      className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none"
+      data-testid="nearby"
+    >
+      <h2 className="gis-h3 mb-2 text-ink">{t("listing.nearby.title")}</h2>
       {places.length === 0 ? (
         <p className="text-sm text-ink-muted">{t("listing.nearby.none")}</p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-2 text-sm">
           {places.map((place) => (
             <li key={place.kind} className="flex items-center gap-2">
-              <span className="rounded bg-primary-subtle px-1.5 py-0.5 text-xs text-primary-strong">
+              <span className="rounded-md bg-primary-subtle px-2 py-0.5 text-sm font-bold text-primary-strong">
                 {t(`listing.nearby.kinds.${place.kind}`)}
               </span>
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1 truncate text-ink-body">
                 {(i18n.language === "en" && place.nameEn) || place.name}
               </span>
-              <span className="text-sm text-ink-muted ltr-nums">{distance(place.distanceM)}</span>
+              <span className="text-sm font-medium text-ink-muted ltr-nums">
+                {distance(place.distanceM)}
+              </span>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-ink-faint">{t("listing.nearby.note")}</p>
+      <p className="mt-2.5 text-sm text-ink-muted">{t("listing.nearby.note")}</p>
     </section>
   );
 }
@@ -306,23 +314,22 @@ export default function ListingPage() {
   }, [title, t]);
 
   const back = (location.state as { search?: string } | null)?.search ?? "";
-  const Arrow = language === "ar" ? ArrowRight : ArrowLeft;
   const backLink = (
     <Link
       to={{ pathname: "/", search: back }}
-      className="flex w-fit items-center gap-1 text-sm text-primary"
+      className="flex w-fit items-center gap-1.5 text-sm font-bold text-link hover:text-primary-hover"
     >
-      <Arrow className="size-4" aria-hidden />
+      <ArrowLeft className="size-4 gis-icon-rtl" aria-hidden />
       {t("listing.back")}
     </Link>
   );
 
-  if (state.loading) return <p className="p-6 text-ink-muted">{t("search.loading")}</p>;
+  if (state.loading) return <p className="p-6 text-sm text-ink-muted">{t("search.loading")}</p>;
   if (!listing)
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 p-4">
         {backLink}
-        <p className="rounded-lg border border-dashed border-line p-6 text-center text-ink-muted">
+        <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-muted">
           {t(state.failed ? "search.busy" : "listing.notFound")}
         </p>
       </div>
@@ -420,7 +427,7 @@ export default function ListingPage() {
       </div>
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+          <h1 className="gis-h1 text-ink">{title}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {t("listing.number", { value: listing.id.slice(-6) })} ·{" "}
             {t("listing.published", { value: formatDate(listing.publishedAt, language) })}
@@ -428,7 +435,7 @@ export default function ListingPage() {
           </p>
         </div>
         <ShareButton title={title} />
-        <div className="flex w-full flex-wrap items-center gap-1.5 text-sm">
+        <div className="flex w-full flex-wrap items-center gap-2 text-sm">
           {[
             catalogLabel("deal_type", listing.dealType, language),
             catalogLabel("offer_method", listing.offerMethod, language),
@@ -436,7 +443,7 @@ export default function ListingPage() {
           ].map((tag) => (
             <span
               key={tag}
-              className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-primary-strong"
+              className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong"
             >
               {tag}
             </span>
@@ -448,7 +455,7 @@ export default function ListingPage() {
               aria-hidden
             />
             <span className="text-ink-muted">{t("listing.owner")}:</span>
-            <span className="font-semibold">
+            <span className="font-bold text-ink">
               {listing.owner.name
                 ? localized(listing.owner.name, language)
                 : listing.owner.kind === "private"
@@ -467,15 +474,18 @@ export default function ListingPage() {
           </div>
           <Facts title={t("listing.facts.title")} rows={general} />
           <Facts title={t("listing.legal.title")} rows={legal} />
-          <section className="rounded-xl border border-line bg-surface-elevated p-4">
-            <h2 className="mb-2 font-semibold">{t("listing.description")}</h2>
-            <p className="whitespace-pre-line leading-relaxed">
+          <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+            <h2 className="gis-h3 mb-2 text-ink">{t("listing.description")}</h2>
+            <p className="gis-body whitespace-pre-line text-ink-body">
               {localized(listing.description, language)}
             </p>
             {listing.amenities.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2">
                 {listing.amenities.map((code) => (
-                  <li key={code} className="rounded-full bg-surface px-3 py-1 text-sm">
+                  <li
+                    key={code}
+                    className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-body"
+                  >
                     {catalogLabel("amenity", code, language)}
                   </li>
                 ))}
@@ -483,23 +493,23 @@ export default function ListingPage() {
             )}
           </section>
           {listing.terms && (
-            <section className="rounded-xl border border-line bg-surface-elevated p-4">
-              <h2 className="mb-2 font-semibold">{t("listing.terms")}</h2>
-              <p className="whitespace-pre-line leading-relaxed">
+            <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+              <h2 className="gis-h3 mb-2 text-ink">{t("listing.terms")}</h2>
+              <p className="gis-body whitespace-pre-line text-ink-body">
                 {localized(listing.terms, language)}
               </p>
             </section>
           )}
           <section className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
-              <h2 className="font-semibold">{t("listing.location")}</h2>
+              <h2 className="gis-h3 text-ink">{t("listing.location")}</h2>
               <Link
                 to={{
                   pathname: "/",
                   hash: hashFromView(16, ...(listing.location.coordinates as [number, number])),
                 }}
                 state={{ selected: listing.id }}
-                className="ms-auto text-sm text-primary"
+                className="ms-auto text-sm font-bold text-link hover:text-primary-hover"
               >
                 {t("listing.openFullMap")}
               </Link>

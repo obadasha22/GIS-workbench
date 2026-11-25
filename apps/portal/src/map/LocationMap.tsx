@@ -11,7 +11,7 @@ import {
   registerBasemapProtocol,
 } from "./basemap";
 
-const COLOR = "#1C6B4C";
+const COLOR = "#037E87";
 /** Radius of the circle drawn for an approximate listing (the grid is about 300 m). */
 const APPROXIMATE_RADIUS_M = 300;
 
