@@ -54,6 +54,19 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated GIS Pro Wave 4 (GP-07 Snapping/Ortho, GP-08 COGO, GP-09/11/12 Headless Engines, GP-10 Table)](docs/handoffs/2026-11-25-103-gis-wave4-consolidated.md).
+On branch `obada/gis-wave4-consolidated` (linearly consolidating Agent A `GP-07`/`08`/`10` record
+102 `8f2ba03` + Agent B `GP-09`/`11`/`12` headless engines `68abf6e`; pushed to `SAAE-Syria/GIS`
+feature branch and synced to `obadasha22/GIS-workbench` `main` while `SAAE-Syria/GIS` `main` stays
+at `47f8284`). Adds real-time team/basemap snapping, 90°/45° ortho guides, live Karney edge/angle
+canvas labels, 3-tab `CogoPanel` (traverse, exact shapes, 4-CRS vertex table & exact resize),
+`AttributeTableDrawer` grouped area/dunum summary + inline edit + resize handle, and pure headless
+`geo-ops.ts` (`polygon-clipping`), `road-router.ts` (A* + corridors), and `helmert.ts` engines.
+Verified locally with `pnpm typecheck` (5/5), `pnpm test` (608/608 across 89 files),
+`pnpm run test:basemap` (61/61), `pnpm build`, `pnpm run test:handoff` (9/9), and live Playwright
+Light/Dark desktop + `375 px` mobile AR RTL QA (0 console/page errors, 0 mobile overflow).
+
+Record before:
 [Wave 4 GP-07 snapping/ortho, GP-08 COGO drafting & vertex editor, and GP-10 attribute table upgrades](docs/handoffs/2026-11-25-102-gis-wave4-snapping-cogo.md).
 On branch `obada/gis-wave4-snapping-cogo` (off `origin/main` `3326ee1`, code commit `40a0cf2`).
 Adds GP-07 real-time pixel/UTM snapping (`vertex` > `midpoint` > `edge` across team features and
