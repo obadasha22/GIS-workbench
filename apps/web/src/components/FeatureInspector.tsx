@@ -12,12 +12,28 @@ import {
   Save,
   Lock,
   Scissors,
+  Building2,
+  Link2,
+  ArrowUpRight,
 } from "lucide-react";
-import type { Layer, MapFeature } from "@damascus/shared";
+import { hasAccess, type Layer, type MapFeature } from "@damascus/shared";
 import { gisNumberLocale } from "@damascus/ui";
+import { isPromotableGeometry } from "../admin/data/promote";
+import { useSession } from "../admin/session";
+import { getPromoteStrings } from "../i18n/promote-strings";
 import { validateDraftAgainstSchema, type ScalarPropertyValue } from "../lib/field-schema";
+import { useMapStore } from "../lib/map-store";
 import MeasurementSummary from "./MeasurementSummary";
+import PromoteFeatureModal, { type PromoteMode } from "./PromoteFeatureModal";
 import SchemaFieldsForm from "./SchemaFieldsForm";
+
+function useOptionalSession() {
+  try {
+    return useSession();
+  } catch {
+    return null;
+  }
+}
 
 interface FeatureInspectorProps {
   feature: MapFeature;
@@ -56,8 +72,17 @@ export default function FeatureInspector({
   onZoomTo,
 }: FeatureInspectorProps) {
   const { t, i18n } = useTranslation();
+  const promoteStrings = getPromoteStrings(i18n.language);
+  const session = useOptionalSession();
+  const mapStore = useMapStore();
   const [copied, setCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [promoteOpen, setPromoteOpen] = useState(false);
+  const [promoteInitialMode, setPromoteInitialMode] = useState<PromoteMode | undefined>(undefined);
+  const [localLinkedParcelId, setLocalLinkedParcelId] = useState<string | null>(
+    feature.linkedParcelId ?? null,
+  );
+  const [localFeatureVersion, setLocalFeatureVersion] = useState<number>(feature.version);
   const [draftProps, setDraftProps] = useState<Record<string, ScalarPropertyValue>>(() => ({
     ...feature.properties,
   }));
@@ -65,12 +90,20 @@ export default function FeatureInspector({
   useEffect(() => {
     setDraftProps({ ...feature.properties });
     setShowDeleteConfirm(false);
+    setPromoteOpen(false);
+    setLocalLinkedParcelId(feature.linkedParcelId ?? null);
+    setLocalFeatureVersion(feature.version);
   }, [feature]);
 
   const fieldSchema = layer?.fieldSchema ?? [];
   const strictSchema = Boolean(layer?.strictSchema);
   const isLocked = Boolean(layer?.locked && !canPublish);
   const editable = canEdit && !isLocked;
+
+  const effectiveLinkedParcelId = localLinkedParcelId ?? feature.linkedParcelId ?? null;
+  const hasSessionWriteRole = !session || Boolean(session.user && hasAccess(session.user, "agent"));
+  const canPromote =
+    canEdit && hasSessionWriteRole && isPromotableGeometry(feature.geometry);
 
   const dirty = JSON.stringify(draftProps) !== JSON.stringify(feature.properties);
   const validation = validateDraftAgainstSchema(draftProps, fieldSchema, strictSchema);
@@ -100,7 +133,14 @@ export default function FeatureInspector({
   const coreReserved =
     layer?.kind === "buildings" ? ["name", "notes", "floors", "use"] : ["name", "notes"];
 
+  const effectiveFeature: MapFeature = {
+    ...feature,
+    linkedParcelId: effectiveLinkedParcelId,
+    version: localFeatureVersion,
+  };
+
   return (
+    <>
     <aside
       aria-label={t("tools.selected")}
       className="solid-panel pointer-events-auto flex max-h-[min(85vh,calc(100svh-9rem))] w-80 sm:w-96 flex-col overflow-hidden rounded-2xl shadow-2xl dark:shadow-none"
@@ -184,6 +224,66 @@ export default function FeatureInspector({
             <MeasurementSummary geometry={feature.geometry} />
           )}
         </div>
+
+        {/* Linked Parcel Badge & One-Click Promote Action */}
+        {(effectiveLinkedParcelId || canPromote) && (
+          <div className="space-y-2">
+            {effectiveLinkedParcelId && (
+              <div
+                data-testid="inspector-linked-parcel-badge"
+                className="flex items-center justify-between gap-2 rounded-xl border border-ok/30 bg-ok-subtle px-3 py-2 text-sm"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Link2 className="size-4 shrink-0 text-ok" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <span className="block truncate font-bold text-ok">
+                      {promoteStrings.inspector.linkedParcelTitle}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="block truncate font-mono text-sm text-ink-muted"
+                    >
+                      {effectiveLinkedParcelId.slice(0, 8)}
+                    </span>
+                  </div>
+                </div>
+                <a
+                  href={`/admin/parcels?id=${encodeURIComponent(effectiveLinkedParcelId)}`}
+                  data-testid="inspector-linked-parcel-link"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface-elevated px-2.5 py-1 text-sm font-bold text-link border border-line hover:bg-surface transition-colors"
+                >
+                  <span>{promoteStrings.inspector.openInParcels}</span>
+                  <ArrowUpRight className="size-3.5 gis-icon-rtl" aria-hidden="true" />
+                </a>
+              </div>
+            )}
+
+            {canPromote && (
+              <button
+                type="button"
+                data-testid="promote-feature-btn"
+                disabled={disabled}
+                title={promoteStrings.inspector.promoteTooltip}
+                onClick={() => {
+                  setPromoteInitialMode(
+                    effectiveLinkedParcelId || feature.geometry.type === "Point"
+                      ? "listing"
+                      : "parcel",
+                  );
+                  setPromoteOpen(true);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary-subtle px-3 py-2 text-[15px] font-bold text-primary-strong hover:bg-primary hover:text-on-primary transition-colors disabled:opacity-40"
+              >
+                <Building2 className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {effectiveLinkedParcelId
+                    ? promoteStrings.inspector.promoteListingButton
+                    : promoteStrings.inspector.promoteButton}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Core Properties + Typed Schema Fields */}
         <div className="space-y-3">
@@ -368,5 +468,23 @@ export default function FeatureInspector({
         </div>
       )}
     </aside>
+
+    {promoteOpen && (
+      <PromoteFeatureModal
+        open={promoteOpen}
+        feature={effectiveFeature}
+        layerName={layerName}
+        canEdit={canEdit}
+        initialMode={promoteInitialMode}
+        saveFeature={(id, input) => mapStore.saveFeature(id, input)}
+        onUpdateProperties={onUpdateProperties}
+        onPromoted={(result) => {
+          if (result.parcelId) setLocalLinkedParcelId(result.parcelId);
+          if (result.updatedFeature) setLocalFeatureVersion(result.updatedFeature.version);
+        }}
+        onClose={() => setPromoteOpen(false)}
+      />
+    )}
+    </>
   );
 }
