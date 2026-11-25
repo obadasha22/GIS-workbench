@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Wave 4 GP-07 snapping/ortho, GP-08 COGO drafting & vertex editor, and GP-10 attribute table upgrades](docs/handoffs/2026-11-25-102-gis-wave4-snapping-cogo.md).
+On branch `obada/gis-wave4-snapping-cogo` (off `origin/main` `3326ee1`, code commit `40a0cf2`).
+Adds GP-07 real-time pixel/UTM snapping (`vertex` > `midpoint` > `edge` across team features and
+`z14+` basemap buildings), 90°/45° Ortho constraints (toggle + Shift-hold), and live per-edge
+ellipsoidal length & interior angle symbol layers wired into TerraDraw `snapping.toCustom`; GP-08
+Karney/UTM survey CAD/COGO module and 3-tab Brandkit `CogoPanel` (Traverse, Exact Shapes, and
+4-CRS Selected Feature Vertex Editor + Exact Area/Dimension Resize); and GP-10
+`AttributeTableDrawer` grouped area/dunum summary bar, inline cell editing, and desktop
+drag-resizable height handle. Verified locally with `pnpm typecheck` (5/5), `pnpm test` (576/576
+across 86 files, including `apps/web` 255/255 across 42 files), `pnpm run test:basemap` (61/61),
+`pnpm build`, and `pnpm run test:handoff`. Playwright E2E and real-device checks not run in this
+session.
+
+Record before:
 [Consolidated GIS Brandkit v1.0 full UI redesign across packages/ui, apps/portal, and apps/web](docs/handoffs/2026-11-25-101-gis-brandkit-v1-consolidated.md).
 On branch `obada/gis-brandkit-v1` (linearly consolidating Brandkit v1.0 foundation record 99
 `e756bd4` + Agent A portal redesign record 100 `48e2f22` + Agent B web redesign `e492116` + Boss
