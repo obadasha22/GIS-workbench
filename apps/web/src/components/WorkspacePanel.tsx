@@ -32,6 +32,7 @@ import {
   Palette,
   PencilLine,
   ExternalLink,
+  Compass,
 } from "lucide-react";
 import {
   BUILDING_MAX_FLOORS,
@@ -215,6 +216,9 @@ interface WorkspacePanelProps {
   /** How far the phone bottom sheet is open; ignored on wider screens. */
   sheet?: SheetState;
   onSheetChange?: (next: SheetState) => void;
+  /** GP-08 Survey CAD/COGO panel toggle */
+  cogoOpen?: boolean;
+  onToggleCogo?: () => void;
   /** The panel element, so the map can keep its framing clear of it. */
   ref?: React.Ref<HTMLElement>;
 }
@@ -230,6 +234,8 @@ export default function WorkspacePanel({
   layerOpacities = {},
   onChangeLayerOpacity,
   tableOpen = false,
+  cogoOpen = false,
+  onToggleCogo,
   canvas,
   referenceLayer,
   namedAreaOutlineDraft,
@@ -1604,18 +1610,37 @@ export default function WorkspacePanel({
                 </button>
               </div>
 
-              {/* Dockable Attribute Table Trigger */}
-              <button
-                type="button"
-                data-testid="open-attribute-table"
-                disabled={disabled}
-                onClick={onOpenTable}
-                aria-expanded={tableOpen}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary-subtle border border-primary/20 px-3 py-2 text-sm font-bold text-primary-strong hover:bg-primary/15 transition-all"
-              >
-                <Table className="size-4" />
-                <span>{t("tools.table")}</span>
-              </button>
+              {/* Dockable Attribute Table & COGO Drafting Triggers */}
+              <div className={onToggleCogo ? "grid grid-cols-2 gap-2" : undefined}>
+                <button
+                  type="button"
+                  data-testid="open-attribute-table"
+                  disabled={disabled}
+                  onClick={onOpenTable}
+                  aria-expanded={tableOpen}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary-subtle border border-primary/20 px-3 py-2 text-sm font-bold text-primary-strong hover:bg-primary/15 transition-all"
+                >
+                  <Table className="size-4 shrink-0" />
+                  <span className="truncate">{t("tools.table")}</span>
+                </button>
+                {onToggleCogo && (
+                  <button
+                    type="button"
+                    data-testid="workspace-open-cogo"
+                    disabled={disabled}
+                    onClick={onToggleCogo}
+                    aria-expanded={cogoOpen}
+                    className={`w-full flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition-all ${
+                      cogoOpen
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-primary/20 bg-primary-subtle text-primary-strong hover:bg-primary/15"
+                    }`}
+                  >
+                    <Compass className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t("cogo.title")}</span>
+                  </button>
+                )}
+              </div>
 
               {/* Buffer radius slider, used by the selected feature's buffer button */}
               <label className="block rounded-xl border border-line/60 bg-surface/40 p-3 space-y-2">

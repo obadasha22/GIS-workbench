@@ -29,6 +29,7 @@ import {
   TerraDrawRectangleMode,
   TerraDrawCircleMode,
   TerraDrawFreehandMode,
+  type SnapToCustom,
 } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import {
@@ -36,6 +37,7 @@ import {
   geometrySchema,
   zoomForScaleRatio,
   type BasemapOverride,
+  type CoordPair,
   type DisplayCrs,
   type Geometry,
   type MapFeature,
@@ -119,6 +121,18 @@ import {
   resolveFeatureSymbology,
 } from "./thematic-style";
 import { layerName } from "../lib/names";
+import {
+  applyOrthoConstraint,
+  buildLiveEdgeLabels,
+  DEFAULT_ORTHO_CONFIG,
+  DEFAULT_SNAP_CONFIG,
+  extractActiveDraftAnchor,
+  findBestSnap,
+  type OrthoConfig,
+  type SnapCandidate,
+  type SnapConfig,
+  type SnapTargetKind,
+} from "./snapping";
 
 setWorkerUrl(workerUrl);
 // Margins kept when framing the whole region; the camera limits are derived from them.
@@ -284,6 +298,16 @@ type Props = {
   onPickBasemapBuilding?(building: PickedBasemapBuilding): void;
   /** Invoked when clicking a ghost override footprint while Ghost Preview is enabled (GP-05). */
   onPickGhostOverride?(overrideId: string, point: [number, number]): void;
+  /** Real-time snapping settings (GP-07). */
+  snapConfig?: SnapConfig;
+  /** Ortho 90°/45° drawing constraint settings (GP-07). */
+  orthoConfig?: OrthoConfig;
+  /** Live COGO geometry preview rendered on the canvas (GP-08). */
+  cogoPreview?: Geometry | null;
+  /** When true, clicking the map picks a coordinate for COGO instead of selecting features (GP-08). */
+  pickPointMode?: boolean;
+  /** Callback delivering the clicked [lng, lat] coordinate when pickPointMode is active (GP-08). */
+  onPickPoint?(coord: CoordPair): void;
 };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -431,6 +455,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const registeredHatches = useRef(new Set<string>());
   const [legendCollapsed, setLegendCollapsed] = useState(false);
   const [print, setPrint] = useState<Printed | null>(null);
+  const [snapBadge, setSnapBadge] = useState<{ kind: SnapTargetKind; angleDeg?: number } | null>(
+    null,
+  );
+  const snapToCustomRef = useRef<SnapToCustom | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
   const referenceId = "reference-areas";
@@ -439,6 +467,22 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const clearZonesSourceId = "basemap-clear-zones";
   const ghostSourceId = "basemap-overrides-ghost";
   const pickedSourceId = "basemap-picked-highlight";
+  const snapSourceId = "gis-snap-overlay";
+  const orthoSourceId = "gis-ortho-guide";
+  const edgeLabelsSourceId = "gis-live-edge-labels";
+  const cogoPreviewSourceId = "gis-cogo-preview";
+  function clearSnapOverlays() {
+    const m = map.current;
+    m?.getSource<GeoJSONSource>(snapSourceId)?.setData({
+      type: "FeatureCollection",
+      features: [],
+    });
+    m?.getSource<GeoJSONSource>(orthoSourceId)?.setData({
+      type: "FeatureCollection",
+      features: [],
+    });
+    setSnapBadge((prev) => (prev === null ? prev : null));
+  }
   function showSketch(geometry: GeoJSONGeometry | undefined | null) {
     cancelAnimationFrame(sketchFrame.current);
     sketchFrame.current = requestAnimationFrame(() => setSketch(measurable(geometry)));
@@ -468,6 +512,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         pinned.current.popup?.remove();
         pinned.current.marker?.getElement().style.setProperty("pointer-events", "none");
         clearIdentified();
+        clearSnapOverlays();
         showSketch(feature?.geometry);
         d.setMode("static");
         d.clear();
@@ -512,6 +557,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         draftId.current = null;
         draw.current?.setMode("static");
         draw.current?.clear();
+        clearSnapOverlays();
         showSketch(null);
         pinned.current.marker?.getElement().style.removeProperty("pointer-events");
       },
@@ -1454,12 +1500,270 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             },
           });
 
+          // GP-07 & GP-08: Real-time snap ring, ortho dashed guide, live edge/angle labels, and COGO preview.
+          const isDarkInit = document.documentElement.classList.contains("dark");
+          const snapColorInit = isDarkInit ? "#5CC3CB" : "#0E98A3";
+          const orthoColorInit = isDarkInit ? "#6A93C7" : "#4A7BB7";
+          const labelHaloInit = isDarkInit ? "#0E1828" : "#FFFFFF";
+          const edgeTextInit = isDarkInit ? "#F0F4F8" : "#14305E";
+          const angleTextInit = isDarkInit ? "#5CC3CB" : "#037E87";
+
+          instance.addSource(cogoPreviewSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-cogo-preview-fill",
+            type: "fill",
+            source: cogoPreviewSourceId,
+            filter: ["==", ["geometry-type"], "Polygon"],
+            paint: { "fill-color": snapColorInit, "fill-opacity": 0.16 },
+          });
+          instance.addLayer({
+            id: "gis-cogo-preview-line",
+            type: "line",
+            source: cogoPreviewSourceId,
+            filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
+            paint: {
+              "line-color": snapColorInit,
+              "line-width": 2.5,
+              "line-dasharray": [5, 3],
+            },
+          });
+          instance.addLayer({
+            id: "gis-cogo-preview-point",
+            type: "circle",
+            source: cogoPreviewSourceId,
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: {
+              "circle-radius": 6,
+              "circle-color": snapColorInit,
+              "circle-stroke-color": labelHaloInit,
+              "circle-stroke-width": 2,
+            },
+          });
+
+          instance.addSource(orthoSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-ortho-line",
+            type: "line",
+            source: orthoSourceId,
+            paint: {
+              "line-color": orthoColorInit,
+              "line-width": 2,
+              "line-dasharray": [6, 4],
+            },
+          });
+
+          instance.addSource(snapSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-snap-ring",
+            type: "circle",
+            source: snapSourceId,
+            paint: {
+              "circle-radius": 9,
+              "circle-color": "transparent",
+              "circle-stroke-color": snapColorInit,
+              "circle-stroke-width": 2.5,
+            },
+          });
+          instance.addLayer({
+            id: "gis-snap-dot",
+            type: "circle",
+            source: snapSourceId,
+            paint: {
+              "circle-radius": 3,
+              "circle-color": snapColorInit,
+              "circle-stroke-color": labelHaloInit,
+              "circle-stroke-width": 1.5,
+            },
+          });
+
+          instance.addSource(edgeLabelsSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "gis-edge-length-labels",
+            type: "symbol",
+            source: edgeLabelsSourceId,
+            filter: ["==", ["get", "kind"], "edge"],
+            layout: {
+              "text-field": ["get", "label"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 11,
+              "text-allow-overlap": true,
+              "text-ignore-placement": true,
+            },
+            paint: {
+              "text-color": edgeTextInit,
+              "text-halo-color": labelHaloInit,
+              "text-halo-width": 2,
+            },
+          });
+          instance.addLayer({
+            id: "gis-edge-angle-labels",
+            type: "symbol",
+            source: edgeLabelsSourceId,
+            filter: ["==", ["get", "kind"], "angle"],
+            layout: {
+              "text-field": ["get", "label"],
+              "text-font": ["Noto Sans Regular"],
+              "text-size": 10,
+              "text-offset": [0, -1.2],
+              "text-allow-overlap": true,
+              "text-ignore-placement": true,
+            },
+            paint: {
+              "text-color": angleTextInit,
+              "text-halo-color": labelHaloInit,
+              "text-halo-width": 1.8,
+            },
+          });
+
+          // Live custom snapping + ortho solver bridged into TerraDraw modes via ref.
+          snapToCustomRef.current = (event, context) => {
+            const m = instance;
+            if (!m) return undefined;
+            const snapCfg = current.current.snapConfig ?? DEFAULT_SNAP_CONFIG;
+            const orthoCfg = current.current.orthoConfig ?? DEFAULT_ORTHO_CONFIG;
+            const shiftHeld = event.heldKeys.some((k) => k.toLowerCase() === "shift");
+            const orthoActive = orthoCfg.enabled || shiftHeld;
+
+            let workingCoord: CoordPair = [event.lng, event.lat];
+            let orthoResult: ReturnType<typeof applyOrthoConstraint> | null = null;
+
+            if (orthoActive) {
+              const snapshot = context.getCurrentGeometrySnapshot();
+              const anchorInfo = extractActiveDraftAnchor(snapshot, context.currentCoordinate);
+              if (anchorInfo) {
+                orthoResult = applyOrthoConstraint(
+                  anchorInfo.anchor,
+                  workingCoord,
+                  anchorInfo.prevBearingDeg,
+                  orthoCfg.stepDeg,
+                );
+                workingCoord = orthoResult.snappedLngLat;
+                m.getSource<GeoJSONSource>(orthoSourceId)?.setData({
+                  type: "FeatureCollection",
+                  features: [
+                    {
+                      type: "Feature",
+                      properties: {},
+                      geometry: { type: "LineString", coordinates: orthoResult.guideLine },
+                    },
+                  ],
+                });
+              } else {
+                m.getSource<GeoJSONSource>(orthoSourceId)?.setData({
+                  type: "FeatureCollection",
+                  features: [],
+                });
+              }
+            } else {
+              m.getSource<GeoJSONSource>(orthoSourceId)?.setData({
+                type: "FeatureCollection",
+                features: [],
+              });
+            }
+
+            if (snapCfg.enabled) {
+              const candidates: SnapCandidate[] = current.current.features.map((f) => ({
+                id: f.id,
+                source: "layer",
+                geometry: f.geometry,
+              }));
+              if (snapCfg.basemapBuildings && m.getZoom() >= 14) {
+                const buildingLayers = ["building", "building-3d"].filter((id) =>
+                  Boolean(m.getLayer(id)),
+                );
+                if (buildingLayers.length > 0) {
+                  const pad = snapCfg.tolerancePx + 18;
+                  const queried = m.queryRenderedFeatures(
+                    [
+                      [event.containerX - pad, event.containerY - pad],
+                      [event.containerX + pad, event.containerY + pad],
+                    ],
+                    { layers: buildingLayers },
+                  );
+                  for (const bf of queried) {
+                    if (
+                      bf.geometry.type === "Polygon" ||
+                      bf.geometry.type === "MultiPolygon"
+                    ) {
+                      candidates.push({
+                        id: bf.id !== undefined ? `basemap-${String(bf.id)}` : undefined,
+                        source: "basemap",
+                        geometry: bf.geometry,
+                      });
+                    }
+                  }
+                }
+              }
+
+              const hit = findBestSnap(workingCoord, candidates, {
+                project: context.project,
+                unproject: context.unproject,
+                tolerancePx: snapCfg.tolerancePx,
+                targets: {
+                  vertex: snapCfg.vertices,
+                  midpoint: snapCfg.midpoints,
+                  edge: snapCfg.edges,
+                },
+                excludeFeatureId: current.current.editing ?? undefined,
+              });
+              if (hit) {
+                m.getSource<GeoJSONSource>(snapSourceId)?.setData({
+                  type: "FeatureCollection",
+                  features: [
+                    {
+                      type: "Feature",
+                      properties: { kind: hit.kind },
+                      geometry: { type: "Point", coordinates: hit.lngLat },
+                    },
+                  ],
+                });
+                setSnapBadge((prev) =>
+                  prev?.kind === hit.kind && prev.angleDeg === undefined
+                    ? prev
+                    : { kind: hit.kind },
+                );
+                return hit.lngLat;
+              }
+            }
+
+            m.getSource<GeoJSONSource>(snapSourceId)?.setData({
+              type: "FeatureCollection",
+              features: [],
+            });
+            if (orthoResult) {
+              const rounded = Math.round(orthoResult.angleDeg);
+              setSnapBadge((prev) =>
+                prev?.kind === "ortho" && prev.angleDeg === rounded
+                  ? prev
+                  : { kind: "ortho", angleDeg: rounded },
+              );
+              return orthoResult.snappedLngLat;
+            }
+            setSnapBadge((prev) => (prev === null ? prev : null));
+            return undefined;
+          };
+
+          const customSnapping: SnapToCustom = (event, context) =>
+            snapToCustomRef.current?.(event, context);
+
           const d = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map: instance, coordinatePrecision: 7 }),
             modes: [
-              new TerraDrawPointMode(),
-              new TerraDrawLineStringMode(),
-              new TerraDrawPolygonMode(),
+              new TerraDrawPointMode({ snapping: { toCustom: customSnapping } }),
+              new TerraDrawLineStringMode({ snapping: { toCustom: customSnapping } }),
+              new TerraDrawPolygonMode({ snapping: { toCustom: customSnapping } }),
               new TerraDrawRectangleMode(),
               new TerraDrawCircleMode({ segments: 64 }),
               new TerraDrawFreehandMode({ drawInteraction: "click-drag" }),
@@ -1487,6 +1791,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           d.setMode("static");
           d.on("finish", (id) => {
             if (!drawing.current) return;
+            clearSnapOverlays();
             const parsed = geometrySchema.safeParse(
               normalizeDrawing(d.getSnapshotFeature(id)?.geometry),
             );
@@ -1536,6 +1841,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             if (parsed.success) current.current.onCreated(parsed.data);
           });
           instance.on("click", (event) => {
+            if (current.current.pickPointMode && current.current.onPickPoint) {
+              current.current.onPickPoint([event.lngLat.lng, event.lngLat.lat]);
+              return;
+            }
             if (drawing.current || draftId.current !== null || !instance) return;
             const item = instance.queryRenderedFeatures(event.point, {
               layers: [
@@ -1994,6 +2303,92 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       duration: reducedMotion() ? 0 : 500,
     });
   }, [props.referenceSelected, ready]);
+  // GP-08: Live COGO geometry preview overlay.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const src = m.getSource<GeoJSONSource>(cogoPreviewSourceId);
+    if (!src) return;
+    src.setData({
+      type: "FeatureCollection",
+      features: props.cogoPreview
+        ? [{ type: "Feature", properties: {}, geometry: props.cogoPreview }]
+        : [],
+    });
+  }, [props.cogoPreview, ready]);
+  // GP-07: Live per-edge ellipsoidal lengths and interior vertex angles on active draft, COGO preview, or selected shape.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const src = m.getSource<GeoJSONSource>(edgeLabelsSourceId);
+    if (!src) return;
+    const activeGeom =
+      sketch ??
+      props.cogoPreview ??
+      (props.selected
+        ? props.features.find((f) => f.id === props.selected)?.geometry ?? null
+        : null);
+    if (!activeGeom) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    if (activeGeom.type === "Polygon") {
+      src.setData(buildLiveEdgeLabels(activeGeom.coordinates[0] ?? [], true));
+    } else if (activeGeom.type === "LineString") {
+      src.setData(buildLiveEdgeLabels(activeGeom.coordinates, false));
+    } else {
+      src.setData({ type: "FeatureCollection", features: [] });
+    }
+  }, [sketch, props.cogoPreview, props.selected, props.features, ready]);
+  // GP-08: Crosshair cursor when picking a map coordinate for COGO.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const canvasEl = m.getCanvas();
+    if (props.pickPointMode) {
+      canvasEl.style.cursor = "crosshair";
+      return () => {
+        canvasEl.style.cursor = "";
+      };
+    }
+    canvasEl.style.cursor = "";
+  }, [props.pickPointMode, ready]);
+  // GP-07: Sync Brandkit Light/Dark overlay colors when root `.dark` class toggles.
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const syncColors = () => {
+      const dark = document.documentElement.classList.contains("dark");
+      const snapColor = dark ? "#5CC3CB" : "#0E98A3";
+      const orthoColor = dark ? "#6A93C7" : "#4A7BB7";
+      const halo = dark ? "#0E1828" : "#FFFFFF";
+      const edgeText = dark ? "#F0F4F8" : "#14305E";
+      const angleText = dark ? "#5CC3CB" : "#037E87";
+      if (m.getLayer("gis-snap-ring")) m.setPaintProperty("gis-snap-ring", "circle-stroke-color", snapColor);
+      if (m.getLayer("gis-snap-dot")) {
+        m.setPaintProperty("gis-snap-dot", "circle-color", snapColor);
+        m.setPaintProperty("gis-snap-dot", "circle-stroke-color", halo);
+      }
+      if (m.getLayer("gis-ortho-line")) m.setPaintProperty("gis-ortho-line", "line-color", orthoColor);
+      if (m.getLayer("gis-edge-length-labels")) {
+        m.setPaintProperty("gis-edge-length-labels", "text-color", edgeText);
+        m.setPaintProperty("gis-edge-length-labels", "text-halo-color", halo);
+      }
+      if (m.getLayer("gis-edge-angle-labels")) {
+        m.setPaintProperty("gis-edge-angle-labels", "text-color", angleText);
+        m.setPaintProperty("gis-edge-angle-labels", "text-halo-color", halo);
+      }
+      if (m.getLayer("gis-cogo-preview-fill")) m.setPaintProperty("gis-cogo-preview-fill", "fill-color", snapColor);
+      if (m.getLayer("gis-cogo-preview-line")) m.setPaintProperty("gis-cogo-preview-line", "line-color", snapColor);
+      if (m.getLayer("gis-cogo-preview-point")) {
+        m.setPaintProperty("gis-cogo-preview-point", "circle-color", snapColor);
+        m.setPaintProperty("gis-cogo-preview-point", "circle-stroke-color", halo);
+      }
+    };
+    const observer = new MutationObserver(syncColors);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [ready]);
   useEffect(() => {
     if (map.current) applyInset(map.current, inset, homed.current);
   }, [inset.top, inset.right, inset.bottom, inset.left]);
@@ -2046,9 +2441,23 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         )}
         <span dir="ltr">{print?.credits}</span>
       </div>
-      {sketch && (
-        <div className="gis-readout glass-pill gis-no-print" data-testid="measure-readout">
-          <MeasurementSummary geometry={sketch} inline />
+      {(sketch || snapBadge) && (
+        <div className="gis-readout gis-no-print flex items-center gap-2">
+          {sketch && (
+            <div className="glass-pill rounded-full px-3 py-1" data-testid="measure-readout">
+              <MeasurementSummary geometry={sketch} inline />
+            </div>
+          )}
+          {snapBadge && (
+            <div
+              data-testid="snap-badge"
+              className="rounded-full border border-primary/40 bg-surface-raised/95 px-2.5 py-1 text-xs font-bold text-primary-strong shadow-sm dark:shadow-none"
+            >
+              {snapBadge.kind === "ortho"
+                ? t("snapping.badge.ortho", { angle: snapBadge.angleDeg ?? 0 })
+                : t(`snapping.badge.${snapBadge.kind}`)}
+            </div>
+          )}
         </div>
       )}
       {(() => {

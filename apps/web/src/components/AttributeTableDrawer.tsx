@@ -1,13 +1,15 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowDown,
   ArrowUp,
+  BarChart3,
   ChevronDown,
   ChevronUp,
   Download,
   FolderInput,
   Globe,
+  GripHorizontal,
   Maximize2,
   Minimize2,
   Pencil,
@@ -23,7 +25,7 @@ import {
   type Layer,
   type MapFeature,
 } from "@damascus/shared";
-import { formatGisDate, gisNumberLocale } from "@damascus/ui";
+import { formatGisDate, formatGisNumber, gisNumberLocale } from "@damascus/ui";
 import { featuresToCsv } from "../lib/field-schema";
 import { layerName } from "../lib/names";
 import { downloadFile } from "../map/spatial";
@@ -40,10 +42,81 @@ export interface AttributeTableDrawerProps {
   onClose: () => void;
   onSelectFeature: (id: string) => void;
   onBatchMutate: (mutation: BatchFeatureMutation) => Promise<void>;
+  onUpdateFeature?: (feature: MapFeature, properties: Record<string, unknown>) => Promise<void>;
+}
+
+export interface GroupedAreaRow {
+  key: string;
+  label: string;
+  color?: string;
+  count: number;
+  totalSqM: number;
+  totalDunums: number;
+}
+
+/** Clamps desktop drawer height between 220px and 75vh. */
+export function clampDrawerHeight(heightPx: number, viewportHeight: number): number {
+  const maxPx = Math.max(220, Math.round(viewportHeight * 0.75));
+  return Math.max(220, Math.min(maxPx, Math.round(heightPx)));
+}
+
+/** Groups filtered features by layer or by a thematic/schema property field with exact area & dunum totals. */
+export function buildGroupedAreaSummary(
+  features: MapFeature[],
+  layers: Layer[],
+  metricsById: Map<string, { areaSqM: number; dunums: number; lengthMeters: number }>,
+  groupBy: "layer" | `field:${string}`,
+  unassignedLabel: string,
+  formatLayerName: (rawName: string) => string = (n) => n,
+): GroupedAreaRow[] {
+  const layerById = new Map(layers.map((l) => [l.id, l]));
+  const buckets = new Map<string, GroupedAreaRow>();
+
+  for (const f of features) {
+    const metrics = metricsById.get(f.id);
+    const areaSqM = metrics?.areaSqM ?? 0;
+    const dunums = metrics?.dunums ?? 0;
+    let key: string;
+    let label: string;
+    let color: string | undefined;
+
+    if (groupBy === "layer") {
+      const layer = layerById.get(f.layerId);
+      key = f.layerId;
+      label = layer ? formatLayerName(layer.name) : unassignedLabel;
+      color = layer?.color;
+    } else {
+      const propKey = groupBy.slice(6);
+      const raw = f.properties[propKey];
+      const text = raw === undefined || raw === null || String(raw).trim() === "" ? "" : String(raw).trim();
+      key = text || "__unassigned__";
+      label = text || unassignedLabel;
+    }
+
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.totalSqM += areaSqM;
+      existing.totalDunums += dunums;
+    } else {
+      buckets.set(key, { key, label, color, count: 1, totalSqM: areaSqM, totalDunums: dunums });
+    }
+  }
+
+  return [...buckets.values()].sort(
+    (a, b) => b.totalSqM - a.totalSqM || b.count - a.count || a.label.localeCompare(b.label),
+  );
 }
 
 type SortKey = "name" | "layer" | "type" | "area" | "updatedAt" | `prop:${string}`;
 type DrawerSize = "compact" | "tall";
+type GroupByMode = "layer" | `field:${string}`;
+
+interface EditingCell {
+  featureId: string;
+  key: string;
+  draft: string;
+}
 
 export default function AttributeTableDrawer({
   open,
@@ -57,10 +130,12 @@ export default function AttributeTableDrawer({
   onClose,
   onSelectFeature,
   onBatchMutate,
+  onUpdateFeature,
 }: AttributeTableDrawerProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language.startsWith("ar");
   const [size, setSize] = useState<DrawerSize>("compact");
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
   const [minimized, setMinimized] = useState(false);
   const [layerFilter, setLayerFilter] = useState<string>(activeLayerId || "all");
   const [query, setQuery] = useState("");
@@ -72,10 +147,72 @@ export default function AttributeTableDrawer({
   const [fieldKey, setFieldKey] = useState("");
   const [fieldValue, setFieldValue] = useState("");
   const [batchBusy, setBatchBusy] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [groupBy, setGroupBy] = useState<GroupByMode>("layer");
+  const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
+  const [inlineBusy, setInlineBusy] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
 
   const layerById = useMemo(() => new Map(layers.map((l) => [l.id, l])), [layers]);
   const selectedLayerObj = layerFilter !== "all" ? layerById.get(layerFilter) : undefined;
   const schemaFields = selectedLayerObj?.fieldSchema ?? [];
+
+  // Available thematic/schema fields for the Grouped Area & Dunum Summary Bar.
+  const groupableFields = useMemo(() => {
+    const out: Array<{ key: string; label: string }> = [];
+    const seen = new Set<string>();
+    const relevantLayers = selectedLayerObj ? [selectedLayerObj] : layers;
+    for (const l of relevantLayers) {
+      const colorBy = l.style?.colorBy?.trim();
+      if (colorBy && !seen.has(colorBy)) {
+        seen.add(colorBy);
+        const schemaMatch = l.fieldSchema?.find((f) => f.key === colorBy);
+        out.push({
+          key: colorBy,
+          label: schemaMatch ? (isArabic ? schemaMatch.labelAr : schemaMatch.labelEn) : colorBy,
+        });
+      }
+      for (const field of l.fieldSchema ?? []) {
+        if (!seen.has(field.key)) {
+          seen.add(field.key);
+          out.push({
+            key: field.key,
+            label: isArabic ? field.labelAr : field.labelEn,
+          });
+        }
+      }
+    }
+    return out;
+  }, [layers, selectedLayerObj, isArabic]);
+
+  const startResizeDrag = useCallback((event: React.MouseEvent | React.PointerEvent) => {
+    event.preventDefault();
+    const startY = event.clientY;
+    const startHeight = drawerRef.current?.getBoundingClientRect().height ?? 300;
+    const onMove = (moveEvent: PointerEvent | MouseEvent) => {
+      const delta = startY - moveEvent.clientY;
+      setCustomHeight(clampDrawerHeight(startHeight + delta, window.innerHeight));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, []);
+
+  useEffect(() => {
+    if (groupBy !== "layer") {
+      const fieldName = groupBy.slice(6);
+      if (!groupableFields.some((f) => f.key === fieldName)) {
+        setGroupBy("layer");
+      }
+    }
+  }, [groupBy, groupableFields]);
 
   const metricsById = useMemo(() => {
     const map = new Map<string, { areaSqM: number; dunums: number; lengthMeters: number }>();
@@ -135,6 +272,19 @@ export default function AttributeTableDrawer({
       return 0;
     });
   }, [features, layerFilter, query, sortKey, sortDir, layerById, metricsById]);
+
+  const groupedSummary = useMemo(
+    () =>
+      buildGroupedAreaSummary(
+        filtered,
+        layers,
+        metricsById,
+        groupBy,
+        t("layers.table.unassigned"),
+        (name) => layerName(name, t),
+      ),
+    [filtered, layers, metricsById, groupBy, t],
+  );
 
   const summary = useMemo(() => {
     let totalSqM = 0;
@@ -198,6 +348,45 @@ export default function AttributeTableDrawer({
     }
   }
 
+  async function commitInlineEdit(feature: MapFeature, key: string, rawDraft: string, fieldType?: string) {
+    setEditingCell(null);
+    if (!onUpdateFeature || !canEdit || inlineBusy || busy) return;
+    const layer = layerById.get(feature.layerId);
+    if (layer?.locked) return;
+
+    let nextValue: unknown;
+    if (key === "name") {
+      nextValue = rawDraft.trim();
+    } else if (fieldType === "number" || fieldType === "integer") {
+      const cleaned = rawDraft.trim();
+      if (!cleaned) {
+        nextValue = null;
+      } else {
+        const parsed = Number(cleaned);
+        if (!Number.isFinite(parsed)) return;
+        nextValue = fieldType === "integer" ? Math.round(parsed) : parsed;
+      }
+    } else if (fieldType === "boolean") {
+      nextValue = rawDraft === "true";
+    } else {
+      const trimmed = rawDraft.trim();
+      nextValue = trimmed === "" ? null : trimmed;
+    }
+
+    const prevValue = feature.properties[key] ?? (key === "name" ? "" : null);
+    if (prevValue === nextValue) return;
+
+    setInlineBusy(true);
+    try {
+      await onUpdateFeature(feature, {
+        ...feature.properties,
+        [key]: nextValue,
+      });
+    } finally {
+      setInlineBusy(false);
+    }
+  }
+
   function handleExportCsv() {
     const names = new Map(layers.map((l) => [l.id, layerName(l.name, t)]));
     const csv = featuresToCsv(filtered, schemaFields, names);
@@ -215,16 +404,35 @@ export default function AttributeTableDrawer({
 
   return (
     <section
+      ref={drawerRef}
       aria-label={t("tools.table")}
       data-testid="attribute-table-drawer"
-      className={`gis-no-print solid-panel pointer-events-auto fixed bottom-0 start-0 end-0 z-30 flex flex-col border-t border-line bg-surface-elevated shadow-2xl dark:shadow-none transition-[height] duration-200 md:absolute ${
+      style={!minimized && customHeight !== null ? { height: `${customHeight}px` } : undefined}
+      className={`gis-no-print solid-panel pointer-events-auto fixed bottom-0 start-0 end-0 z-30 flex flex-col border-t border-line bg-surface-elevated shadow-2xl dark:shadow-none md:absolute ${
         minimized
           ? "h-11"
-          : size === "tall"
-            ? "h-[60vh] max-h-[560px]"
-            : "h-[38vh] min-h-[240px] max-h-[360px]"
+          : customHeight !== null
+            ? ""
+            : size === "tall"
+              ? "h-[60vh] max-h-[560px]"
+              : "h-[38vh] min-h-[240px] max-h-[360px]"
       }`}
     >
+      {/* Desktop Drag-Resizable Height Handle */}
+      {!minimized && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t("layers.table.resizeHandle")}
+          data-testid="table-resize-handle"
+          onPointerDown={startResizeDrag}
+          onMouseDown={startResizeDrag}
+          className="hidden md:flex h-2.5 w-full cursor-ns-resize items-center justify-center bg-surface hover:bg-primary-subtle/60 transition-colors select-none touch-none"
+        >
+          <GripHorizontal className="size-4 text-ink-faint" aria-hidden="true" />
+        </div>
+      )}
+
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 bg-surface">
         <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
@@ -253,6 +461,21 @@ export default function AttributeTableDrawer({
         <div className="ms-auto flex items-center gap-1.5">
           {!minimized && (
             <>
+              <button
+                type="button"
+                data-testid="table-summary-toggle"
+                aria-pressed={summaryOpen}
+                onClick={() => setSummaryOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-sm font-bold transition-colors ${
+                  summaryOpen
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-line bg-surface-elevated text-ink hover:bg-surface"
+                }`}
+              >
+                <BarChart3 className="size-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">{t("layers.table.summaryToggle")}</span>
+              </button>
+
               <select
                 aria-label={t("map.layer")}
                 value={layerFilter}
@@ -294,7 +517,10 @@ export default function AttributeTableDrawer({
 
               <button
                 type="button"
-                onClick={() => setSize((s) => (s === "compact" ? "tall" : "compact"))}
+                onClick={() => {
+                  setCustomHeight(null);
+                  setSize((s) => (s === "compact" ? "tall" : "compact"));
+                }}
                 title={t(
                   size === "compact" ? "layers.table.expandHeight" : "layers.table.compactHeight",
                 )}
@@ -338,6 +564,66 @@ export default function AttributeTableDrawer({
 
       {!minimized && (
         <>
+          {/* GP-10 Grouped Area & Dunum Summary Bar */}
+          {summaryOpen && (
+            <div
+              data-testid="table-grouped-summary"
+              className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised px-3 py-2"
+            >
+              <label className="flex items-center gap-1.5 text-xs font-bold text-ink-muted shrink-0">
+                <span>{t("layers.table.groupBy")}</span>
+                <select
+                  data-testid="table-groupby-select"
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value as GroupByMode)}
+                  className="rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm font-medium text-ink"
+                >
+                  <option value="layer">{t("layers.table.groupByLayer")}</option>
+                  {groupableFields.map((field) => (
+                    <option key={field.key} value={`field:${field.key}`}>
+                      {t("layers.table.groupByField", { field: field.label })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="flex flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none]">
+                {groupedSummary.map((row) => (
+                  <div
+                    key={row.key}
+                    data-testid="table-summary-chip"
+                    className="flex shrink-0 items-center gap-2 rounded-xl border border-line bg-surface-elevated px-2.5 py-1 text-xs"
+                  >
+                    {row.color && (
+                      <span
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: row.color }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="font-bold text-ink">{row.label}</span>
+                    <span className="rounded-full bg-surface px-1.5 py-0.5 font-mono font-bold text-ink-muted">
+                      {formatGisNumber(row.count, i18n.language)}
+                    </span>
+                    <span className="font-mono text-ink-body tabular-nums">
+                      {t("layers.table.groupAreaSqm", {
+                        sqm: formatGisNumber(row.totalSqM, i18n.language, {
+                          maximumFractionDigits: 1,
+                        }),
+                      })}
+                    </span>
+                    <span className="font-mono text-primary-strong font-bold tabular-nums">
+                      {t("layers.table.groupDunums", {
+                        dunums: formatGisNumber(row.totalDunums, i18n.language, {
+                          maximumFractionDigits: 2,
+                        }),
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {/* Mobile search + summary row */}
           <div className="flex sm:hidden items-center justify-between gap-2 border-b border-line/60 px-3 py-1.5 bg-surface/60">
             <div className="relative flex-1">
@@ -609,16 +895,65 @@ export default function AttributeTableDrawer({
                           />
                         </td>
                       )}
-                      <td className="px-2.5 py-2 font-bold text-ink">
+                      <td
+                        className="px-2.5 py-2 font-bold text-ink"
+                        onClick={(e) => {
+                          if (!canEdit || !onUpdateFeature || layer?.locked || inlineBusy) return;
+                          e.stopPropagation();
+                          if (editingCell?.featureId === f.id && editingCell.key === "name") return;
+                          setEditingCell({
+                            featureId: f.id,
+                            key: "name",
+                            draft: String(f.properties.name ?? ""),
+                          });
+                        }}
+                      >
                         <div className="flex items-center gap-1.5">
                           <span
                             className="size-2.5 shrink-0 rounded-full"
                             style={{ background: layer?.color ?? "#037E87" }}
                             aria-hidden="true"
                           />
-                          <span className="truncate max-w-44">
-                            {String(f.properties.name || t("map.unnamed"))}
-                          </span>
+                          {editingCell?.featureId === f.id && editingCell.key === "name" ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              data-testid={`inline-edit-name-${f.id}`}
+                              value={editingCell.draft}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) =>
+                                setEditingCell((prev) =>
+                                  prev ? { ...prev, draft: e.target.value } : null,
+                                )
+                              }
+                              onBlur={() => void commitInlineEdit(f, "name", editingCell.draft)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void commitInlineEdit(f, "name", editingCell.draft);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  setEditingCell(null);
+                                }
+                              }}
+                              className="w-40 rounded border border-primary bg-surface-sunken px-1.5 py-0.5 text-base font-medium text-ink focus:outline-none"
+                            />
+                          ) : (
+                            <span
+                              title={
+                                canEdit && onUpdateFeature && !layer?.locked
+                                  ? t("layers.table.inlineEditHint")
+                                  : undefined
+                              }
+                              className={`truncate max-w-44 ${
+                                canEdit && onUpdateFeature && !layer?.locked
+                                  ? "rounded px-1 -mx-1 hover:bg-surface-sunken hover:ring-1 hover:ring-primary/40"
+                                  : ""
+                              }`}
+                            >
+                              {String(f.properties.name || t("map.unnamed"))}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-2.5 py-2 text-ink-muted">
@@ -634,13 +969,135 @@ export default function AttributeTableDrawer({
                             ? `${numFmt.format(metrics.lengthMeters)} ${t("tools.meters")}`
                             : "—"}
                       </td>
-                      {schemaFields.slice(0, 6).map((field) => (
-                        <td key={field.key} className="px-2.5 py-2 text-ink">
-                          {f.properties[field.key] === undefined || f.properties[field.key] === null
-                            ? "—"
-                            : String(f.properties[field.key])}
-                        </td>
-                      ))}
+                      {schemaFields.slice(0, 6).map((field) => {
+                        const cellEditable = Boolean(canEdit && onUpdateFeature && !layer?.locked);
+                        const isEditingThis =
+                          editingCell?.featureId === f.id && editingCell.key === field.key;
+                        const rawVal = f.properties[field.key];
+                        return (
+                          <td
+                            key={field.key}
+                            className="px-2.5 py-2 text-ink"
+                            onClick={(e) => {
+                              if (!cellEditable || inlineBusy) return;
+                              e.stopPropagation();
+                              if (isEditingThis) return;
+                              setEditingCell({
+                                featureId: f.id,
+                                key: field.key,
+                                draft:
+                                  rawVal === undefined || rawVal === null ? "" : String(rawVal),
+                              });
+                            }}
+                          >
+                            {isEditingThis ? (
+                              field.type === "select" && field.options?.length ? (
+                                <select
+                                  autoFocus
+                                  data-testid={`inline-edit-${field.key}-${f.id}`}
+                                  value={editingCell.draft}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    const next = e.target.value;
+                                    setEditingCell((prev) =>
+                                      prev ? { ...prev, draft: next } : null,
+                                    );
+                                    void commitInlineEdit(f, field.key, next, field.type);
+                                  }}
+                                  onBlur={() => setEditingCell(null)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setEditingCell(null);
+                                    }
+                                  }}
+                                  className="rounded border border-primary bg-surface-sunken px-1.5 py-0.5 text-base font-medium text-ink focus:outline-none"
+                                >
+                                  <option value="">—</option>
+                                  {field.options.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : field.type === "boolean" ? (
+                                <select
+                                  autoFocus
+                                  data-testid={`inline-edit-${field.key}-${f.id}`}
+                                  value={editingCell.draft === "true" ? "true" : "false"}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    const next = e.target.value;
+                                    setEditingCell((prev) =>
+                                      prev ? { ...prev, draft: next } : null,
+                                    );
+                                    void commitInlineEdit(f, field.key, next, field.type);
+                                  }}
+                                  onBlur={() => setEditingCell(null)}
+                                  className="rounded border border-primary bg-surface-sunken px-1.5 py-0.5 text-base font-medium text-ink focus:outline-none"
+                                >
+                                  <option value="true">✓</option>
+                                  <option value="false">✕</option>
+                                </select>
+                              ) : (
+                                <input
+                                  type={field.type === "date" ? "date" : "text"}
+                                  inputMode={
+                                    field.type === "number"
+                                      ? "decimal"
+                                      : field.type === "integer"
+                                        ? "numeric"
+                                        : undefined
+                                  }
+                                  autoFocus
+                                  data-testid={`inline-edit-${field.key}-${f.id}`}
+                                  value={editingCell.draft}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) =>
+                                    setEditingCell((prev) =>
+                                      prev ? { ...prev, draft: e.target.value } : null,
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    void commitInlineEdit(
+                                      f,
+                                      field.key,
+                                      editingCell.draft,
+                                      field.type,
+                                    )
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      void commitInlineEdit(
+                                        f,
+                                        field.key,
+                                        editingCell.draft,
+                                        field.type,
+                                      );
+                                    } else if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setEditingCell(null);
+                                    }
+                                  }}
+                                  className="w-32 rounded border border-primary bg-surface-sunken px-1.5 py-0.5 text-base font-medium text-ink focus:outline-none"
+                                />
+                              )
+                            ) : (
+                              <span
+                                title={cellEditable ? t("layers.table.inlineEditHint") : undefined}
+                                className={
+                                  cellEditable
+                                    ? "inline-block rounded px-1 -mx-1 hover:bg-surface-sunken hover:ring-1 hover:ring-primary/40"
+                                    : undefined
+                                }
+                              >
+                                {rawVal === undefined || rawVal === null ? "—" : String(rawVal)}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                       <td className="px-2.5 py-2 text-ink-faint tabular-nums">
                         {f.updatedAt ? formatGisDate(f.updatedAt, i18n.language) : "—"}
                       </td>

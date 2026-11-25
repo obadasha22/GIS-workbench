@@ -68,6 +68,7 @@ import { computeGroupZIndexUpdates, computeLayerMoveUpdates } from "../component
 import StyleEditor from "../components/StyleEditor";
 import FeatureInspector from "../components/FeatureInspector";
 import AttributeTableDrawer from "../components/AttributeTableDrawer";
+import { CogoPanel } from "../components/CogoPanel";
 import ConflictResolverModal, {
   buildConflictDiff,
   type ConflictDiffRow,
@@ -76,6 +77,12 @@ import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
 import { requireRegion, type Padding } from "./spatial";
+import {
+  DEFAULT_ORTHO_CONFIG,
+  DEFAULT_SNAP_CONFIG,
+  type OrthoConfig,
+  type SnapConfig,
+} from "./snapping";
 import { getMapLayerState, subscribeMapLayers } from "./map-layers";
 import {
   loadBasemapGroupState,
@@ -335,6 +342,14 @@ export default function MapWorkspace({
     layerForm !== null;
   const canEdit = data?.role === "editor";
   const [activeLayer, setActiveLayer] = useState("");
+  // GP-07 Snapping & Ortho state
+  const [snapConfig, setSnapConfig] = useState<SnapConfig>(DEFAULT_SNAP_CONFIG);
+  const [orthoConfig, setOrthoConfig] = useState<OrthoConfig>(DEFAULT_ORTHO_CONFIG);
+  // GP-08 Survey CAD/COGO panel state
+  const [cogoOpen, setCogoOpen] = useState(false);
+  const [cogoPreview, setCogoPreview] = useState<Geometry | null>(null);
+  const [cogoPickingPoint, setCogoPickingPoint] = useState(false);
+  const [cogoPickedPoint, setCogoPickedPoint] = useState<CoordPair | null>(null);
   const headerSlot = useContext(HeaderSlot);
   const mapArea = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -973,6 +988,81 @@ export default function MapWorkspace({
   function updateProperties(properties: Record<string, unknown>) {
     if (!selectedFeature) return;
     void saveFeatureProperties(selectedFeature, properties);
+  }
+
+  async function handleCreateCogoFeature(geometry: Geometry, name: string) {
+    if (!canEdit || saving) return;
+    const destinationLayerId = activeLayer || layers[0]?.id;
+    if (!destinationLayerId) return;
+    setSaving(true);
+    try {
+      const clean = featureInputSchema.parse({
+        layerId: destinationLayerId,
+        geometry,
+        version: 0,
+        properties: { name: name.trim(), notes: "" },
+      });
+      await requireRegion(clean.geometry);
+      const id = crypto.randomUUID();
+      await mapApi.saveFeature(id, clean);
+      const updated = await mapApi.load();
+      setData(updated);
+      setHidden((ids) => ids.filter((l) => l !== destinationLayerId));
+      setSelected(id);
+      setCogoPreview(null);
+      canvas.current?.fitGeometry(clean.geometry);
+      addToast("success", t("cogo.createdToast"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateCogoGeometry(targetFeature: MapFeature, geometry: Geometry) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    try {
+      const clean = featureInputSchema.parse({
+        layerId: targetFeature.layerId,
+        geometry,
+        ...(targetFeature.published !== undefined && { published: targetFeature.published }),
+        ...(targetFeature.style !== undefined && { style: targetFeature.style }),
+        ...(targetFeature.basemapSourceId !== undefined && {
+          basemapSourceId: targetFeature.basemapSourceId,
+        }),
+        ...(targetFeature.linkedParcelId !== undefined && {
+          linkedParcelId: targetFeature.linkedParcelId,
+        }),
+        version: targetFeature.version,
+        properties: targetFeature.properties,
+      });
+      await requireRegion(clean.geometry);
+      const saved = await mapApi.saveFeature(targetFeature.id, clean);
+      setData((current) =>
+        current
+          ? { ...current, features: [...current.features.filter((f) => f.id !== saved.id), saved] }
+          : current,
+      );
+      setCogoPreview(null);
+      addToast("success", t("cogo.updatedToast"));
+    } catch (e) {
+      const code =
+        e instanceof Error && ["outside_region", "boundary_failed"].includes(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "ZodError"
+            ? "invalid_geometry"
+            : mapError(e);
+      failed(code);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleBatchMutate(mutation: BatchFeatureMutation) {
@@ -1746,6 +1836,14 @@ export default function MapWorkspace({
           ghostPreview={ghostPreview}
           pickedBuilding={pickedBuilding}
           basemapGroups={effectiveBasemapGroups}
+          snapConfig={snapConfig}
+          orthoConfig={orthoConfig}
+          cogoPreview={cogoPreview}
+          pickPointMode={cogoPickingPoint}
+          onPickPoint={(coord) => {
+            setCogoPickedPoint(coord);
+            setCogoPickingPoint(false);
+          }}
           onSelect={(id) => {
             if (!dirty && !saving) {
               setPickedBuilding(null);
@@ -1806,6 +1904,20 @@ export default function MapWorkspace({
             canUndo={mapApi.canUndo}
             canRedo={mapApi.canRedo}
             disabled={busy || !ready || !layers.length}
+            snapConfig={snapConfig}
+            orthoConfig={orthoConfig}
+            cogoOpen={cogoOpen}
+            onChangeSnapConfig={setSnapConfig}
+            onChangeOrthoConfig={setOrthoConfig}
+            onToggleCogo={() =>
+              setCogoOpen((open) => {
+                if (open) {
+                  setCogoPickingPoint(false);
+                  setCogoPreview(null);
+                }
+                return !open;
+              })
+            }
             onBeginDraw={(kind, measure) => begin(kind, undefined, measure)}
             onCancelDraw={cancel}
             onUndo={() =>
@@ -1920,6 +2032,16 @@ export default function MapWorkspace({
             setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }))
           }
           tableOpen={tableOpen}
+          cogoOpen={cogoOpen}
+          onToggleCogo={() =>
+            setCogoOpen((open) => {
+              if (open) {
+                setCogoPickingPoint(false);
+                setCogoPreview(null);
+              }
+              return !open;
+            })
+          }
           canvas={canvas}
           onSelectFeature={(id) => {
             setSelected(id);
@@ -2169,7 +2291,7 @@ export default function MapWorkspace({
       {/* 4. Floating Feature Inspector (Desktop only, mobile renders inline in WorkspacePanel).
           It sits below the drawing toolbar, which can reach this corner, and on wider screens
           beside the map controls rather than over them. */}
-      {selectedFeature && !draft && !clearZoneDraft && !layerForm && (
+      {selectedFeature && !cogoOpen && !draft && !clearZoneDraft && !layerForm && (
         <div className="gis-no-print hidden md:block absolute md:top-20 md:end-4 lg:end-20 md:w-96 z-40">
           <FeatureInspector
             feature={selectedFeature}
@@ -2204,6 +2326,30 @@ export default function MapWorkspace({
         </div>
       )}
 
+      {/* 4.5. GP-08 Survey CAD/COGO Numeric Drafting & Vertex Editor Panel */}
+      {data && (
+        <CogoPanel
+          open={cogoOpen}
+          canEdit={Boolean(canEdit)}
+          busy={busy || saving}
+          mapCenter={mapView.center}
+          pickedPoint={cogoPickedPoint}
+          pickingPoint={cogoPickingPoint}
+          selectedFeature={selectedFeature ?? null}
+          selectedLayerLocked={Boolean(selectedLayer?.locked)}
+          onClose={() => {
+            setCogoOpen(false);
+            setCogoPickingPoint(false);
+            setCogoPreview(null);
+          }}
+          onStartPickPoint={() => setCogoPickingPoint(true)}
+          onCancelPickPoint={() => setCogoPickingPoint(false)}
+          onPreviewChange={setCogoPreview}
+          onCreateFeature={handleCreateCogoFeature}
+          onUpdateFeatureGeometry={handleUpdateCogoGeometry}
+        />
+      )}
+
       {/* 5. Dockable Bottom Attribute Table Drawer */}
       {data && (
         <AttributeTableDrawer
@@ -2224,6 +2370,7 @@ export default function MapWorkspace({
             }
           }}
           onBatchMutate={handleBatchMutate}
+          onUpdateFeature={saveFeatureProperties}
         />
       )}
 
