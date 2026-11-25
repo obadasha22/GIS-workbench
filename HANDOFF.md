@@ -54,6 +54,20 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Consolidated GIS Brandkit v1.0 full UI redesign across packages/ui, apps/portal, and apps/web](docs/handoffs/2026-11-25-101-gis-brandkit-v1-consolidated.md).
+On branch `obada/gis-brandkit-v1` (linearly consolidating Brandkit v1.0 foundation record 99
+`e756bd4` + Agent A portal redesign record 100 `48e2f22` + Agent B web redesign `e492116` + Boss
+visual QA polish `db1562c`; pushed to `SAAE-Syria/GIS` feature branch and synced to
+`obadasha22/GIS-workbench` `main` while `SAAE-Syria/GIS` `main` remains at `47f8284`). Replaces
+Damascus Green/Gold and Cairo across the entire frontend with Brandkit v1.0 (self-hosted Tajawal
+WOFF2, 8 official SVG logos + `<GisLogo />`, Light Mist + Dark Navy surfaces with zero dark
+shadows, Summit Navy `#14305E` unified header + Light/Dark toggle on both apps, Style B
+square/miter icons + RTL mirroring, Western digits, and `>= 14 px` typography). Verified locally
+with `pnpm typecheck` (5/5), `pnpm test` (555/555 across 83 files), `pnpm run test:basemap`
+(61/61), `pnpm build`, `pnpm run test:handoff` (9/9), and live Playwright Light/Dark desktop +
+`375 px` mobile AR RTL QA (0 console/page errors, 0 mobile overflow).
+
+Record before:
 [GIS Brandkit v1.0 Portal UI redesign](docs/handoffs/2026-11-25-100-gis-brandkit-portal.md).
 On branch `obada/gis-brandkit-portal` (off `origin/main` `e756bd4`, code commit `85420e9`). Applies
 GIS Brandkit v1.0 across `apps/portal/**`: theme boot + Summit Navy header Light/Dark toggle
