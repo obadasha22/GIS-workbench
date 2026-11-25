@@ -1675,5 +1675,152 @@
       "adoptedToast": "Basemap road adopted into editable layer.",
       "hiddenToast": "Basemap road hidden non-destructively."
     }
+  },
+  "masterImport": {
+    "triggerButton": "Import Master Plan",
+    "title": "Import Master Plan",
+    "subtitle": "Import DWG, DXF, Shapefile, KML/KMZ, GeoJSON, or CSV into Damascus layers.",
+    "stepperLabel": "Import steps",
+    "toastSuccess": "Imported {{count}} features into {{layers}} layer(s).",
+    "steps": {
+      "file": "File",
+      "crs": "CRS & Region",
+      "layers": "Layers & Codes",
+      "gcp": "GCP Align",
+      "import": "Import"
+    },
+    "crs": {
+      "epsg22780": "EPSG:22780 — Levant Stereographic (Marota Plan 101)",
+      "epsg22770": "EPSG:22770 — Syria Lambert",
+      "epsg32637": "EPSG:32637 — WGS84 / UTM Zone 37N",
+      "epsg4326": "EPSG:4326 — WGS84 Geographic (Lng/Lat)",
+      "local": "Local CAD coordinates (unreferenced)"
+    },
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "step1": {
+      "dropTitle": "Drag & drop your master plan file here",
+      "dropHint": "DWG files are decoded locally inside an isolated browser worker.",
+      "chooseFile": "Choose file",
+      "parsing": "Reading spatial file…",
+      "parsingDwg": "Decoding AutoCAD DWG via WebAssembly worker…",
+      "supportedFormats": "Supported formats"
+    },
+    "step2": {
+      "detectedTitle": "Detected Coordinate System (CRS)",
+      "crsOverride": "Coordinate reference system override",
+      "autoOption": "Auto-detected ({{crs}})",
+      "localCrsHint": "Coordinates appear to be in a local CAD grid. Choose a Syrian CRS above or align with control points in Step 4.",
+      "totalEntities": "Total entities",
+      "inRegionCount": "Inside Damascus & Rif",
+      "outOfRegionCount": "Flagged outliers",
+      "outlierExplanation": "{{count}} entities project outside Damascus and Rif Dimashq (for example, a CAD Legend or title block near 0,0).",
+      "skipOutOfRegion": "Skip out-of-region outliers",
+      "skipOutOfRegionHint": "Recommended — filters out stray CAD Legends and off-map symbols before import."
+    },
+    "step3": {
+      "searchPlaceholder": "Search CAD layers…",
+      "selectAll": "Select All",
+      "activeOnly": "Active Only",
+      "selectNone": "None",
+      "noLayersMatch": "No CAD layers match your filter.",
+      "frozenBadge": "Frozen",
+      "offBadge": "Off",
+      "skipInserts": "Skip INSERT furniture / block noise",
+      "skipInsertsHint": "{{count}} INSERT block references found in this file.",
+      "joinParcelCodes": "Join TEXT / MTEXT parcel codes onto enclosing plot polygons",
+      "joinParcelCodesHint": "{{count}} text labels available for spatial parcel-code matching."
+    },
+    "step4": {
+      "enableTitle": "Enable Control-Point (GCP) Alignment",
+      "enableHint": "Align unreferenced or slightly shifted CAD drawings using 2-pt Helmert or 3-pt Affine points.",
+      "skipButton": "Skip — CRS already aligns",
+      "helmertTitle": "2-Point Helmert (Similarity)",
+      "helmertHint": "Shift, rotation, and uniform scale (preserves shapes).",
+      "affineTitle": "3-Point Affine (6-Parameter)",
+      "affineHint": "Full 6-parameter fit including independent X/Y scale and shear.",
+      "pointLabel": "Control point {{index}}",
+      "removePoint": "Remove control point",
+      "sourceX": "Source X",
+      "sourceY": "Source Y",
+      "targetLng": "Target Lng",
+      "targetLat": "Target Lat",
+      "addPoint": "Add control point",
+      "rmsLabel": "Alignment RMS error",
+      "needPointsHint": "Enter at least {{count}} complete control-point pairs to compute alignment.",
+      "invalidNumberError": "Check control point coordinates — all entered fields must be valid numbers.",
+      "degenerateError": "Control points coincide or are collinear; pick well-separated points."
+    },
+    "step5": {
+      "folderSection": "Target Project Folder",
+      "newFolder": "New Project Folder",
+      "existingFolder": "Existing Folder",
+      "noFolder": "No Folder (Ungrouped)",
+      "folderName": "Project folder name",
+      "chooseExistingFolder": "Select existing folder",
+      "layerMappingSection": "CAD-to-GIS Layer Mapping",
+      "perLayerTitle": "1 GIS layer per selected CAD layer",
+      "perLayerHint": "Preserves each CAD layer name and color swatch separately.",
+      "mergeLayerTitle": "Merge all into 1 GIS layer",
+      "mergeLayerHint": "Combines all features into a single layer while keeping sourceLayer attribute.",
+      "mergedLayerName": "Merged layer name",
+      "layerKind": "Default layer kind",
+      "readyFeatures": "Features ready",
+      "targetLayers": "GIS layers",
+      "chunkCount": "Batch chunks",
+      "joinedCodes": "Parcel codes joined",
+      "skippedInvalidNotice": "{{count}} degenerate or invalid CAD geometries will be skipped safely.",
+      "noValidFeatures": "No valid features remain to import. Adjust CRS, outlier filtering, or selected layers.",
+      "importingProgress": "Importing chunks…"
+    },
+    "actions": {
+      "back": "Back",
+      "next": "Next",
+      "importNow": "Import",
+      "importing": "Importing…"
+    },
+    "errors": {
+      "unsupportedFormat": "Unsupported file format. Please select a .dwg, .dxf, .zip (Shapefile), .kml, .kmz, .geojson, or .csv file.",
+      "emptyFile": "No drawable spatial entities or text labels were found in this file.",
+      "dwgWorkerFailed": "Could not decode this DWG file in the browser worker. Try exporting as DXF or verify the DWG version.",
+      "parseFailed": "Could not read this file. Verify it is not corrupted and matches the selected format.",
+      "importFailed": "Batch import failed before completing all chunks. The map has been refreshed to show what was saved."
+    }
+  },
+  "exportModal": {
+    "triggerButton": "Export",
+    "title": "Export Map Data",
+    "subtitle": "Download layers as GeoJSON, AutoCAD DXF, Google Earth KML, or Excel CSV.",
+    "exportLayer": "Export layer",
+    "exportFolder": "Export folder",
+    "scopeLabel": "Export scope",
+    "scopes": {
+      "visible": "Visible layers",
+      "layer": "Single layer",
+      "folder": "Project folder"
+    },
+    "selectLayer": "Choose layer to export",
+    "selectFolder": "Choose project folder to export",
+    "formatLabel": "Output format",
+    "formats": {
+      "geojson": "GeoJSON (.geojson)",
+      "geojsonDesc": "RFC 7946 WGS84 standard for GIS and web maps.",
+      "dxf": "AutoCAD DXF (.dxf)",
+      "dxfDesc": "Projected metric CAD polylines, points, and parcel labels.",
+      "kml": "KML (.kml)",
+      "kmlDesc": "Google Earth placemarks with full attribute metadata.",
+      "csv": "CSV for Excel (.csv)",
+      "csvDesc": "UTF-8 BOM spreadsheet with WGS84 & UTM 37N centroids."
+    },
+    "dxfCrsLabel": "Syrian metric CRS for DXF export",
+    "featureCountLabel": "Features to export",
+    "layerCountLabel": "Layers included",
+    "fileNameLabel": "File name",
+    "emptyWarning": "No features exist in the selected export scope.",
+    "downloadButton": "Download file",
+    "toastSuccess": "Exported {{count}} features to {{fileName}}."
   }
 }

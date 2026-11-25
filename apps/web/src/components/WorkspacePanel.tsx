@@ -35,6 +35,7 @@ import {
   Compass,
   Scissors,
   Route,
+  FileUp,
 } from "lucide-react";
 import {
   BUILDING_MAX_FLOORS,
@@ -61,6 +62,7 @@ import {
   type BasemapGroupId,
   type BasemapGroupState,
 } from "../map/basemap-groups";
+import type { ExportScope } from "./ExportModal";
 import FeatureInspector from "./FeatureInspector";
 import LayerTree from "./LayerTree";
 import MeasurementSummary from "./MeasurementSummary";
@@ -231,6 +233,9 @@ interface WorkspacePanelProps {
   /** GP-11 Snap-to-Road Route Picker & Corridors */
   routeOpen?: boolean;
   onToggleRoute?: () => void;
+  /** GP-13 Master Plan Import Wizard & Multi-Format Export */
+  onOpenMasterPlanImport?: () => void;
+  onOpenExport?: (scope?: ExportScope) => void;
   /** The panel element, so the map can keep its framing clear of it. */
   ref?: React.Ref<HTMLElement>;
 }
@@ -256,6 +261,8 @@ export default function WorkspacePanel({
   onOpenCadTools,
   routeOpen = false,
   onToggleRoute,
+  onOpenMasterPlanImport,
+  onOpenExport,
   canvas,
   referenceLayer,
   namedAreaOutlineDraft,
@@ -1053,6 +1060,16 @@ export default function WorkspacePanel({
                 onDeleteGroup={onDeleteGroup ?? (() => {})}
                 onReorderGroups={onReorderGroups ?? (() => {})}
                 onMoveLayer={onMoveLayer ?? (() => {})}
+                onExportLayer={
+                  onOpenExport
+                    ? (layer) => onOpenExport({ kind: "layer", layerId: layer.id })
+                    : undefined
+                }
+                onExportGroup={
+                  onOpenExport
+                    ? (group) => onOpenExport({ kind: "folder", groupId: group.id })
+                    : undefined
+                }
               />
 
               {referenceLayer && (
@@ -1757,26 +1774,49 @@ export default function WorkspacePanel({
 
               {/* Import & Export */}
               <div className="space-y-2">
+                {onOpenMasterPlanImport && (
+                  <button
+                    type="button"
+                    data-testid="open-master-plan-import-btn"
+                    disabled={!canEdit || disabled}
+                    onClick={onOpenMasterPlanImport}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-[15px] font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-40"
+                  >
+                    <FileUp className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t("masterImport.triggerButton")}</span>
+                  </button>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    data-testid="open-export-modal-btn"
                     onClick={() => {
-                      const geojson = JSON.stringify(exportGeoJSON(data), null, 2);
-                      downloadFile("damascus-gis.geojson", geojson, "application/geo+json");
+                      if (onOpenExport) {
+                        onOpenExport({ kind: "visible" });
+                      } else {
+                        const geojson = JSON.stringify(exportGeoJSON(data), null, 2);
+                        downloadFile("damascus-gis.geojson", geojson, "application/geo+json");
+                      }
                     }}
                     className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all"
                   >
-                    <Download className="size-4 text-primary" />
-                    <span>{t("map.export")}</span>
+                    <Download className="size-4 text-primary" aria-hidden="true" />
+                    <span>{t(onOpenExport ? "exportModal.triggerButton" : "map.export")}</span>
                   </button>
 
-                  <label className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all cursor-pointer">
-                    <Upload className="size-4 text-primary" />
+                  <label
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface active:scale-95 transition-all ${
+                      !canEdit || disabled ? "opacity-40 pointer-events-none" : "cursor-pointer"
+                    }`}
+                  >
+                    <Upload className="size-4 text-primary" aria-hidden="true" />
                     <span>{t("tools.import")}</span>
                     <input
                       ref={fileInputRef}
                       type="file"
                       accept=".geojson,.json"
+                      disabled={!canEdit || disabled}
                       onChange={handleFile}
                       className="hidden"
                     />

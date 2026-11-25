@@ -17,8 +17,28 @@ import {
   type MapData,
   type MapFeature,
 } from "@damascus/shared";
-import { LocalMapError, localMap } from "./local-map";
+import {
+  LocalMapError,
+  chunkImportBatch,
+  localMap,
+  type ImportBatchOptions,
+  type ImportBatchPayload,
+  type ImportProgressCallback,
+} from "./local-map";
 import { alignMarotaImport } from "./marota-registration";
+
+export {
+  chunkImportBatch,
+  IMPORT_CHUNK_MAX_BYTES,
+  IMPORT_CHUNK_MAX_FEATURES,
+  type ImportBatchFeature,
+  type ImportBatchGroup,
+  type ImportBatchLayer,
+  type ImportBatchOptions,
+  type ImportBatchPayload,
+  type ImportBatchResult,
+  type ImportProgressCallback,
+} from "./local-map";
 
 export type Snapshot = Pick<MapData, "layers" | "features">;
 
@@ -35,6 +55,11 @@ export interface MapStore {
   saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride>;
   deleteOverride(id: string, version: number): Promise<void>;
   replace(data: Snapshot): Promise<MapData>;
+  importMapBatch(
+    payload: ImportBatchPayload,
+    onProgress?: ImportProgressCallback,
+    options?: ImportBatchOptions,
+  ): Promise<MapData>;
   history(direction: "undo" | "redo"): Promise<MapData>;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -44,6 +69,16 @@ export interface MapStore {
 
 export const MapStoreContext = createContext<MapStore>(localMap);
 export const useMapStore = () => useContext(MapStoreContext);
+
+/** Executes a chunked batch import through any `MapStore` (shared API or local fallback). */
+export function importMapBatch(
+  store: MapStore,
+  payload: ImportBatchPayload,
+  onProgress?: ImportProgressCallback,
+  options?: ImportBatchOptions,
+): Promise<MapData> {
+  return store.importMapBatch(payload, onProgress, options);
+}
 
 export type Change =
   | { type: "deleteFeature"; id: string; version: number }
@@ -335,6 +370,33 @@ export function createSharedMap(
       const result = await apply(next);
       remember(before);
       return result;
+    },
+    async importMapBatch(payload, onProgress, options) {
+      const chunks = chunkImportBatch(payload, options);
+      const total = payload.features.length;
+      onProgress?.(0, total);
+      if (chunks.length === 0) return data ?? load();
+
+      let done = 0;
+      let importError: unknown = null;
+      try {
+        for (const chunk of chunks) {
+          await request("/manage/map/import", {
+            method: "POST",
+            body: JSON.stringify(chunk),
+          });
+          done += chunk.features.length;
+          onProgress?.(done, total);
+        }
+      } catch (err) {
+        importError = err;
+      }
+
+      if (importError) {
+        await load().catch(() => undefined);
+        throw importError;
+      }
+      return load();
     },
     async history(direction) {
       const from = direction === "undo" ? past : future;

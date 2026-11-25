@@ -47,7 +47,11 @@ import { formatGisNumber, gisNumberLocale } from "@damascus/ui";
 import type { MultiPolygon, Polygon } from "geojson";
 import { Building2, EyeOff, Layers2, Palette, PencilLine, RotateCcw, Scissors, X } from "lucide-react";
 import { localMapError as mapError } from "../lib/local-map";
-import { useMapStore } from "../lib/map-store";
+import {
+  useMapStore,
+  type ImportBatchPayload,
+  type ImportProgressCallback,
+} from "../lib/map-store";
 import { copyName, layerName } from "../lib/names";
 import { validateDraftAgainstSchema } from "../lib/field-schema";
 import { createGisLayersClient, GisLayersError } from "../admin/data/gis-layers";
@@ -88,6 +92,10 @@ import ConflictResolverModal, {
   buildConflictDiff,
   type ConflictDiffRow,
 } from "../components/ConflictResolverModal";
+import MasterPlanImportModal, {
+  type MasterPlanImportSummary,
+} from "../components/MasterPlanImportModal";
+import ExportModal, { type ExportScope } from "../components/ExportModal";
 import PlaceSearch from "../components/PlaceSearch";
 import ToastContainer, { type ToastMessage } from "../components/Toast";
 import { HeaderSlot } from "../components/header-slot";
@@ -319,6 +327,67 @@ export default function MapWorkspace({
     area: NamedArea;
     geometry: AreaGeometry | null;
   } | null>(null);
+
+  // GP-13: Master Plan Import Wizard & Multi-Format Export modal state.
+  const [masterImportOpen, setMasterImportOpen] = useState(false);
+  const [exportModalState, setExportModalState] = useState<{
+    open: boolean;
+    scope?: ExportScope;
+    nonce: number;
+  }>({ open: false, nonce: 0 });
+
+  async function handleExecuteMasterPlanImport(
+    payload: ImportBatchPayload,
+    onProgress: ImportProgressCallback,
+  ) {
+    const reloaded = await mapApi.importMapBatch(payload, onProgress);
+    setData(reloaded);
+    const firstImportedLayerId = payload.layers[0]?.id;
+    if (firstImportedLayerId && reloaded.layers.some((l) => l.id === firstImportedLayerId)) {
+      setActiveLayer(firstImportedLayerId);
+    }
+  }
+
+  function handleMasterPlanImported(summary: MasterPlanImportSummary) {
+    addToast(
+      "success",
+      t("masterImport.toastSuccess", {
+        count: formatGisNumber(summary.importedCount, i18n.language),
+        layers: formatGisNumber(summary.layersCount, i18n.language),
+      }),
+    );
+    if (summary.bounds) {
+      const [minLng, minLat, maxLng, maxLat] = summary.bounds;
+      if (minLng === maxLng && minLat === maxLat) {
+        canvas.current?.goTo([minLng, minLat]);
+      } else {
+        canvas.current?.fitGeometry({
+          type: "Polygon",
+          coordinates: [
+            [
+              [minLng, minLat],
+              [maxLng, minLat],
+              [maxLng, maxLat],
+              [minLng, maxLat],
+              [minLng, minLat],
+            ],
+          ],
+        });
+      }
+    } else if (summary.firstLayerId) {
+      canvas.current?.fitLayer(summary.firstLayerId);
+    }
+  }
+
+  function handleExported(summary: { format: string; count: number; fileName: string }) {
+    addToast(
+      "success",
+      t("exportModal.toastSuccess", {
+        count: formatGisNumber(summary.count, i18n.language),
+        fileName: summary.fileName,
+      }),
+    );
+  }
 
   useEffect(() => {
     const back = backOfficeSession?.data;
@@ -2799,6 +2868,14 @@ export default function MapWorkspace({
           onOpenCadTools={openCadToolsForSelection}
           routeOpen={routeOpen}
           onToggleRoute={toggleRoutePanel}
+          onOpenMasterPlanImport={() => setMasterImportOpen(true)}
+          onOpenExport={(scope) =>
+            setExportModalState((prev) => ({
+              open: true,
+              scope,
+              nonce: prev.nonce + 1,
+            }))
+          }
           canvas={canvas}
           onSelectFeature={(id) => {
             selectSingleFeature(id);
@@ -3578,6 +3655,33 @@ export default function MapWorkspace({
             )
           }
           onClose={() => setConflict(null)}
+        />
+      )}
+
+      {/* 8. GP-13 Master Plan Import Wizard & Multi-Format Export Modals */}
+      {data && masterImportOpen && canEdit && (
+        <MasterPlanImportModal
+          open={masterImportOpen}
+          existingGroups={data.groups ?? []}
+          projects={projects}
+          onClose={() => setMasterImportOpen(false)}
+          onExecuteImport={handleExecuteMasterPlanImport}
+          onImported={handleMasterPlanImported}
+        />
+      )}
+
+      {data && exportModalState.open && (
+        <ExportModal
+          key={exportModalState.nonce}
+          open={exportModalState.open}
+          groups={data.groups ?? []}
+          layers={data.layers}
+          features={data.features}
+          hiddenLayers={hidden}
+          activeLayerId={activeLayer}
+          initialScope={exportModalState.scope}
+          onClose={() => setExportModalState((prev) => ({ ...prev, open: false }))}
+          onExported={handleExported}
         />
       )}
 

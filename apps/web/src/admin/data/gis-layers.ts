@@ -31,7 +31,28 @@ import {
   type MapFeature,
 } from "@damascus/shared";
 import { API_BASE, API_MODE, authToken } from "../../lib/auth";
-import { localMap, LocalMapError } from "../../lib/local-map";
+import {
+  chunkImportBatch,
+  localMap,
+  LocalMapError,
+  type ImportBatchOptions,
+  type ImportBatchPayload,
+  type ImportBatchResult,
+  type ImportProgressCallback,
+} from "../../lib/local-map";
+
+export {
+  chunkImportBatch,
+  IMPORT_CHUNK_MAX_BYTES,
+  IMPORT_CHUNK_MAX_FEATURES,
+  type ImportBatchFeature,
+  type ImportBatchGroup,
+  type ImportBatchLayer,
+  type ImportBatchOptions,
+  type ImportBatchPayload,
+  type ImportBatchResult,
+  type ImportProgressCallback,
+} from "../../lib/local-map";
 
 export class GisLayersError extends Error {
   constructor(
@@ -87,6 +108,11 @@ export interface GisLayersApi {
   saveFeature(id: string, input: FeatureInput): Promise<MapFeature>;
   deleteFeature(id: string, version: number): Promise<void>;
   batchMutateFeatures(mutation: BatchFeatureMutation): Promise<BatchMutateResponse>;
+  importMapBatch(
+    payload: ImportBatchPayload,
+    onProgress?: ImportProgressCallback,
+    options?: ImportBatchOptions,
+  ): Promise<ImportBatchResult>;
   listOverrides(): Promise<BasemapOverride[]>;
   saveOverride(id: string, input: BasemapOverrideInput): Promise<BasemapOverride>;
   deleteOverride(id: string, version: number): Promise<void>;
@@ -279,6 +305,52 @@ export class ApiGisLayersClient implements GisLayersApi {
         body: JSON.stringify(clean),
       }),
     );
+  }
+
+  async importMapBatch(
+    payload: ImportBatchPayload,
+    onProgress?: ImportProgressCallback,
+    options?: ImportBatchOptions,
+  ): Promise<ImportBatchResult> {
+    const chunks = chunkImportBatch(payload, options);
+    const total = payload.features.length;
+    onProgress?.(0, total);
+    let savedGroup: LayerGroup | undefined;
+    let layersCreated = 0;
+    let featuresCreated = 0;
+    let totalWorkspaceFeatures = 0;
+    let done = 0;
+
+    for (const chunk of chunks) {
+      const raw = await this.request<unknown>("/manage/map/import", {
+        method: "POST",
+        body: JSON.stringify(chunk),
+      });
+      if (raw && typeof raw === "object") {
+        const obj = raw as {
+          group?: unknown;
+          layersCreated?: unknown;
+          featuresCreated?: unknown;
+          totalWorkspaceFeatures?: unknown;
+        };
+        if (obj.group) savedGroup = layerGroupSchema.parse(obj.group);
+        if (typeof obj.layersCreated === "number") layersCreated += obj.layersCreated;
+        if (typeof obj.featuresCreated === "number") featuresCreated += obj.featuresCreated;
+        if (typeof obj.totalWorkspaceFeatures === "number") {
+          totalWorkspaceFeatures = obj.totalWorkspaceFeatures;
+        }
+      }
+      done += chunk.features.length;
+      onProgress?.(done, total);
+    }
+
+    return {
+      ...(savedGroup ? { group: savedGroup } : {}),
+      layersCreated,
+      featuresCreated,
+      chunksSent: chunks.length,
+      totalWorkspaceFeatures,
+    };
   }
 
   async listOverrides(): Promise<BasemapOverride[]> {
@@ -679,6 +751,60 @@ export class LocalGisLayersClient implements GisLayersApi {
     return { updated: touched.length, ids: touched };
   }
 
+  async importMapBatch(
+    payload: ImportBatchPayload,
+    onProgress?: ImportProgressCallback,
+    options?: ImportBatchOptions,
+  ): Promise<ImportBatchResult> {
+    if (this.role !== "editor") throw new GisLayersError("access_denied", 403);
+    if (!this.canPublish) {
+      if (payload.group?.published) throw new GisLayersError("access_denied", 403);
+      for (const l of payload.layers) {
+        if (
+          l.published ||
+          l.locked ||
+          l.reviewStatus === "approved" ||
+          l.reviewStatus === "changes_requested" ||
+          l.fieldSchema?.some((f) => f.showToClients)
+        ) {
+          throw new GisLayersError("access_denied", 403);
+        }
+      }
+      if (payload.features.some((f) => f.published)) {
+        throw new GisLayersError("access_denied", 403);
+      }
+    }
+
+    const chunks = chunkImportBatch(payload, options);
+    try {
+      const updated = await localMap.importMapBatch(payload, onProgress, options);
+      const savedGroup = payload.group
+        ? (updated.groups ?? []).find((g) => g.id === payload.group?.id)
+        : undefined;
+      if (savedGroup) {
+        this.appendHistory("layer_group", savedGroup.id, savedGroup.version, {
+          ...savedGroup,
+          deleted: false,
+        });
+      }
+      for (const layerInput of payload.layers) {
+        const saved = updated.layers.find((l) => l.id === layerInput.id);
+        if (saved) {
+          this.appendHistory("layer", saved.id, saved.version, { ...saved, deleted: false });
+        }
+      }
+      return {
+        ...(savedGroup ? { group: savedGroup } : {}),
+        layersCreated: payload.layers.length,
+        featuresCreated: payload.features.length,
+        chunksSent: chunks.length,
+        totalWorkspaceFeatures: updated.features.length,
+      };
+    } catch (err) {
+      this.normalizeLocalError(err);
+    }
+  }
+
   async listOverrides(): Promise<BasemapOverride[]> {
     const data = await localMap.load();
     return [...(data.overrides ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -802,4 +928,14 @@ export function createGisLayersClient(options?: {
     options?.canPublish ?? true,
     options?.actorId ?? "sample-user",
   );
+}
+
+/** Runs a chunked master-plan batch import through a `GisLayersApi` client. */
+export function importMapBatch(
+  client: GisLayersApi,
+  payload: ImportBatchPayload,
+  onProgress?: ImportProgressCallback,
+  options?: ImportBatchOptions,
+): Promise<ImportBatchResult> {
+  return client.importMapBatch(payload, onProgress, options);
 }

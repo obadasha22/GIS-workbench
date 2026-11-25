@@ -7,6 +7,7 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  Download,
   Edit2,
   Eye,
   EyeOff,
@@ -117,6 +118,8 @@ export interface LayerTreeProps {
     targetGroupId: string | null,
     targetIndex: number,
   ) => Promise<void> | void;
+  onExportLayer?: (layer: Layer) => void;
+  onExportGroup?: (group: LayerGroup) => void;
 }
 
 type DragPayload =
@@ -147,6 +150,8 @@ export default function LayerTree({
   onDeleteGroup,
   onReorderGroups,
   onMoveLayer,
+  onExportLayer,
+  onExportGroup,
 }: LayerTreeProps) {
   const { t, i18n } = useTranslation();
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -499,6 +504,19 @@ export default function LayerTree({
               </button>
             )}
 
+            {onExportLayer && (
+              <button
+                type="button"
+                data-testid="layer-export-btn"
+                onClick={() => onExportLayer(layer)}
+                title={t("exportModal.exportLayer")}
+                aria-label={`${t("exportModal.exportLayer")}: ${layerName(layer.name, t)}`}
+                className="p-1 rounded text-ink-muted hover:bg-surface hover:text-primary"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+
             <Link
               to={`/admin/layers/${layer.id}`}
               title={t("layers.actions.manageFeatures")}
@@ -825,9 +843,22 @@ export default function LayerTree({
                   )}
                 </div>
 
-                {canEdit && (
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    {sortedGroups.length > 1 && (
+                <div className="flex items-center gap-0.5 shrink-0">
+                  {onExportGroup && (
+                    <button
+                      type="button"
+                      data-testid="group-export-btn"
+                      onClick={() => onExportGroup(group)}
+                      title={t("exportModal.exportFolder")}
+                      aria-label={`${t("exportModal.exportFolder")}: ${group.name}`}
+                      className="rounded p-1 text-ink-muted hover:bg-surface-elevated hover:text-primary"
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  {canEdit && (
+                    <>
+                      {sortedGroups.length > 1 && (
                       <>
                         <button
                           type="button"
@@ -899,8 +930,9 @@ export default function LayerTree({
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                     </button>
-                  </div>
+                  </>
                 )}
+                </div>
               </div>
             )}
 

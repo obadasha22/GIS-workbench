@@ -6,11 +6,12 @@
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()
   X-Frame-Options: DENY
 
-# The staff console (/admin) may load Esri World Imagery for its satellite switch; the clients'
-# map at / stays on its own origin only.
+# The staff console (/admin) may load Esri World Imagery for its satellite switch and instantiate
+# the bundled same-origin libredwg-web.wasm inside its lazy DWG Web Worker; the clients' map at /
+# stays on its own origin without wasm-unsafe-eval.
 /admin/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://server.arcgisonline.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://server.arcgisonline.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /basemap/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

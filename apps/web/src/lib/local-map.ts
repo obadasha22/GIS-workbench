@@ -1,22 +1,182 @@
 import {
   basemapOverrideInputSchema,
+  batchImportInputSchema,
   featureInputSchema,
   layerGroupInputSchema,
   layerInputSchema,
   mapSchema,
   type BasemapOverride,
   type BasemapOverrideInput,
+  type BatchImportInput,
   type FeatureInput,
+  type Layer,
   type LayerGroup,
   type LayerGroupInput,
   type LayerInput,
   type MapData,
+  type MapFeature,
 } from "@damascus/shared";
 import i18n from "../i18n";
 
 const key = "syria-gis-workspace-v1";
 const maxBytes = 4_000_000;
 const maxGroups = 200;
+
+/** Safe per-request feature count limit below API's 500-feature cap. */
+export const IMPORT_CHUNK_MAX_FEATURES = 450;
+/** Safe per-request UTF-8 payload budget strictly below 1.5 MiB (API cap is 2 MiB). */
+export const IMPORT_CHUNK_MAX_BYTES = 1_450_000;
+const IMPORT_CHUNK_MAX_LAYERS = 180;
+
+export type ImportBatchGroup = LayerGroupInput & { id: string };
+export type ImportBatchLayer = LayerInput & { id: string };
+export type ImportBatchFeature = FeatureInput & { id: string };
+
+export interface ImportBatchPayload {
+  group?: ImportBatchGroup;
+  layers: ImportBatchLayer[];
+  features: ImportBatchFeature[];
+}
+
+export interface ImportBatchOptions {
+  maxFeaturesPerChunk?: number;
+  maxBytesPerChunk?: number;
+}
+
+export type ImportProgressCallback = (done: number, total: number) => void;
+
+export interface ImportBatchResult {
+  group?: LayerGroup;
+  layersCreated: number;
+  featuresCreated: number;
+  chunksSent: number;
+  totalWorkspaceFeatures: number;
+}
+
+const utf8Encoder = new TextEncoder();
+function utf8Bytes(text: string): number {
+  return utf8Encoder.encode(text).byteLength;
+}
+
+/**
+ * Splits a master-plan import payload into sequential `POST /manage/map/import` chunks respecting
+ * both the feature-count cap (default 450, <= 500) and a safe UTF-8 byte budget (< 1.5 MiB).
+ * Target group and layer definitions are sent once in the initial chunk(s), followed by feature-only
+ * chunks that reference those layer UUIDs.
+ */
+export function chunkImportBatch(
+  payload: ImportBatchPayload,
+  options: ImportBatchOptions = {},
+): BatchImportInput[] {
+  const maxFeatures = Math.max(
+    1,
+    Math.min(500, options.maxFeaturesPerChunk ?? IMPORT_CHUNK_MAX_FEATURES),
+  );
+  const maxChunkBytes = Math.max(
+    16_384,
+    Math.min(1_570_000, options.maxBytesPerChunk ?? IMPORT_CHUNK_MAX_BYTES),
+  );
+
+  const normalizedGroup = payload.group
+    ? (() => {
+        const { id, ...rest } = payload.group;
+        return { ...layerGroupInputSchema.parse(rest), id };
+      })()
+    : undefined;
+  const normalizedLayers = payload.layers.map((layer) => {
+    const { id, ...rest } = layer;
+    return { ...layerInputSchema.parse(rest), id };
+  });
+  const normalizedFeatures = payload.features.map((feature) => {
+    const { id, ...rest } = feature;
+    return { ...featureInputSchema.parse(rest), id };
+  });
+
+  if (!normalizedGroup && normalizedLayers.length === 0 && normalizedFeatures.length === 0) {
+    return [];
+  }
+
+  const chunks: BatchImportInput[] = [];
+
+  // Emit layer/group setup chunks first (usually a single chunk).
+  const layerBatches: Array<{ group?: BatchImportInput["group"]; layers: BatchImportInput["layers"] }> =
+    [];
+  if (normalizedGroup || normalizedLayers.length > 0) {
+    let idx = 0;
+    do {
+      const batchLayers = normalizedLayers.slice(idx, idx + IMPORT_CHUNK_MAX_LAYERS);
+      layerBatches.push({
+        ...(idx === 0 && normalizedGroup ? { group: normalizedGroup } : {}),
+        layers: batchLayers,
+      });
+      idx += IMPORT_CHUNK_MAX_LAYERS;
+    } while (idx < normalizedLayers.length);
+  }
+
+  for (let i = 0; i < Math.max(0, layerBatches.length - 1); i++) {
+    const batch = layerBatches[i]!;
+    chunks.push(
+      batchImportInputSchema.parse({
+        ...(batch.group ? { group: batch.group } : {}),
+        layers: batch.layers,
+        features: [],
+      }),
+    );
+  }
+
+  const lastMeta = layerBatches.length > 0 ? layerBatches[layerBatches.length - 1]! : null;
+  let cursor = 0;
+
+  if (lastMeta) {
+    const baseObj = {
+      ...(lastMeta.group ? { group: lastMeta.group } : {}),
+      layers: lastMeta.layers,
+      features: [] as BatchImportInput["features"],
+    };
+    let currentBytes = utf8Bytes(JSON.stringify(baseObj));
+    const packed: BatchImportInput["features"] = [];
+
+    while (cursor < normalizedFeatures.length && packed.length < maxFeatures) {
+      const candidate = normalizedFeatures[cursor]!;
+      const itemBytes = utf8Bytes(JSON.stringify(candidate)) + 1;
+      if (currentBytes + itemBytes > maxChunkBytes) break;
+      packed.push(candidate);
+      currentBytes += itemBytes;
+      cursor += 1;
+    }
+
+    chunks.push(
+      batchImportInputSchema.parse({
+        ...(lastMeta.group ? { group: lastMeta.group } : {}),
+        layers: lastMeta.layers,
+        features: packed,
+      }),
+    );
+  }
+
+  while (cursor < normalizedFeatures.length) {
+    const packed: BatchImportInput["features"] = [];
+    let currentBytes = 32; // `{"layers":[],"features":[]}` overhead
+
+    while (cursor < normalizedFeatures.length && packed.length < maxFeatures) {
+      const candidate = normalizedFeatures[cursor]!;
+      const itemBytes = utf8Bytes(JSON.stringify(candidate)) + 1;
+      if (packed.length > 0 && currentBytes + itemBytes > maxChunkBytes) break;
+      packed.push(candidate);
+      currentBytes += itemBytes;
+      cursor += 1;
+    }
+
+    chunks.push(
+      batchImportInputSchema.parse({
+        layers: [],
+        features: packed,
+      }),
+    );
+  }
+
+  return chunks;
+}
 export class LocalMapError extends Error {}
 type Snapshot = Pick<MapData, "layers" | "features"> & {
   groups?: LayerGroup[];
@@ -194,6 +354,71 @@ export class LocalMapStore {
     this.readCurrent();
     return this.persist(next);
   }
+  importBatchChunk(
+    chunk: BatchImportInput,
+    recordHistory = true,
+  ): { data: MapData; group?: LayerGroup; layersCreated: number; featuresCreated: number } {
+    const clean = batchImportInputSchema.parse(chunk);
+    const previous = this.readCurrent();
+    const now = new Date().toISOString();
+
+    const groupsById = new Map((previous.groups ?? []).map((g) => [g.id, g]));
+    let savedGroup: LayerGroup | undefined;
+    if (clean.group) {
+      const old = groupsById.get(clean.group.id);
+      if (!old && groupsById.size >= maxGroups) throw new LocalMapError("payload_too_large");
+      savedGroup = {
+        ...clean.group,
+        version: (old?.version ?? 0) + 1,
+        updatedAt: now,
+      };
+      groupsById.set(savedGroup.id, savedGroup);
+    }
+
+    const layersById = new Map<string, Layer>(previous.layers.map((l) => [l.id, l]));
+    for (const l of clean.layers) {
+      const old = layersById.get(l.id);
+      const savedLayer: Layer = {
+        ...l,
+        groupId: l.groupId ?? clean.group?.id ?? null,
+        version: (old?.version ?? 0) + 1,
+        updatedAt: now,
+      };
+      layersById.set(savedLayer.id, savedLayer);
+    }
+
+    const featuresById = new Map<string, MapFeature>(previous.features.map((f) => [f.id, f]));
+    for (const f of clean.features) {
+      if (!layersById.has(f.layerId)) throw new LocalMapError("invalid_input");
+      const old = featuresById.get(f.id);
+      const savedFeature: MapFeature = {
+        ...f,
+        version: (old?.version ?? 0) + 1,
+        updatedAt: now,
+      };
+      featuresById.set(savedFeature.id, savedFeature);
+    }
+
+    const nextGroups = [...groupsById.values()].sort(
+      (a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id),
+    );
+    const data = this.persist(
+      {
+        groups: nextGroups,
+        layers: [...layersById.values()],
+        features: [...featuresById.values()],
+        overrides: previous.overrides ?? [],
+      },
+      recordHistory,
+    );
+
+    return {
+      data,
+      ...(savedGroup ? { group: savedGroup } : {}),
+      layersCreated: clean.layers.length,
+      featuresCreated: clean.features.length,
+    };
+  }
   history(direction: "undo" | "redo") {
     const current = this.readCurrent();
     const from = direction === "undo" ? this.past : this.future;
@@ -257,6 +482,30 @@ export const localMap = {
   },
   async replace(data: Snapshot) {
     return locked(() => getStore().replace(data));
+  },
+  async importMapBatch(
+    payload: ImportBatchPayload,
+    onProgress?: ImportProgressCallback,
+    options?: ImportBatchOptions,
+  ): Promise<MapData> {
+    const chunks = chunkImportBatch(payload, options);
+    const total = payload.features.length;
+    onProgress?.(0, total);
+    if (chunks.length === 0) return this.load();
+
+    let latest: MapData | null = null;
+    let done = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i]!;
+      const res = await locked(() => getStore().importBatchChunk(chunk, i === 0));
+      latest = res.data;
+      done += chunk.features.length;
+      onProgress?.(done, total);
+      if (i < chunks.length - 1) {
+        await Promise.resolve();
+      }
+    }
+    return latest ?? this.load();
   },
   async history(direction: "undo" | "redo") {
     return locked(() => getStore().history(direction));
