@@ -341,7 +341,7 @@ export function RoutePickerPanel({
     <aside
       data-testid="route-picker-panel"
       aria-label={t("routes.title")}
-      className="gis-no-print fixed bottom-4 end-4 z-30 flex max-h-[78vh] w-[min(94vw,410px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none md:top-20 md:bottom-auto"
+      className="gis-no-print fixed bottom-4 end-4 z-30 flex max-h-[78vh] w-[min(94vw,410px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100vh-10rem)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3.5 py-2.5">
