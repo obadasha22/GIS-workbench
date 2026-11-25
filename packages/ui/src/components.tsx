@@ -3,8 +3,10 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
+  type ImgHTMLAttributes,
   type ReactNode,
 } from "react";
+import { BRAND_LOGOS, type GisLogoVariant } from "./brand";
 
 // The shared components. No strings inside: every label comes from props, so each app passes
 // its own translations (ar/en). Styles are in components.css.
@@ -329,14 +331,36 @@ export function Legend({ title, items }: { title: string; items: LegendItem[] })
   );
 }
 
-/** The green header with the name and logo. */
-/** The logo mark and product name; wrap it in the app's router link. */
+/** Official GIS Brandkit v1.0 logo mark. Always uses the `_on-dark` variant on navy/dark surfaces. */
+export function GisLogo({
+  variant = "horizontal",
+  onDark = false,
+  alt = "GIS",
+  className,
+  ...props
+}: Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
+  variant?: GisLogoVariant;
+  onDark?: boolean;
+}) {
+  const src = BRAND_LOGOS[variant][onDark ? "dark" : "light"];
+  return (
+    <img
+      src={src}
+      alt={alt}
+      dir="ltr"
+      draggable={false}
+      className={cx("gis-logo", `gis-logo--${variant}`, className)}
+      {...props}
+    />
+  );
+}
+
+/** The Summit Navy header brand lockup (horizontal on-dark logo + product name). */
 export function BrandMark({ name, short }: { name: string; short?: string }) {
   return (
     <>
-      <span className="gis-header__logo" aria-hidden>
-        GIS
-      </span>
+      <GisLogo variant="horizontal" onDark alt="" aria-hidden className="gis-header__logo-img" />
+      <span className="gis-header__divider" aria-hidden />
       {short ? (
         <>
           <span className="gis-header__name gis-header__name--short">{short}</span>
@@ -349,7 +373,7 @@ export function BrandMark({ name, short }: { name: string; short?: string }) {
   );
 }
 
-/** The dark-green app bar. `brand` is usually a router link around a BrandMark. */
+/** The Summit Navy app bar (consistent in light and dark modes). */
 export function Header({ brand, children }: { brand: ReactNode; children?: ReactNode }) {
   return (
     <header className="gis-header">

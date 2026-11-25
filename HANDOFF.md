@@ -54,6 +54,18 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[GIS Brandkit v1.0 UI foundation in packages/ui](docs/handoffs/2026-11-25-99-gis-brandkit-v1-foundation.md).
+On branch `obada/gis-brandkit-foundation` (off consolidated Wave 3 `733aa62`; synced to
+`obadasha22/GIS-workbench` `main` while `SAAE-Syria/GIS` `main` stays at `47f8284`). Bundles
+self-hosted Tajawal WOFF2 fonts (replacing Cairo), all 8 official GIS Brandkit v1.0 SVG logos +
+`<GisLogo />`, full light & dark navy palettes with brand scales and WCAG AA contrast parity in
+`packages/ui`, Style B square/miter icon rules + RTL mirroring, shared `theme.ts` and Western-digit
+`format.ts` helpers, Summit Navy `Header`, and updated favicons. Verified locally with
+`pnpm typecheck` (5/5), `pnpm test` (549/549 across 81 files), `pnpm run test:basemap` (61/61),
+`pnpm build`, and `pnpm run test:handoff`. Ready for Phase 2 parallel UI application across
+`apps/portal/**` and `apps/web/**`.
+
+Record before:
 [Consolidated GIS Pro Wave 3 (GP-06 Layer Tree/Styles + GP-14 Portal Layers/Overrides)](docs/handoffs/2026-11-25-98-gis-wave3-layers-portal-consolidated.md).
 On branch `obada/gis-wave3-layers-portal` (linearly consolidating `GP-06` record 97 `40fedd9` +
 `GP-14` portal commit `abdf7cc` cherry-picked from `17b3797`; synced to `obadasha22/GIS-workbench`

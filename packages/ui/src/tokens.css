@@ -1,60 +1,232 @@
-/* Generated from tokens.ts (tokens.test.ts checks they match). Platform plan section 6. */
-:root {
-  --gis-page: #f4f6f4;
-  --gis-surface: #f4f6f4;
+/* GIS Brandkit v1.0 (November 2026) tokens.
+   Semantic light/dark palettes match tokens.ts (tokens.test.ts checks exact parity and WCAG AA). */
+
+/* Light (default) */
+:root,
+[data-theme="light"] {
+  --gis-page: #f5f7fa;
+  --gis-surface: #f5f7fa;
   --gis-surface-elevated: #ffffff;
-  --gis-ink: #1c2421;
-  --gis-ink-muted: #5b6661;
-  --gis-ink-faint: #66716c;
-  --gis-line: #d8e0db;
-  --gis-header: #12402f;
+  --gis-surface-raised: #ffffff;
+  --gis-surface-sunken: #f5f7fa;
+  --gis-ink: #14305e;
+  --gis-ink-body: #35445e;
+  --gis-ink-muted: #5e6d87;
+  --gis-ink-faint: #5e6d87;
+  --gis-ink-disabled: #9ba6b7;
+  --gis-line: #dce2ea;
+  --gis-line-strong: #b9c0cd;
+  --gis-header: #14305e;
   --gis-on-header: #ffffff;
-  --gis-primary: #1c6b4c;
+  --gis-header-line: #14305e;
+  --gis-primary: #037e87;
+  --gis-primary-hover: #02646c;
   --gis-on-primary: #ffffff;
-  --gis-primary-strong: #12402f;
-  --gis-primary-subtle: #e6f2ec;
-  --gis-gold: #e8b53a;
-  --gis-gold-ink: #7a5b0c;
-  --gis-gold-subtle: #fbefcb;
-  --gis-ok: #1c6b4c;
-  --gis-ok-subtle: #e6f2ec;
+  --gis-primary-strong: #02646c;
+  --gis-primary-subtle: #eafbfc;
+  --gis-link: #037e87;
+  --gis-gold: #4a7bb7;
+  --gis-gold-ink: #214273;
+  --gis-gold-subtle: #f1f7ff;
+  --gis-ok: #4b6113;
+  --gis-ok-subtle: #f4f9ec;
   --gis-warn: #8a5a0b;
   --gis-warn-subtle: #fbefcb;
-  --gis-danger: #a12b2b;
-  --gis-danger-subtle: #fbe9e7;
-  --gis-focus: #e8b53a;
+  --gis-danger: #b42318;
+  --gis-danger-subtle: #feeceb;
+  --gis-focus: #0e98a3;
   --gis-radius: 10px;
   --gis-radius-lg: 12px;
-  --gis-shadow: 0 1px 2px rgb(18 64 47 / 0.06), 0 4px 16px rgb(18 64 47 / 0.08);
-  --gis-font: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --gis-shadow: 0 1px 2px rgb(20 48 94 / 0.06), 0 4px 16px rgb(20 48 94 / 0.08);
+  --gis-font-ui: "Tajawal", "Segoe UI", Tahoma, sans-serif;
+  --gis-font: var(--gis-font-ui);
   color-scheme: light;
 }
 
+/* Dark: deep navy surfaces (never black), height by lightness (no shadow), soft off-white text */
 .dark,
 [data-theme="dark"] {
-  --gis-page: #0f1714;
-  --gis-surface: #0f1714;
-  --gis-surface-elevated: #18231f;
-  --gis-ink: #e8efeb;
-  --gis-ink-muted: #a7b4ae;
-  --gis-ink-faint: #8d9a94;
-  --gis-line: #2d3a35;
-  --gis-header: #0b2a1f;
-  --gis-on-header: #ffffff;
-  --gis-primary: #5cc096;
-  --gis-on-primary: #0f1714;
-  --gis-primary-strong: #8ad6b5;
-  --gis-primary-subtle: #173a2c;
-  --gis-gold: #e8b53a;
-  --gis-gold-ink: #f3d27a;
-  --gis-gold-subtle: #3a2e0c;
-  --gis-ok: #5cc096;
-  --gis-ok-subtle: #173a2c;
+  --gis-page: #0e1828;
+  --gis-surface: #0e1828;
+  --gis-surface-elevated: #172338;
+  --gis-surface-raised: #1f2d45;
+  --gis-surface-sunken: #0e1828;
+  --gis-ink: #e8eef6;
+  --gis-ink-body: #c9d3e1;
+  --gis-ink-muted: #a9b6c9;
+  --gis-ink-faint: #a9b6c9;
+  --gis-ink-disabled: #64738d;
+  --gis-line: #2c3b55;
+  --gis-line-strong: #3e4e6a;
+  --gis-header: #14305e;
+  --gis-on-header: #e8eef6;
+  --gis-header-line: #2c3b55;
+  --gis-primary: #38aeb7;
+  --gis-primary-hover: #5cc3cb;
+  --gis-on-primary: #0e1828;
+  --gis-primary-strong: #5cc3cb;
+  --gis-primary-subtle: #173a40;
+  --gis-link: #5cc3cb;
+  --gis-gold: #6a93c7;
+  --gis-gold-ink: #abc5e5;
+  --gis-gold-subtle: #1c2e4a;
+  --gis-ok: #93ae4f;
+  --gis-ok-subtle: #1e2a14;
   --gis-warn: #f3d27a;
-  --gis-warn-subtle: #3a2e0c;
-  --gis-danger: #f19a92;
-  --gis-danger-subtle: #3d1a18;
-  --gis-focus: #e8b53a;
-  --gis-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.35);
+  --gis-warn-subtle: #362a0f;
+  --gis-danger: #f59e96;
+  --gis-danger-subtle: #3b1c22;
+  --gis-focus: #5cc3cb;
+  --gis-shadow: none;
   color-scheme: dark;
+}
+
+/* Brand scales, Brandkit v1.0 semantic aliases, and typography scale */
+:root {
+  /* Blue (Mountain) */
+  --gis-blue-50: #f1f7ff;
+  --gis-blue-100: #cddef4;
+  --gis-blue-200: #abc5e5;
+  --gis-blue-300: #8bacd6;
+  --gis-blue-400: #6a93c7;
+  --gis-blue-500: #4a7bb7;
+  --gis-blue-600: #3c67a0;
+  --gis-blue-700: #2e5489;
+  --gis-blue-800: #214273;
+  --gis-blue-900: #14305e;
+
+  /* Teal (Water) */
+  --gis-teal-50: #eafbfc;
+  --gis-teal-100: #bee8ec;
+  --gis-teal-200: #90d6db;
+  --gis-teal-300: #5cc3cb;
+  --gis-teal-400: #38aeb7;
+  --gis-teal-500: #0e98a3;
+  --gis-teal-600: #037e87;
+  --gis-teal-700: #02646c;
+  --gis-teal-800: #024c52;
+  --gis-teal-900: #013539;
+
+  /* Green (Land) */
+  --gis-green-50: #f4f9ec;
+  --gis-green-100: #dbe6c6;
+  --gis-green-200: #c2d4a0;
+  --gis-green-300: #aac179;
+  --gis-green-400: #93ae4f;
+  --gis-green-500: #76923a;
+  --gis-green-600: #607927;
+  --gis-green-700: #4b6113;
+  --gis-green-800: #374a01;
+  --gis-green-900: #263400;
+
+  /* Slate (Neutral) */
+  --gis-slate-50: #f5f7fa;
+  --gis-slate-100: #d6dbe3;
+  --gis-slate-200: #b9c0cd;
+  --gis-slate-300: #9ba6b7;
+  --gis-slate-400: #7f8ca2;
+  --gis-slate-500: #64738d;
+  --gis-slate-600: #4a5b78;
+  --gis-slate-700: #35445e;
+  --gis-slate-800: #222f44;
+  --gis-slate-900: #101a2d;
+
+  /* Brandkit v1.0 semantic aliases (single source of truth via var()) */
+  --gis-bg-page: var(--gis-page);
+  --gis-bg-surface: var(--gis-surface-elevated);
+  --gis-bg-raised: var(--gis-surface-raised);
+  --gis-bg-sunken: var(--gis-surface-sunken);
+  --gis-bg-header: var(--gis-header);
+  --gis-border: var(--gis-line);
+  --gis-border-strong: var(--gis-line-strong);
+  --gis-text-title: var(--gis-ink);
+  --gis-text-body: var(--gis-ink-body);
+  --gis-text-muted: var(--gis-ink-muted);
+  --gis-text-disabled: var(--gis-ink-disabled);
+  --gis-text-link: var(--gis-link);
+
+  /* Type scale (Brandkit v1.0: Tajawal only, nothing under 14px) */
+  --gis-display-size: 40px;
+  --gis-display-line: 56px;
+  --gis-display-weight: 800;
+  --gis-h1-size: 32px;
+  --gis-h1-line: 44px;
+  --gis-h1-weight: 700;
+  --gis-h2-size: 24px;
+  --gis-h2-line: 34px;
+  --gis-h2-weight: 700;
+  --gis-h3-size: 18px;
+  --gis-h3-line: 28px;
+  --gis-h3-weight: 700;
+  --gis-number-size: 18px;
+  --gis-number-line: 26px;
+  --gis-number-weight: 700;
+  --gis-body-size: 16px;
+  --gis-body-line: 26px;
+  --gis-body-weight: 500;
+  --gis-input-size: 16px;
+  --gis-input-line: 24px;
+  --gis-input-weight: 500;
+  --gis-button-size: 15px;
+  --gis-button-line: 20px;
+  --gis-button-weight: 700;
+  --gis-small-size: 14px;
+  --gis-small-line: 20px;
+  --gis-small-weight: 500;
+}
+
+/* Type role utilities */
+.gis-display {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-display-size);
+  line-height: var(--gis-display-line);
+  font-weight: var(--gis-display-weight);
+  color: var(--gis-text-title);
+}
+.gis-h1 {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-h1-size);
+  line-height: var(--gis-h1-line);
+  font-weight: var(--gis-h1-weight);
+  color: var(--gis-text-title);
+}
+.gis-h2 {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-h2-size);
+  line-height: var(--gis-h2-line);
+  font-weight: var(--gis-h2-weight);
+  color: var(--gis-text-title);
+}
+.gis-h3 {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-h3-size);
+  line-height: var(--gis-h3-line);
+  font-weight: var(--gis-h3-weight);
+  color: var(--gis-text-title);
+}
+.gis-number {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-number-size);
+  line-height: var(--gis-number-line);
+  font-weight: var(--gis-number-weight);
+  color: var(--gis-text-title);
+}
+.gis-body {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-body-size);
+  line-height: var(--gis-body-line);
+  font-weight: var(--gis-body-weight);
+  color: var(--gis-text-body);
+}
+.gis-button-text {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-button-size);
+  line-height: var(--gis-button-line);
+  font-weight: var(--gis-button-weight);
+}
+.gis-small {
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-small-size);
+  line-height: var(--gis-small-line);
+  font-weight: var(--gis-small-weight);
 }

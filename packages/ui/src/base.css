@@ -1,22 +1,27 @@
-/* Cairo, self-hosted (no Google Fonts call): weights 400 to 800, Arabic and Latin subsets. */
-@import "@fontsource/cairo/arabic-400.css";
-@import "@fontsource/cairo/arabic-600.css";
-@import "@fontsource/cairo/arabic-700.css";
-@import "@fontsource/cairo/arabic-800.css";
-@import "@fontsource/cairo/latin-400.css";
-@import "@fontsource/cairo/latin-600.css";
-@import "@fontsource/cairo/latin-700.css";
-@import "@fontsource/cairo/latin-800.css";
+/* Tajawal, self-hosted WOFF2 (Brandkit v1.0: the only website typeface). */
+@import "./fonts.css";
 
 html {
-  font-family: var(--gis-font);
+  font-family: var(--gis-font-ui);
 }
 
 body {
   margin: 0;
   background-color: var(--gis-page);
-  color: var(--gis-ink);
+  color: var(--gis-ink-body);
+  font-size: var(--gis-body-size);
+  line-height: var(--gis-body-line);
+  font-weight: var(--gis-body-weight);
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--gis-ink);
 }
 
 :focus-visible {
@@ -28,6 +33,18 @@ body {
 .ltr-nums {
   direction: ltr;
   unicode-bidi: isolate;
+}
+
+/* GIS interface icons (style B): 2px stroke, square ends, sharp miter corners. */
+.lucide,
+.gis-icon {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+/* Directional icons mirrored in Arabic (RTL): sign-out, send, undo, redo, arrows, chevrons. */
+[dir="rtl"] .gis-icon-rtl {
+  transform: scaleX(-1);
 }
 
 @media (prefers-reduced-motion: reduce) {

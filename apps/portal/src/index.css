@@ -4,21 +4,31 @@
 @import "@damascus/ui/components.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-/* The shared tokens of packages/ui (platform plan section 6) as Tailwind colours. */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+/* GIS Brandkit v1.0 shared tokens as Tailwind utilities. */
 @theme inline {
-  --font-sans: var(--gis-font);
+  --font-sans: var(--gis-font-ui);
   --color-surface: var(--gis-page);
   --color-surface-elevated: var(--gis-surface-elevated);
+  --color-surface-raised: var(--gis-surface-raised);
+  --color-surface-sunken: var(--gis-surface-sunken);
   --color-ink: var(--gis-ink);
+  --color-ink-body: var(--gis-ink-body);
   --color-ink-muted: var(--gis-ink-muted);
   --color-ink-faint: var(--gis-ink-faint);
+  --color-ink-disabled: var(--gis-ink-disabled);
   --color-primary: var(--gis-primary);
+  --color-primary-hover: var(--gis-primary-hover);
   --color-on-primary: var(--gis-on-primary);
   --color-primary-strong: var(--gis-primary-strong);
   --color-primary-subtle: var(--gis-primary-subtle);
+  --color-link: var(--gis-link);
   --color-line: var(--gis-line);
+  --color-line-strong: var(--gis-line-strong);
   --color-header: var(--gis-header);
   --color-on-header: var(--gis-on-header);
+  --color-header-line: var(--gis-header-line);
   --color-gold: var(--gis-gold);
   --color-gold-ink: var(--gis-gold-ink);
   --color-gold-subtle: var(--gis-gold-subtle);

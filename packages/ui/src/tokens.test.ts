@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CONTRAST_PAIRS, contrast, dark, light, TOKEN_NAMES, type Palette } from "./tokens";
+import {
+  BRAND_SCALES,
+  CONTRAST_PAIRS,
+  contrast,
+  dark,
+  light,
+  TOKEN_NAMES,
+  type Palette,
+} from "./tokens";
 
 // Node built-ins load dynamically: this package has no Node types.
 const fsModule = "node:fs";
@@ -22,6 +30,15 @@ describe("tokens", () => {
     expect(values(block(":root"))).toEqual(light);
     expect(values(block(".dark"))).toEqual(dark);
     for (const palette of [light, dark]) expect(Object.keys(palette)).toEqual([...TOKEN_NAMES]);
+  });
+
+  it("tokens.css holds every Brandkit v1.0 scale step", () => {
+    for (const [family, steps] of Object.entries(BRAND_SCALES)) {
+      for (const [step, hex] of Object.entries(steps)) {
+        const pattern = new RegExp(`--gis-${family}-${step}:\\s*${hex};`, "i");
+        expect(css).toMatch(pattern);
+      }
+    }
   });
 
   it.each([

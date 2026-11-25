@@ -3,40 +3,49 @@
 @import "@damascus/ui/base.css";
 @import "@damascus/ui/components.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-/* The map workspace's glass panels, tinted to the shared palette. */
+/* The map workspace's glass panels, tinted to GIS Brandkit v1.0 (navy/slate, no dark shadows). */
 :root {
-  --color-surface-card: rgb(255 255 255 / 0.88);
-  --color-line-subtle: rgb(216 224 219 / 0.7);
-  --color-backdrop: rgb(18 64 47 / 0.35);
-  --glass-shadow: 0 10px 25px -5px rgb(18 64 47 / 0.1), 0 8px 10px -6px rgb(18 64 47 / 0.05);
+  --color-surface-card: rgb(255 255 255 / 0.92);
+  --color-line-subtle: rgb(220 226 234 / 0.85);
+  --color-backdrop: rgb(20 48 94 / 0.35);
+  --glass-shadow: 0 10px 25px -5px rgb(20 48 94 / 0.1), 0 8px 10px -6px rgb(20 48 94 / 0.05);
 }
 
-.dark {
-  --color-surface-card: rgb(24 35 31 / 0.85);
-  --color-line-subtle: rgb(45 58 53 / 0.7);
-  --color-backdrop: rgb(0 0 0 / 0.65);
-  --glass-shadow: 0 20px 30px -10px rgb(0 0 0 / 0.5), 0 0 1px 1px rgb(255 255 255 / 0.1);
+.dark,
+[data-theme="dark"] {
+  --color-surface-card: rgb(23 35 56 / 0.92);
+  --color-line-subtle: rgb(44 59 85 / 0.9);
+  --color-backdrop: rgb(14 24 40 / 0.72);
+  --glass-shadow: none;
 }
 
-/* The shared tokens of packages/ui (platform plan section 6) as Tailwind colours. */
+/* GIS Brandkit v1.0 shared tokens as Tailwind utilities. */
 @theme inline {
-  --font-sans: var(--gis-font);
+  --font-sans: var(--gis-font-ui);
   --color-surface: var(--gis-page);
   --color-surface-card: var(--color-surface-card);
   --color-surface-elevated: var(--gis-surface-elevated);
+  --color-surface-raised: var(--gis-surface-raised);
+  --color-surface-sunken: var(--gis-surface-sunken);
   --color-ink: var(--gis-ink);
+  --color-ink-body: var(--gis-ink-body);
   --color-ink-muted: var(--gis-ink-muted);
   --color-ink-faint: var(--gis-ink-faint);
+  --color-ink-disabled: var(--gis-ink-disabled);
   --color-primary: var(--gis-primary);
+  --color-primary-hover: var(--gis-primary-hover);
   --color-on-primary: var(--gis-on-primary);
   --color-primary-strong: var(--gis-primary-strong);
   --color-primary-subtle: var(--gis-primary-subtle);
+  --color-link: var(--gis-link);
   --color-line: var(--gis-line);
+  --color-line-strong: var(--gis-line-strong);
   --color-line-subtle: var(--color-line-subtle);
   --color-header: var(--gis-header);
   --color-on-header: var(--gis-on-header);
+  --color-header-line: var(--gis-header-line);
   --color-gold: var(--gis-gold);
   --color-gold-ink: var(--gis-gold-ink);
   --color-gold-subtle: var(--gis-gold-subtle);

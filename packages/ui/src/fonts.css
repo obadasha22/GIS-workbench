@@ -1,0 +1,33 @@
+/* Tajawal, self-hosted WOFF2 (SIL OFL 1.1; zero external Google Fonts calls).
+   The website uses Tajawal exclusively across Arabic and English UI (Brandkit v1.0). */
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/Tajawal-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./assets/fonts/Tajawal-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/Tajawal-Bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./assets/fonts/Tajawal-ExtraBold.woff2") format("woff2");
+}
