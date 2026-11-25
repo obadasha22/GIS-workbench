@@ -107,7 +107,14 @@ import {
   updateMapLayerLabels,
 } from "./map-layers";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { installZoning, ZONING_CLICKABLE, zoningCard, zoningRecord } from "./zoning";
+import {
+  installZoning,
+  setMarotaClearZones,
+  ZONING_CLICKABLE,
+  ZONING_MASK_LAYERS,
+  zoningCard,
+  zoningRecord,
+} from "./zoning";
 import { installMapTheme } from "./map-theme";
 import {
   clearHatchPatterns,
@@ -2414,6 +2421,14 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               else showCard(point, referenceCard(reference, i18n));
               return;
             }
+            const zoningMasks = ZONING_MASK_LAYERS.filter((id) => instance?.getLayer(id));
+            if (
+              zoningMasks.length > 0 &&
+              instance.queryRenderedFeatures(event.point, { layers: zoningMasks }).length > 0
+            ) {
+              clearIdentified();
+              return;
+            }
             // GP-05: Click a z14+ openmaptiles basemap building to Hide or Adopt & Edit.
             if (current.current.onPickBasemapBuilding && instance.getZoom() >= 14) {
               const buildingLayers = ["building-3d", "building"].filter((id) =>
@@ -2649,6 +2664,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       })
       .sort((a, b) => sortKeyFor(layerById.get(a.layerId)) - sortKeyFor(layerById.get(b.layerId)));
 
+    setMarotaClearZones(m, rendered);
     const hatchSpecs: HatchPatternSpec[] = [];
     const corridorFeatures: GeoJSON.Feature[] = [];
     const corridorArrowFeatures: GeoJSON.Feature[] = [];

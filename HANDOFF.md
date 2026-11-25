@@ -54,6 +54,12 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Marota DWG and satellite alignment](docs/handoffs/2026-11-25-108-marota-ground-check.md).
+The local `obada/marota-ground-check` branch uses registered CAD plots and islands as clear zones
+for the team map. FA225 retained its Plan 101 geometry. The district imagery comparison was
+registered independently for review.
+
+Previous record:
 [Consolidated GIS Pro Wave 6 (GP-13 Master Plan Import, Export & Promotion) & Full Live Rollout](docs/handoffs/2026-11-25-107-gis-wave6-complete.md).
 On branch `obada/gis-wave6-complete` (linearly consolidating Wave 6 Agent A `GP-13` Part 1 record
 106 `e046cd4` + Agent B `GP-13` Part 2 feature-to-parcel/listing promotion `420ff5b` + Boss

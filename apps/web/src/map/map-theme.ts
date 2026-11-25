@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { updateZoningMaskColour } from "./zoning";
 
 type PaintValues = Record<string, unknown>;
 type DarkMetadata = Record<string, PaintValues>;
@@ -107,6 +108,7 @@ function applyTheme(map: MapLibreMap, state: ThemeState): void {
     }
   }
 
+  updateZoningMaskColour(map);
   applyContourTheme(map, state, dark);
 }
 

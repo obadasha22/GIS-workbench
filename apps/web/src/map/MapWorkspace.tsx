@@ -2789,7 +2789,7 @@ export default function MapWorkspace({
         {/* 3. Floating Bottom Navigation Controls; on phones only beside the closed sheet, since
             above an open one they would run under the drawing toolbar (pinch still zooms). */}
         <div
-          className={`gis-no-print gis-above-sheet absolute bottom-4 end-4 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 z-20 ${
+          className={`gis-no-print gis-above-sheet absolute bottom-4 end-4 z-40 md:bottom-[calc(var(--gis-credits)+0.75rem)] md:end-6 md:z-20 ${
             sheet === "peek" ? "" : "max-md:hidden"
           }`}
           style={{ "--gis-credits": `${Math.round(credits)}px` } as CSSProperties}
