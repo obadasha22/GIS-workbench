@@ -54,6 +54,21 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Wave 5 GP-12 Headless CAD/GIS Importers, Post-Processor & Multi-Format Exporters](docs/handoffs/2026-11-25-104-gis-wave5-importers-exporters.md).
+On branch `obada/gis-wave5-importers-exporters` (off `origin/main` `401a1ec`, code commit `646dd58`).
+Adds `@mlightcad/libredwg-web` (strictly isolated inside lazy `dwg-worker.ts` with same-origin bundled
+WASM) and `fflate` to `@damascus/web`, and implements the complete headless GP-12 engine under
+`apps/web/src/map/importers/**`: unified `CadDocument` dispatcher, pure TypeScript ASCII DXF parser
+(frozen/off layers, bulges/arcs/circles/ellipses/splines/hatches, Arabic UTF-8/Windows-1256/`\U+XXXX`),
+isolated DWG worker + pure mapper, Shapefile `.zip` (`.shp`/`.dbf`/`.prj`), KML/KMZ, GeoJSON, CSV/TSV
+(+ WKT & CRS projection), Master Plan post-processor (Damascus CRS auto-detection, `(0,0)` Legend
+outlier filter, frozen/off & `INSERT` filtering, deduplicated `TEXT`-to-polygon parcel code join,
+2-pt Helmert / 3-pt Affine GCP alignment), and GeoJSON/metric DXF/KML/UTF-8 BOM CSV exporters.
+Verified locally with `pnpm typecheck` (5/5), `pnpm --filter @damascus/web test` (307/307 across 53
+files; 628/628 across 97 workspace files), `pnpm run test:basemap` (61/61), `pnpm build`,
+`pnpm run format:handoff`, and `pnpm run test:handoff`.
+
+Record before:
 [Consolidated GIS Pro Wave 4 (GP-07 Snapping/Ortho, GP-08 COGO, GP-09/11/12 Headless Engines, GP-10 Table)](docs/handoffs/2026-11-25-103-gis-wave4-consolidated.md).
 On branch `obada/gis-wave4-consolidated` (linearly consolidating Agent A `GP-07`/`08`/`10` record
 102 `8f2ba03` + Agent B `GP-09`/`11`/`12` headless engines `68abf6e`; pushed to `SAAE-Syria/GIS`
