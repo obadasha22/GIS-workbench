@@ -54,6 +54,19 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Wave 5 Agent A — GP-09 CAD Geometry Operations UI & GP-11 Snap-to-Road Corridors UI](docs/handoffs/2026-11-25-104-gis-wave5-geo-ops-routes-ui.md).
+On branch `obada/gis-wave5-geo-ops-routes-ui` (off `origin/main` `401a1ec`, code commit `44dd227`).
+Wires `geo-ops.ts` into `/admin/map` via Brandkit v1.0 `CadToolsPanel` + Shift+Click / checkbox
+multi-select (undoable split-by-line, courtyard hole cut, polygon merge/union, clip/erase, and
+single/batch metric ΔX/ΔY/rotate/scale with live map preview, respecting RBAC & `layer.locked`),
+and wires `road-router.ts` via `RoutePickerPanel` + `MapCanvas` viewport `openmaptiles:transportation`
+extraction (multi-waypoint A* snap-to-road routing with `respectOneway` & fallback badge, planned
+street corridor widths + direction arrows, single basemap road adopt/hide via `hide_road` override,
+and persistent Light/Dark corridor + arrow rendering). Verified locally with `pnpm typecheck` (5/5),
+`pnpm test` (623/623 across 91 files, including `apps/web` 302/47), `pnpm run test:basemap` (61/61),
+`pnpm build`, and `pnpm run test:handoff`. Playwright E2E and live device checks not run.
+
+Record before:
 [Consolidated GIS Pro Wave 4 (GP-07 Snapping/Ortho, GP-08 COGO, GP-09/11/12 Headless Engines, GP-10 Table)](docs/handoffs/2026-11-25-103-gis-wave4-consolidated.md).
 On branch `obada/gis-wave4-consolidated` (linearly consolidating Agent A `GP-07`/`08`/`10` record
 102 `8f2ba03` + Agent B `GP-09`/`11`/`12` headless engines `68abf6e`; pushed to `SAAE-Syria/GIS`
