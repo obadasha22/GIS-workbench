@@ -8,6 +8,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { isMarotaImport } from "../lib/marota-registration";
+import { getFa225DisplayFill } from "./marota-fa225";
 import { addRoadAwareLayer } from "./road-layer-order";
 import {
   Map,
@@ -1423,7 +1424,12 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "areas",
             type: "fill",
             source: sourceId,
-            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
+            filter: [
+              "all",
+              ["==", ["geometry-type"], "Polygon"],
+              ["!", ["has", "height"]],
+              ["!=", ["get", "parcelRoadDisplay"], "boundary"],
+            ],
             layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
               "fill-color": ["get", "color"],
@@ -1439,6 +1445,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               ["==", ["geometry-type"], "Polygon"],
               ["!", ["has", "height"]],
               ["has", "hatchPattern"],
+              ["!=", ["get", "parcelRoadDisplay"], "boundary"],
             ],
             layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
@@ -1508,6 +1515,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
+              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               [
                 "any",
@@ -1534,6 +1542,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
+              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               ["!", ["get", "selected"]],
               ["==", ["get", "outlineStyle"], "dashed"],
@@ -1553,6 +1562,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
+              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               ["!", ["get", "selected"]],
               ["==", ["get", "outlineStyle"], "dotted"],
@@ -2674,7 +2684,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     const corridorFeatures: GeoJSON.Feature[] = [];
     const corridorArrowFeatures: GeoJSON.Feature[] = [];
 
-    const geoFeatures = rendered.map((f) => {
+    const geoFeatures = rendered.flatMap((f): GeoJSON.Feature[] => {
       const layer = layerById.get(f.layerId);
       const layerOpacity = opacities[f.layerId] ?? 1;
       const isSelected = props.selected === f.id || selectedSet.has(f.id);
@@ -2740,18 +2750,28 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         }
       }
 
-      return {
+      const marotaParcel =
+        (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") &&
+        properties.height === undefined &&
+        f.properties["النوع"] === "مقسم مخطط" &&
+        isMarotaImport(f.properties);
+      const feature = {
         type: "Feature" as const,
         id: f.id,
         geometry: f.geometry,
-        properties:
-          (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") &&
-          properties.height === undefined &&
-          f.properties["النوع"] === "مقسم مخطط" &&
-          isMarotaImport(f.properties)
-            ? { ...properties, belowBasemapRoads: true }
-            : properties,
+        properties: marotaParcel ? { ...properties, belowBasemapRoads: true } : properties,
       };
+      const displayFill = marotaParcel ? getFa225DisplayFill(f) : null;
+      if (!displayFill) return [feature];
+
+      return [
+        { ...feature, properties: { ...feature.properties, parcelRoadDisplay: "boundary" } },
+        {
+          type: "Feature",
+          geometry: displayFill,
+          properties: { ...feature.properties, parcelRoadDisplay: "fill" },
+        },
+      ];
     });
 
     // Register DPR-aware canvas hatch textures before updating GeoJSON data.
