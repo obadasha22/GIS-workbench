@@ -51,14 +51,14 @@ function PackagesList() {
             <button
               type="button"
               onClick={() => setEditing(p)}
-              className="flex h-full w-full flex-col gap-2 rounded-xl border border-line bg-surface-elevated p-4 text-start transition-colors hover:border-primary"
+              className="flex h-full w-full flex-col gap-2 rounded-[4px] border border-line-strong bg-surface-elevated p-4 text-start transition-colors hover:border-primary"
             >
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-bold text-ink">
                   {en && p.name.en ? p.name.en : p.name.ar}
                 </span>
                 {p.isDefault && (
-                  <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-sm font-bold text-primary-strong">
+                  <span className="rounded-[2px] bg-primary-subtle px-2.5 py-0.5 text-sm font-bold text-primary-strong">
                     {t("admin.access.default")}
                   </span>
                 )}
@@ -148,7 +148,7 @@ function PackageDialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
       <form
         onSubmit={save}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-raised shadow-xl dark:shadow-none sm:rounded-2xl"
+        className="solid-panel flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-[4px] border border-line-strong bg-surface-raised"
       >
         <h2 className="border-b border-line px-4 py-3 text-lg font-bold text-ink sm:px-6">
           {current ? t("admin.access.editPackage") : t("admin.access.newPackage")}
@@ -176,7 +176,7 @@ function PackageDialog({
               />
             </Field>
           </div>
-          <label className="flex min-h-11 items-start gap-2 rounded-xl border border-line bg-surface p-3 text-sm text-ink">
+          <label className="flex min-h-11 items-start gap-2 rounded-[4px] border border-line bg-surface p-3 text-sm text-ink">
             <input
               type="checkbox"
               className="mt-0.5 size-5 accent-primary"

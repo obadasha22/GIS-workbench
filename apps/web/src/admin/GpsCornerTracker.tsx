@@ -134,7 +134,7 @@ export default function GpsCornerTracker({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-3.5 text-sm text-ink">
+    <div className="rounded-[4px] border border-line bg-surface p-3.5 text-sm text-ink">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-bold text-ink">
           <MapPin className="size-4 text-primary" aria-hidden="true" />
@@ -160,7 +160,7 @@ export default function GpsCornerTracker({
       )}
 
       {corners.length > 0 && (
-        <div className="mt-3 max-h-40 overflow-y-auto space-y-1.5 rounded-lg border border-line bg-surface-elevated p-2.5">
+        <div className="mt-3 max-h-40 overflow-y-auto space-y-1.5 rounded-[4px] border border-line bg-surface-elevated p-2.5">
           {corners.map((c, i) => (
             <div key={i} className="flex items-center justify-between gap-2 text-sm">
               <span className="font-medium text-ink">

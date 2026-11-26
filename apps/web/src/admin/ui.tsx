@@ -13,7 +13,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none disabled:opacity-60";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none disabled:opacity-60";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: "primary" | "plain" | "danger";
@@ -21,13 +21,13 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Button({ tone = "plain", className = "", ...props }: ButtonProps) {
   const tones = {
     primary: "bg-primary text-on-primary hover:bg-primary-hover",
-    plain: "border border-line bg-surface-elevated text-ink hover:bg-surface",
+    plain: "border border-line-strong bg-surface-elevated text-ink hover:bg-surface",
     danger: "border border-danger bg-surface-elevated text-danger hover:bg-danger-subtle",
   };
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[15px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${tones[tone]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] px-3.5 py-2 text-[15px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${tones[tone]} ${className}`}
       {...props}
     />
   );
@@ -35,24 +35,24 @@ export function Button({ tone = "plain", className = "", ...props }: ButtonProps
 
 const statusTones: Record<string, string> = {
   draft: "bg-surface text-ink-muted border border-line",
-  in_review: "bg-warn-subtle text-warn",
-  published: "bg-ok-subtle text-ok",
-  active: "bg-ok-subtle text-ok",
-  under_offer: "bg-gold-subtle text-gold-ink",
-  pending: "bg-warn-subtle text-warn",
-  approved: "bg-ok-subtle text-ok",
-  accepted: "bg-ok-subtle text-ok",
-  open: "bg-gold-subtle text-gold-ink",
-  rejected: "bg-danger-subtle text-danger",
-  changes_requested: "bg-warn-subtle text-warn",
-  suspended: "bg-danger-subtle text-danger",
+  in_review: "bg-warn-subtle text-warn border border-warn/30",
+  published: "bg-ok-subtle text-ok border border-ok/30",
+  active: "bg-ok-subtle text-ok border border-ok/30",
+  under_offer: "bg-gold-subtle text-gold-ink border border-gold/30",
+  pending: "bg-warn-subtle text-warn border border-warn/30",
+  approved: "bg-ok-subtle text-ok border border-ok/30",
+  accepted: "bg-ok-subtle text-ok border border-ok/30",
+  open: "bg-gold-subtle text-gold-ink border border-gold/30",
+  rejected: "bg-danger-subtle text-danger border border-danger/30",
+  changes_requested: "bg-warn-subtle text-warn border border-warn/30",
+  suspended: "bg-danger-subtle text-danger border border-danger/30",
 };
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return (
     <span
-      className={`inline-block shrink-0 rounded-full px-2.5 py-0.5 text-sm font-bold ${
-        statusTones[status] ?? "bg-surface text-ink-muted"
+      className={`inline-block shrink-0 rounded-[2px] px-2 py-0.5 text-sm font-bold ${
+        statusTones[status] ?? "bg-surface text-ink-muted border border-line"
       }`}
     >
       {t(`admin.status.${status}`)}
@@ -65,8 +65,10 @@ export function FormMessage({ tone, children }: { tone: "error" | "ok"; children
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-lg px-3.5 py-2.5 text-sm font-medium ${
-        tone === "error" ? "bg-danger-subtle text-danger" : "bg-ok-subtle text-ok"
+      className={`rounded-[4px] border-s-[3px] px-3.5 py-2.5 text-sm font-medium ${
+        tone === "error"
+          ? "border-danger bg-danger-subtle text-danger"
+          : "border-ok bg-ok-subtle text-ok"
       }`}
     >
       {children}

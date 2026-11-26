@@ -72,7 +72,7 @@ function InvitationsList() {
               setStatus(e.target.value as InvitationStatus | "");
               setPage(1);
             }}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+            className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
             aria-label={t("admin.invitations.filterStatus")}
           >
             <option value="">{t("admin.invitations.allStatuses")}</option>
@@ -99,7 +99,7 @@ function InvitationsList() {
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
+      <div className="mt-4 overflow-hidden rounded-[4px] border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm text-ink">
             <thead className="border-b border-line bg-surface text-ink-muted">
@@ -122,7 +122,7 @@ function InvitationsList() {
                     {inv.email}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
+                    <span className="rounded-[2px] bg-surface px-2.5 py-0.5 font-bold text-ink">
                       {t(`admin.roles.${inv.role}`)}
                     </span>
                   </td>
@@ -256,7 +256,7 @@ function LinkBox({ invitation, onClose }: { invitation: InvitationCreated; onClo
   const url = inviteUrl(invitation.token);
   const message = t("admin.invitations.shareText", { url });
   return (
-    <div className="mt-4 rounded-xl border border-line bg-surface-elevated p-4">
+    <div className="mt-4 rounded-[4px] border border-line bg-surface-elevated p-4">
       <p className="text-base font-bold text-ink">{t("admin.invitations.createdTitle")}</p>
       <p className="mt-1 text-sm text-ink-muted">
         {t(
@@ -289,7 +289,7 @@ function LinkBox({ invitation, onClose }: { invitation: InvitationCreated; onClo
             href={`https://wa.me/?text=${encodeURIComponent(message)}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center rounded-lg border border-line px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+            className="inline-flex items-center rounded-[4px] border border-line px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
           >
             {t("admin.invitations.whatsapp")}
           </a>
@@ -354,7 +354,7 @@ function CreateModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+      <div className="solid-panel max-h-full w-full max-w-md overflow-y-auto rounded-[4px] border border-line-strong bg-surface-raised p-6">
         <h2 className="text-lg font-bold text-ink">{t("admin.invitations.newTitle")}</h2>
         <p className="mt-1 text-sm text-ink-muted">{t("admin.invitations.newHint")}</p>
 

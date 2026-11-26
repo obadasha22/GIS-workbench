@@ -58,32 +58,26 @@
 }
 
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-/* Glassmorphism helpers */
+/* Crisp opaque Brandkit v1.0 surfaces over WebGL maps (no hazy glass blur or squircles) */
 .glass-panel {
-  background: var(--color-surface-card);
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid var(--color-line-subtle);
-  box-shadow: var(--glass-shadow);
+  background: var(--gis-surface-elevated);
+  border: 1px solid var(--gis-line-strong);
+  box-shadow: var(--gis-shadow);
 }
 
-/* Large panels over the map: an opaque surface without the blur, which would be redone over
-   the WebGL map on every frame it moves. */
 .solid-panel {
   background: var(--gis-surface-elevated);
-  border: 1px solid var(--color-line-subtle);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid var(--gis-line-strong);
+  box-shadow: var(--gis-shadow);
 }
 
 .glass-pill {
-  background: var(--color-surface-card);
-  backdrop-filter: blur(16px) saturate(190%);
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
-  border: 1px solid var(--color-line-subtle);
-  box-shadow: var(--glass-shadow);
+  background: var(--gis-surface-elevated);
+  border: 1px solid var(--gis-line-strong);
+  box-shadow: var(--gis-shadow);
 }
 
 /* Custom sleek scrollbar */
@@ -98,19 +92,19 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background: var(--gis-line);
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--gis-ink-faint);
 }
 
-/* Phones: the shell is exactly the viewport and the map takes the space under the 60px
+/* Phones: the shell is exactly the viewport and the map takes the space under the 56px
    Summit Navy header, so the page itself does not scroll. map/workspace.css sizes the map and the sheet. */
 @media (max-width: 767px) {
   .gis-shell {
     height: 100vh;
-    height: 100svh;
+    height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }

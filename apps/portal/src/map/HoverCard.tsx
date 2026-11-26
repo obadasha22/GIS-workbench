@@ -103,7 +103,7 @@ export default function HoverCard({
   return (
     <div
       data-testid="hover-card"
-      className="pointer-events-none absolute z-[7] overflow-hidden rounded-xl border border-line bg-surface-raised shadow-xl dark:shadow-none"
+      className="pointer-events-none absolute z-[7] overflow-hidden rounded-[4px] border border-primary bg-surface-raised shadow-md dark:shadow-none"
       style={{ left, top, width: WIDTH }}
     >
       <Photo category={listing.category} coverKey={listing.coverKey} className="h-28 w-full" />

@@ -49,7 +49,7 @@ function RequestsList() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
+            className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
             aria-label={t("admin.requests.filterStatus")}
           >
             <option value="">{t("admin.requests.allStatuses")}</option>
@@ -62,7 +62,7 @@ function RequestsList() {
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
+      <div className="mt-4 overflow-hidden rounded-[4px] border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm text-ink-body">
             <thead className="border-b border-line bg-surface text-ink-muted">
@@ -81,7 +81,7 @@ function RequestsList() {
                     <p className="font-bold text-ink">{req.displayName}</p>
                     <p className="text-sm text-ink-muted">
                       <span dir="ltr">{req.email}</span>{" "}
-                      <span className="rounded-full bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
+                      <span className="rounded-[2px] bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
                         {t("admin.requests.emailUnverified")}
                       </span>
                     </p>
@@ -96,7 +96,7 @@ function RequestsList() {
                     <p className="text-sm font-medium text-warn">{t("admin.requests.callFirst")}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
+                    <span className="rounded-[2px] bg-surface px-2.5 py-0.5 font-bold text-ink">
                       {t(`admin.roles.${req.kind}`)}
                     </span>
                     {req.agencyName && (
@@ -236,7 +236,7 @@ function DecisionModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
       <div
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-2xl border border-line bg-surface-raised p-5 shadow-xl dark:shadow-none sm:p-6 ${
+        className={`solid-panel max-h-[92dvh] w-full overflow-y-auto rounded-[4px] border border-line-strong bg-surface-raised p-5 sm:p-6 ${
           choosingAccess ? "max-w-2xl" : "max-w-md"
         }`}
       >

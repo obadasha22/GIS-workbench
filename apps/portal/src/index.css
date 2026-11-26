@@ -146,6 +146,7 @@
   background: var(--gis-surface-raised);
   color: var(--gis-ink-muted);
   border: 1px solid var(--gis-line);
+  border-radius: var(--gis-radius-xs);
 }
 .gis-results-map .maplibregl-ctrl-attrib a {
   color: var(--gis-link);
@@ -170,7 +171,7 @@
   font-size: 18px;
   line-height: 1;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--gis-radius-xs);
 }
 .maplibregl-popup-close-button:hover {
   background: var(--gis-page);

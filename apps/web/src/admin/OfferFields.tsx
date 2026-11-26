@@ -40,7 +40,7 @@ export default function OfferFields({
   const forms = catalogCodes(catalog, "investment_form");
 
   return (
-    <fieldset className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4">
+    <fieldset className="space-y-3 rounded-[4px] border border-line bg-surface-elevated p-4">
       <legend className="px-1 text-base font-bold text-ink">{t("admin.listings.offer")}</legend>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t("admin.listings.fields.offerMethod")}>

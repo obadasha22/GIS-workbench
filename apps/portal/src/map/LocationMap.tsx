@@ -137,10 +137,10 @@ export default function LocationMap({ listing }: { listing: ListingPublic }) {
   }, [listing.id, i18n.language]);
 
   return (
-    <div className="relative h-72 overflow-hidden rounded-xl border border-line bg-surface sm:h-80">
+    <div className="relative h-72 overflow-hidden rounded-[4px] border border-line bg-surface sm:h-80">
       <div ref={container} className="h-full w-full" />
       {failed && (
-        <p className="absolute inset-x-3 top-3 rounded-lg bg-warn-subtle p-3 text-sm text-warn">
+        <p className="absolute inset-x-3 top-3 rounded-[4px] bg-warn-subtle p-3 text-sm text-warn">
           {t("map.failed")}
         </p>
       )}

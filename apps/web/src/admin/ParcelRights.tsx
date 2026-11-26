@@ -48,7 +48,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
       </h2>
       <div>
         <div
-          className="h-2 overflow-hidden rounded-full bg-surface"
+          className="h-2 overflow-hidden rounded-[2px] bg-surface"
           role="meter"
           aria-valuemin={0}
           aria-valuemax={SHARES_TOTAL}
@@ -56,7 +56,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
           aria-label={t("admin.rights.sharesHeld")}
         >
           <div
-            className="h-full rounded-full bg-primary"
+            className="h-full rounded-[2px] bg-primary"
             style={{ width: `${Math.min(100, (held / SHARES_TOTAL) * 100)}%` }}
           />
         </div>
@@ -67,7 +67,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
           })}
         </p>
       </div>
-      <ul className="divide-y divide-line rounded-lg border border-line">
+      <ul className="divide-y divide-line rounded-[4px] border border-line">
         {rights.length === 0 && (
           <li className="p-3 text-sm text-ink-muted">{t("admin.rights.none")}</li>
         )}
@@ -88,7 +88,7 @@ export default function ParcelRights({ parcel }: { parcel: Parcel }) {
               onClick={() => remove(right.id)}
               title={t("admin.rights.delete")}
               aria-label={t("admin.rights.delete")}
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-subtle hover:text-danger"
+              className="flex size-9 shrink-0 items-center justify-center rounded-[4px] text-ink-muted hover:bg-danger-subtle hover:text-danger"
             >
               <Trash2 className="size-4" />
             </button>
@@ -187,7 +187,7 @@ function AddRight({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-surface p-3.5">
+    <div className="space-y-3 rounded-[4px] border border-line bg-surface p-3.5">
       {party ? (
         <div className="flex items-center justify-between gap-2 text-base font-medium text-ink">
           <span className="truncate">{party.name.ar}</span>
@@ -251,7 +251,7 @@ function AddRight({
               onChange={(e) => setQuery(e.target.value)}
             />
           </Field>
-          <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface-elevated">
+          <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-[4px] border border-line bg-surface-elevated">
             {found.slice(0, 8).map((p) => (
               <li key={p.id}>
                 <button

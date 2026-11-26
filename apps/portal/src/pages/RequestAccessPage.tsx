@@ -104,14 +104,14 @@ export default function RequestAccessPage() {
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
+      <div className="w-full max-w-lg rounded-[4px] border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
         <h1 className="gis-h2 text-ink">{t("accessRequest.title")}</h1>
         <p className="mt-1.5 text-sm text-ink-muted">{t("accessRequest.subtitle")}</p>
 
         {error && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
+            className="mt-4 rounded-[4px] border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
           >
             {error}
             {hasAccount && (
@@ -144,7 +144,7 @@ export default function RequestAccessPage() {
               <button
                 type="button"
                 onClick={() => setKind("member")}
-                className={`min-h-11 rounded-xl border p-2.5 text-center text-sm font-bold transition-colors ${
+                className={`min-h-11 rounded-[4px] border p-2.5 text-center text-sm font-bold transition-colors ${
                   kind === "member"
                     ? "border-primary bg-primary-subtle text-primary-strong"
                     : "border-line bg-surface-sunken text-ink hover:border-line-strong"
@@ -155,7 +155,7 @@ export default function RequestAccessPage() {
               <button
                 type="button"
                 onClick={() => setKind("agent")}
-                className={`min-h-11 rounded-xl border p-2.5 text-center text-sm font-bold transition-colors ${
+                className={`min-h-11 rounded-[4px] border p-2.5 text-center text-sm font-bold transition-colors ${
                   kind === "agent"
                     ? "border-primary bg-primary-subtle text-primary-strong"
                     : "border-line bg-surface-sunken text-ink hover:border-line-strong"
@@ -251,7 +251,7 @@ export default function RequestAccessPage() {
           <button
             type="submit"
             disabled={busy || !ready}
-            className="gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none"
+            className="gis-button-text min-h-11 w-full rounded-[4px] bg-primary px-4 py-2.5 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none"
           >
             {busy ? t("accessRequest.submitting") : t("accessRequest.submitButton")}
           </button>

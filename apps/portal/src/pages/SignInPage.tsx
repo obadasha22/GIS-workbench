@@ -9,7 +9,7 @@ type Mode = "signIn" | "forgot" | "reset";
 const PASSWORD_MIN = 8;
 const field = "gis-input mt-1.5";
 const primary =
-  "gis-button-text min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none";
+  "gis-button-text min-h-11 w-full rounded-[4px] bg-primary px-4 py-2.5 text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50 dark:shadow-none";
 const textLink = "font-bold text-link underline hover:text-primary-hover";
 
 export default function SignInPage() {
@@ -107,7 +107,7 @@ export default function SignInPage() {
               key={sample.id}
               type="button"
               onClick={() => useSample(sample.id)}
-              className="min-h-11 rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5 text-start text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary-subtle"
+              className="min-h-11 rounded-[4px] border border-line bg-surface-sunken px-3.5 py-2.5 text-start text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary-subtle"
             >
               {sample.displayName}
             </button>
@@ -122,7 +122,7 @@ export default function SignInPage() {
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
+          className="mt-4 rounded-[4px] border border-danger/30 bg-danger-subtle p-3 text-sm font-medium text-danger"
         >
           {error}
         </div>
@@ -130,7 +130,7 @@ export default function SignInPage() {
       {notice && (
         <div
           role="status"
-          className="mt-4 rounded-xl border border-primary/25 bg-primary-subtle p-3 text-sm font-medium text-primary-strong"
+          className="mt-4 rounded-[4px] border border-primary/25 bg-primary-subtle p-3 text-sm font-medium text-primary-strong"
         >
           {notice}
         </div>
@@ -237,7 +237,7 @@ function Card({
 }) {
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
+      <div className="w-full max-w-md rounded-[4px] border border-line bg-surface-elevated p-6 shadow-sm dark:shadow-none">
         <h1 className="gis-h2 text-ink">{title}</h1>
         <p className="mt-1.5 text-sm text-ink-muted">{subtitle}</p>
         {children}

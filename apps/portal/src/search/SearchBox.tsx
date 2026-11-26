@@ -128,7 +128,7 @@ export default function SearchBox({
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface-sunken px-3.5 py-2 focus-within:border-primary">
+      <label className="flex min-h-11 items-center gap-2 rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-1.5 focus-within:border-primary">
         <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
         <span className="sr-only">{t("search.box")}</span>
         <input
@@ -162,7 +162,7 @@ export default function SearchBox({
           aria-label={t("places.label")}
           // Keeps the focus in the box while a row is clicked.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[60svh] overflow-y-auto rounded-xl border border-line bg-surface-raised py-1 shadow-lg dark:shadow-none"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[60svh] overflow-y-auto rounded-[4px] border border-line-strong bg-surface-raised py-1 shadow-lg dark:shadow-none"
         >
           <li
             id={optionId(0)}

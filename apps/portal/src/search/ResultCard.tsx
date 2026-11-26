@@ -26,7 +26,7 @@ export function Price({
     );
   return (
     <span className={className}>
-      <span className="ltr-nums">{formatMoney(item.price, t, i18n.language)}</span>
+      <bdi className="ltr-nums">{formatMoney(item.price, t, i18n.language)}</bdi>
       {item.rentPeriod && (
         <span className="text-sm font-normal text-ink-muted">
           {" "}
@@ -41,9 +41,9 @@ export function Price({
 export function OwnerTag({ kind }: { kind: string }) {
   const { i18n } = useTranslation();
   return (
-    <span className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-sm font-medium text-ink">
+    <span className="flex items-center gap-1.5 rounded-[2px] border border-line px-2 py-0.5 text-sm font-medium text-ink">
       <span
-        className="size-2.5 shrink-0 rounded-sm"
+        className="size-2.5 shrink-0 rounded-[1px]"
         style={{ background: catalogColor("owner_kind", kind) }}
         aria-hidden
       />
@@ -51,6 +51,14 @@ export function OwnerTag({ kind }: { kind: string }) {
     </span>
   );
 }
+
+const CARD_ACCENTS: Record<string, string> = {
+  land_agricultural: "border-s-ok",
+  residential: "border-s-primary",
+  commercial: "border-s-gold",
+  projects_investment: "border-s-warn",
+  industrial: "border-s-gold",
+};
 
 export default function ResultCard({
   item,
@@ -67,6 +75,7 @@ export default function ResultCard({
   search: string;
 }) {
   const { t, i18n } = useTranslation();
+  const accent = CARD_ACCENTS[item.category] ?? "border-s-primary";
   return (
     <li>
       <Link
@@ -77,23 +86,25 @@ export default function ResultCard({
         onFocus={() => onHover(item.id)}
         onBlur={() => onHover(null)}
         data-listing={item.id}
-        className={`flex gap-3 rounded-xl border bg-surface-elevated p-3 shadow-sm transition-colors hover:shadow-md dark:shadow-none dark:hover:shadow-none ${
-          active ? "border-primary ring-2 ring-primary/30" : "border-line hover:border-line-strong"
+        className={`flex gap-3 rounded-[4px] border border-s-[3px] bg-surface-elevated p-3 transition-colors ${accent} ${
+          active
+            ? "border-primary bg-primary-subtle/35 ring-1 ring-primary/40"
+            : "border-line hover:border-primary"
         }`}
       >
         <Photo
           category={item.category}
           coverKey={item.coverKey}
-          className="h-28 w-28 shrink-0 rounded-lg sm:h-32 sm:w-36"
+          className="h-28 w-28 shrink-0 rounded-[2px] sm:h-32 sm:w-36"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap gap-1.5 text-sm">
-            <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong">
+            <span className="rounded-[2px] border border-primary/25 bg-primary-subtle px-2 py-0.5 font-bold text-primary-strong">
               {catalogLabel("listing_subtype", item.subtype, i18n.language)} ·{" "}
               {catalogLabel("deal_type", item.dealType, i18n.language)}
             </span>
             {item.status === "under_offer" && (
-              <span className="rounded-full bg-warn-subtle px-2.5 py-0.5 font-bold text-warn">
+              <span className="rounded-[2px] border border-warn/30 bg-warn-subtle px-2 py-0.5 font-bold text-warn">
                 {t("listing.underOffer")}
               </span>
             )}
@@ -123,12 +134,12 @@ export default function ResultCard({
           <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
             <OwnerTag kind={item.ownerKind} />
             {item.offerDeadline && (
-              <span className="rounded-md bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
+              <span className="rounded-[2px] border border-gold/25 bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
                 {t("listing.deadline", { value: formatDate(item.offerDeadline, i18n.language) })}
               </span>
             )}
             {item.legalClass && (
-              <span className="rounded-md border border-line px-2 py-0.5 text-ink-muted">
+              <span className="rounded-[2px] border border-line px-2 py-0.5 text-ink-muted">
                 {catalogLabel("legal_class", item.legalClass, i18n.language)}
               </span>
             )}

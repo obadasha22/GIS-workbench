@@ -270,13 +270,13 @@ export default function ExportModal({
       aria-modal="true"
       aria-label={t("exportModal.title")}
       data-testid="export-modal"
-      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs"
+      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
     >
-      <div className="solid-panel flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none">
+      <div className="solid-panel flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised shadow-md dark:shadow-none">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[2px] bg-primary-subtle text-primary">
               <Download className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -289,7 +289,7 @@ export default function ExportModal({
             data-testid="export-modal-close"
             onClick={onClose}
             aria-label={t("admin.close")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface hover:text-ink"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -307,10 +307,10 @@ export default function ExportModal({
                 type="button"
                 data-testid="export-scope-visible"
                 onClick={() => setScopeKind("visible")}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-sm font-bold transition-colors ${
                   scopeKind === "visible"
                     ? "border-primary bg-primary-subtle text-primary"
-                    : "border-line bg-surface-elevated text-ink-muted hover:text-ink"
+                    : "border-line-strong bg-surface-elevated text-ink-muted hover:text-ink"
                 }`}
               >
                 <Layers className="size-4 shrink-0" aria-hidden="true" />
@@ -325,10 +325,10 @@ export default function ExportModal({
                   setScopeKind("layer");
                   if (!selectedLayerId && layers[0]) setSelectedLayerId(layers[0].id);
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-40 ${
+                className={`flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-40 ${
                   scopeKind === "layer"
                     ? "border-primary bg-primary-subtle text-primary"
-                    : "border-line bg-surface-elevated text-ink-muted hover:text-ink"
+                    : "border-line-strong bg-surface-elevated text-ink-muted hover:text-ink"
                 }`}
               >
                 <MapIcon className="size-4 shrink-0" aria-hidden="true" />
@@ -343,10 +343,10 @@ export default function ExportModal({
                   setScopeKind("folder");
                   if (!selectedGroupId && groups[0]) setSelectedGroupId(groups[0].id);
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-40 ${
+                className={`flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-40 ${
                   scopeKind === "folder"
                     ? "border-primary bg-primary-subtle text-primary"
-                    : "border-line bg-surface-elevated text-ink-muted hover:text-ink"
+                    : "border-line-strong bg-surface-elevated text-ink-muted hover:text-ink"
                 }`}
               >
                 <Folder className="size-4 shrink-0" aria-hidden="true" />
@@ -360,7 +360,7 @@ export default function ExportModal({
                 aria-label={t("exportModal.selectLayer")}
                 value={selectedLayerId}
                 onChange={(e) => setSelectedLayerId(e.target.value)}
-                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:border-primary focus:outline-none"
               >
                 {layers.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -376,7 +376,7 @@ export default function ExportModal({
                 aria-label={t("exportModal.selectFolder")}
                 value={selectedGroupId}
                 onChange={(e) => setSelectedGroupId(e.target.value)}
-                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:border-primary focus:outline-none"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -402,10 +402,10 @@ export default function ExportModal({
                     type="button"
                     data-testid={`export-format-${opt.id}`}
                     onClick={() => setFormat(opt.id)}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-start transition-colors ${
+                    className={`flex items-start gap-2.5 rounded-[4px] border p-3 text-start transition-colors ${
                       active
                         ? "border-primary bg-primary-subtle"
-                        : "border-line bg-surface-elevated hover:bg-surface"
+                        : "border-line-strong bg-surface-elevated hover:bg-surface"
                     }`}
                   >
                     <Icon
@@ -426,7 +426,7 @@ export default function ExportModal({
           {format === "dxf" && (
             <div
               data-testid="export-dxf-crs-box"
-              className="rounded-xl border border-line bg-surface-elevated p-3.5 space-y-2"
+              className="rounded-[4px] border border-line-strong bg-surface-elevated p-3.5 space-y-2"
             >
               <label className="block space-y-1.5">
                 <span className="flex items-center gap-1.5 text-sm font-bold text-ink">
@@ -437,7 +437,7 @@ export default function ExportModal({
                   data-testid="export-dxf-crs-select"
                   value={dxfCrs}
                   onChange={(e) => setDxfCrs(e.target.value as ExportDxfCrs)}
-                  className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
                 >
                   {DXF_CRS_OPTIONS.map((crs) => (
                     <option key={crs} value={crs}>
@@ -452,7 +452,7 @@ export default function ExportModal({
           {/* Feature Count Preview */}
           <div
             data-testid="export-preview-summary"
-            className="rounded-xl border border-line bg-surface p-3.5 space-y-1.5"
+            className="rounded-[4px] border border-line bg-surface p-3.5 space-y-1.5"
           >
             <div className="flex items-center justify-between text-sm">
               <span className="text-ink-muted">{t("exportModal.featureCountLabel")}</span>
@@ -480,7 +480,7 @@ export default function ExportModal({
           {selection.items.length === 0 && (
             <div
               data-testid="export-empty-warning"
-              className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-subtle p-3 text-sm text-warn"
+              className="flex items-start gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle p-3 text-sm text-warn"
             >
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <p>{t("exportModal.emptyWarning")}</p>
@@ -493,7 +493,7 @@ export default function ExportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-line bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+            className="rounded-[4px] border border-line-strong bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface"
           >
             {t("map.cancel")}
           </button>
@@ -502,7 +502,7 @@ export default function ExportModal({
             data-testid="export-download-btn"
             disabled={selection.items.length === 0}
             onClick={handleDownload}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-primary px-5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
           >
             <Download className="size-4" aria-hidden="true" />
             <span>{t("exportModal.downloadButton")}</span>

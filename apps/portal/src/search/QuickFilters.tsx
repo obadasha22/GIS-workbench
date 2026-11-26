@@ -52,10 +52,10 @@ function ChipButton({
       type="button"
       aria-expanded={pressed}
       onClick={onClick}
-      className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors ${
+      className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-[4px] border px-3 text-sm font-bold transition-colors ${
         pressed || value
           ? "border-primary bg-primary-subtle text-primary-strong"
-          : "border-line bg-surface-elevated text-ink hover:border-line-strong"
+          : "border-line-strong bg-surface-elevated text-ink hover:border-primary"
       }`}
     >
       <span>{value ? t("filters.chip", { label, value }) : label}</span>
@@ -115,7 +115,7 @@ function Popover({
       role="dialog"
       aria-label={title}
       tabIndex={-1}
-      className="fixed z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface-raised p-3 shadow-lg outline-none dark:shadow-none"
+      className="fixed z-50 max-h-[70vh] overflow-y-auto rounded-[4px] border border-line-strong bg-surface-raised p-3 shadow-lg outline-none dark:shadow-none"
       style={
         position ? { top: position.top, left: position.left, width: position.width } : undefined
       }
@@ -210,10 +210,10 @@ export default function QuickFilters({
       <button
         type="button"
         onClick={onMore}
-        className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors ${
+        className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-[4px] border px-3 text-sm font-bold transition-colors ${
           more > 0
             ? "border-primary bg-primary-subtle text-primary-strong"
-            : "border-line bg-surface-elevated text-ink hover:border-line-strong"
+            : "border-line-strong bg-surface-elevated text-ink hover:border-primary"
         }`}
       >
         <SlidersHorizontal className="size-4" aria-hidden />

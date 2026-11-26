@@ -82,9 +82,9 @@ function AdminFrame() {
   // The team map fills the column beside the menu instead of scrolling with the page.
   const mapPage = location.pathname === "/admin/map";
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+    `flex shrink-0 items-center gap-2 rounded-[4px] px-3 py-2 text-sm transition-colors ${
       isActive
-        ? "bg-primary-subtle text-primary-strong font-bold"
+        ? "border-s-2 border-primary bg-primary-subtle text-primary-strong font-bold"
         : "font-medium text-ink-body hover:bg-surface hover:text-ink"
     }`;
 
@@ -118,7 +118,7 @@ function AdminFrame() {
         {/* The clients' app lives on the same origin; a plain link crosses over to it. */}
         <a
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+          className="flex shrink-0 items-center gap-2 rounded-[4px] px-3 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
         >
           <Globe className="size-4 shrink-0" aria-hidden="true" />
           {t("admin.nav.clientMap")}
@@ -143,7 +143,7 @@ function AdminFrame() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-body hover:bg-surface hover:text-ink md:mt-2"
+            className="flex shrink-0 items-center gap-2 rounded-[4px] px-3 py-2 text-sm font-medium text-ink-body hover:bg-surface hover:text-ink md:mt-2"
           >
             <LogOut className="size-4 shrink-0 gis-icon-rtl" aria-hidden="true" />
             {t("account.signOut")}
@@ -233,7 +233,7 @@ function DevRoleSwitcher() {
           data-testid="dev-role"
           value={user?.id ?? ""}
           onChange={(event) => switchUser(event.target.value)}
-          className="rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
+          className="rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
         >
           {devUsers.map((u) => (
             <option key={u.id} value={u.id}>
@@ -250,7 +250,7 @@ function DevRoleSwitcher() {
           data.reset?.();
           changed();
         }}
-        className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
+        className="flex items-center justify-center gap-1.5 rounded-[4px] px-2 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
       >
         <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
         <span className="max-md:sr-only">{t("admin.resetSample")}</span>
@@ -276,7 +276,7 @@ export function RequireAccess({ page, children }: { page: AdminPage; children: R
 
 export function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p className="m-4 rounded-xl border border-line bg-surface-elevated p-4 text-base font-medium text-ink-body">
+    <p className="m-4 rounded-[4px] border border-line-strong bg-surface-elevated p-4 text-base font-medium text-ink-body">
       {children}
     </p>
   );

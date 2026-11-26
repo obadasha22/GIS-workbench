@@ -5,9 +5,9 @@ import { Link } from "react-router";
 import { usePortalSession } from "../data/session";
 
 const primaryCta =
-  "gis-button-text inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-7 py-3 text-on-primary shadow-sm transition-colors hover:bg-primary-hover dark:shadow-none";
+  "gis-button-text inline-flex min-h-11 items-center justify-center rounded-[4px] bg-primary px-6 py-2.5 text-on-primary shadow-sm transition-colors hover:bg-primary-hover dark:shadow-none";
 const secondaryCta =
-  "gis-button-text inline-flex min-h-12 items-center justify-center rounded-full border border-line-strong bg-surface-elevated px-7 py-3 text-ink transition-colors hover:border-primary hover:text-primary";
+  "gis-button-text inline-flex min-h-11 items-center justify-center rounded-[4px] border border-line-strong bg-surface-elevated px-6 py-2.5 text-ink transition-colors hover:border-primary hover:text-primary";
 
 export default function LandingPage() {
   const { t } = useTranslation();
@@ -52,7 +52,7 @@ export default function LandingPage() {
         </div>
 
         {/* Cartographic cadastral visual in GIS Brandkit v1.0 colours (Navy, Teal Water, Land Green) */}
-        <div className="mx-auto mt-10 max-w-xl overflow-hidden rounded-2xl border border-line bg-surface-elevated shadow-sm dark:shadow-none">
+        <div className="mx-auto mt-10 max-w-xl overflow-hidden rounded-[4px] border border-line bg-surface-elevated shadow-sm dark:shadow-none">
           <svg
             viewBox="0 0 440 240"
             className="h-52 w-full bg-surface text-ink-muted/35 sm:h-56"
@@ -290,8 +290,8 @@ export default function LandingPage() {
 
         {/* Three Brandkit pillars (Navy, Teal, Green) */}
         <div className="mt-8 grid grid-cols-1 gap-4 text-start sm:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-surface-elevated p-5 shadow-sm dark:shadow-none">
-            <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-gold-subtle text-gold-ink">
+          <div className="rounded-[4px] border border-t-2 border-line border-t-gold bg-surface-elevated p-5 shadow-sm dark:shadow-none">
+            <div className="mb-3 flex size-10 items-center justify-center rounded-[2px] bg-gold-subtle text-gold-ink">
               <ShieldCheck className="size-5" aria-hidden />
             </div>
             <h2 className="gis-h3 text-ink">{t("landing.pillarClosedTitle")}</h2>
@@ -300,8 +300,8 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface-elevated p-5 shadow-sm dark:shadow-none">
-            <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+          <div className="rounded-[4px] border border-t-2 border-line border-t-primary bg-surface-elevated p-5 shadow-sm dark:shadow-none">
+            <div className="mb-3 flex size-10 items-center justify-center rounded-[2px] bg-primary-subtle text-primary">
               <MapPin className="size-5" aria-hidden />
             </div>
             <h2 className="gis-h3 text-ink">{t("landing.pillarGisTitle")}</h2>
@@ -310,8 +310,8 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface-elevated p-5 shadow-sm dark:shadow-none">
-            <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-ok-subtle text-ok">
+          <div className="rounded-[4px] border border-t-2 border-line border-t-ok bg-surface-elevated p-5 shadow-sm dark:shadow-none">
+            <div className="mb-3 flex size-10 items-center justify-center rounded-[2px] bg-ok-subtle text-ok">
               <BadgeCheck className="size-5" aria-hidden />
             </div>
             <h2 className="gis-h3 text-ink">{t("landing.pillarVerifiedTitle")}</h2>

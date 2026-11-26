@@ -366,7 +366,7 @@ function LayerFeatureManager() {
             <div className="flex flex-wrap items-center gap-2">
               {layer && (
                 <span
-                  className="size-3.5 rounded-full border border-line"
+                  className="size-3.5 rounded-[2px] border border-line"
                   style={{ background: layer.color }}
                   aria-hidden="true"
                 />
@@ -375,7 +375,7 @@ function LayerFeatureManager() {
               {layer && <StatusBadge status={layer.reviewStatus} />}
               {layer?.published && <StatusBadge status="published" />}
               {layer?.locked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                <span className="inline-flex items-center gap-1 rounded-[2px] bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
                   <Lock className="size-3.5" aria-hidden="true" />
                   {t("layers.badges.locked")}
                 </span>
@@ -394,7 +394,7 @@ function LayerFeatureManager() {
             {id && (
               <Link
                 to={`/admin/map?layer=${encodeURIComponent(id)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+                className="inline-flex items-center gap-1.5 rounded-[4px] border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
               >
                 <MapIcon className="size-4 text-primary" aria-hidden="true" />
                 {t("layers.actions.openOnMap")}
@@ -421,7 +421,7 @@ function LayerFeatureManager() {
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
 
       {/* Search & Bulk Action Toolbar */}
-      <div className="rounded-2xl border border-line bg-surface-elevated p-3 space-y-2.5">
+      <div className="rounded-[4px] border border-line bg-surface-elevated p-3 space-y-2.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-md">
             <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" />
@@ -430,7 +430,7 @@ function LayerFeatureManager() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("map.search")}
-              className="w-full rounded-lg border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
+              className="w-full rounded-[4px] border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
             />
           </div>
 
@@ -449,7 +449,7 @@ function LayerFeatureManager() {
         {canEditLayer && selectedIds.length > 0 && (
           <div
             data-testid="detail-batch-bar"
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary-subtle/50 p-2.5 text-sm"
+            className="flex flex-wrap items-center gap-2 rounded-[4px] border border-primary/30 bg-primary-subtle/50 p-2.5 text-sm"
           >
             <span className="font-bold text-primary-strong">
               {t("layers.bulk.selected", { count: selectedIds.length })}
@@ -516,7 +516,7 @@ function LayerFeatureManager() {
                 <select
                   value={moveTargetId}
                   onChange={(e) => setMoveTargetId(e.target.value)}
-                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+                  className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 >
                   <option value="">{t("layers.bulk.chooseLayer")}</option>
                   {allLayers
@@ -552,7 +552,7 @@ function LayerFeatureManager() {
                   value={bulkKey}
                   onChange={(e) => setBulkKey(e.target.value)}
                   placeholder={t("tools.propertyKey")}
-                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+                  className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 />
                 <datalist id="schema-field-keys">
                   {fieldSchema.map((f) => (
@@ -564,7 +564,7 @@ function LayerFeatureManager() {
                   value={bulkVal}
                   onChange={(e) => setBulkVal(e.target.value)}
                   placeholder={t("tools.propertyValue")}
-                  className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+                  className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
                 />
                 <Button
                   tone="primary"
@@ -590,7 +590,7 @@ function LayerFeatureManager() {
       {editing && (
         <section
           data-testid="inline-feature-editor"
-          className="rounded-2xl border-2 border-primary/50 bg-surface-elevated p-4 space-y-3"
+          className="rounded-[4px] border-2 border-primary/50 bg-surface-elevated p-4 space-y-3"
         >
           <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
             <h2 className="text-base font-bold text-ink">
@@ -600,7 +600,7 @@ function LayerFeatureManager() {
               type="button"
               onClick={() => setEditing(null)}
               aria-label={t("admin.close")}
-              className="rounded-lg p-1 text-ink-muted hover:bg-surface"
+              className="rounded-[4px] p-1 text-ink-muted hover:bg-surface"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -618,7 +618,7 @@ function LayerFeatureManager() {
                     properties: { ...editing.properties, name: e.target.value },
                   })
                 }
-                className="w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+                className="w-full rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
               />
             </label>
             <label className="block text-sm font-bold text-ink-muted">
@@ -632,7 +632,7 @@ function LayerFeatureManager() {
                     properties: { ...editing.properties, notes: e.target.value },
                   })
                 }
-                className="w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+                className="w-full rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
               />
             </label>
           </div>
@@ -670,7 +670,7 @@ function LayerFeatureManager() {
       )}
 
       {/* Feature Table (Desktop) + Stacked Cards (375px Mobile) */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface-elevated">
+      <section className="overflow-hidden rounded-[4px] border border-line bg-surface-elevated">
         {loading ? (
           <p className="p-6 text-center text-sm text-ink-muted">{t("admin.loading")}</p>
         ) : features.length === 0 ? (
@@ -765,7 +765,7 @@ function LayerFeatureManager() {
                         <div className="flex items-center justify-end gap-1.5">
                           <Link
                             to={`/admin/map?layer=${encodeURIComponent(f.layerId)}&feature=${encodeURIComponent(f.id)}`}
-                            className="rounded-lg border border-line bg-surface-elevated p-1.5 text-primary hover:bg-surface"
+                            className="rounded-[4px] border border-line bg-surface-elevated p-1.5 text-primary hover:bg-surface"
                             title={t("layers.actions.openOnMap")}
                           >
                             <MapIcon className="size-4" aria-hidden="true" />
@@ -774,7 +774,7 @@ function LayerFeatureManager() {
                             <button
                               type="button"
                               onClick={() => startInlineEdit(f)}
-                              className="rounded-lg border border-line bg-surface-elevated p-1.5 text-ink hover:bg-surface"
+                              className="rounded-[4px] border border-line bg-surface-elevated p-1.5 text-ink hover:bg-surface"
                               title={t("map.edit")}
                             >
                               <Pencil className="size-4" aria-hidden="true" />
@@ -783,7 +783,7 @@ function LayerFeatureManager() {
                           <button
                             type="button"
                             onClick={() => void openHistory(f)}
-                            className="rounded-lg border border-line bg-surface-elevated p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
+                            className="rounded-[4px] border border-line bg-surface-elevated p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
                             title={t("layers.settings.tabs.history")}
                           >
                             <History className="size-4" aria-hidden="true" />
@@ -824,7 +824,7 @@ function LayerFeatureManager() {
                   </div>
 
                   {fieldSchema.length > 0 && (
-                    <dl className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface p-2.5 text-sm">
+                    <dl className="grid grid-cols-2 gap-1.5 rounded-[4px] bg-surface p-2.5 text-sm">
                       {fieldSchema.slice(0, 6).map((field) => (
                         <div key={field.key} className="min-w-0">
                           <dt className="truncate text-ink-muted">
@@ -844,7 +844,7 @@ function LayerFeatureManager() {
                   <div className="flex flex-wrap gap-1.5">
                     <Link
                       to={`/admin/map?layer=${encodeURIComponent(f.layerId)}&feature=${encodeURIComponent(f.id)}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-link"
+                      className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-link"
                     >
                       <MapIcon className="size-3.5" aria-hidden="true" />
                       {t("layers.actions.openOnMap")}
@@ -853,7 +853,7 @@ function LayerFeatureManager() {
                       <button
                         type="button"
                         onClick={() => startInlineEdit(f)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink"
+                        className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink"
                       >
                         <Pencil className="size-3.5" aria-hidden="true" />
                         {t("map.edit")}
@@ -862,7 +862,7 @@ function LayerFeatureManager() {
                     <button
                       type="button"
                       onClick={() => void openHistory(f)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink-muted"
+                      className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 font-bold text-ink-muted"
                     >
                       <History className="size-3.5" aria-hidden="true" />
                       {t("layers.settings.tabs.history")}
@@ -921,7 +921,7 @@ function LayerFeatureManager() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="solid-panel flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none">
+          <div className="solid-panel flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2 className="truncate text-base font-bold text-ink">
                 {t("layers.history.featureTitle", {
@@ -932,7 +932,7 @@ function LayerFeatureManager() {
                 type="button"
                 onClick={() => setHistoryModal(null)}
                 aria-label={t("admin.close")}
-                className="rounded-lg p-1 text-ink-muted hover:bg-surface"
+                className="rounded-[4px] p-1 text-ink-muted hover:bg-surface"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -946,15 +946,15 @@ function LayerFeatureManager() {
                 historyModal.entries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-line bg-surface p-3 text-sm"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full border border-line bg-surface-elevated px-2.5 py-0.5 font-mono text-sm font-bold">
+                        <span className="rounded-[2px] border border-line bg-surface-elevated px-2.5 py-0.5 font-mono text-sm font-bold">
                           v{entry.version}
                         </span>
                         {entry.snapshot.deleted === true && (
-                          <span className="rounded-full bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
+                          <span className="rounded-[2px] bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
                             {t("layers.history.deleted")}
                           </span>
                         )}

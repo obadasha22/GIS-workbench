@@ -39,14 +39,14 @@ function ListingList() {
   const listings = loaded.data;
   const filtered = !!(status || q || category);
   const select =
-    "rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none";
+    "rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none";
   return (
     <section className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-ink">{t("admin.nav.listings")}</h1>
         <Link
           to="/admin/listings/new"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary transition-colors hover:bg-primary-hover"
+          className="inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary transition-colors hover:bg-primary-hover"
         >
           <Plus className="size-4" aria-hidden="true" />
           {t("admin.listings.new")}
@@ -95,7 +95,7 @@ function ListingList() {
           </select>
         </label>
       </div>
-      <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface-elevated">
+      <ul className="mt-3 divide-y divide-line rounded-[4px] border border-line bg-surface-elevated">
         {loaded.error ? (
           <li className="p-4 text-base text-danger">{t(`admin.errors.${loaded.error}`)}</li>
         ) : (
@@ -113,7 +113,7 @@ function ListingList() {
                 to={`/admin/listings/${listing.id}`}
                 className="flex items-center gap-3 p-3.5 transition-colors hover:bg-surface"
               >
-                <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface">
+                <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-surface">
                   {listing.cover ? (
                     <MediaImage key={listing.cover.id} media={listing.cover} />
                   ) : (

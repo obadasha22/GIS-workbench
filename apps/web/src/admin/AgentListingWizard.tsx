@@ -177,7 +177,7 @@ export default function AgentListingWizard() {
               </span>
             )}
           </div>
-          <div className="gis-map-plain relative h-80 overflow-hidden rounded-xl border border-line">
+          <div className="gis-map-plain relative h-80 overflow-hidden rounded-[4px] border border-line">
             <MapCanvas
               ref={canvas}
               features={outlineFeatures(parcels)}
@@ -379,7 +379,7 @@ export default function AgentListingWizard() {
       {step === 2 && stored && (
         <div className="space-y-4">
           <PhotoGallery owner={{ type: "listing", id: stored.id }} />
-          <div className="space-y-2 rounded-xl border border-line bg-surface-elevated p-4">
+          <div className="space-y-2 rounded-[4px] border border-line bg-surface-elevated p-4">
             <h2 className="text-base font-bold text-ink">{t("admin.agentFlow.document")}</h2>
             <p className="text-sm text-ink-muted">{t("admin.agentFlow.documentHint")}</p>
             {documents.length > 0 ? (
@@ -388,7 +388,7 @@ export default function AgentListingWizard() {
                 {t("admin.agentFlow.documentAdded")}
               </p>
             ) : (
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface-elevated">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-[4px] border border-line bg-surface px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface-elevated">
                 <FileText className="size-4" aria-hidden="true" />
                 {t("admin.agentFlow.documentUpload")}
                 <input
@@ -409,7 +409,7 @@ export default function AgentListingWizard() {
       )}
 
       {step === 3 && stored && (
-        <div className="space-y-2 rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-body">
+        <div className="space-y-2 rounded-[4px] border border-line bg-surface-elevated p-4 text-base text-ink-body">
           <p>{t("admin.agentFlow.sendHint")}</p>
           <p className="font-bold text-ink">{form.title}</p>
           <p className="text-sm text-ink-muted">

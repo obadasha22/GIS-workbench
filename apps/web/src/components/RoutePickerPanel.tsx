@@ -102,10 +102,10 @@ export interface RoutePickerPanelProps {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary disabled:opacity-50";
 
 const TEXT_INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-base text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base text-ink outline-none focus:border-primary disabled:opacity-50";
 
 const CORRIDOR_WIDTH_PRESETS = [0, 12, 20, 30] as const;
 
@@ -341,7 +341,7 @@ export function RoutePickerPanel({
     <aside
       data-testid="route-picker-panel"
       aria-label={t("routes.title")}
-      className="gis-no-print fixed bottom-4 end-4 z-30 flex max-h-[78vh] w-[min(94vw,410px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100vh-10rem)]"
+      className="gis-no-print solid-panel fixed bottom-4 end-4 z-30 flex max-h-[78dvh] w-[min(94vw,410px)] flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100dvh-10rem)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3.5 py-2.5">
@@ -356,7 +356,7 @@ export function RoutePickerPanel({
             onClick={onRefreshRoads}
             title={t("routes.refreshRoads")}
             aria-label={t("routes.refreshRoads")}
-            className="rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink"
           >
             <RefreshCw className="size-4" />
           </button>
@@ -369,7 +369,7 @@ export function RoutePickerPanel({
             }}
             aria-label={t("routes.close")}
             title={t("routes.close")}
-            className="rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink"
           >
             <X className="size-4" />
           </button>
@@ -379,7 +379,7 @@ export function RoutePickerPanel({
       {/* Mode Tabs */}
       <div
         role="tablist"
-        className="grid grid-cols-2 gap-1 border-b border-line bg-surface/60 p-1"
+        className="grid grid-cols-2 gap-1 border-b border-line bg-surface p-1"
       >
         {(["route", "segment"] as const).map((m) => {
           const active = mode === m;
@@ -394,7 +394,7 @@ export function RoutePickerPanel({
                 onModeChange(m);
                 setError("");
               }}
-              className={`rounded-lg px-2 py-1.5 text-sm font-bold transition-colors ${
+              className={`rounded-[2px] px-2 py-1.5 text-sm font-bold transition-colors ${
                 active
                   ? "bg-primary text-on-primary"
                   : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
@@ -409,7 +409,7 @@ export function RoutePickerPanel({
       {/* Viewport Road Graph Status */}
       <div
         data-testid="route-graph-status"
-        className={`flex items-center justify-between gap-2 border-b border-line px-3.5 py-1.5 text-xs font-medium ${
+        className={`flex items-center justify-between gap-2 border-b border-line px-3.5 py-1.5 text-sm font-medium ${
           viewportRoads.length > 0
             ? "bg-primary-subtle/60 text-primary-strong"
             : "bg-warn-subtle text-warn"
@@ -429,7 +429,7 @@ export function RoutePickerPanel({
         <div
           role="status"
           data-testid="route-readonly-warning"
-          className="mx-3 mt-2.5 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
+          className="mx-3 mt-2.5 flex items-center gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
         >
           <Lock className="size-4 shrink-0" aria-hidden="true" />
           <span>{t("cad.readOnlyWarning")}</span>
@@ -441,7 +441,7 @@ export function RoutePickerPanel({
         <div
           role="alert"
           data-testid="route-error"
-          className="mx-3 mt-2.5 rounded-xl border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
+          className="mx-3 mt-2.5 rounded-[4px] border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
         >
           {error}
         </div>
@@ -451,7 +451,7 @@ export function RoutePickerPanel({
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {mode === "route" ? (
           <>
-            <p className="text-xs text-ink-muted">{t("routes.clickToAddWaypoint")}</p>
+            <p className="text-sm text-ink-muted">{t("routes.clickToAddWaypoint")}</p>
 
             {/* Waypoints List */}
             <div className="space-y-2">
@@ -466,7 +466,7 @@ export function RoutePickerPanel({
                     type="button"
                     data-testid="route-clear-stops"
                     onClick={() => onChangeWaypoints([])}
-                    className="rounded-lg border border-line bg-surface-elevated px-2 py-0.5 text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
+                    className="rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-0.5 text-sm font-bold text-ink-muted hover:bg-surface hover:text-ink"
                   >
                     {t("routes.clearStops")}
                   </button>
@@ -476,7 +476,7 @@ export function RoutePickerPanel({
               {waypoints.length === 0 ? (
                 <p
                   data-testid="route-waypoints-empty"
-                  className="rounded-xl border border-line/60 bg-surface/50 p-3 text-xs text-ink-muted"
+                  className="rounded-[4px] border border-line bg-surface p-3 text-sm text-ink-muted"
                 >
                   {t("routes.waypointsEmpty")}
                 </p>
@@ -488,18 +488,18 @@ export function RoutePickerPanel({
                       <div
                         key={wp.id}
                         data-testid="route-waypoint-row"
-                        className="flex items-center justify-between gap-1.5 rounded-xl border border-line/60 bg-surface/50 px-2.5 py-1.5"
+                        className="flex items-center justify-between gap-1.5 rounded-[4px] border border-line bg-surface px-2.5 py-1.5"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary tabular-nums">
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-[2px] bg-primary text-sm font-bold text-on-primary tabular-nums">
                             {idx + 1}
                           </span>
                           <div className="min-w-0">
-                            <span className="block truncate text-xs font-bold text-ink">
+                            <span className="block truncate text-sm font-bold text-ink">
                               {t("routes.stopLabel", { index: idx + 1 })}
                             </span>
                             <span
-                              className={`block text-xs font-medium ${
+                              className={`block text-sm font-medium ${
                                 snap ? "text-primary-strong" : "text-warn"
                               }`}
                             >
@@ -519,7 +519,7 @@ export function RoutePickerPanel({
                             onClick={() => moveWaypoint(idx, -1)}
                             aria-label={t("routes.moveUp")}
                             title={t("routes.moveUp")}
-                            className="rounded-md p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
                           >
                             <ArrowUp className="size-3.5" />
                           </button>
@@ -529,7 +529,7 @@ export function RoutePickerPanel({
                             onClick={() => moveWaypoint(idx, 1)}
                             aria-label={t("routes.moveDown")}
                             title={t("routes.moveDown")}
-                            className="rounded-md p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
                           >
                             <ArrowDown className="size-3.5" />
                           </button>
@@ -538,7 +538,7 @@ export function RoutePickerPanel({
                             onClick={() => removeWaypoint(wp.id)}
                             aria-label={t("routes.removeStop")}
                             title={t("routes.removeStop")}
-                            className="rounded-md p-1 text-ink-muted hover:bg-danger-subtle hover:text-danger"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-danger-subtle hover:text-danger"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -551,7 +551,7 @@ export function RoutePickerPanel({
             </div>
 
             {/* Respect One-Way Toggle */}
-            <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-sm text-ink cursor-pointer">
+            <label className="flex items-center gap-2 rounded-[4px] border border-line bg-surface px-3 py-2 text-sm text-ink cursor-pointer">
               <input
                 type="checkbox"
                 data-testid="route-respect-oneway"
@@ -566,7 +566,7 @@ export function RoutePickerPanel({
             {computed?.route && (
               <div
                 data-testid="route-metrics"
-                className="rounded-xl border border-line bg-surface/60 p-3 space-y-2"
+                className="rounded-[4px] border border-line bg-surface p-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-ink-muted">{t("routes.distance")}</span>
@@ -580,14 +580,14 @@ export function RoutePickerPanel({
 
                 {computed.route.roadNames.length > 0 && (
                   <div className="space-y-1">
-                    <span className="block text-xs font-bold text-ink-muted">
+                    <span className="block text-sm font-bold text-ink-muted">
                       {t("routes.roadNames")}
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {computed.route.roadNames.map((rn) => (
                         <span
                           key={rn}
-                          className="rounded-md border border-line/60 bg-surface-elevated px-2 py-0.5 text-xs font-medium text-ink"
+                          className="rounded-[2px] border border-line bg-surface-elevated px-2 py-0.5 text-sm font-medium text-ink"
                         >
                           {rn}
                         </span>
@@ -600,7 +600,7 @@ export function RoutePickerPanel({
                   <div
                     role="status"
                     data-testid="route-fallback-warning"
-                    className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn-subtle px-2.5 py-2 text-xs font-bold text-warn"
+                    className="flex items-start gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle px-2.5 py-2 text-sm font-bold text-warn"
                   >
                     <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{t("routes.fallbackWarning")}</span>
@@ -610,7 +610,7 @@ export function RoutePickerPanel({
             )}
 
             {/* Planned Street Corridor Options */}
-            <div className="rounded-xl border border-line bg-surface/50 p-3 space-y-2.5">
+            <div className="rounded-[4px] border border-line bg-surface p-3 space-y-2.5">
               <span className="block text-sm font-bold text-ink">
                 {t("routes.corridor.title")}
               </span>
@@ -624,10 +624,10 @@ export function RoutePickerPanel({
                       type="button"
                       data-testid={`corridor-preset-${preset}`}
                       onClick={() => setRoadWidthStr(String(preset))}
-                      className={`rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors ${
+                      className={`rounded-[4px] border px-2 py-1.5 text-sm font-bold transition-colors ${
                         active
                           ? "border-primary bg-primary text-on-primary"
-                          : "border-line bg-surface-elevated text-ink hover:bg-surface"
+                          : "border-line-strong bg-surface-elevated text-ink hover:bg-surface"
                       }`}
                     >
                       {preset === 0
@@ -641,7 +641,7 @@ export function RoutePickerPanel({
               </div>
 
               <label className="block space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("routes.corridor.widthLabel")}
                 </span>
                 <input
@@ -671,7 +671,7 @@ export function RoutePickerPanel({
               {computed?.corridor && (
                 <div
                   data-testid="corridor-area-readout"
-                  className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary-subtle px-2.5 py-1.5 text-xs font-bold text-primary-strong"
+                  className="flex items-center justify-between gap-2 rounded-[4px] border border-primary/30 bg-primary-subtle px-2.5 py-1.5 text-sm font-bold text-primary-strong"
                 >
                   <span>{t("routes.corridor.areaLabel")}</span>
                   <span className="font-mono tabular-nums">
@@ -689,7 +689,7 @@ export function RoutePickerPanel({
             {/* Save Route Form */}
             <div className="space-y-2.5 border-t border-line pt-3">
               <label className="block space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("routes.save.nameLabel")}
                 </span>
                 <input
@@ -704,7 +704,7 @@ export function RoutePickerPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("routes.save.layerLabel")}
                 </span>
                 <select
@@ -729,7 +729,7 @@ export function RoutePickerPanel({
                 data-testid="route-save-btn"
                 disabled={!canEdit || busy || targetLayerLocked || !computed?.route}
                 onClick={() => void handleSave()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40 transition-colors"
               >
                 <Save className="size-4" aria-hidden="true" />
                 <span>{t("routes.save.action")}</span>
@@ -739,12 +739,12 @@ export function RoutePickerPanel({
         ) : (
           /* SEGMENT PICK MODE (Adopt / Edit / Hide single basemap road segment) */
           <div className="space-y-3">
-            <p className="text-xs text-ink-muted">{t("routes.clickToPickRoad")}</p>
+            <p className="text-sm text-ink-muted">{t("routes.clickToPickRoad")}</p>
 
             {!pickedRoad ? (
               <div
                 data-testid="route-segment-empty"
-                className="rounded-xl border border-line bg-surface/60 p-4 text-center space-y-1.5"
+                className="rounded-[4px] border border-line bg-surface p-4 text-center space-y-1.5"
               >
                 <MapPin className="size-5 mx-auto text-primary" aria-hidden="true" />
                 <p className="text-sm text-ink-muted">{t("routes.segment.empty")}</p>
@@ -752,11 +752,11 @@ export function RoutePickerPanel({
             ) : (
               <div
                 data-testid="route-segment-card"
-                className="rounded-xl border border-line bg-surface/60 p-3 space-y-3"
+                className="rounded-[4px] border border-line bg-surface p-3 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="block text-xs font-bold text-ink-muted">
+                    <span className="block text-sm font-bold text-ink-muted">
                       {t("routes.segment.title")}
                     </span>
                     <h3 className="truncate text-sm font-bold text-ink">
@@ -767,13 +767,13 @@ export function RoutePickerPanel({
                     type="button"
                     onClick={onClearPickedRoad}
                     aria-label={t("tools.dismiss")}
-                    className="rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+                    className="rounded-[2px] p-1 text-ink-muted hover:bg-surface-elevated hover:text-ink"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-2 rounded-lg border border-line/60 bg-surface-elevated p-2.5 text-xs">
+                <dl className="grid grid-cols-2 gap-2 rounded-[4px] border border-line bg-surface-elevated p-2.5 text-sm">
                   <div>
                     <dt className="text-ink-muted">{t("routes.segment.classLabel")}</dt>
                     <dd className="font-bold text-ink">{pickedRoad.roadClass}</dd>
@@ -797,7 +797,7 @@ export function RoutePickerPanel({
 
                 {/* Optional corridor width before adopting */}
                 <label className="block space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">
+                  <span className="block text-sm font-bold text-ink-muted">
                     {t("routes.corridor.widthLabel")}
                   </span>
                   <input
@@ -822,7 +822,7 @@ export function RoutePickerPanel({
                         onewayArrows || pickedRoad.oneway,
                       )
                     }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-2.5 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                   >
                     <PencilLine className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{t("routes.segment.adopt")}</span>
@@ -832,7 +832,7 @@ export function RoutePickerPanel({
                     data-testid="route-segment-hide"
                     disabled={!canEdit || busy}
                     onClick={() => void onHideRoad(pickedRoad)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
                   >
                     <EyeOff className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{t("routes.segment.hide")}</span>

@@ -56,7 +56,7 @@ function SettingForm({
   const [message, setMessage] = useState<{ error: string } | "saved" | null>(null);
   return (
     <form
-      className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4"
+      className="space-y-3 rounded-[4px] border border-line-strong bg-surface-elevated p-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (saving) return;

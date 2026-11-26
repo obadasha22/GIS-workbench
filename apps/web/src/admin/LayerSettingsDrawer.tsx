@@ -520,14 +520,14 @@ export default function LayerSettingsDrawer({
         aria-modal="true"
         aria-label={t(layer ? "layers.settings.titleEdit" : "layers.settings.titleNew")}
         data-testid="layer-settings-drawer"
-        className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex justify-end bg-black/45"
       >
-        <div className="solid-panel flex h-full w-full max-w-2xl flex-col border-s border-line bg-surface-raised shadow-2xl dark:shadow-none">
+        <div className="solid-panel flex h-full w-full max-w-2xl flex-col border-s border-line-strong bg-surface-raised">
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="size-3.5 shrink-0 rounded-full border border-line"
+                className="size-3.5 shrink-0 rounded-[2px] border border-line"
                 style={{ background: draft.color }}
                 aria-hidden="true"
               />
@@ -535,7 +535,7 @@ export default function LayerSettingsDrawer({
                 {layer ? layer.name : t("layers.settings.titleNew")}
               </h2>
               {draft.locked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                <span className="inline-flex items-center gap-1 rounded-[2px] bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
                   <Lock className="size-3.5" aria-hidden="true" />
                   {t("layers.badges.locked")}
                 </span>
@@ -545,7 +545,7 @@ export default function LayerSettingsDrawer({
               type="button"
               onClick={onClose}
               aria-label={t("admin.close")}
-              className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+              className="flex size-8 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -560,7 +560,7 @@ export default function LayerSettingsDrawer({
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-sm font-bold transition-colors ${
                     tab === key
                       ? "bg-primary-subtle text-primary-strong"
                       : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
@@ -695,7 +695,7 @@ export default function LayerSettingsDrawer({
                 </div>
 
                 {/* Governance block */}
-                <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
+                <div className="rounded-[4px] border border-line bg-surface p-3 space-y-3">
                   <h3 className="text-sm font-bold text-ink">{t("layers.settings.governance")}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Field label={t("layers.settings.reviewStatus")}>
@@ -778,7 +778,7 @@ export default function LayerSettingsDrawer({
                 </div>
 
                 {/* ISO-lite Metadata */}
-                <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
+                <div className="rounded-[4px] border border-line bg-surface p-3 space-y-3">
                   <h3 className="text-sm font-bold text-ink">{t("layers.settings.metadata")}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Field label={t("layers.metadata.source")}>
@@ -845,7 +845,7 @@ export default function LayerSettingsDrawer({
                         return (
                           <label
                             key={gType}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm text-ink"
+                            className="inline-flex items-center gap-1.5 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm text-ink"
                           >
                             <input
                               type="checkbox"
@@ -927,7 +927,7 @@ export default function LayerSettingsDrawer({
                 </div>
 
                 {draft.fieldSchema.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-line bg-surface p-4 text-center text-sm text-ink-muted">
+                  <p className="rounded-[4px] border border-dashed border-line bg-surface p-4 text-center text-sm text-ink-muted">
                     {t("layers.schema.empty")}
                   </p>
                 ) : (
@@ -935,7 +935,7 @@ export default function LayerSettingsDrawer({
                     {draft.fieldSchema.map((field, idx) => (
                       <div
                         key={idx}
-                        className="rounded-xl border border-line bg-surface p-3 space-y-2.5"
+                        className="rounded-[4px] border border-line bg-surface p-3 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-sm font-bold text-ink-muted">
@@ -1133,7 +1133,7 @@ export default function LayerSettingsDrawer({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-line bg-surface p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-[4px] border border-line bg-surface p-3">
                   <Field label={t("map.color")}>
                     <div className="flex items-center gap-2">
                       <input
@@ -1141,7 +1141,7 @@ export default function LayerSettingsDrawer({
                         disabled={readOnly}
                         value={draft.color}
                         onChange={(e) => setDraft({ ...draft, color: e.target.value })}
-                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5"
+                        className="size-9 cursor-pointer rounded-[2px] border border-line bg-surface-sunken p-0.5"
                       />
                       <span className="font-mono text-sm text-ink uppercase">{draft.color}</span>
                     </div>
@@ -1182,7 +1182,7 @@ export default function LayerSettingsDrawer({
                             style: { ...draft.style, outlineColor: e.target.value },
                           })
                         }
-                        className="size-9 cursor-pointer rounded-lg border border-line bg-surface-sunken p-0.5"
+                        className="size-9 cursor-pointer rounded-[2px] border border-line bg-surface-sunken p-0.5"
                       />
                       <span className="font-mono text-sm text-ink uppercase">
                         {draft.style.outlineColor ?? draft.color}
@@ -1287,7 +1287,7 @@ export default function LayerSettingsDrawer({
                 </div>
 
                 {/* Categorized Thematic Rules */}
-                <div className="rounded-xl border border-line bg-surface p-3 space-y-3">
+                <div className="rounded-[4px] border border-line bg-surface p-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-ink">{t("layers.symbology.thematic")}</h3>
                     {!readOnly && (
@@ -1318,14 +1318,14 @@ export default function LayerSettingsDrawer({
                       {(draft.style.rules ?? []).map((rule, idx) => (
                         <div
                           key={idx}
-                          className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-elevated p-2"
+                          className="flex flex-wrap items-center gap-2 rounded-[4px] border border-line bg-surface-elevated p-2"
                         >
                           <input
                             type="color"
                             disabled={readOnly}
                             value={rule.color}
                             onChange={(e) => updateThematicRule(idx, { color: e.target.value })}
-                            className="size-8 shrink-0 cursor-pointer rounded border border-line bg-surface-sunken"
+                            className="size-8 shrink-0 cursor-pointer rounded-[2px] border border-line bg-surface-sunken"
                           />
                           <input
                             type="text"
@@ -1333,7 +1333,7 @@ export default function LayerSettingsDrawer({
                             value={rule.value}
                             onChange={(e) => updateThematicRule(idx, { value: e.target.value })}
                             placeholder={t("layers.symbology.ruleValue")}
-                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
+                            className="min-w-24 flex-1 rounded-[4px] border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
                           />
                           <input
                             type="text"
@@ -1341,14 +1341,14 @@ export default function LayerSettingsDrawer({
                             value={rule.label ?? ""}
                             onChange={(e) => updateThematicRule(idx, { label: e.target.value })}
                             placeholder={t("layers.symbology.ruleLabel")}
-                            className="min-w-24 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
+                            className="min-w-24 flex-1 rounded-[4px] border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
                           />
                           {!readOnly && (
                             <button
                               type="button"
                               onClick={() => removeThematicRule(idx)}
                               aria-label={t("layers.symbology.removeRule")}
-                              className="rounded p-1 text-ink-muted hover:text-danger"
+                              className="rounded-[4px] p-1 text-ink-muted hover:text-danger"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
                             </button>
@@ -1367,11 +1367,11 @@ export default function LayerSettingsDrawer({
                 {historyLoading ? (
                   <p className="text-sm text-ink-muted">{t("admin.loading")}</p>
                 ) : history.length === 0 ? (
-                  <p className="rounded-xl border border-line bg-surface p-4 text-center text-sm text-ink-muted">
+                  <p className="rounded-[4px] border border-line bg-surface p-4 text-center text-sm text-ink-muted">
                     {t("layers.history.empty")}
                   </p>
                 ) : (
-                  <div className="divide-y divide-line rounded-xl border border-line bg-surface overflow-hidden">
+                  <div className="divide-y divide-line rounded-[4px] border border-line bg-surface overflow-hidden">
                     {history.map((entry) => {
                       const isDeleted = entry.snapshot.deleted === true;
                       const snapName =
@@ -1387,12 +1387,12 @@ export default function LayerSettingsDrawer({
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2">
-                              <span className="rounded-full bg-surface-elevated border border-line px-2.5 py-0.5 font-mono text-sm font-bold text-ink">
+                              <span className="rounded-[2px] bg-surface-elevated border border-line px-2.5 py-0.5 font-mono text-sm font-bold text-ink">
                                 v{entry.version}
                               </span>
                               <span className="truncate font-bold text-ink">{snapName}</span>
                               {isDeleted && (
-                                <span className="rounded-full bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
+                                <span className="rounded-[2px] bg-danger-subtle px-2.5 py-0.5 text-sm font-bold text-danger">
                                   {t("layers.history.deleted")}
                                 </span>
                               )}

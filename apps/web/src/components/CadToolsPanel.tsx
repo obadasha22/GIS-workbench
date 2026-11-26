@@ -77,7 +77,7 @@ export interface CadToolsPanelProps {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary disabled:opacity-50";
 
 export function isPolygonFeature(feature: MapFeature): boolean {
   return feature.geometry.type === "Polygon" || feature.geometry.type === "MultiPolygon";
@@ -317,7 +317,7 @@ export function CadToolsPanel({
     <aside
       data-testid="cad-tools-panel"
       aria-label={t("cad.title")}
-      className="gis-no-print fixed bottom-4 end-4 z-30 flex max-h-[78vh] w-[min(94vw,400px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100vh-10rem)]"
+      className="gis-no-print solid-panel fixed bottom-4 end-4 z-30 flex max-h-[78dvh] w-[min(94vw,400px)] flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100dvh-10rem)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3.5 py-2.5">
@@ -335,18 +335,18 @@ export function CadToolsPanel({
           }}
           aria-label={t("cad.close")}
           title={t("cad.close")}
-          className="rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+          className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink"
         >
           <X className="size-4" />
         </button>
       </div>
 
       {/* Selection Status Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface/60 px-3.5 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
             data-testid="cad-selection-pill"
-            className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-subtle px-2.5 py-0.5 text-xs font-bold text-primary-strong tabular-nums"
+            className="inline-flex items-center gap-1 rounded-[2px] border border-primary/30 bg-primary-subtle px-2 py-0.5 text-sm font-bold text-primary-strong tabular-nums"
           >
             <Layers2 className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
@@ -356,7 +356,7 @@ export function CadToolsPanel({
             </span>
           </span>
           {selectedFeatures.length === 1 && (
-            <span className="truncate text-xs font-medium text-ink-muted">
+            <span className="truncate text-sm font-medium text-ink-muted">
               {featureLabel(selectedFeatures[0]!)}
             </span>
           )}
@@ -366,7 +366,7 @@ export function CadToolsPanel({
             type="button"
             data-testid="cad-clear-selection"
             onClick={onClearSelection}
-            className="shrink-0 rounded-lg border border-line bg-surface-elevated px-2 py-0.5 text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
+            className="shrink-0 rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-0.5 text-sm font-bold text-ink-muted hover:bg-surface hover:text-ink"
           >
             {t("cad.clearSelection")}
           </button>
@@ -376,7 +376,7 @@ export function CadToolsPanel({
       {/* Tabs */}
       <div
         role="tablist"
-        className="grid grid-cols-2 gap-1 border-b border-line bg-surface/60 p-1"
+        className="grid grid-cols-2 gap-1 border-b border-line bg-surface p-1"
       >
         {(["boolean", "transform"] as const).map((tabKey) => {
           const active = tab === tabKey;
@@ -391,7 +391,7 @@ export function CadToolsPanel({
                 setTab(tabKey);
                 setError("");
               }}
-              className={`rounded-lg px-2 py-1.5 text-sm font-bold transition-colors ${
+              className={`rounded-[2px] px-2 py-1.5 text-sm font-bold transition-colors ${
                 active
                   ? "bg-primary text-on-primary"
                   : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
@@ -418,7 +418,7 @@ export function CadToolsPanel({
             type="button"
             data-testid="cad-cancel-mode"
             onClick={onCancelInteractiveMode}
-            className="shrink-0 rounded-md border border-primary/40 px-2 py-0.5 text-xs font-bold hover:bg-primary/10"
+            className="shrink-0 rounded-[2px] border border-primary/40 px-2 py-0.5 text-sm font-bold hover:bg-primary/10"
           >
             {t("cad.cancelMode")}
           </button>
@@ -430,7 +430,7 @@ export function CadToolsPanel({
         <div
           role="status"
           data-testid="cad-readonly-warning"
-          className="mx-3 mt-2.5 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
+          className="mx-3 mt-2.5 flex items-center gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
         >
           <Lock className="size-4 shrink-0" aria-hidden="true" />
           <span>{t("cad.readOnlyWarning")}</span>
@@ -441,7 +441,7 @@ export function CadToolsPanel({
         <div
           role="status"
           data-testid="cad-locked-warning"
-          className="mx-3 mt-2.5 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
+          className="mx-3 mt-2.5 flex items-center gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
         >
           <Lock className="size-4 shrink-0" aria-hidden="true" />
           <span>{t("cad.lockedWarning")}</span>
@@ -453,7 +453,7 @@ export function CadToolsPanel({
         <div
           role="alert"
           data-testid="cad-error"
-          className="mx-3 mt-2.5 rounded-xl border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
+          className="mx-3 mt-2.5 rounded-[4px] border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
         >
           {error}
         </div>
@@ -464,20 +464,20 @@ export function CadToolsPanel({
         {selectedFeatures.length === 0 ? (
           <div
             data-testid="cad-empty-state"
-            className="rounded-xl border border-line bg-surface/60 p-4 text-center space-y-2"
+            className="rounded-[4px] border border-line bg-surface p-4 text-center space-y-2"
           >
             <p className="text-sm font-medium text-ink">{t("cad.noSelection")}</p>
-            <p className="text-xs text-ink-muted">{t("cad.selectMultiHint")}</p>
+            <p className="text-sm text-ink-muted">{t("cad.selectMultiHint")}</p>
           </div>
         ) : tab === "boolean" ? (
           <div className="space-y-3">
             {/* Split by Line */}
-            <div className="rounded-xl border border-line bg-surface/50 p-3 space-y-2">
+            <div className="rounded-[4px] border border-line bg-surface p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
                 <SquareSplitHorizontal className="size-4 text-primary shrink-0" aria-hidden="true" />
                 <span>{t("cad.split.title")}</span>
               </div>
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 {singlePolygon ? t("cad.split.hint") : t("cad.split.needOnePolygon")}
               </p>
               <button
@@ -485,7 +485,7 @@ export function CadToolsPanel({
                 data-testid="cad-split-btn"
                 disabled={!canMutate || !singlePolygon || interactiveMode !== null}
                 onClick={() => singlePolygon && onStartSplit(singlePolygon)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40 transition-colors"
               >
                 <Scissors className="size-4" aria-hidden="true" />
                 <span>{t("cad.split.action")}</span>
@@ -493,12 +493,12 @@ export function CadToolsPanel({
             </div>
 
             {/* Cut Courtyard Hole */}
-            <div className="rounded-xl border border-line bg-surface/50 p-3 space-y-2">
+            <div className="rounded-[4px] border border-line bg-surface p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
                 <SquareDashedBottom className="size-4 text-primary shrink-0" aria-hidden="true" />
                 <span>{t("cad.courtyard.title")}</span>
               </div>
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 {singlePolygon ? t("cad.courtyard.hint") : t("cad.courtyard.needOnePolygon")}
               </p>
               <button
@@ -506,7 +506,7 @@ export function CadToolsPanel({
                 data-testid="cad-courtyard-btn"
                 disabled={!canMutate || !singlePolygon || interactiveMode !== null}
                 onClick={() => singlePolygon && onStartCourtyardHole(singlePolygon)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40 transition-colors"
               >
                 <SquareDashedBottom className="size-4 text-primary" aria-hidden="true" />
                 <span>{t("cad.courtyard.action")}</span>
@@ -514,12 +514,12 @@ export function CadToolsPanel({
             </div>
 
             {/* Merge / Union */}
-            <div className="rounded-xl border border-line bg-surface/50 p-3 space-y-2">
+            <div className="rounded-[4px] border border-line bg-surface p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
                 <Combine className="size-4 text-primary shrink-0" aria-hidden="true" />
                 <span>{t("cad.merge.title")}</span>
               </div>
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 {allSelectedArePolygons && selectedPolygons.length >= 2
                   ? t("cad.merge.hint")
                   : t("cad.merge.needTwoPolygons")}
@@ -534,7 +534,7 @@ export function CadToolsPanel({
                   interactiveMode !== null
                 }
                 onClick={() => void handleMerge()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40 transition-colors"
               >
                 <Combine className="size-4" aria-hidden="true" />
                 <span>{t("cad.merge.action")}</span>
@@ -542,7 +542,7 @@ export function CadToolsPanel({
             </div>
 
             {/* Clip / Erase */}
-            <div className="rounded-xl border border-line bg-surface/50 p-3 space-y-2.5">
+            <div className="rounded-[4px] border border-line bg-surface p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
                   <SquareMinus className="size-4 text-primary shrink-0" aria-hidden="true" />
@@ -553,7 +553,7 @@ export function CadToolsPanel({
                     type="button"
                     data-testid="cad-swap-clip"
                     onClick={() => setSwapClipPair((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-0.5 text-xs font-bold text-ink hover:bg-surface"
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-0.5 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <ArrowLeftRight className="size-3.5 text-primary" aria-hidden="true" />
                     <span>{t("cad.clipErase.swap")}</span>
@@ -563,8 +563,8 @@ export function CadToolsPanel({
 
               {clipPair ? (
                 <>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg border border-line/60 bg-surface-elevated px-2 py-1.5">
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="rounded-[4px] border border-line bg-surface-elevated px-2 py-1.5">
                       <span className="block font-bold text-ink-muted">
                         {t("cad.clipErase.targetLabel")}
                       </span>
@@ -572,7 +572,7 @@ export function CadToolsPanel({
                         {featureLabel(clipPair.target)}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-line/60 bg-surface-elevated px-2 py-1.5">
+                    <div className="rounded-[4px] border border-line bg-surface-elevated px-2 py-1.5">
                       <span className="block font-bold text-ink-muted">
                         {t("cad.clipErase.cutterLabel")}
                       </span>
@@ -587,7 +587,7 @@ export function CadToolsPanel({
                       data-testid="cad-clip-btn"
                       disabled={!canMutate || interactiveMode !== null}
                       onClick={() => void handleDirectClipOrErase("clip")}
-                      className="rounded-xl bg-primary px-2.5 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
+                      className="rounded-[4px] bg-primary px-2.5 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                     >
                       {t("cad.clipErase.clipAction")}
                     </button>
@@ -596,7 +596,7 @@ export function CadToolsPanel({
                       data-testid="cad-erase-btn"
                       disabled={!canMutate || interactiveMode !== null}
                       onClick={() => void handleDirectClipOrErase("erase")}
-                      className="rounded-xl border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
+                      className="rounded-[4px] border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
                     >
                       {t("cad.clipErase.eraseAction")}
                     </button>
@@ -609,7 +609,7 @@ export function CadToolsPanel({
                     data-testid="cad-pick-clip-btn"
                     disabled={!canMutate || interactiveMode !== null}
                     onClick={() => onStartPickCutter(singlePolygon, "clip")}
-                    className="rounded-xl border border-line bg-surface-elevated px-2.5 py-2 text-xs font-bold text-ink hover:bg-surface disabled:opacity-40"
+                    className="rounded-[4px] border border-line-strong bg-surface-elevated px-2.5 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
                   >
                     {t("cad.clipErase.pickCutterClip")}
                   </button>
@@ -618,17 +618,17 @@ export function CadToolsPanel({
                     data-testid="cad-pick-erase-btn"
                     disabled={!canMutate || interactiveMode !== null}
                     onClick={() => onStartPickCutter(singlePolygon, "erase")}
-                    className="rounded-xl border border-danger/40 bg-danger-subtle px-2.5 py-2 text-xs font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
+                    className="rounded-[4px] border border-danger/40 bg-danger-subtle px-2.5 py-2 text-sm font-bold text-danger hover:bg-danger/15 disabled:opacity-40"
                   >
                     {t("cad.clipErase.pickCutterErase")}
                   </button>
                 </div>
               ) : (
-                <p className="text-xs text-ink-muted">{t("cad.clipErase.needPolygon")}</p>
+                <p className="text-sm text-ink-muted">{t("cad.clipErase.needPolygon")}</p>
               )}
             </div>
 
-            <p className="text-xs text-ink-muted">{t("cad.selectMultiHint")}</p>
+            <p className="text-sm text-ink-muted">{t("cad.selectMultiHint")}</p>
           </div>
         ) : (
           /* TAB 2: EXACT METRIC TRANSFORM (SINGLE OR MULTI-SELECT BATCH) */
@@ -641,7 +641,7 @@ export function CadToolsPanel({
               {selectedFeatures.length > 1 && (
                 <span
                   data-testid="cad-batch-badge"
-                  className="rounded-full bg-gold-subtle px-2 py-0.5 text-xs font-bold text-gold-ink"
+                  className="rounded-[2px] bg-gold-subtle px-2 py-0.5 text-sm font-bold text-gold-ink"
                 >
                   {t("cad.transform.batchBadge", { count: selectedFeatures.length })}
                 </span>
@@ -650,7 +650,7 @@ export function CadToolsPanel({
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("cad.transform.dxLabel")}
                 </span>
                 <input
@@ -665,7 +665,7 @@ export function CadToolsPanel({
               </label>
 
               <label className="space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("cad.transform.dyLabel")}
                 </span>
                 <input
@@ -680,7 +680,7 @@ export function CadToolsPanel({
               </label>
 
               <label className="space-y-1">
-                <span className="flex items-center gap-1 text-xs font-bold text-ink-muted">
+                <span className="flex items-center gap-1 text-sm font-bold text-ink-muted">
                   <RotateCw className="size-3.5 text-primary" aria-hidden="true" />
                   <span>{t("cad.transform.rotateLabel")}</span>
                 </span>
@@ -696,7 +696,7 @@ export function CadToolsPanel({
               </label>
 
               <label className="space-y-1">
-                <span className="block text-xs font-bold text-ink-muted">
+                <span className="block text-sm font-bold text-ink-muted">
                   {t("cad.transform.scaleLabel")}
                 </span>
                 <input
@@ -712,7 +712,7 @@ export function CadToolsPanel({
             </div>
 
             {selectedFeatures.length > 1 && (
-              <label className="flex items-center gap-2 rounded-xl border border-line/60 bg-surface/50 px-3 py-2 text-sm text-ink cursor-pointer">
+              <label className="flex items-center gap-2 rounded-[4px] border border-line bg-surface px-3 py-2 text-sm text-ink cursor-pointer">
                 <input
                   type="checkbox"
                   data-testid="cad-per-feature-pivot"
@@ -728,7 +728,7 @@ export function CadToolsPanel({
             {transformResult.valid && !transformResult.isIdentity && (
               <div
                 data-testid="cad-transform-preview-badge"
-                className="rounded-xl border border-primary/30 bg-primary-subtle px-3 py-2 text-xs font-bold text-primary-strong"
+                className="rounded-[4px] border border-primary/30 bg-primary-subtle px-3 py-2 text-sm font-bold text-primary-strong"
               >
                 {t("cad.transform.previewActive")}
               </div>
@@ -740,7 +740,7 @@ export function CadToolsPanel({
                 data-testid="cad-transform-apply"
                 disabled={!canMutate || !transformResult.valid || transformResult.isIdentity}
                 onClick={() => void handleApplyTransform()}
-                className="flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary shadow-sm dark:shadow-none hover:bg-primary-hover disabled:opacity-40"
+                className="flex-1 rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 {t("cad.transform.apply")}
               </button>
@@ -749,7 +749,7 @@ export function CadToolsPanel({
                 data-testid="cad-transform-reset"
                 disabled={!canMutate}
                 onClick={handleResetTransform}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+                className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
               >
                 {t("cad.transform.reset")}
               </button>

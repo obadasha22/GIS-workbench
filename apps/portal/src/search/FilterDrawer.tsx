@@ -67,14 +67,14 @@ export default function FilterDrawer({
         aria-modal="true"
         aria-label={t("filters.title")}
         tabIndex={-1}
-        className="absolute inset-y-0 start-0 flex w-[22rem] max-w-full flex-col border-e border-line bg-surface-raised shadow-xl outline-none dark:shadow-none"
+        className="absolute inset-y-0 start-0 flex w-[22rem] max-w-full flex-col border-e border-line-strong bg-surface-raised outline-none"
       >
         <div className="flex h-14 shrink-0 items-center border-b border-line px-4">
           <h2 className="gis-h3 text-ink">{t("filters.title")}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="ms-auto rounded-full p-2 text-ink-muted hover:bg-surface hover:text-ink"
+            className="ms-auto rounded-[2px] p-2 text-ink-muted hover:bg-surface hover:text-ink"
             aria-label={t("filters.close")}
           >
             <X className="size-5" aria-hidden />

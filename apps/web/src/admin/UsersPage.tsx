@@ -75,14 +75,14 @@ function UsersList() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("admin.users.searchPlaceholder")}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted"
+            className="rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
             aria-label={t("admin.users.searchPlaceholder")}
           />
 
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+            className="rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
             aria-label={t("admin.users.filterRole")}
           >
             <option value="">{t("admin.users.allRoles")}</option>
@@ -96,7 +96,7 @@ function UsersList() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink"
+            className="rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
             aria-label={t("admin.users.filterStatus")}
           >
             <option value="">{t("admin.users.allStatuses")}</option>
@@ -109,7 +109,7 @@ function UsersList() {
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
+      <div className="mt-4 overflow-hidden rounded-[4px] border border-line-strong bg-surface-elevated">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm text-ink">
             <thead className="border-b border-line bg-surface text-ink-muted">
@@ -141,7 +141,7 @@ function UsersList() {
                     {user.email ? (
                       <>
                         <span dir="ltr">{user.email}</span>{" "}
-                        <span className="rounded bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
+                        <span className="rounded-[2px] bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn">
                           {t("admin.users.emailUnverified")}
                         </span>
                       </>
@@ -151,7 +151,7 @@ function UsersList() {
                   </td>
                   <td className="px-4 py-3">
                     {user.role ? (
-                      <span className="rounded-md bg-surface px-2.5 py-0.5 font-bold text-ink">
+                      <span className="rounded-[2px] border border-line bg-surface px-2.5 py-0.5 font-bold text-ink">
                         {t(`admin.roles.${user.role}`)}
                       </span>
                     ) : (
@@ -282,7 +282,7 @@ function AccessModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+      <div className="solid-panel w-full max-w-md rounded-[4px] border border-line-strong bg-surface-raised p-6">
         <h2 className="text-lg font-bold text-ink">
           {t("admin.users.editAccessTitle", { name: user.displayName })}
         </h2>
@@ -399,7 +399,7 @@ function HistoryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface-raised p-6 shadow-xl dark:shadow-none">
+      <div className="solid-panel w-full max-w-lg rounded-[4px] border border-line-strong bg-surface-raised p-6">
         <h2 className="text-lg font-bold text-ink">
           {t("admin.users.historyTitle", { name: user.displayName })}
         </h2>
@@ -431,7 +431,7 @@ function HistoryModal({
                       {t("admin.users.status")}: {t(`admin.statuses.${e.toStatus}`)}
                     </p>
                   )}
-                  {e.reason && <p className="mt-1 rounded bg-surface p-2 text-ink-body">{e.reason}</p>}
+                  {e.reason && <p className="mt-1 rounded-[2px] bg-surface p-2 text-ink-body">{e.reason}</p>}
                 </li>
               ))}
             </ul>
@@ -493,7 +493,7 @@ function ClientAccessModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
       <form
         onSubmit={save}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface-raised shadow-xl dark:shadow-none sm:rounded-2xl"
+        className="solid-panel flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-[4px] border border-line-strong bg-surface-raised"
       >
         <div className="border-b border-line px-4 py-3 sm:px-6">
           <h2 className="text-lg font-bold text-ink">

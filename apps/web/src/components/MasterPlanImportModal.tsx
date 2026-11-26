@@ -860,13 +860,13 @@ export default function MasterPlanImportModal({
       aria-modal="true"
       aria-label={t("masterImport.title")}
       data-testid="master-plan-import-modal"
-      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs"
+      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
     >
-      <div className="solid-panel flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none">
+      <div className="solid-panel flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised shadow-md dark:shadow-none">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[2px] bg-primary-subtle text-primary">
               <FileUp className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -880,7 +880,7 @@ export default function MasterPlanImportModal({
             onClick={onClose}
             disabled={importing || parsing}
             aria-label={t("admin.close")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -903,7 +903,7 @@ export default function MasterPlanImportModal({
                 disabled={!clickable}
                 onClick={() => clickable && setStep(s.id)}
                 data-testid={`import-stepper-${s.id}`}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-bold transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-sm font-bold transition-colors ${
                   isActive
                     ? "bg-primary text-on-primary"
                     : isCompleted
@@ -911,7 +911,7 @@ export default function MasterPlanImportModal({
                       : "bg-surface-elevated text-ink-muted border border-line"
                 } disabled:cursor-default`}
               >
-                <span className="inline-flex size-5 items-center justify-center rounded-full bg-black/10 font-mono text-sm tabular-nums">
+                <span className="inline-flex size-5 items-center justify-center rounded-[2px] bg-black/10 font-mono text-sm tabular-nums">
                   {isCompleted ? (
                     <Check className="size-3.5" aria-hidden="true" />
                   ) : (
@@ -941,7 +941,7 @@ export default function MasterPlanImportModal({
                   const file = e.dataTransfer.files?.[0];
                   void handleFileSelected(file);
                 }}
-                className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-colors ${
+                className={`flex flex-col items-center justify-center rounded-[4px] border-2 border-dashed p-6 sm:p-8 text-center transition-colors ${
                   dragging
                     ? "border-primary bg-primary-subtle"
                     : "border-line-strong bg-surface hover:border-primary/60"
@@ -966,7 +966,7 @@ export default function MasterPlanImportModal({
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary-subtle text-primary">
+                    <div className="mx-auto flex size-12 items-center justify-center rounded-[4px] bg-primary-subtle text-primary">
                       <Upload className="size-6" aria-hidden="true" />
                     </div>
                     <div className="space-y-1">
@@ -981,7 +981,7 @@ export default function MasterPlanImportModal({
                       type="button"
                       data-testid="master-import-choose-file"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
+                      className="inline-flex items-center gap-2 rounded-[4px] bg-primary px-4 py-2.5 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
                     >
                       <FileUp className="size-4" aria-hidden="true" />
                       <span>{t("masterImport.step1.chooseFile")}</span>
@@ -1012,7 +1012,7 @@ export default function MasterPlanImportModal({
                     <span
                       key={chip}
                       dir="ltr"
-                      className="rounded-lg border border-line bg-surface-elevated px-2.5 py-1 font-mono text-sm font-bold text-ink"
+                      className="rounded-[2px] border border-line bg-surface-elevated px-2.5 py-1 font-mono text-sm font-bold text-ink"
                     >
                       {chip}
                     </span>
@@ -1021,7 +1021,7 @@ export default function MasterPlanImportModal({
               </div>
 
               {selectedFileMeta && !parsing && !parseError && rawDoc && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-elevated px-3.5 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-2 rounded-[4px] border border-line bg-surface-elevated px-3.5 py-2.5 text-sm">
                   <span className="truncate font-bold text-ink">{selectedFileMeta.name}</span>
                   {selectedFileMeta.size > 0 && (
                     <span className="shrink-0 font-mono text-ink-muted tabular-nums">
@@ -1035,7 +1035,7 @@ export default function MasterPlanImportModal({
                 <div
                   role="alert"
                   data-testid="import-parse-error"
-                  className="flex items-start gap-2.5 rounded-xl border border-danger/40 bg-danger-subtle p-3.5 text-sm font-medium text-danger"
+                  className="flex items-start gap-2.5 rounded-[4px] border border-danger/40 bg-danger-subtle p-3.5 text-sm font-medium text-danger"
                 >
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <p className="flex-1">{parseError}</p>
@@ -1047,7 +1047,7 @@ export default function MasterPlanImportModal({
           {/* STEP 2 — CRS & REGION PREVIEW */}
           {step === 2 && rawDoc && regionPreview && (
             <div data-testid="import-step-2" className="space-y-4">
-              <div className="rounded-xl border border-line bg-surface-elevated p-4 space-y-3">
+              <div className="rounded-[4px] border border-line bg-surface-elevated p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Compass className="size-5 text-primary" aria-hidden="true" />
@@ -1058,7 +1058,7 @@ export default function MasterPlanImportModal({
                   <span
                     data-testid="detected-crs-badge"
                     dir="ltr"
-                    className="rounded-lg bg-primary-subtle px-2.5 py-1 font-mono text-sm font-bold text-primary"
+                    className="rounded-[2px] bg-primary-subtle px-2.5 py-1 font-mono text-sm font-bold text-primary"
                   >
                     {rawDoc.detectedCrs.crs} ·{" "}
                     {t(`masterImport.confidence.${rawDoc.detectedCrs.confidence}`)}
@@ -1073,7 +1073,7 @@ export default function MasterPlanImportModal({
                     data-testid="import-crs-select"
                     value={crsOverride}
                     onChange={(e) => setCrsOverride(e.target.value as SupportedCrs | "auto")}
-                    className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2.5 text-base font-medium text-ink focus:border-primary focus:outline-none"
                   >
                     <option value="auto">
                       {t("masterImport.step2.autoOption", {
@@ -1089,7 +1089,7 @@ export default function MasterPlanImportModal({
                 </label>
 
                 {effectiveSourceCrs === "local" && (
-                  <div className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-subtle p-3 text-sm text-warn">
+                  <div className="flex items-start gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle p-3 text-sm text-warn">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <p>{t("masterImport.step2.localCrsHint")}</p>
                   </div>
@@ -1098,7 +1098,7 @@ export default function MasterPlanImportModal({
 
               {/* Region summary KPI cards */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-line bg-surface-elevated p-3.5">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3.5">
                   <p className="text-sm font-medium text-ink-muted">
                     {t("masterImport.step2.totalEntities")}
                   </p>
@@ -1110,7 +1110,7 @@ export default function MasterPlanImportModal({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-line bg-surface-elevated p-3.5">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3.5">
                   <p className="text-sm font-medium text-ink-muted">
                     {t("masterImport.step2.inRegionCount")}
                   </p>
@@ -1122,7 +1122,7 @@ export default function MasterPlanImportModal({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-line bg-surface-elevated p-3.5">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3.5">
                   <p className="text-sm font-medium text-ink-muted">
                     {t("masterImport.step2.outOfRegionCount")}
                   </p>
@@ -1140,7 +1140,7 @@ export default function MasterPlanImportModal({
               {regionPreview.outOfRegionCount > 0 && (
                 <div
                   data-testid="outlier-warning-banner"
-                  className="flex items-start gap-2.5 rounded-xl border border-warn/40 bg-warn-subtle p-3.5 text-sm text-warn"
+                  className="flex items-start gap-2.5 rounded-[4px] border border-warn/40 bg-warn-subtle p-3.5 text-sm text-warn"
                 >
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <p>
@@ -1151,7 +1151,7 @@ export default function MasterPlanImportModal({
                 </div>
               )}
 
-              <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-elevated p-3.5 cursor-pointer">
+              <label className="flex items-start gap-3 rounded-[4px] border border-line bg-surface-elevated p-3.5 cursor-pointer">
                 <input
                   type="checkbox"
                   data-testid="toggle-skip-out-of-region"
@@ -1186,7 +1186,7 @@ export default function MasterPlanImportModal({
                     value={layerSearch}
                     onChange={(e) => setLayerSearch(e.target.value)}
                     placeholder={t("masterImport.step3.searchPlaceholder")}
-                    className="w-full rounded-xl border border-line bg-surface-sunken py-2 ps-9 pe-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-[4px] border border-line-strong bg-surface-sunken py-2 ps-9 pe-3 text-base text-ink focus:border-primary focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1194,7 +1194,7 @@ export default function MasterPlanImportModal({
                     type="button"
                     data-testid="layers-select-all"
                     onClick={handleSelectAllLayers}
-                    className="rounded-lg border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
+                    className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface"
                   >
                     {t("masterImport.step3.selectAll")}
                   </button>
@@ -1202,7 +1202,7 @@ export default function MasterPlanImportModal({
                     type="button"
                     data-testid="layers-select-active"
                     onClick={handleSelectActiveLayers}
-                    className="rounded-lg border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-primary hover:bg-surface"
+                    className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-primary hover:bg-surface"
                   >
                     {t("masterImport.step3.activeOnly")}
                   </button>
@@ -1210,7 +1210,7 @@ export default function MasterPlanImportModal({
                     type="button"
                     data-testid="layers-select-none"
                     onClick={handleSelectNoLayers}
-                    className="rounded-lg border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink-muted hover:bg-surface"
+                    className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-ink-muted hover:bg-surface"
                   >
                     {t("masterImport.step3.selectNone")}
                   </button>
@@ -1220,7 +1220,7 @@ export default function MasterPlanImportModal({
               {/* Scrollable layer checklist */}
               <div
                 data-testid="cad-layer-checklist"
-                className="max-h-60 overflow-y-auto divide-y divide-line rounded-xl border border-line bg-surface-elevated"
+                className="max-h-60 overflow-y-auto divide-y divide-line rounded-[4px] border border-line bg-surface-elevated"
               >
                 {filteredLayers.length === 0 ? (
                   <p className="p-4 text-center text-sm text-ink-muted">
@@ -1243,7 +1243,7 @@ export default function MasterPlanImportModal({
                             className="size-4 shrink-0 accent-primary"
                           />
                           <span
-                            className="size-4 shrink-0 rounded border border-line-strong"
+                            className="size-4 shrink-0 rounded-[2px] border border-line-strong"
                             style={{ backgroundColor: layer.color }}
                             aria-hidden="true"
                           />
@@ -1251,7 +1251,7 @@ export default function MasterPlanImportModal({
                           {layer.frozen && (
                             <span
                               data-testid="cad-layer-frozen-badge"
-                              className="shrink-0 rounded-md bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn"
+                              className="shrink-0 rounded-[2px] bg-warn-subtle px-2 py-0.5 text-sm font-bold text-warn"
                             >
                               {t("masterImport.step3.frozenBadge")}
                             </span>
@@ -1259,13 +1259,13 @@ export default function MasterPlanImportModal({
                           {layer.off && (
                             <span
                               data-testid="cad-layer-off-badge"
-                              className="shrink-0 rounded-md bg-surface-sunken px-2 py-0.5 text-sm font-bold text-ink-muted border border-line"
+                              className="shrink-0 rounded-[2px] bg-surface-sunken px-2 py-0.5 text-sm font-bold text-ink-muted border border-line"
                             >
                               {t("masterImport.step3.offBadge")}
                             </span>
                           )}
                         </div>
-                        <span className="shrink-0 rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-sm font-bold text-ink-muted tabular-nums">
+                        <span className="shrink-0 rounded-[2px] border border-line bg-surface px-2.5 py-0.5 font-mono text-sm font-bold text-ink-muted tabular-nums">
                           {formatGisNumber(layer.entityCount, i18n.language)}
                         </span>
                       </label>
@@ -1276,7 +1276,7 @@ export default function MasterPlanImportModal({
 
               {/* Post-processing toggles */}
               <div className="space-y-2.5">
-                <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-elevated p-3.5 cursor-pointer">
+                <label className="flex items-start gap-3 rounded-[4px] border border-line bg-surface-elevated p-3.5 cursor-pointer">
                   <input
                     type="checkbox"
                     data-testid="toggle-skip-inserts"
@@ -1296,7 +1296,7 @@ export default function MasterPlanImportModal({
                   </span>
                 </label>
 
-                <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-elevated p-3.5 cursor-pointer">
+                <label className="flex items-start gap-3 rounded-[4px] border border-line bg-surface-elevated p-3.5 cursor-pointer">
                   <input
                     type="checkbox"
                     data-testid="toggle-join-parcel-codes"
@@ -1322,7 +1322,7 @@ export default function MasterPlanImportModal({
           {/* STEP 4 — OPTIONAL GCP ALIGNMENT */}
           {step === 4 && rawDoc && (
             <div data-testid="import-step-4" className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-[4px] border border-line bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between">
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1349,7 +1349,7 @@ export default function MasterPlanImportModal({
                     setGcpEnabled(false);
                     setStep(5);
                   }}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface-sunken"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[4px] border border-line-strong bg-surface px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface-sunken"
                 >
                   <SkipForward className="size-4 gis-icon-rtl" aria-hidden="true" />
                   <span>{t("masterImport.step4.skipButton")}</span>
@@ -1357,14 +1357,14 @@ export default function MasterPlanImportModal({
               </div>
 
               {gcpEnabled && (
-                <div className="space-y-4 rounded-xl border border-line bg-surface-elevated p-4">
+                <div className="space-y-4 rounded-[4px] border border-line bg-surface-elevated p-4">
                   {/* Transform mode toggle */}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <button
                       type="button"
                       data-testid="gcp-mode-helmert"
                       onClick={() => handleSwitchGcpMode("helmert")}
-                      className={`rounded-xl border p-3 text-start transition-colors ${
+                      className={`rounded-[4px] border p-3 text-start transition-colors ${
                         gcpMode === "helmert"
                           ? "border-primary bg-primary-subtle text-ink"
                           : "border-line bg-surface text-ink-muted hover:text-ink"
@@ -1381,7 +1381,7 @@ export default function MasterPlanImportModal({
                       type="button"
                       data-testid="gcp-mode-affine"
                       onClick={() => handleSwitchGcpMode("affine")}
-                      className={`rounded-xl border p-3 text-start transition-colors ${
+                      className={`rounded-[4px] border p-3 text-start transition-colors ${
                         gcpMode === "affine"
                           ? "border-primary bg-primary-subtle text-ink"
                           : "border-line bg-surface text-ink-muted hover:text-ink"
@@ -1404,7 +1404,7 @@ export default function MasterPlanImportModal({
                         <div
                           key={row.id}
                           data-testid="gcp-pair-row"
-                          className="rounded-xl border border-line bg-surface p-3 space-y-2"
+                          className="rounded-[4px] border border-line bg-surface p-3 space-y-2"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-bold text-ink tabular-nums">
@@ -1414,7 +1414,7 @@ export default function MasterPlanImportModal({
                             </span>
                             <div className="flex items-center gap-2">
                               {residual && (
-                                <span className="rounded bg-surface-elevated px-2 py-0.5 font-mono text-sm text-ink-muted tabular-nums">
+                                <span className="rounded-[2px] bg-surface-elevated px-2 py-0.5 font-mono text-sm text-ink-muted tabular-nums">
                                   {formatGisNumber(residual.errorMeters, i18n.language, {
                                     maximumFractionDigits: 2,
                                   })}{" "}
@@ -1428,7 +1428,7 @@ export default function MasterPlanImportModal({
                                     setGcpRows((prev) => prev.filter((r) => r.id !== row.id))
                                   }
                                   aria-label={t("masterImport.step4.removePoint")}
-                                  className="rounded-lg p-1 text-danger hover:bg-danger-subtle"
+                                  className="rounded-[2px] p-1 text-danger hover:bg-danger-subtle"
                                 >
                                   <Trash2 className="size-4" aria-hidden="true" />
                                 </button>
@@ -1448,7 +1448,7 @@ export default function MasterPlanImportModal({
                                 onChange={(e) =>
                                   handleUpdateGcpRow(row.id, "sourceX", e.target.value)
                                 }
-                                className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
+                                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
                               />
                             </label>
                             <label className="space-y-1">
@@ -1463,7 +1463,7 @@ export default function MasterPlanImportModal({
                                 onChange={(e) =>
                                   handleUpdateGcpRow(row.id, "sourceY", e.target.value)
                                 }
-                                className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
+                                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
                               />
                             </label>
                             <label className="space-y-1">
@@ -1478,7 +1478,7 @@ export default function MasterPlanImportModal({
                                 onChange={(e) =>
                                   handleUpdateGcpRow(row.id, "targetLng", e.target.value)
                                 }
-                                className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
+                                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
                               />
                             </label>
                             <label className="space-y-1">
@@ -1493,7 +1493,7 @@ export default function MasterPlanImportModal({
                                 onChange={(e) =>
                                   handleUpdateGcpRow(row.id, "targetLat", e.target.value)
                                 }
-                                className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
+                                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-2 text-base font-mono text-ink"
                               />
                             </label>
                           </div>
@@ -1508,7 +1508,7 @@ export default function MasterPlanImportModal({
                     onClick={() =>
                       setGcpRows((prev) => [...prev, makeEmptyGcpRow(prev.length + 1)])
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold text-ink hover:bg-surface-sunken"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface px-3.5 py-2 text-sm font-bold text-ink hover:bg-surface-sunken"
                   >
                     <Plus className="size-4 text-primary" aria-hidden="true" />
                     <span>{t("masterImport.step4.addPoint")}</span>
@@ -1518,7 +1518,7 @@ export default function MasterPlanImportModal({
                   {gcpSolution.transform ? (
                     <div
                       data-testid="gcp-rms-readout"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ok/40 bg-ok-subtle px-4 py-3 text-sm text-ok"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-ok/40 bg-ok-subtle px-4 py-3 text-sm text-ok"
                     >
                       <span className="flex items-center gap-2 font-bold">
                         <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
@@ -1534,7 +1534,7 @@ export default function MasterPlanImportModal({
                   ) : (
                     <div
                       data-testid="gcp-status-hint"
-                      className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-subtle px-3.5 py-2.5 text-sm text-warn"
+                      className="flex items-start gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle px-3.5 py-2.5 text-sm text-warn"
                     >
                       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       <span>
@@ -1560,7 +1560,7 @@ export default function MasterPlanImportModal({
           {step === 5 && rawDoc && finalPreview && (
             <div data-testid="import-step-5" className="space-y-4">
               {/* Target folder */}
-              <div className="rounded-xl border border-line bg-surface-elevated p-4 space-y-3">
+              <div className="rounded-[4px] border border-line bg-surface-elevated p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <FolderPlus className="size-5 text-primary" aria-hidden="true" />
                   <h3 className="text-base font-bold text-ink">
@@ -1574,10 +1574,10 @@ export default function MasterPlanImportModal({
                     data-testid="folder-mode-new"
                     onClick={() => setFolderMode("new")}
                     disabled={importing}
-                    className={`rounded-xl border px-3.5 py-2 text-sm font-bold ${
+                    className={`rounded-[4px] border px-3.5 py-2 text-sm font-bold ${
                       folderMode === "new"
                         ? "border-primary bg-primary-subtle text-primary"
-                        : "border-line bg-surface text-ink-muted hover:text-ink"
+                        : "border-line-strong bg-surface text-ink-muted hover:text-ink"
                     }`}
                   >
                     {t("masterImport.step5.newFolder")}
@@ -1593,10 +1593,10 @@ export default function MasterPlanImportModal({
                         }
                       }}
                       disabled={importing}
-                      className={`rounded-xl border px-3.5 py-2 text-sm font-bold ${
+                      className={`rounded-[4px] border px-3.5 py-2 text-sm font-bold ${
                         folderMode === "existing"
                           ? "border-primary bg-primary-subtle text-primary"
-                          : "border-line bg-surface text-ink-muted hover:text-ink"
+                          : "border-line-strong bg-surface text-ink-muted hover:text-ink"
                       }`}
                     >
                       {t("masterImport.step5.existingFolder")}
@@ -1607,10 +1607,10 @@ export default function MasterPlanImportModal({
                     data-testid="folder-mode-none"
                     onClick={() => setFolderMode("none")}
                     disabled={importing}
-                    className={`rounded-xl border px-3.5 py-2 text-sm font-bold ${
+                    className={`rounded-[4px] border px-3.5 py-2 text-sm font-bold ${
                       folderMode === "none"
                         ? "border-primary bg-primary-subtle text-primary"
-                        : "border-line bg-surface text-ink-muted hover:text-ink"
+                        : "border-line-strong bg-surface text-ink-muted hover:text-ink"
                     }`}
                   >
                     {t("masterImport.step5.noFolder")}
@@ -1631,7 +1631,7 @@ export default function MasterPlanImportModal({
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
                         placeholder={t("layers.folders.namePlaceholder")}
-                        className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                       />
                     </label>
                     {projects.length > 0 && (
@@ -1644,7 +1644,7 @@ export default function MasterPlanImportModal({
                           disabled={importing}
                           value={newFolderProjectId}
                           onChange={(e) => setNewFolderProjectId(e.target.value)}
-                          className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                          className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                         >
                           <option value="">{t("layers.folders.noProject")}</option>
                           {projects.map((p) => (
@@ -1668,7 +1668,7 @@ export default function MasterPlanImportModal({
                       disabled={importing}
                       value={existingGroupId}
                       onChange={(e) => setExistingGroupId(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                     >
                       {existingGroups.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -1681,7 +1681,7 @@ export default function MasterPlanImportModal({
               </div>
 
               {/* Layer Mapping */}
-              <div className="rounded-xl border border-line bg-surface-elevated p-4 space-y-3">
+              <div className="rounded-[4px] border border-line bg-surface-elevated p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <Layers className="size-5 text-primary" aria-hidden="true" />
                   <h3 className="text-base font-bold text-ink">
@@ -1695,7 +1695,7 @@ export default function MasterPlanImportModal({
                     data-testid="mapping-mode-per-layer"
                     disabled={importing}
                     onClick={() => setMappingMode("per_layer")}
-                    className={`rounded-xl border p-3 text-start ${
+                    className={`rounded-[4px] border p-3 text-start ${
                       mappingMode === "per_layer"
                         ? "border-primary bg-primary-subtle text-ink"
                         : "border-line bg-surface text-ink-muted hover:text-ink"
@@ -1713,7 +1713,7 @@ export default function MasterPlanImportModal({
                     data-testid="mapping-mode-merge"
                     disabled={importing}
                     onClick={() => setMappingMode("merge")}
-                    className={`rounded-xl border p-3 text-start ${
+                    className={`rounded-[4px] border p-3 text-start ${
                       mappingMode === "merge"
                         ? "border-primary bg-primary-subtle text-ink"
                         : "border-line bg-surface text-ink-muted hover:text-ink"
@@ -1741,7 +1741,7 @@ export default function MasterPlanImportModal({
                         disabled={importing}
                         value={mergedLayerName}
                         onChange={(e) => setMergedLayerName(e.target.value)}
-                        className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                       />
                     </label>
                   )}
@@ -1755,7 +1755,7 @@ export default function MasterPlanImportModal({
                       disabled={importing}
                       value={defaultLayerKind}
                       onChange={(e) => setDefaultLayerKind(e.target.value as MapLayerKind)}
-                      className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                     >
                       {MAP_LAYER_KINDS.map((k) => (
                         <option key={k} value={k}>
@@ -1772,7 +1772,7 @@ export default function MasterPlanImportModal({
                 data-testid="import-summary-box"
                 className="grid grid-cols-2 gap-3 sm:grid-cols-4"
               >
-                <div className="rounded-xl border border-line bg-surface-elevated p-3">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3">
                   <p className="text-sm text-ink-muted">{t("masterImport.step5.readyFeatures")}</p>
                   <p
                     data-testid="summary-ready-features"
@@ -1781,7 +1781,7 @@ export default function MasterPlanImportModal({
                     {formatGisNumber(finalPreview.payload.features.length, i18n.language)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-line bg-surface-elevated p-3">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3">
                   <p className="text-sm text-ink-muted">{t("masterImport.step5.targetLayers")}</p>
                   <p
                     data-testid="summary-target-layers"
@@ -1790,13 +1790,13 @@ export default function MasterPlanImportModal({
                     {formatGisNumber(finalPreview.payload.layers.length, i18n.language)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-line bg-surface-elevated p-3">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3">
                   <p className="text-sm text-ink-muted">{t("masterImport.step5.chunkCount")}</p>
                   <p className="mt-0.5 text-lg font-bold text-ink tabular-nums">
                     {formatGisNumber(finalPreview.chunkCount, i18n.language)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-line bg-surface-elevated p-3">
+                <div className="rounded-[4px] border border-line bg-surface-elevated p-3">
                   <p className="text-sm text-ink-muted">{t("masterImport.step5.joinedCodes")}</p>
                   <p className="mt-0.5 text-lg font-bold text-ok tabular-nums">
                     {formatGisNumber(finalPreview.parcelCodesJoinedCount, i18n.language)}
@@ -1805,7 +1805,7 @@ export default function MasterPlanImportModal({
               </div>
 
               {finalPreview.skippedInvalidCount > 0 && (
-                <div className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-subtle p-3 text-sm text-warn">
+                <div className="flex items-start gap-2 rounded-[4px] border border-warn/40 bg-warn-subtle p-3 text-sm text-warn">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <p>
                     {t("masterImport.step5.skippedInvalidNotice", {
@@ -1816,7 +1816,7 @@ export default function MasterPlanImportModal({
               )}
 
               {finalPreview.payload.features.length === 0 && (
-                <div className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger-subtle p-3 text-sm text-danger">
+                <div className="flex items-start gap-2 rounded-[4px] border border-danger/40 bg-danger-subtle p-3 text-sm text-danger">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <p>{t("masterImport.step5.noValidFeatures")}</p>
                 </div>
@@ -1826,7 +1826,7 @@ export default function MasterPlanImportModal({
               {importing && importProgress && (
                 <div
                   data-testid="import-progress-bar"
-                  className="rounded-xl border border-primary/40 bg-primary-subtle p-4 space-y-2"
+                  className="rounded-[4px] border border-primary/40 bg-primary-subtle p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between text-sm font-bold text-ink tabular-nums">
                     <span>{t("masterImport.step5.importingProgress")}</span>
@@ -1835,9 +1835,9 @@ export default function MasterPlanImportModal({
                       {formatGisNumber(importProgress.total, i18n.language)} ({progressPct}%)
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+                  <div className="h-2.5 w-full overflow-hidden rounded-[2px] bg-surface-sunken">
                     <div
-                      className="h-full rounded-full bg-primary transition-all duration-200"
+                      className="h-full rounded-[2px] bg-primary transition-all duration-200"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
@@ -1848,7 +1848,7 @@ export default function MasterPlanImportModal({
                 <div
                   role="alert"
                   data-testid="import-execute-error"
-                  className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger-subtle p-3 text-sm font-medium text-danger"
+                  className="flex items-start gap-2 rounded-[4px] border border-danger/40 bg-danger-subtle p-3 text-sm font-medium text-danger"
                 >
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <p>{importError}</p>
@@ -1867,7 +1867,7 @@ export default function MasterPlanImportModal({
                 data-testid="master-import-back"
                 disabled={importing || parsing}
                 onClick={() => setStep((s) => (s > 1 ? ((s - 1) as WizardStep) : 1))}
-                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-40"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-40"
               >
                 <ChevronLeft className="size-4 gis-icon-rtl" aria-hidden="true" />
                 <span>{t("masterImport.actions.back")}</span>
@@ -1880,7 +1880,7 @@ export default function MasterPlanImportModal({
               type="button"
               onClick={onClose}
               disabled={importing}
-              className="rounded-xl border border-line bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-40"
+              className="rounded-[4px] border border-line-strong bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-40"
             >
               {t("map.cancel")}
             </button>
@@ -1897,7 +1897,7 @@ export default function MasterPlanImportModal({
                   (step === 4 && !canProceedFromStep4)
                 }
                 onClick={() => setStep((s) => (s < 5 ? ((s + 1) as WizardStep) : 5))}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 <span>{t("masterImport.actions.next")}</span>
                 <ChevronRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -1908,7 +1908,7 @@ export default function MasterPlanImportModal({
                 data-testid="master-import-submit"
                 disabled={!canImport}
                 onClick={() => void handleRunImport()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-primary px-5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 {importing ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />

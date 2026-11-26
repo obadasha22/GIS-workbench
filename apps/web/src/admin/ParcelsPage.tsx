@@ -203,7 +203,7 @@ function ParcelsEditor() {
                 onClick={close}
                 title={t("admin.back")}
                 aria-label={t("admin.back")}
-                className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+                className="flex size-9 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink"
               >
                 <ArrowLeft className="size-4 gis-icon-rtl" />
               </button>
@@ -214,7 +214,7 @@ function ParcelsEditor() {
             </div>
 
             {!draft.geometry ? (
-              <p className="rounded-lg bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
+              <p className="rounded-[4px] bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
                 {t("admin.parcels.drawHint")}
               </p>
             ) : (

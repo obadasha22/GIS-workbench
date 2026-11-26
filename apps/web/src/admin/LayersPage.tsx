@@ -394,7 +394,7 @@ function LayersConsole() {
       <div className="flex flex-wrap items-center gap-1.5">
         <Link
           to={`/admin/layers/${layer.id}`}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
         >
           <Table2 className="size-3.5 text-primary" aria-hidden="true" />
           <span>{t("layers.actions.manageFeatures")}</span>
@@ -402,7 +402,7 @@ function LayersConsole() {
 
         <Link
           to={`/admin/map?layer=${encodeURIComponent(layer.id)}`}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
           title={t("layers.actions.openOnMap")}
         >
           <MapIcon className="size-3.5 text-primary" aria-hidden="true" />
@@ -415,7 +415,7 @@ function LayersConsole() {
             setEditingLayer(layer);
             setDrawerOpen(true);
           }}
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
+          className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
           title={t("layers.actions.settings")}
         >
           <Settings2 className="size-3.5" aria-hidden="true" />
@@ -433,7 +433,7 @@ function LayersConsole() {
                 copyFeatures: false,
               })
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
             title={t("layers.actions.duplicate")}
           >
             <Copy className="size-3.5" aria-hidden="true" />
@@ -452,7 +452,7 @@ function LayersConsole() {
                   t("layers.governance.submittedForReview"),
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary-subtle px-2.5 py-1.5 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-primary/40 bg-primary-subtle px-2.5 py-1.5 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
             >
               <Send className="size-3.5 gis-icon-rtl" aria-hidden="true" />
               <span>{t("layers.actions.submitReview")}</span>
@@ -472,7 +472,7 @@ function LayersConsole() {
                     t("layers.governance.approvedPublished"),
                   )
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-[4px] bg-primary px-2.5 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 <span>{t("layers.actions.approvePublish")}</span>
@@ -484,7 +484,7 @@ function LayersConsole() {
                 type="button"
                 disabled={busy}
                 onClick={() => setChangesModal({ layer, note: layer.reviewNote ?? "" })}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-warn hover:bg-warn-subtle disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-warn hover:bg-warn-subtle disabled:opacity-40"
                 title={t("layers.actions.requestChanges")}
               >
                 <MessageSquareWarning className="size-3.5" aria-hidden="true" />
@@ -501,7 +501,7 @@ function LayersConsole() {
                   t(layer.locked ? "layers.governance.unlocked" : "layers.governance.locked"),
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
               title={t(layer.locked ? "layers.actions.unlock" : "layers.actions.lock")}
             >
               {layer.locked ? (
@@ -518,7 +518,7 @@ function LayersConsole() {
             type="button"
             disabled={busy}
             onClick={() => void handleDeleteLayer(layer)}
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-danger hover:bg-danger-subtle disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-danger hover:bg-danger-subtle disabled:opacity-40"
             title={t("map.deleteLayer")}
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
@@ -577,7 +577,7 @@ function LayersConsole() {
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
 
       {/* Search & Filter Controls */}
-      <div className="rounded-2xl border border-line bg-surface-elevated p-3 space-y-3">
+      <div className="rounded-[4px] border border-line bg-surface-elevated p-3 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" />
@@ -586,7 +586,7 @@ function LayersConsole() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("layers.searchPlaceholder")}
-              className="w-full rounded-lg border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
+              className="w-full rounded-[4px] border border-line bg-surface-sunken ps-9 pe-3 py-2 text-base font-medium text-ink placeholder:text-ink-faint focus:border-primary focus:outline-none"
             />
           </div>
 
@@ -594,7 +594,7 @@ function LayersConsole() {
             aria-label={t("map.layerKind.label")}
             value={kindFilter}
             onChange={(e) => setKindFilter(e.target.value as MapLayerKind | "all")}
-            className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink sm:w-48"
+            className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink sm:w-48"
           >
             <option value="all">{t("layers.filters.allKinds")}</option>
             {MAP_LAYER_KINDS.map((k) => (
@@ -613,7 +613,7 @@ function LayersConsole() {
                 key={pill.key}
                 type="button"
                 onClick={() => setStatusFilter(pill.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1 text-sm font-bold transition-colors ${
                   active
                     ? "border-primary bg-primary-subtle text-primary-strong"
                     : "border-line bg-surface text-ink-muted hover:text-ink"
@@ -629,7 +629,7 @@ function LayersConsole() {
 
       {/* Collapsible Folder Sections */}
       {loading && !catalog ? (
-        <p className="rounded-xl border border-line bg-surface-elevated p-6 text-center text-sm text-ink-muted">
+        <p className="rounded-[4px] border border-line bg-surface-elevated p-6 text-center text-sm text-ink-muted">
           {t("admin.loading")}
         </p>
       ) : (
@@ -644,7 +644,7 @@ function LayersConsole() {
             return (
               <section
                 key={sectionId}
-                className="overflow-hidden rounded-2xl border border-line bg-surface-elevated"
+                className="overflow-hidden rounded-[4px] border border-line bg-surface-elevated"
               >
                 {/* Section Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2.5">
@@ -662,11 +662,11 @@ function LayersConsole() {
                     )}
                     <Folder className="size-4 text-primary" aria-hidden="true" />
                     <span>{group ? group.name : t("layers.ungrouped")}</span>
-                    <span className="rounded-full border border-line bg-surface-elevated px-2 py-0.5 font-mono text-sm font-bold text-ink-muted">
+                    <span className="rounded-[2px] border border-line bg-surface-elevated px-2 py-0.5 font-mono text-sm font-bold text-ink-muted">
                       {numFmt.format(sectionLayers.length)}
                     </span>
                     {group?.published && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-ok-subtle px-2.5 py-0.5 text-sm font-bold text-ok">
+                      <span className="inline-flex items-center gap-1 rounded-[2px] bg-ok-subtle px-2.5 py-0.5 text-sm font-bold text-ok">
                         <Globe className="size-3.5" aria-hidden="true" />
                         {t("admin.status.published")}
                       </span>
@@ -682,7 +682,7 @@ function LayersConsole() {
                           setNewLayerGroupId(group?.id ?? null);
                           setDrawerOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
+                        className="inline-flex items-center gap-1 rounded-[4px] border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface"
                       >
                         <Plus className="size-3.5 text-primary" aria-hidden="true" />
                         <span className="hidden sm:inline">{t("map.newLayer")}</span>
@@ -696,7 +696,7 @@ function LayersConsole() {
                           disabled={groupIdx <= 0 || busyId === group.id}
                           onClick={() => void moveFolder(group, -1)}
                           aria-label={t("layers.folders.moveUp")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated disabled:opacity-30"
+                          className="rounded-[4px] p-1.5 text-ink-muted hover:bg-surface-elevated disabled:opacity-30"
                         >
                           <ArrowUp className="size-3.5" aria-hidden="true" />
                         </button>
@@ -705,7 +705,7 @@ function LayersConsole() {
                           disabled={groupIdx === groups.length - 1 || busyId === group.id}
                           onClick={() => void moveFolder(group, 1)}
                           aria-label={t("layers.folders.moveDown")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated disabled:opacity-30"
+                          className="rounded-[4px] p-1.5 text-ink-muted hover:bg-surface-elevated disabled:opacity-30"
                         >
                           <ArrowDown className="size-3.5" aria-hidden="true" />
                         </button>
@@ -721,7 +721,7 @@ function LayersConsole() {
                             })
                           }
                           aria-label={t("layers.folders.rename")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink"
+                          className="rounded-[4px] p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink"
                         >
                           <Pencil className="size-3.5" aria-hidden="true" />
                         </button>
@@ -733,7 +733,7 @@ function LayersConsole() {
                             title={t(
                               group.published ? "layers.bulk.unpublish" : "layers.bulk.publish",
                             )}
-                            className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-primary"
+                            className="rounded-[4px] p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-primary"
                           >
                             <Globe className="size-3.5" aria-hidden="true" />
                           </button>
@@ -743,7 +743,7 @@ function LayersConsole() {
                           disabled={busyId === group.id || (group.published && !canPublish)}
                           onClick={() => void deleteFolder(group)}
                           aria-label={t("layers.folders.delete")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
+                          className="rounded-[4px] p-1.5 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
                         </button>
@@ -780,7 +780,7 @@ function LayersConsole() {
                                 <td className="px-3.5 py-3 align-top">
                                   <div className="flex items-start gap-2.5">
                                     <span
-                                      className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface"
+                                      className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-[4px] border border-line bg-surface"
                                       title={t(`map.layerKind.${layer.kind}`, {
                                         defaultValue: layer.kind,
                                       })}
@@ -829,14 +829,14 @@ function LayersConsole() {
                                     <StatusBadge status={layer.reviewStatus} />
                                     {layer.published && <StatusBadge status="published" />}
                                     {layer.locked && (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                                      <span className="inline-flex items-center gap-1 rounded-[2px] bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
                                         <Lock className="size-3.5" aria-hidden="true" />
                                         {t("layers.badges.locked")}
                                       </span>
                                     )}
                                     {layer.accessPackageIds.length > 0 && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted"
+                                        className="inline-flex items-center gap-1 rounded-[2px] border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted"
                                         title={t("layers.badges.accessPackagesHint")}
                                       >
                                         <ShieldCheck
@@ -870,7 +870,7 @@ function LayersConsole() {
                           <div key={layer.id} className="space-y-2.5 p-3.5">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-start gap-2 min-w-0">
-                                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface">
+                                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-[4px] border border-line bg-surface">
                                   <KindIcon kind={layer.kind} color={layer.color} />
                                 </span>
                                 <div className="min-w-0">
@@ -899,13 +899,13 @@ function LayersConsole() {
                               <StatusBadge status={layer.reviewStatus} />
                               {layer.published && <StatusBadge status="published" />}
                               {layer.locked && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
+                                <span className="inline-flex items-center gap-1 rounded-[2px] bg-warn-subtle px-2.5 py-0.5 text-sm font-bold text-warn">
                                   <Lock className="size-3.5" aria-hidden="true" />
                                   {t("layers.badges.locked")}
                                 </span>
                               )}
                               {layer.accessPackageIds.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
+                                <span className="inline-flex items-center gap-1 rounded-[2px] border border-line bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
                                   <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
                                   {t("layers.badges.accessPackages", {
                                     count: layer.accessPackageIds.length,
@@ -950,7 +950,7 @@ function LayersConsole() {
         >
           <form
             onSubmit={(e) => void saveFolder(e)}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
+            className="solid-panel w-full max-w-md space-y-4 rounded-[4px] border border-line-strong bg-surface-raised p-5"
           >
             <h2 className="text-lg font-bold text-ink">
               {t(folderModal.version ? "layers.folders.rename" : "layers.folders.new")}
@@ -995,7 +995,7 @@ function LayersConsole() {
         >
           <form
             onSubmit={(e) => void handleDuplicateSubmit(e)}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
+            className="solid-panel w-full max-w-md space-y-4 rounded-[4px] border border-line-strong bg-surface-raised p-5"
           >
             <h2 className="text-lg font-bold text-ink">{t("layers.actions.duplicate")}</h2>
             <Field label={t("map.name")}>
@@ -1052,7 +1052,7 @@ function LayersConsole() {
                 t("layers.governance.changesRequested"),
               ).then(() => setChangesModal(null));
             }}
-            className="solid-panel w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-2xl dark:shadow-none"
+            className="solid-panel w-full max-w-md space-y-4 rounded-[4px] border border-line-strong bg-surface-raised p-5"
           >
             <h2 className="text-lg font-bold text-ink">{t("layers.actions.requestChanges")}</h2>
             <Field label={t("layers.settings.reviewNote")}>

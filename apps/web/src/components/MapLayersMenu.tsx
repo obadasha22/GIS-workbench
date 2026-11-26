@@ -59,10 +59,10 @@ export default function MapLayersMenu() {
         aria-controls={PANEL_ID}
         data-testid="layers-toggle"
         onClick={() => setOpen((value) => !value)}
-        className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
+        className={`flex size-9 items-center justify-center rounded-[2px] transition-colors ${
           open
             ? "bg-primary-subtle text-primary-strong"
-            : "text-ink hover:bg-surface-elevated active:bg-line/40"
+            : "text-ink hover:bg-surface active:bg-line/40"
         }`}
       >
         <Layers className="size-4" />
@@ -74,7 +74,7 @@ export default function MapLayersMenu() {
           role="group"
           aria-label={t("map.basemapLayers.title")}
           // Anchored to the button's bottom edge, so it grows upward clear of the credits.
-          className="gis-layers-panel absolute end-full me-2 bottom-0 w-56 max-w-[calc(100vw-5rem)] rounded-xl border border-line bg-surface-raised p-2 shadow-lg dark:shadow-none"
+          className="gis-layers-panel solid-panel absolute end-full me-2 bottom-0 w-56 max-w-[calc(100vw-5rem)] rounded-[4px] border border-line-strong bg-surface-raised p-2"
         >
           <h2 className="px-2 pb-1 pt-2 text-sm font-bold text-ink-muted">
             {t("map.basemapLayers.title")}

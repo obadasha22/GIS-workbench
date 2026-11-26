@@ -54,7 +54,7 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
   return (
     <div
       role={toast.type === "error" ? "alert" : "status"}
-      className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-2.5 shadow-xl dark:shadow-none transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 max-w-md ${
+      className={`pointer-events-auto flex items-center gap-3 rounded-[4px] border border-s-[3px] px-4 py-2.5 shadow-sm dark:shadow-none transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 max-w-md ${
         bgStyles[toast.type]
       }`}
     >

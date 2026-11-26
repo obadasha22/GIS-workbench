@@ -44,7 +44,7 @@
 .gis-swatch {
   width: 12px;
   height: 12px;
-  border-radius: 50%;
+  border-radius: 2px;
   flex-shrink: 0;
 }
 
@@ -56,9 +56,9 @@
 .gis-measurements {
   padding: 12px;
   margin-block: 8px;
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-line-subtle);
-  border-radius: 12px;
+  background: var(--gis-surface-elevated);
+  border: 1px solid var(--gis-line-strong);
+  border-radius: 4px;
   font-size: 0.875rem;
 }
 
@@ -81,8 +81,8 @@
   transform: translateX(-50%);
   padding: 12px 20px;
   background: var(--gis-surface-raised);
-  border: 1px solid var(--gis-line);
-  border-radius: 12px;
+  border: 1px solid var(--gis-line-strong);
+  border-radius: 4px;
   box-shadow: var(--gis-shadow);
   z-index: 50;
   max-width: 420px;
@@ -97,7 +97,7 @@
   padding: 6px 14px;
   background: var(--gis-primary);
   color: var(--gis-on-primary);
-  border-radius: 8px;
+  border-radius: 4px;
   font-size: var(--gis-button-size);
   font-weight: 700;
   cursor: pointer;
@@ -152,15 +152,15 @@
 
 .gis-dock-fade[data-edge="start"] {
   inset-inline-start: 1px;
-  border-start-start-radius: 1rem;
-  border-end-start-radius: 1rem;
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
   background: linear-gradient(to right, var(--gis-surface-elevated), transparent);
 }
 
 .gis-dock-fade[data-edge="end"] {
   inset-inline-end: 1px;
-  border-start-end-radius: 1rem;
-  border-end-end-radius: 1rem;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
   background: linear-gradient(to left, var(--gis-surface-elevated), transparent);
 }
 
@@ -310,9 +310,9 @@
   direction: ltr;
   font-size: 0.6875rem;
   line-height: 1.35;
-  background: var(--color-surface-card) !important;
+  background: var(--gis-surface-elevated) !important;
   color: var(--gis-ink-muted) !important;
-  border-radius: 8px !important;
+  border-radius: 2px !important;
   padding: 2px 6px !important;
 }
 
@@ -352,8 +352,8 @@
   padding-inline-end: 30px;
   background: var(--gis-surface-raised);
   color: var(--gis-ink);
-  border: 1px solid var(--gis-line);
-  border-radius: 12px;
+  border: 1px solid var(--gis-line-strong);
+  border-radius: 4px;
   box-shadow: var(--gis-shadow);
   font-family: var(--gis-font-ui);
 }
@@ -364,7 +364,7 @@
   top: 4px;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: 2px;
   color: var(--gis-ink-muted);
   font-size: 18px;
   line-height: 1;
@@ -445,8 +445,8 @@
     inset-inline: 0;
     bottom: 0;
     z-index: 30;
-    border-start-start-radius: 1rem;
-    border-start-end-radius: 1rem;
+    border-start-start-radius: 4px;
+    border-start-end-radius: 4px;
     padding-bottom: env(safe-area-inset-bottom);
     transition: height 200ms ease;
   }
@@ -562,7 +562,7 @@
     width: 3mm;
     height: 3mm;
     border: 0.2mm solid #14305e;
-    border-radius: 50%;
+    border-radius: 1px;
   }
 
   .gis-print-note {

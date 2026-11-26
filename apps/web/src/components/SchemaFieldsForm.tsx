@@ -86,7 +86,7 @@ export default function SchemaFieldsForm({
   }
 
   const inputCls =
-    "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60";
+    "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink focus:border-primary focus:outline-none disabled:opacity-60 md:text-sm";
 
   return (
     <div className="space-y-3" data-testid="schema-fields-form">
@@ -111,11 +111,11 @@ export default function SchemaFieldsForm({
                     {label}
                     {field.required && <span className="ms-0.5 text-danger">*</span>}
                   </label>
-                  <span className="font-mono text-xs text-ink-faint">{field.key}</span>
+                  <span className="font-mono text-sm text-ink-faint">{field.key}</span>
                 </div>
 
                 {readOnly ? (
-                  <div className="rounded-lg border border-line/60 bg-surface px-2.5 py-1.5 text-sm text-ink">
+                  <div className="rounded-[4px] border border-line bg-surface px-2.5 py-1.5 text-sm text-ink">
                     {field.type === "boolean"
                       ? currentVal === true
                         ? t("layers.fields.yes")
@@ -205,7 +205,7 @@ export default function SchemaFieldsForm({
       {/* Advanced / Unmapped Fields section */}
       {(unmappedEntries.length > 0 || !readOnly) && (
         <details
-          className="rounded-xl border border-line/70 bg-surface/40 p-2.5 text-sm"
+          className="rounded-[4px] border border-line-strong bg-surface p-2.5 text-sm"
           data-testid="unmapped-fields-details"
         >
           <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink-muted">
@@ -223,13 +223,13 @@ export default function SchemaFieldsForm({
                 {unmappedEntries.map(([key, value]) => (
                   <div key={key} className="flex items-center gap-1.5">
                     <span
-                      className="w-24 shrink-0 truncate font-mono text-xs text-ink-muted"
+                      className="w-24 shrink-0 truncate font-mono text-sm text-ink-muted"
                       title={key}
                     >
                       {key}
                     </span>
                     {readOnly ? (
-                      <span className="min-w-0 flex-1 break-all rounded bg-surface-elevated px-2 py-1 text-sm text-ink">
+                      <span className="min-w-0 flex-1 break-all rounded-[2px] bg-surface-elevated px-2 py-1 text-sm text-ink">
                         {String(value ?? "")}
                       </span>
                     ) : (
@@ -239,7 +239,7 @@ export default function SchemaFieldsForm({
                           value={value === null || value === undefined ? "" : String(value)}
                           disabled={disabled}
                           onChange={(e) => updateUnmapped(key, e.target.value)}
-                          className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
+                          className="min-w-0 flex-1 rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1 text-base text-ink focus:border-primary focus:outline-none md:text-sm"
                         />
                         <button
                           type="button"
@@ -247,7 +247,7 @@ export default function SchemaFieldsForm({
                           disabled={disabled}
                           title={t("tools.removeProperty")}
                           aria-label={t("tools.removeProperty")}
-                          className="rounded p-1 text-ink-faint hover:bg-danger-subtle hover:text-danger"
+                          className="rounded-[2px] p-1 text-ink-faint hover:bg-danger-subtle hover:text-danger"
                         >
                           <X className="size-3.5" aria-hidden="true" />
                         </button>
@@ -266,7 +266,7 @@ export default function SchemaFieldsForm({
                   disabled={disabled}
                   onChange={(e) => setNewKey(e.target.value)}
                   placeholder={t("tools.propertyKey")}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
+                  className="min-w-0 flex-1 rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1 text-base text-ink focus:border-primary focus:outline-none md:text-sm"
                 />
                 <input
                   type="text"
@@ -274,13 +274,13 @@ export default function SchemaFieldsForm({
                   disabled={disabled}
                   onChange={(e) => setNewVal(e.target.value)}
                   placeholder={t("tools.propertyValue")}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1 text-sm text-ink focus:border-primary focus:outline-none"
+                  className="min-w-0 flex-1 rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1 text-base text-ink focus:border-primary focus:outline-none md:text-sm"
                 />
                 <button
                   type="button"
                   disabled={disabled || !newKey.trim()}
                   onClick={addUnmapped}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-link hover:bg-surface disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2.5 py-1 text-sm font-bold text-link hover:bg-surface disabled:opacity-40"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                   {t("layers.fields.addCustom")}

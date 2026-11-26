@@ -273,7 +273,7 @@ const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
  * once per fill colour and stretched around each price (MapLibre's icon-text-fit); the two
  * stretch zones beside the tail keep it centred and unstretched.
  */
-const TAG = { width: 40, height: 30, bottom: 23, radius: 9, tail: 5, tip: 29 } as const;
+const TAG = { width: 40, height: 30, bottom: 23, radius: 2, tail: 5, tip: 29 } as const;
 /** The tail below the text box, in ems of the 13 px price, so the tip sits on the point. */
 const TAG_LIFT = -(TAG.tip - (TAG.bottom - 4)) / 13;
 function tagImage(fill: string) {
@@ -1379,10 +1379,10 @@ export default function ResultsMap(props: ResultsMapProps) {
             setDrawing(true);
             onDrawStart?.();
           }}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
+          className={`flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
             drawing
               ? "border-primary bg-primary text-on-primary"
-              : "border-line bg-surface-raised text-ink hover:bg-surface"
+              : "border-line-strong bg-surface-raised text-ink hover:bg-surface"
           }`}
         >
           <PenLine className="size-4" aria-hidden />
@@ -1392,7 +1392,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           type="button"
           aria-pressed={full}
           onClick={() => (full ? exitFull() : enterFull())}
-          className="flex items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
+          className="flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
         >
           {full ? (
             <Minimize2 className="size-4" aria-hidden />
@@ -1406,14 +1406,14 @@ export default function ResultsMap(props: ResultsMapProps) {
       {drawing && (
         <div
           role="status"
-          className="absolute start-1/2 top-3 z-[7] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-header-line bg-header py-1.5 ps-3.5 pe-1.5 text-sm font-medium text-on-header shadow-lg dark:shadow-none rtl:translate-x-1/2"
+          className="absolute start-1/2 top-3 z-[7] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-[4px] border border-header-line bg-header py-1.5 ps-3.5 pe-1.5 text-sm font-medium text-on-header shadow-lg dark:shadow-none rtl:translate-x-1/2"
         >
           <span>{t("map.drawHint")}</span>
           <button
             type="button"
             onClick={() => finishRef.current()}
             disabled={draft.length < 3}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-[2px] bg-primary px-3 py-1 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             <Check className="size-4" aria-hidden />
             {t("map.drawDone")}
@@ -1421,7 +1421,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           <button
             type="button"
             onClick={cancelDrawing}
-            className="shrink-0 rounded-full p-1 hover:bg-white/15"
+            className="shrink-0 rounded-[2px] p-1 hover:bg-white/15"
             aria-label={t("map.drawCancel")}
             title={t("map.drawCancel")}
           >
@@ -1438,13 +1438,13 @@ export default function ResultsMap(props: ResultsMapProps) {
             setMoved(false);
             handlers.current.onSearchArea(viewBox(instance));
           }}
-          className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-lg transition-colors hover:bg-primary-hover dark:shadow-none rtl:translate-x-1/2"
+          className="absolute start-1/2 top-3 z-[6] -translate-x-1/2 rounded-[4px] border border-primary bg-header px-4 py-1.5 text-sm font-bold text-on-header shadow-lg transition-colors hover:bg-primary dark:shadow-none rtl:translate-x-1/2"
         >
           {t("search.searchArea")}
         </button>
       )}
       {(mapFailed || failed) && (
-        <p className="absolute inset-x-4 top-4 rounded-xl border border-warn/30 bg-warn-subtle p-3 text-sm font-medium text-warn shadow dark:shadow-none">
+        <p className="absolute inset-x-4 top-4 rounded-[4px] border border-warn/30 bg-warn-subtle p-3 text-sm font-medium text-warn shadow dark:shadow-none">
           {t(mapFailed ? "map.failed" : "search.busy")}
         </p>
       )}
@@ -1464,7 +1464,7 @@ export default function ResultsMap(props: ResultsMapProps) {
           type="button"
           aria-expanded={legendOpen}
           onClick={() => setLegendOpen(!legendOpen)}
-          className="rounded-full border border-line bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
+          className="rounded-[4px] border border-line-strong bg-surface-raised px-3 py-1.5 text-sm font-bold text-ink shadow hover:bg-surface dark:shadow-none"
         >
           {t("map.legend")}
         </button>

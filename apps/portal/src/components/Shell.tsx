@@ -27,7 +27,7 @@ export default function Shell() {
   };
 
   return (
-    <div className="portal-shell flex min-h-screen flex-col">
+    <div className="portal-shell flex min-h-dvh flex-col">
       <Header
         brand={
           <Link to="/" className="gis-header__brand min-w-0 shrink-0">
@@ -43,7 +43,7 @@ export default function Shell() {
                 <span className="max-w-36 truncate font-medium">
                   {user.displayName || user.email}
                 </span>
-                <span className="rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 text-sm font-bold text-on-header">
+                <span className="rounded-[2px] border border-white/25 bg-white/12 px-2 py-0.5 text-sm font-bold text-on-header">
                   {/* No role until the team approves the account. */}
                   {user.role
                     ? t(`roles.${user.role}`)

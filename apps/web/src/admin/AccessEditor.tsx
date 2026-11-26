@@ -53,20 +53,20 @@ function Tick({
       role="checkbox"
       aria-checked={mixed ? "mixed" : checked}
       onClick={() => onChange(!checked)}
-      className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 py-1.5 text-start text-sm transition-colors ${
+      className={`inline-flex min-h-10 items-center gap-2 rounded-[4px] border px-3 py-1.5 text-start text-sm transition-colors ${
         checked
           ? "border-primary bg-primary-subtle font-bold text-primary-strong"
-          : "border-line bg-surface text-ink-muted hover:text-ink"
+          : "border-line-strong bg-surface text-ink-muted hover:text-ink"
       } ${changed ? "ring-2 ring-gold ring-offset-1 ring-offset-surface-elevated" : ""}`}
     >
       <span
         aria-hidden="true"
-        className={`flex size-5 shrink-0 items-center justify-center rounded-md border ${
-          checked || mixed ? "border-primary bg-primary text-on-primary" : "border-line bg-surface"
+        className={`flex size-5 shrink-0 items-center justify-center rounded-[2px] border ${
+          checked || mixed ? "border-primary bg-primary text-on-primary" : "border-line-strong bg-surface"
         }`}
       >
         {checked && !mixed && <Check className="size-3.5" strokeWidth={3} />}
-        {mixed && <span className="h-0.5 w-2.5 rounded bg-current" />}
+        {mixed && <span className="h-0.5 w-2.5 bg-current" />}
       </span>
       {children}
     </button>
@@ -83,7 +83,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line bg-surface p-3 sm:p-4">
+    <section className="rounded-[4px] border border-line bg-surface p-3 sm:p-4">
       <h3 className="text-sm font-bold text-ink">{title}</h3>
       {hint && <p className="mt-0.5 text-sm text-ink-muted">{hint}</p>}
       <div className="mt-3">{children}</div>
@@ -154,14 +154,14 @@ export function AccessRulesEditor({
           </span>
           <button
             type="button"
-            className="min-h-9 rounded-lg px-2 font-bold text-link hover:bg-primary-subtle"
+            className="min-h-9 rounded-[4px] px-2 font-bold text-link hover:bg-primary-subtle"
             onClick={() => toggle(allKeys, true)}
           >
             {t("admin.access.selectAll")}
           </button>
           <button
             type="button"
-            className="min-h-9 rounded-lg px-2 font-bold text-ink-muted hover:bg-surface-elevated"
+            className="min-h-9 rounded-[4px] px-2 font-bold text-ink-muted hover:bg-surface-elevated"
             onClick={() => toggle(allKeys, false)}
           >
             {t("admin.access.clear")}
@@ -178,7 +178,7 @@ export function AccessRulesEditor({
             return (
               <div
                 key={category}
-                className="rounded-lg border border-line bg-surface-elevated p-2.5"
+                className="rounded-[4px] border border-line bg-surface-elevated p-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Tick
@@ -265,7 +265,7 @@ export function AccessRulesEditor({
                 >
                   <span
                     aria-hidden="true"
-                    className="size-2.5 rounded-full"
+                    className="size-2.5 rounded-[2px]"
                     style={{ backgroundColor: layer.color }}
                   />
                   {layer.name}
@@ -380,7 +380,7 @@ export function ClientAccessFields({
       </Field>
       <p className="-mt-2 text-sm text-ink-muted">{t("admin.access.untilHint")}</p>
 
-      <div className="rounded-xl border border-line">
+      <div className="rounded-[4px] border border-line">
         <button
           type="button"
           aria-expanded={customizing}

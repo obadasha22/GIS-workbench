@@ -160,7 +160,7 @@ export default function ActionDock({
         ref={bar}
         role="toolbar"
         aria-label={t("tools.workspace")}
-        className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-xl dark:shadow-none transition-all duration-200 [scrollbar-width:none] *:shrink-0"
+        className="solid-panel pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-[4px] border border-line-strong p-1.5 transition-all duration-200 [scrollbar-width:none] *:shrink-0"
       >
         {/* Select / Default Pointer Mode */}
         <button
@@ -168,10 +168,10 @@ export default function ActionDock({
           title={t("map.select")}
           aria-label={t("map.select")}
           onClick={onCancelDraw}
-          className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
+          className={`flex size-10 items-center justify-center rounded-[2px] text-sm font-medium transition-colors ${
             !activeKind && !measuring
-              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
-              : "text-ink hover:bg-surface-elevated/80 active:scale-95"
+              ? "bg-primary text-on-primary"
+              : "text-ink hover:bg-surface active:scale-95"
           }`}
         >
           <MousePointer className="size-4" />
@@ -192,10 +192,10 @@ export default function ActionDock({
               aria-label={t(tool.labelKey)}
               disabled={!canEdit || disabled}
               onClick={() => onBeginDraw(tool.kind, false)}
-              className={`relative flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
+              className={`relative flex size-10 items-center justify-center rounded-[2px] text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
-                  : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
+                  ? "bg-primary text-on-primary ring-1 ring-primary-strong"
+                  : "text-ink hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
               }`}
             >
               <Icon className="size-4" />
@@ -212,10 +212,10 @@ export default function ActionDock({
           aria-label={t("tools.measureDistance")}
           disabled={!canEdit || disabled}
           onClick={() => onBeginDraw("LineString", true)}
-          className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
+          className={`flex size-10 items-center justify-center rounded-[2px] text-sm font-medium transition-colors ${
             measuring && activeKind === "LineString"
-              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
-              : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
+              ? "bg-primary text-on-primary ring-1 ring-primary-strong"
+              : "text-ink hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
           }`}
         >
           <Ruler className="size-4" />
@@ -227,10 +227,10 @@ export default function ActionDock({
           aria-label={t("tools.measureArea")}
           disabled={!canEdit || disabled}
           onClick={() => onBeginDraw("Polygon", true)}
-          className={`flex size-10 items-center justify-center rounded-xl text-sm font-medium transition-all ${
+          className={`flex size-10 items-center justify-center rounded-[2px] text-sm font-medium transition-colors ${
             measuring && activeKind === "Polygon"
-              ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none ring-2 ring-primary/30"
-              : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
+              ? "bg-primary text-on-primary ring-1 ring-primary-strong"
+              : "text-ink hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent active:scale-95"
           }`}
         >
           <Scaling className="size-4" />
@@ -240,7 +240,7 @@ export default function ActionDock({
         {onChangeSnapConfig && (
           <>
             <div className="mx-1 h-5 w-px bg-line/60" aria-hidden="true" />
-            <div className="flex items-center rounded-xl border border-line/60 bg-surface-elevated/60 p-0.5">
+            <div className="flex items-center rounded-[4px] border border-line bg-surface p-0.5">
               <button
                 type="button"
                 data-testid="snap-toggle"
@@ -250,10 +250,10 @@ export default function ActionDock({
                 onClick={() =>
                   onChangeSnapConfig({ ...snapConfig, enabled: !snapConfig.enabled })
                 }
-                className={`flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold transition-all ${
+                className={`flex h-9 items-center gap-1 rounded-[2px] px-2 text-sm font-bold transition-colors ${
                   snapConfig.enabled
                     ? "bg-primary text-on-primary"
-                    : "text-ink-muted hover:bg-surface hover:text-ink"
+                    : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
                 }`}
               >
                 <Magnet className="size-3.5" aria-hidden="true" />
@@ -266,7 +266,7 @@ export default function ActionDock({
                 aria-label={t("snapping.settings")}
                 title={t("snapping.settings")}
                 onClick={() => setSnapPopoverOpen((v) => !v)}
-                className="flex h-9 w-6 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+                className="flex h-9 w-6 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface-elevated hover:text-ink"
               >
                 <ChevronDown className="size-3.5" aria-hidden="true" />
               </button>
@@ -275,7 +275,7 @@ export default function ActionDock({
         )}
 
         {onChangeOrthoConfig && (
-          <div className="flex items-center rounded-xl border border-line/60 bg-surface-elevated/60 p-0.5">
+          <div className="flex items-center rounded-[4px] border border-line bg-surface p-0.5">
             <button
               type="button"
               data-testid="ortho-toggle"
@@ -285,10 +285,10 @@ export default function ActionDock({
               onClick={() =>
                 onChangeOrthoConfig({ ...orthoConfig, enabled: !orthoConfig.enabled })
               }
-              className={`flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold transition-all ${
+              className={`flex h-9 items-center gap-1 rounded-[2px] px-2 text-sm font-bold transition-colors ${
                 orthoConfig.enabled
                   ? "bg-primary text-on-primary"
-                  : "text-ink-muted hover:bg-surface hover:text-ink"
+                  : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
               }`}
             >
               <CornerUpRight className="size-3.5" aria-hidden="true" />
@@ -304,7 +304,7 @@ export default function ActionDock({
                   stepDeg: orthoConfig.stepDeg === 90 ? 45 : 90,
                 })
               }
-              className="flex h-9 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-bold text-ink-muted hover:bg-surface hover:text-ink"
+              className="flex h-9 items-center justify-center rounded-[2px] px-1.5 font-mono text-sm font-bold text-ink-muted hover:bg-surface-elevated hover:text-ink"
             >
               {orthoConfig.stepDeg === 90 ? t("snapping.step90") : t("snapping.step45")}
             </button>
@@ -321,10 +321,10 @@ export default function ActionDock({
             aria-label={t("cogo.openTooltip")}
             disabled={disabled}
             onClick={onToggleCogo}
-            className={`flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-all ${
+            className={`flex h-10 items-center gap-1.5 rounded-[2px] px-2.5 text-sm font-bold transition-colors ${
               cogoOpen
-                ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
-                : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 active:scale-95"
+                ? "bg-primary text-on-primary"
+                : "text-ink hover:bg-surface disabled:opacity-40 active:scale-95"
             }`}
           >
             <Compass className="size-4" aria-hidden="true" />
@@ -342,10 +342,10 @@ export default function ActionDock({
             aria-label={t("cad.openTooltip")}
             disabled={disabled}
             onClick={onToggleCad}
-            className={`flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-all ${
+            className={`flex h-10 items-center gap-1.5 rounded-[2px] px-2.5 text-sm font-bold transition-colors ${
               cadOpen
-                ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
-                : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 active:scale-95"
+                ? "bg-primary text-on-primary"
+                : "text-ink hover:bg-surface disabled:opacity-40 active:scale-95"
             }`}
           >
             <Scissors className="size-4" aria-hidden="true" />
@@ -363,10 +363,10 @@ export default function ActionDock({
             aria-label={t("routes.openTooltip")}
             disabled={disabled}
             onClick={onToggleRoute}
-            className={`flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-all ${
+            className={`flex h-10 items-center gap-1.5 rounded-[2px] px-2.5 text-sm font-bold transition-colors ${
               routeOpen
-                ? "bg-primary text-on-primary shadow-md shadow-primary/25 dark:shadow-none"
-                : "text-ink hover:bg-surface-elevated/80 disabled:opacity-40 active:scale-95"
+                ? "bg-primary text-on-primary"
+                : "text-ink hover:bg-surface disabled:opacity-40 active:scale-95"
             }`}
           >
             <Route className="size-4" aria-hidden="true" />
@@ -383,7 +383,7 @@ export default function ActionDock({
           aria-label={t("tools.undoLast")}
           disabled={disabled || !canUndo}
           onClick={onUndo}
-          className="flex size-10 items-center justify-center rounded-xl text-ink transition-all hover:bg-surface-elevated/80 disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
+          className="flex size-10 items-center justify-center rounded-[2px] text-ink transition-colors hover:bg-surface disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
         >
           <Undo2 className="size-4 gis-icon-rtl" />
         </button>
@@ -394,7 +394,7 @@ export default function ActionDock({
           aria-label={t("tools.redoLast")}
           disabled={disabled || !canRedo}
           onClick={onRedo}
-          className="flex size-10 items-center justify-center rounded-xl text-ink transition-all hover:bg-surface-elevated/80 disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
+          className="flex size-10 items-center justify-center rounded-[2px] text-ink transition-colors hover:bg-surface disabled:opacity-35 disabled:hover:bg-transparent active:scale-95"
         >
           <Redo2 className="size-4 gis-icon-rtl" />
         </button>
@@ -406,11 +406,11 @@ export default function ActionDock({
           data-testid="snap-settings-popover"
           role="dialog"
           aria-label={t("snapping.settings")}
-          className="pointer-events-auto absolute top-full end-0 mt-2 z-40 w-64 rounded-2xl border border-line bg-surface-raised p-3.5 shadow-2xl dark:shadow-none space-y-3"
+          className="pointer-events-auto absolute top-full end-0 mt-2 z-40 w-64 rounded-[4px] border border-line-strong bg-surface-raised p-3.5 shadow-sm dark:shadow-none space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-ink">{t("snapping.settings")}</span>
-            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-muted cursor-pointer">
               <input
                 type="checkbox"
                 checked={snapConfig.enabled}
@@ -434,7 +434,7 @@ export default function ActionDock({
             ).map(([field, labelKey]) => (
               <label
                 key={field}
-                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-ink-body hover:bg-surface cursor-pointer"
+                className="flex items-center gap-2 rounded-[2px] px-1.5 py-1 text-ink-body hover:bg-surface cursor-pointer"
               >
                 <input
                   type="checkbox"
@@ -451,7 +451,7 @@ export default function ActionDock({
           </div>
 
           <label className="block space-y-1 border-t border-line pt-2.5">
-            <div className="flex items-center justify-between text-xs font-bold text-ink-muted">
+            <div className="flex items-center justify-between text-sm font-bold text-ink-muted">
               <span>{t("snapping.tolerance")}</span>
               <span className="font-mono text-ink">{snapConfig.tolerancePx} px</span>
             </div>
@@ -469,7 +469,7 @@ export default function ActionDock({
             />
           </label>
 
-          <p className="text-xs text-ink-muted">{t("snapping.orthoHint")}</p>
+          <p className="text-sm text-ink-muted">{t("snapping.orthoHint")}</p>
         </div>
       )}
     </div>

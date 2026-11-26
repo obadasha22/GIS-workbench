@@ -103,7 +103,7 @@ export default function PhotoGallery({
               move(dragged, index);
               setDragged(null);
             }}
-            className={`overflow-hidden rounded-lg border bg-surface-elevated ${
+            className={`overflow-hidden rounded-[4px] border bg-surface-elevated ${
               dragged === index ? "border-primary opacity-60" : "border-line"
             } ${readOnly ? "" : "cursor-grab"}`}
           >
@@ -173,7 +173,7 @@ export function PhotoQueue({ files, onChange }: { files: File[]; onChange(files:
         {files.map((file, index) => (
           <li
             key={urls[index]}
-            className="overflow-hidden rounded-lg border border-line bg-surface-elevated"
+            className="overflow-hidden rounded-[4px] border border-line bg-surface-elevated"
           >
             <Thumb cover={index === 0}>
               <img src={urls[index]} alt="" draggable={false} className="size-full object-cover" />
@@ -227,7 +227,7 @@ function PhotoSection(props: {
           }}
           onDragLeave={() => setOver(false)}
           onDrop={drop}
-          className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
+          className={`flex cursor-pointer flex-col items-center gap-1 rounded-[4px] border-2 border-dashed px-4 py-5 text-center transition-colors ${
             over ? "border-primary bg-primary-subtle" : "border-line hover:border-primary"
           } ${accept ? "" : "pointer-events-none opacity-60"}`}
         >
@@ -324,7 +324,7 @@ function Thumb({ cover, children }: { cover: boolean; children: ReactNode }) {
     <div className="relative aspect-[4/3] bg-surface">
       {children}
       {cover && (
-        <span className="absolute start-1.5 top-1.5 rounded-full bg-primary px-2.5 py-0.5 text-sm font-bold text-on-primary">
+        <span className="absolute start-1.5 top-1.5 rounded-[2px] bg-primary px-2.5 py-0.5 text-sm font-bold text-on-primary">
           {t("admin.photos.cover")}
         </span>
       )}
@@ -354,7 +354,7 @@ function IconButton(props: {
       aria-label={props.label}
       disabled={props.disabled}
       onClick={props.onClick}
-      className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
+      className="flex size-8 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
     >
       {props.children}
     </button>

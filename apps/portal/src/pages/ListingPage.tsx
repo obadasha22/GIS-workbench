@@ -28,7 +28,7 @@ type Row = [label: string, value: React.ReactNode];
 
 function Facts({ title, rows }: { title: string; rows: Row[] }) {
   return (
-    <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+    <section className="rounded-[4px] border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
       <h2 className="gis-h3 mb-3 text-ink">{title}</h2>
       <dl className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
         {/* Labels can repeat in a language ("Area" is both the size and the place). */}
@@ -67,7 +67,7 @@ function ShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={() => void share()}
-      className="flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink transition-colors hover:border-primary hover:text-primary"
+      className="flex min-h-10 items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-3.5 py-1.5 text-sm font-bold text-ink transition-colors hover:border-primary hover:text-primary"
     >
       {copied ? (
         <Check className="size-4 text-ok" aria-hidden />
@@ -86,7 +86,7 @@ function Deadline({ listing }: { listing: ListingPublic }) {
   const left = daysLeft(listing.offerDeadline);
   return (
     <div
-      className="rounded-lg border border-gold/25 bg-gold-subtle p-3 text-gold-ink"
+      className="rounded-[4px] border border-gold/25 bg-gold-subtle p-3 text-gold-ink"
       data-testid="deadline"
     >
       <p className="flex items-center gap-1.5 text-sm font-bold">
@@ -138,9 +138,9 @@ function Contact({ listing }: { listing: ListingPublic }) {
     }
   };
   const button =
-    "gis-button-text flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg py-2.5 transition-colors disabled:opacity-60";
+    "gis-button-text flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[4px] py-2.5 transition-colors disabled:opacity-60";
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none lg:sticky lg:top-20">
+    <section className="flex flex-col gap-3 rounded-[4px] border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none lg:sticky lg:top-20">
       <Deadline listing={listing} />
       <Price item={listing} className="gis-h2 text-ink" />
       {listing.negotiable && (
@@ -245,7 +245,7 @@ function Nearby({ listing }: { listing: ListingPublic }) {
         });
   return (
     <section
-      className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none"
+      className="rounded-[4px] border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none"
       data-testid="nearby"
     >
       <h2 className="gis-h3 mb-2 text-ink">{t("listing.nearby.title")}</h2>
@@ -255,7 +255,7 @@ function Nearby({ listing }: { listing: ListingPublic }) {
         <ul className="flex flex-col gap-2 text-sm">
           {places.map((place) => (
             <li key={place.kind} className="flex items-center gap-2">
-              <span className="rounded-md bg-primary-subtle px-2 py-0.5 text-sm font-bold text-primary-strong">
+              <span className="rounded-[2px] border border-primary/25 bg-primary-subtle px-2 py-0.5 text-sm font-bold text-primary-strong">
                 {t(`listing.nearby.kinds.${place.kind}`)}
               </span>
               <span className="min-w-0 flex-1 truncate text-ink-body">
@@ -329,7 +329,7 @@ export default function ListingPage() {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 p-4">
         {backLink}
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-muted">
+        <p className="rounded-[4px] border border-dashed border-line p-6 text-center text-sm text-ink-muted">
           {t(state.failed ? "search.busy" : "listing.notFound")}
         </p>
       </div>
@@ -443,14 +443,14 @@ export default function ListingPage() {
           ].map((tag) => (
             <span
               key={tag}
-              className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong"
+              className="rounded-[2px] border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-bold text-primary-strong"
             >
               {tag}
             </span>
           ))}
           <span className="ms-2 flex items-center gap-1.5" data-testid="owner">
             <span
-              className="size-3 rounded-sm"
+              className="size-3 rounded-[2px]"
               style={{ background: catalogColor("owner_kind", listing.owner.kind) }}
               aria-hidden
             />
@@ -474,7 +474,7 @@ export default function ListingPage() {
           </div>
           <Facts title={t("listing.facts.title")} rows={general} />
           <Facts title={t("listing.legal.title")} rows={legal} />
-          <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+          <section className="rounded-[4px] border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
             <h2 className="gis-h3 mb-2 text-ink">{t("listing.description")}</h2>
             <p className="gis-body whitespace-pre-line text-ink-body">
               {localized(listing.description, language)}
@@ -484,7 +484,7 @@ export default function ListingPage() {
                 {listing.amenities.map((code) => (
                   <li
                     key={code}
-                    className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-body"
+                    className="rounded-[2px] border border-line bg-surface px-2.5 py-1 text-sm font-medium text-ink-body"
                   >
                     {catalogLabel("amenity", code, language)}
                   </li>
@@ -493,7 +493,7 @@ export default function ListingPage() {
             )}
           </section>
           {listing.terms && (
-            <section className="rounded-xl border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
+            <section className="rounded-[4px] border border-line bg-surface-elevated p-4 shadow-sm dark:shadow-none">
               <h2 className="gis-h3 mb-2 text-ink">{t("listing.terms")}</h2>
               <p className="gis-body whitespace-pre-line text-ink-body">
                 {localized(listing.terms, language)}

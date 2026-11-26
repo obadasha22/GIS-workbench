@@ -84,14 +84,14 @@ function Viewer({
       }}
     >
       <div className="flex items-center gap-3 p-3 text-sm">
-        <span className="rounded bg-white/15 px-2.5 py-0.5 font-bold">{kinds[index]}</span>
+        <span className="rounded-[2px] bg-white/15 px-2.5 py-0.5 font-bold">{kinds[index]}</span>
         <span className="ltr-nums">
           {t("listing.photo", { value: index + 1, total: images.length })}
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="ms-auto rounded-full p-2 hover:bg-white/15"
+          className="ms-auto rounded-[4px] p-2 hover:bg-white/15"
           aria-label={t("listing.closeViewer")}
         >
           <X className="size-6" aria-hidden />
@@ -104,7 +104,7 @@ function Viewer({
             <button
               type="button"
               onClick={() => move(-1)}
-              className="absolute start-2 rounded-full bg-white/15 p-2.5 hover:bg-white/25"
+              className="absolute start-2 rounded-[4px] bg-white/15 p-2.5 hover:bg-white/25"
               aria-label={t("listing.previousPhoto")}
             >
               <ChevronLeft className="size-6 gis-icon-rtl" aria-hidden />
@@ -112,7 +112,7 @@ function Viewer({
             <button
               type="button"
               onClick={() => move(1)}
-              className="absolute end-2 rounded-full bg-white/15 p-2.5 hover:bg-white/25"
+              className="absolute end-2 rounded-[4px] bg-white/15 p-2.5 hover:bg-white/25"
               aria-label={t("listing.nextPhoto")}
             >
               <ChevronRight className="size-6 gis-icon-rtl" aria-hidden />

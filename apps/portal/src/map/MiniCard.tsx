@@ -39,12 +39,12 @@ export default function MiniCard({
     <div className="absolute inset-x-3 bottom-[10rem] z-10 mx-auto max-w-sm lg:bottom-12">
       <div
         data-testid="mini-card"
-        className="relative flex gap-3 rounded-xl border border-line bg-surface-raised p-3 shadow-xl dark:shadow-none"
+        className="relative flex gap-3 rounded-[4px] border border-line-strong bg-surface-raised p-3 shadow-md dark:shadow-none"
       >
         <Photo
           category={listing.category}
           coverKey={galleryMedia(listing.media)[0]?.key}
-          className="h-20 w-20 shrink-0 rounded-lg"
+          className="h-20 w-20 shrink-0 rounded-[2px]"
         />
         <Link
           to={`/listings/${listing.id}`}
@@ -64,7 +64,7 @@ export default function MiniCard({
           <span className="flex flex-wrap items-center gap-1.5 text-sm">
             <OwnerTag kind={listing.owner.kind} />
             {listing.offerDeadline && (
-              <span className="rounded-md bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
+              <span className="rounded-[2px] bg-gold-subtle px-2 py-0.5 font-bold text-gold-ink">
                 {t("listing.deadline", {
                   value: formatDate(listing.offerDeadline, i18n.language),
                 })}
@@ -75,7 +75,7 @@ export default function MiniCard({
         <button
           type="button"
           onClick={onClose}
-          className="absolute end-1.5 top-1.5 rounded-full p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
+          className="absolute end-1.5 top-1.5 rounded-[2px] p-1.5 text-ink-muted hover:bg-surface hover:text-ink"
           aria-label={t("filters.close")}
         >
           <X className="size-4" aria-hidden />

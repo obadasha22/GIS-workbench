@@ -71,7 +71,7 @@ export interface PromoteFeatureModalProps {
 const DRAFT_DEAL_TYPES: readonly DealType[] = ["sale", "rent", "investment", "partnership"];
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none disabled:opacity-60";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-3 py-2 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none disabled:opacity-60";
 
 function useOptionalSession() {
   try {
@@ -375,13 +375,13 @@ export default function PromoteFeatureModal({
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs"
+      className="gis-no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
     >
-      <div className="solid-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none">
+      <div className="solid-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised shadow-md dark:shadow-none">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[2px] bg-primary-subtle text-primary">
               <Building2 className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -397,7 +397,7 @@ export default function PromoteFeatureModal({
             disabled={busy}
             aria-label={s.modal.close}
             data-testid="promote-modal-close"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-50"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-50"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -408,10 +408,10 @@ export default function PromoteFeatureModal({
           {/* Geometry Preview Badge */}
           <div
             data-testid="promote-geometry-badge"
-            className="rounded-xl border border-line bg-surface p-3 space-y-2"
+            className="rounded-[4px] border border-line bg-surface p-3 space-y-2"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary-subtle px-2.5 py-1 text-sm font-bold text-primary-strong">
+              <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-primary-subtle px-2.5 py-1 text-sm font-bold text-primary-strong">
                 {feature.geometry.type === "Point" ? (
                   <MapPin className="size-4" aria-hidden="true" />
                 ) : (
@@ -420,7 +420,7 @@ export default function PromoteFeatureModal({
                 {geometryLabel}
               </span>
               {defaults.parcelCode && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-gold-subtle px-2.5 py-1 text-sm font-bold text-gold-ink">
+                <span className="inline-flex items-center gap-1 rounded-[2px] bg-gold-subtle px-2.5 py-1 text-sm font-bold text-gold-ink">
                   <span>{s.modal.geometryBadge.cadCodeLabel}:</span>
                   <span dir="ltr" className="font-mono">
                     {defaults.parcelCode}
@@ -471,7 +471,7 @@ export default function PromoteFeatureModal({
             <div
               role="alert"
               data-testid="promote-access-denied"
-              className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-subtle p-3.5 text-sm text-danger"
+              className="flex items-start gap-2.5 rounded-[4px] border border-danger/30 bg-danger-subtle p-3.5 text-sm text-danger"
             >
               <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               <div>
@@ -483,7 +483,7 @@ export default function PromoteFeatureModal({
             <div
               role="alert"
               data-testid="promote-no-session"
-              className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn-subtle p-3.5 text-sm text-warn"
+              className="flex items-start gap-2.5 rounded-[4px] border border-warn/30 bg-warn-subtle p-3.5 text-sm text-warn"
             >
               <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               <p className="font-medium">{s.modal.noSessionNotice}</p>
@@ -494,7 +494,7 @@ export default function PromoteFeatureModal({
               <div
                 role="tablist"
                 aria-label={s.modal.tabsLabel}
-                className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-surface p-1"
+                className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-line bg-surface p-1"
               >
                 <button
                   type="button"
@@ -506,7 +506,7 @@ export default function PromoteFeatureModal({
                     setMode("parcel");
                     setErrorMsg(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[15px] font-bold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-[2px] px-3 py-2 text-[15px] font-bold transition-colors ${
                     mode === "parcel"
                       ? "bg-primary text-on-primary"
                       : "text-ink-body hover:bg-surface-elevated"
@@ -525,7 +525,7 @@ export default function PromoteFeatureModal({
                     setMode("listing");
                     setErrorMsg(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[15px] font-bold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-[2px] px-3 py-2 text-[15px] font-bold transition-colors ${
                     mode === "listing"
                       ? "bg-primary text-on-primary"
                       : "text-ink-body hover:bg-surface-elevated"
@@ -541,7 +541,7 @@ export default function PromoteFeatureModal({
                 <div
                   role="alert"
                   data-testid="promote-error"
-                  className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-subtle px-3.5 py-2.5 text-sm font-medium text-danger"
+                  className="flex items-start gap-2 rounded-[4px] border border-danger/30 bg-danger-subtle px-3.5 py-2.5 text-sm font-medium text-danger"
                 >
                   <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <span>{errorMsg}</span>
@@ -554,7 +554,7 @@ export default function PromoteFeatureModal({
                   {parcelResult ? (
                     <div
                       data-testid="promote-parcel-success"
-                      className="space-y-3 rounded-xl border border-ok/30 bg-ok-subtle p-4"
+                      className="space-y-3 rounded-[4px] border border-ok/30 bg-ok-subtle p-4"
                     >
                       <div className="flex items-start gap-2.5 text-ok">
                         <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
@@ -573,7 +573,7 @@ export default function PromoteFeatureModal({
                         <a
                           href={parcelResult.parcelDetailUrl}
                           data-testid="promote-open-parcel-link"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
+                          className="inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
                         >
                           <span>{s.modal.success.openParcelDetail}</span>
                           <ArrowUpRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -585,7 +585,7 @@ export default function PromoteFeatureModal({
                             setMode("listing");
                             setErrorMsg(null);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+                          className="inline-flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
                         >
                           <FilePlus2 className="size-4" aria-hidden="true" />
                           <span>{s.modal.success.createListingNow}</span>
@@ -593,13 +593,13 @@ export default function PromoteFeatureModal({
                       </div>
                     </div>
                   ) : !canWriteParcel ? (
-                    <div className="rounded-xl border border-danger/30 bg-danger-subtle p-3.5 text-sm font-medium text-danger">
+                    <div className="rounded-[4px] border border-danger/30 bg-danger-subtle p-3.5 text-sm font-medium text-danger">
                       {s.modal.accessDeniedBody}
                     </div>
                   ) : !defaults.canCreateParcel ? (
                     <div
                       data-testid="promote-parcel-ineligible"
-                      className="space-y-3 rounded-xl border border-warn/30 bg-warn-subtle p-4 text-sm text-warn"
+                      className="space-y-3 rounded-[4px] border border-warn/30 bg-warn-subtle p-4 text-sm text-warn"
                     >
                       <div className="flex items-start gap-2.5">
                         <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
@@ -620,7 +620,7 @@ export default function PromoteFeatureModal({
                         <button
                           type="button"
                           onClick={() => setMode("listing")}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
+                          className="inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
                         >
                           <span>{s.modal.eligibility.switchToListing}</span>
                           <ArrowUpRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -634,7 +634,7 @@ export default function PromoteFeatureModal({
                       className="space-y-3.5"
                     >
                       {activeLinkedParcelId && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ok/30 bg-ok-subtle px-3.5 py-2.5 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-ok/30 bg-ok-subtle px-3.5 py-2.5 text-sm">
                           <div className="flex items-center gap-2 text-ok font-bold">
                             <Link2 className="size-4 shrink-0" aria-hidden="true" />
                             <span>{s.modal.alreadyLinked.title}</span>
@@ -650,7 +650,7 @@ export default function PromoteFeatureModal({
                             <button
                               type="button"
                               onClick={() => setMode("listing")}
-                              className="rounded-lg border border-line bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
+                              className="rounded-[4px] border border-line-strong bg-surface-elevated px-2.5 py-1 text-sm font-bold text-ink hover:bg-surface"
                             >
                               {s.modal.alreadyLinked.createListingInstead}
                             </button>
@@ -806,7 +806,7 @@ export default function PromoteFeatureModal({
                   {listingResult ? (
                     <div
                       data-testid="promote-listing-success"
-                      className="space-y-3 rounded-xl border border-ok/30 bg-ok-subtle p-4"
+                      className="space-y-3 rounded-[4px] border border-ok/30 bg-ok-subtle p-4"
                     >
                       <div className="flex items-start gap-2.5 text-ok">
                         <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
@@ -823,7 +823,7 @@ export default function PromoteFeatureModal({
                         <a
                           href={listingResult.listingDetailUrl}
                           data-testid="promote-open-listing-detail-link"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
+                          className="inline-flex items-center gap-1.5 rounded-[4px] bg-primary px-3.5 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover"
                         >
                           <span>{s.modal.success.openListingDetail}</span>
                           <ArrowUpRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -831,7 +831,7 @@ export default function PromoteFeatureModal({
                         <a
                           href={listingResult.listingUrl}
                           data-testid="promote-open-listings-link"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+                          className="inline-flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
                         >
                           <span>{s.modal.success.openListings}</span>
                           <ArrowUpRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -839,7 +839,7 @@ export default function PromoteFeatureModal({
                         {listingResult.parcelDetailUrl && (
                           <a
                             href={listingResult.parcelDetailUrl}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
+                            className="inline-flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-3.5 py-2 text-[15px] font-bold text-ink hover:bg-surface"
                           >
                             <span>{s.modal.success.openParcelDetail}</span>
                             <ArrowUpRight className="size-4 gis-icon-rtl" aria-hidden="true" />
@@ -850,7 +850,7 @@ export default function PromoteFeatureModal({
                   ) : !defaults.canCreateListing ? (
                     <div
                       data-testid="promote-listing-ineligible"
-                      className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn-subtle p-4 text-sm text-warn"
+                      className="flex items-start gap-2.5 rounded-[4px] border border-warn/30 bg-warn-subtle p-4 text-sm text-warn"
                     >
                       <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                       <div>
@@ -874,7 +874,7 @@ export default function PromoteFeatureModal({
                       {activeLinkedParcelId ? (
                         <div
                           data-testid="promote-listing-linked-status"
-                          className="flex items-start gap-2.5 rounded-xl border border-ok/30 bg-ok-subtle p-3 text-sm"
+                          className="flex items-start gap-2.5 rounded-[4px] border border-ok/30 bg-ok-subtle p-3 text-sm"
                         >
                           <Link2 className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" />
                           <div className="min-w-0 flex-1">
@@ -894,7 +894,7 @@ export default function PromoteFeatureModal({
                           </a>
                         </div>
                       ) : defaults.canCreateParcel && canWriteParcel ? (
-                        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3 text-sm cursor-pointer">
+                        <label className="flex items-start gap-2.5 rounded-[4px] border border-line bg-surface p-3 text-sm cursor-pointer">
                           <input
                             type="checkbox"
                             checked={createParcelIfMissing}
@@ -913,7 +913,7 @@ export default function PromoteFeatureModal({
                           </span>
                         </label>
                       ) : (
-                        <div className="flex items-start gap-2.5 rounded-xl border border-line bg-gold-subtle p-3 text-sm text-gold-ink">
+                        <div className="flex items-start gap-2.5 rounded-[4px] border border-line bg-gold-subtle p-3 text-sm text-gold-ink">
                           <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                           <div>
                             <p className="font-bold">
@@ -1147,7 +1147,7 @@ export default function PromoteFeatureModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="rounded-lg border border-line bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-50"
+            className="rounded-[4px] border border-line-strong bg-surface-elevated px-4 py-2 text-[15px] font-bold text-ink hover:bg-surface disabled:opacity-50"
           >
             {parcelResult || listingResult ? s.modal.success.done : s.modal.cancel}
           </button>
@@ -1163,7 +1163,7 @@ export default function PromoteFeatureModal({
                 form="promote-parcel-form"
                 disabled={busy}
                 data-testid="promote-parcel-submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
               >
                 <Landmark className="size-4" aria-hidden="true" />
                 <span>{busy ? s.modal.parcelForm.submitting : s.modal.parcelForm.submit}</span>
@@ -1181,7 +1181,7 @@ export default function PromoteFeatureModal({
                 form="promote-listing-form"
                 disabled={busy}
                 data-testid="promote-listing-submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-primary px-4 py-2 text-[15px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
               >
                 <FilePlus2 className="size-4" aria-hidden="true" />
                 <span>{busy ? s.modal.listingForm.submitting : s.modal.listingForm.submit}</span>

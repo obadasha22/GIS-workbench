@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: 40px;
   padding-inline: 1rem;
   border: 1px solid transparent;
   border-radius: var(--gis-radius);
@@ -41,16 +41,20 @@
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s;
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out,
+    transform 100ms ease-out;
+}
+.gis-btn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 .gis-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 .gis-btn--primary {
-  min-height: 48px;
+  min-height: 44px;
   background: var(--gis-primary);
   color: var(--gis-on-primary);
 }
@@ -97,10 +101,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 40px;
+  min-height: 36px;
   padding-inline: 0.85rem;
-  border: 1px solid var(--gis-line);
-  border-radius: 9999px;
+  border: 1px solid var(--gis-line-strong);
+  border-radius: var(--gis-radius);
   background: var(--gis-surface-elevated);
   color: var(--gis-ink-body);
   font-family: var(--gis-font-ui);
@@ -108,6 +112,15 @@
   line-height: var(--gis-small-line);
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out;
+}
+@media (pointer: coarse) {
+  .gis-chip {
+    min-height: 40px;
+  }
 }
 .gis-chip[aria-pressed="true"] {
   border-color: var(--gis-primary);
@@ -120,7 +133,7 @@
 .gis-chip__swatch {
   inline-size: 0.75rem;
   block-size: 0.75rem;
-  border-radius: 9999px;
+  border-radius: var(--gis-radius-xs);
   flex: none;
 }
 .gis-chip__count {
@@ -179,8 +192,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.15rem 0.65rem;
-  border-radius: 9999px;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: var(--gis-radius-xs);
   font-size: var(--gis-small-size);
   line-height: var(--gis-small-line);
   font-weight: 700;
@@ -205,6 +219,50 @@
   color: var(--gis-danger);
 }
 
+/* Segmented architectural switcher */
+.gis-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 2px;
+  gap: 2px;
+  background: var(--gis-surface-sunken);
+  border: 1px solid var(--gis-line);
+  border-radius: var(--gis-radius);
+}
+.gis-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-block-size: 34px;
+  padding-inline: 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--gis-radius-xs);
+  background: transparent;
+  color: var(--gis-ink-body);
+  font-family: var(--gis-font-ui);
+  font-size: var(--gis-small-size);
+  line-height: var(--gis-small-line);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out;
+}
+.gis-segmented__item:hover:not([aria-selected="true"]):not([aria-pressed="true"]) {
+  color: var(--gis-ink);
+  background: var(--gis-surface-elevated);
+}
+.gis-segmented__item[aria-selected="true"],
+.gis-segmented__item[aria-pressed="true"] {
+  background: var(--gis-surface-elevated);
+  color: var(--gis-primary);
+  border-color: var(--gis-line);
+  box-shadow: var(--gis-shadow);
+}
+
 /* Sheet: a bottom sheet on phones (three heights), a side panel on desktop */
 .gis-sheet {
   position: fixed;
@@ -214,8 +272,8 @@
   display: flex;
   flex-direction: column;
   max-block-size: 92svh;
-  border-start-start-radius: 16px;
-  border-start-end-radius: 16px;
+  border-start-start-radius: var(--gis-radius);
+  border-start-end-radius: var(--gis-radius);
   border-block-start: 1px solid var(--gis-line);
   background: var(--gis-surface-raised);
   box-shadow: var(--gis-shadow);
@@ -242,7 +300,7 @@
   content: "";
   inline-size: 2.5rem;
   block-size: 0.3rem;
-  border-radius: 9999px;
+  border-radius: var(--gis-radius-xs);
   background: var(--gis-line-strong);
 }
 .gis-sheet__body {
@@ -340,7 +398,7 @@
   justify-content: center;
   inline-size: 1.75rem;
   block-size: 1.75rem;
-  border-radius: 9999px;
+  border-radius: var(--gis-radius-xs);
   background: var(--gis-page);
   border: 1px solid currentColor;
   font-size: var(--gis-small-size);
@@ -422,8 +480,13 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 2.2 / 1;
+  border: 1px solid var(--gis-line);
   border-radius: var(--gis-radius-lg);
-  background: linear-gradient(135deg, var(--gis-primary-subtle), var(--gis-page));
+  background-color: var(--gis-surface-sunken);
+  background-image:
+    linear-gradient(to right, var(--gis-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gis-line) 1px, transparent 1px);
+  background-size: 24px 24px;
   color: var(--gis-primary);
 }
 @media (max-width: 767px) {
@@ -465,7 +528,7 @@
 .gis-legend__swatch {
   inline-size: 0.9rem;
   block-size: 0.9rem;
-  border-radius: 3px;
+  border-radius: var(--gis-radius-xs);
   border: 2px solid;
   flex: none;
 }
@@ -479,7 +542,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-block-size: 60px;
+  min-block-size: 56px;
   padding-inline: 1rem;
   background: var(--gis-header);
   border-block-end: 1px solid var(--gis-header-line);
@@ -538,10 +601,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-block-size: 38px;
-  padding-inline: 0.8rem;
+  min-block-size: 36px;
+  padding-inline: 0.75rem;
   border: 1px solid rgb(255 255 255 / 0.28);
-  border-radius: 999px;
+  border-radius: var(--gis-radius);
   background: transparent;
   color: inherit;
   font-family: var(--gis-font-ui);
@@ -550,7 +613,7 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
 }
 .gis-header__action:hover {
   background: rgb(255 255 255 / 0.12);

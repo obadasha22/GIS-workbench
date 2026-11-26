@@ -33,6 +33,7 @@ h6 {
 .ltr-nums {
   direction: ltr;
   unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
 }
 
 /* GIS interface icons (style B): 2px stroke, square ends, sharp miter corners. */

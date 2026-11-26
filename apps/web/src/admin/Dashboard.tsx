@@ -68,10 +68,10 @@ export default function Dashboard() {
             <Link
               key={key}
               to={to}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[15px] font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-[15px] font-bold transition-colors ${
                 index === 0
                   ? "bg-primary text-on-primary hover:bg-primary-hover"
-                  : "border border-line bg-surface-elevated text-ink hover:border-primary"
+                  : "border border-line-strong bg-surface-elevated text-ink hover:border-primary"
               }`}
             >
               <Icon className="size-4" aria-hidden="true" />
@@ -110,16 +110,16 @@ function Waiting() {
       {!data ? (
         <p className="text-base text-ink-muted">{t("admin.loading")}</p>
       ) : waiting.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
+        <p className="rounded-[4px] border border-line-strong bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.home.nothingWaiting")}
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-px overflow-hidden rounded-[4px] border border-line-strong bg-line sm:grid-cols-2 lg:grid-cols-3">
           {waiting.map((card) => (
             <Link
               key={card.key}
               to={card.to}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-4 transition-colors hover:border-primary"
+              className="flex items-center justify-between gap-3 bg-surface-elevated p-4 transition-colors hover:bg-surface"
             >
               <span className="text-base font-medium text-ink-body">
                 {t(`admin.home.${card.key}`)}
@@ -147,7 +147,7 @@ function Recent() {
       {!listings ? (
         <p className="text-base text-ink-muted">{t("admin.loading")}</p>
       ) : listings.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
+        <p className="rounded-[4px] border border-line-strong bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.listings.none")}
         </p>
       ) : (
@@ -157,7 +157,7 @@ function Recent() {
               <li key={listing.id}>
                 <Link
                   to={`/admin/listings/${listing.id}`}
-                  className="block overflow-hidden rounded-xl border border-line bg-surface-elevated transition-colors hover:border-primary"
+                  className="block overflow-hidden rounded-[4px] border border-line-strong bg-surface-elevated transition-colors hover:border-primary"
                 >
                   <span className="relative flex aspect-[4/3] items-center justify-center bg-surface">
                     {listing.cover ? (
@@ -196,7 +196,7 @@ function Customize() {
   const [prefs, update] = useAdminPrefs(user?.id);
   const entries = entriesFor(user);
   const button =
-    "flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink";
+    "flex size-9 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink";
   const pin = (entry: MenuEntry) => update((p) => ({ ...p, pinned: toggle(p.pinned, entry) }));
   const hide = (entry: MenuEntry) =>
     update((p) => ({
@@ -206,7 +206,7 @@ function Customize() {
       pinned: p.pinned.filter((e) => e !== entry),
     }));
   return (
-    <details className="group rounded-xl border border-line bg-surface-elevated">
+    <details className="group rounded-[4px] border border-line-strong bg-surface-elevated">
       <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-base font-bold text-ink">
         <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
         {t("admin.home.customize.title")}
@@ -236,7 +236,7 @@ function Customize() {
         <div>
           <p className="text-sm font-bold text-ink-muted">{t("admin.home.customize.menu")}</p>
           <p className="mt-0.5 text-sm text-ink-muted">{t("admin.home.customize.menuHint")}</p>
-          <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+          <ul className="mt-2 divide-y divide-line rounded-[4px] border border-line-strong">
             {entries.map((entry) => {
               const pinned = prefs.pinned.includes(entry);
               const hidden = prefs.hidden.includes(entry);
@@ -285,7 +285,7 @@ function Customize() {
         <button
           type="button"
           onClick={() => update(() => DEFAULT_PREFS)}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
+          className="inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           {t("admin.home.customize.reset")}

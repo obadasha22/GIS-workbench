@@ -52,7 +52,7 @@ function InterestedList() {
         <select
           value={state}
           onChange={(event) => setState(event.target.value as "" | ContactRevealState)}
-          className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
+          className="rounded-[4px] border border-line bg-surface-sunken px-3 py-2 text-base font-medium text-ink focus:border-primary focus:outline-none"
           aria-label={t("admin.interested.filterState")}
         >
           <option value="open">{t("admin.interested.open")}</option>
@@ -63,7 +63,7 @@ function InterestedList() {
 
       {error && <p className="mt-3 text-sm font-medium text-danger">{error}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-elevated">
+      <div className="mt-4 overflow-hidden rounded-[4px] border border-line bg-surface-elevated">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm text-ink-body">
             <thead className="border-b border-line bg-surface text-ink-muted">

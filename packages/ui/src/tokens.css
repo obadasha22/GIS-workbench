@@ -35,9 +35,11 @@
   --gis-danger: #b42318;
   --gis-danger-subtle: #feeceb;
   --gis-focus: #0e98a3;
-  --gis-radius: 10px;
-  --gis-radius-lg: 12px;
-  --gis-shadow: 0 1px 2px rgb(20 48 94 / 0.06), 0 4px 16px rgb(20 48 94 / 0.08);
+  --gis-radius-none: 0px;
+  --gis-radius-xs: 2px;
+  --gis-radius: 4px;
+  --gis-radius-lg: 4px;
+  --gis-shadow: 0 1px 2px rgb(20 48 94 / 0.07), 0 4px 12px rgb(20 48 94 / 0.08);
   --gis-font-ui: "Tajawal", "Segoe UI", Tahoma, sans-serif;
   --gis-font: var(--gis-font-ui);
   color-scheme: light;

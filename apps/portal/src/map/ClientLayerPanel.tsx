@@ -148,7 +148,7 @@ function LayerRow({
 
   return (
     <li className="flex flex-col gap-1 py-1" data-testid={`client-layer-row-${layer.id}`}>
-      <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface">
+      <label className="flex cursor-pointer items-center gap-2 rounded-[4px] px-1.5 py-1 hover:bg-surface">
         <input
           type="checkbox"
           checked={visible}
@@ -157,7 +157,7 @@ function LayerRow({
           className="size-4 shrink-0 accent-primary"
         />
         <span
-          className="size-3.5 shrink-0 rounded-sm border"
+          className="size-3.5 shrink-0 rounded-[2px] border"
           style={swatchStyle(baseColor, {
             outlineColor: layer.style?.outlineColor ?? baseColor,
             hatch: layer.style?.hatch,
@@ -167,7 +167,7 @@ function LayerRow({
         <span className="min-w-0 flex-1 truncate text-start text-sm font-medium text-ink">
           {layer.name}
         </span>
-        <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-sm text-ink-muted">
+        <span className="shrink-0 rounded-[2px] bg-surface px-1.5 py-0.5 text-sm text-ink-muted">
           {t(`map.clientLayers.kinds.${layer.kind}`)}
         </span>
       </label>
@@ -260,16 +260,16 @@ export default function ClientLayerPanel({
         aria-controls="client-layers-drawer"
         onClick={() => setPanelOpen(!open)}
         data-testid="client-layer-panel-toggle"
-        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
+        className={`flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-sm font-bold shadow dark:shadow-none ${
           open
             ? "border-primary bg-primary text-on-primary"
-            : "border-line bg-surface-raised text-ink hover:bg-surface"
+            : "border-line-strong bg-surface-raised text-ink hover:bg-surface"
         }`}
       >
         <Layers className="size-4 shrink-0" aria-hidden />
         <span>{t("map.clientLayers.button")}</span>
         <span
-          className={`rounded-full px-2 py-0.5 text-sm leading-none ltr-nums ${
+          className={`rounded-[2px] px-1.5 py-0.5 text-sm leading-none ltr-nums ${
             open ? "bg-on-primary/15 text-on-primary" : "bg-surface text-ink-muted"
           }`}
         >
@@ -283,7 +283,7 @@ export default function ClientLayerPanel({
           role="region"
           aria-label={t("map.clientLayers.title")}
           data-testid="client-layer-panel-drawer"
-          className="absolute start-0 top-full z-[9] mt-1.5 flex w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(52svh,24rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface-raised text-ink shadow-xl dark:shadow-none lg:start-auto lg:end-0"
+          className="absolute start-0 top-full z-[9] mt-1.5 flex w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(52svh,24rem)] flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised text-ink shadow-md dark:shadow-none lg:start-auto lg:end-0"
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
             <Layers className="size-4 shrink-0 text-primary" aria-hidden />
@@ -294,7 +294,7 @@ export default function ClientLayerPanel({
               <button
                 type="button"
                 onClick={() => (allVisible ? onHideAll?.() : onShowAll?.())}
-                className="shrink-0 rounded px-2 py-0.5 text-sm font-bold text-link hover:bg-surface"
+                className="shrink-0 rounded-[2px] px-2 py-0.5 text-sm font-bold text-link hover:bg-surface"
               >
                 {t(allVisible ? "map.clientLayers.hideAll" : "map.clientLayers.showAll")}
               </button>
@@ -303,7 +303,7 @@ export default function ClientLayerPanel({
               type="button"
               onClick={() => setPanelOpen(false)}
               aria-label={t("map.clientLayers.close")}
-              className="shrink-0 rounded-full p-1 text-ink-muted hover:bg-surface hover:text-ink"
+              className="shrink-0 rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -322,7 +322,7 @@ export default function ClientLayerPanel({
                   className="mb-1.5 last:mb-0"
                   data-testid={`client-layer-group-${group.id}`}
                 >
-                  <div className="flex items-center gap-1.5 rounded-md bg-surface/70 px-1.5 py-1.5">
+                  <div className="flex items-center gap-1.5 rounded-[2px] bg-surface/70 px-1.5 py-1.5">
                     <button
                       type="button"
                       onClick={() => toggleCollapse(group.id)}

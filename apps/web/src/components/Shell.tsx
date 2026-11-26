@@ -24,9 +24,9 @@ export default function Shell() {
   }
 
   return (
-    <div className="gis-shell relative min-h-screen w-full md:h-screen md:w-screen md:overflow-hidden bg-surface flex flex-col">
+    <div className="gis-shell relative min-h-dvh w-full md:h-dvh md:w-screen md:overflow-hidden bg-surface flex flex-col">
       {/* Summit Navy Header Bar (identical #14305E in light & dark; 1px #2C3B55 bottom border in dark) */}
-      <header className="gis-no-print relative z-40 flex min-h-[60px] w-full shrink-0 items-center justify-between gap-2 bg-header text-on-header border-b border-header-line px-3 md:px-4">
+      <header className="gis-no-print relative z-40 flex min-h-14 w-full shrink-0 items-center justify-between gap-2 bg-header text-on-header border-b border-header-line px-3 md:px-4">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <GisLogo
             variant="horizontal"
@@ -65,7 +65,7 @@ export default function Shell() {
             onClick={toggleTheme}
             title={t(isDark ? "theme.light" : "theme.dark")}
             aria-label={t(isDark ? "theme.light" : "theme.dark")}
-            className="flex size-9 items-center justify-center rounded-full border border-white/25 text-on-header hover:bg-white/12 hover:border-white/45 transition-colors cursor-pointer"
+            className="flex size-9 items-center justify-center rounded-[4px] border border-white/25 text-on-header hover:bg-white/12 hover:border-white/45 transition-colors cursor-pointer"
           >
             {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>

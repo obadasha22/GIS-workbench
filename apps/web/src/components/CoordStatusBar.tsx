@@ -200,7 +200,7 @@ export default function CoordStatusBar({
       data-testid="coord-status-bar"
       role="region"
       aria-label={t("coords.barLabel")}
-      className="gis-coord-bar gis-no-print glass-panel pointer-events-auto relative flex flex-wrap items-center gap-1.5 rounded-xl px-2 py-1 text-xs sm:text-sm shadow-lg dark:shadow-none"
+      className="gis-coord-bar gis-no-print solid-panel pointer-events-auto relative flex flex-wrap items-center gap-1.5 rounded-[4px] border border-line-strong px-2 py-1 text-sm"
     >
       {/* CRS Selector */}
       <label className="flex items-center">
@@ -211,7 +211,7 @@ export default function CoordStatusBar({
           value={crs}
           disabled={disabled}
           onChange={(e) => onChangeCrs(e.target.value as DisplayCrs)}
-          className="max-w-[7.5rem] truncate rounded-lg border border-line/70 bg-surface-sunken px-1.5 py-0.5 text-xs sm:text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-primary/40 sm:max-w-[11rem]"
+          className="max-w-[7.5rem] truncate rounded-[2px] border border-line-strong bg-surface-sunken px-1.5 py-0.5 text-sm font-bold text-ink focus:outline-none focus:border-primary sm:max-w-[11rem]"
         >
           {DISPLAY_CRS_OPTIONS.map((option) => (
             <option key={option} value={option}>
@@ -225,7 +225,7 @@ export default function CoordStatusBar({
       <span
         data-testid="coord-readout"
         dir="ltr"
-        className="min-w-0 truncate font-mono text-xs sm:text-sm font-medium text-ink tabular-nums select-all"
+        className="min-w-0 truncate font-mono text-sm font-medium text-ink tabular-nums select-all"
       >
         {formatted ? formatted.primary : "—"}
       </span>
@@ -238,10 +238,10 @@ export default function CoordStatusBar({
         onClick={handleCopy}
         title={t(copied ? "tools.copied" : "coords.copy")}
         aria-label={t(copied ? "tools.copied" : "coords.copy")}
-        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-[2px] transition-colors ${
           copied
             ? "bg-primary-subtle text-primary-strong"
-            : "text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-40"
+            : "text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
         }`}
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
@@ -260,10 +260,10 @@ export default function CoordStatusBar({
         }}
         title={t("coords.jumpTitle")}
         aria-label={t("coords.jumpTitle")}
-        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-[2px] transition-colors ${
           jumpOpen
             ? "bg-primary-subtle text-primary-strong"
-            : "text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-40"
+            : "text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
         }`}
       >
         <Crosshair className="size-3.5" />
@@ -290,7 +290,7 @@ export default function CoordStatusBar({
             const val = e.target.value;
             onSelectScale(val === "free" ? null : Number(val));
           }}
-          className="rounded-lg border border-line/70 bg-surface-sunken px-1.5 py-0.5 font-mono text-xs sm:text-sm font-bold text-ink tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="rounded-[2px] border border-line-strong bg-surface-sunken px-1.5 py-0.5 font-mono text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-primary"
         >
           <option value="free">
             {liveDenominator ? `1:${numberFormatter.format(liveDenominator)}` : "1:—"}
@@ -312,10 +312,10 @@ export default function CoordStatusBar({
         onClick={onToggleGrid}
         title={t("coords.gridToggle")}
         aria-label={t("coords.gridToggle")}
-        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+        className={`flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-[2px] transition-colors ${
           gridEnabled
             ? "bg-primary-subtle text-primary-strong"
-            : "text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-40"
+            : "text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-40"
         }`}
       >
         <Grid3x3 className="size-3.5" />
@@ -328,7 +328,7 @@ export default function CoordStatusBar({
           data-testid="coord-jump-popover"
           role="dialog"
           aria-label={t("coords.jumpTitle")}
-          className="solid-panel absolute bottom-full start-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-line bg-surface-raised p-3 shadow-2xl dark:shadow-none space-y-2 z-40"
+          className="solid-panel absolute bottom-full start-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-[4px] border border-line-strong bg-surface-raised p-3 space-y-2 z-40"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-bold text-ink">{t("coords.jumpTitle")}</span>
@@ -336,7 +336,7 @@ export default function CoordStatusBar({
               type="button"
               onClick={() => setJumpOpen(false)}
               aria-label={t("tools.dismiss")}
-              className="rounded p-0.5 text-ink-muted hover:bg-surface-elevated hover:text-ink"
+              className="rounded-[2px] p-0.5 text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="size-4" />
             </button>
@@ -353,10 +353,10 @@ export default function CoordStatusBar({
                 setJumpError(false);
               }}
               placeholder={t("coords.jumpPlaceholder")}
-              className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 font-mono text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 font-mono text-base text-ink placeholder:text-ink-faint focus:outline-none focus:border-primary"
             />
             {parsedPreview && (
-              <div className="rounded-lg bg-primary-subtle px-2.5 py-1.5 text-sm text-primary-strong space-y-0.5">
+              <div className="rounded-[4px] bg-primary-subtle px-2.5 py-1.5 text-sm text-primary-strong space-y-0.5">
                 <div className="font-bold">
                   {t(`coords.crs.${parsedPreview.detectedCrs.replace(":", "_")}`)}
                 </div>
@@ -370,12 +370,12 @@ export default function CoordStatusBar({
                 {t("coords.jumpInvalid")}
               </p>
             )}
-            <p className="text-xs text-ink-muted">{t("coords.jumpHint")}</p>
+            <p className="text-sm text-ink-muted">{t("coords.jumpHint")}</p>
             <div className="flex justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setJumpOpen(false)}
-                className="rounded-lg border border-line bg-surface-elevated px-3 py-1.5 text-sm font-bold text-ink hover:bg-surface"
+                className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-1.5 text-sm font-bold text-ink hover:bg-surface"
               >
                 {t("map.cancel")}
               </button>
@@ -383,7 +383,7 @@ export default function CoordStatusBar({
                 type="submit"
                 data-testid="coord-jump-submit"
                 disabled={!jumpInput.trim()}
-                className="rounded-lg bg-primary px-3 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="rounded-[4px] bg-primary px-3 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 {t("coords.jumpAction")}
               </button>

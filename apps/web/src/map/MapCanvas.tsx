@@ -3302,14 +3302,14 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       {(sketch || snapBadge) && (
         <div className="gis-readout gis-no-print flex items-center gap-2">
           {sketch && (
-            <div className="glass-pill rounded-full px-3 py-1" data-testid="measure-readout">
+            <div className="solid-panel rounded-[4px] border border-line-strong px-3 py-1" data-testid="measure-readout">
               <MeasurementSummary geometry={sketch} inline />
             </div>
           )}
           {snapBadge && (
             <div
               data-testid="snap-badge"
-              className="rounded-full border border-primary/40 bg-surface-raised/95 px-2.5 py-1 text-xs font-bold text-primary-strong shadow-sm dark:shadow-none"
+              className="rounded-[2px] border border-primary/40 bg-surface-raised px-2.5 py-1 text-sm font-bold text-primary-strong"
             >
               {snapBadge.kind === "ortho"
                 ? t("snapping.badge.ortho", { angle: snapBadge.angleDeg ?? 0 })
@@ -3329,7 +3329,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
           <aside
             data-testid="thematic-legend"
             aria-label={t("layers.symbology.legendTitle")}
-            className="gis-thematic-legend gis-no-print solid-panel rounded-xl border border-line/80 shadow-lg dark:shadow-none text-xs"
+            className="gis-thematic-legend gis-no-print solid-panel rounded-[4px] border border-line-strong text-sm"
           >
             <button
               type="button"
@@ -3343,7 +3343,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               onClick={() => setLegendCollapsed((v) => !v)}
               className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-start font-bold text-ink"
             >
-              <span className="truncate text-xs">{t("layers.symbology.legendTitle")}</span>
+              <span className="truncate text-sm">{t("layers.symbology.legendTitle")}</span>
               {legendCollapsed ? (
                 <ChevronUp className="size-3.5 shrink-0 text-ink-muted" />
               ) : (
@@ -3354,9 +3354,9 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               <div className="max-h-44 overflow-y-auto border-t border-line/50 px-2.5 py-2 space-y-2">
                 {legendGroups.map((group) => (
                   <div key={group.layerId} className="space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-xs font-bold text-ink-muted">
+                    <div className="flex items-center justify-between gap-1 text-sm font-bold text-ink-muted">
                       <span className="truncate">{layerName(group.layerName, t)}</span>
-                      <span dir="ltr" className="shrink-0 font-mono text-[10px] text-ink-faint">
+                      <span dir="ltr" className="shrink-0 font-mono text-sm text-ink-faint">
                         {group.colorBy}
                       </span>
                     </div>
@@ -3366,10 +3366,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                         return (
                           <li
                             key={`${group.layerId}:${entry.value}`}
-                            className="flex items-center gap-1.5 text-xs text-ink"
+                            className="flex items-center gap-1.5 text-sm text-ink"
                           >
                             <span
-                              className="relative size-3.5 shrink-0 rounded border border-black/20 overflow-hidden bg-surface-elevated"
+                              className="relative size-3.5 shrink-0 rounded-[2px] border border-black/20 overflow-hidden bg-surface-elevated"
                               aria-hidden="true"
                             >
                               <span
@@ -3391,7 +3391,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                             </span>
                             <span className="truncate flex-1">{entry.label}</span>
                             {entry.count > 0 && (
-                              <span className="shrink-0 font-mono text-xs text-ink-faint tabular-nums">
+                              <span className="shrink-0 font-mono text-sm text-ink-faint tabular-nums">
                                 {entry.count}
                               </span>
                             )}

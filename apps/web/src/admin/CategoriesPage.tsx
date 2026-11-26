@@ -50,7 +50,7 @@ export default function CategoriesPage() {
                   type="button"
                   aria-current={key === list ? "page" : undefined}
                   onClick={() => setList(key)}
-                  className={`block min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm font-bold transition-colors ${key === list ? "bg-primary-subtle text-primary-strong" : "text-ink-muted hover:bg-surface hover:text-ink"}`}
+                  className={`block min-h-11 w-full rounded-[4px] px-3 py-2 text-start text-sm font-bold transition-colors ${key === list ? "bg-primary-subtle text-primary-strong" : "text-ink-muted hover:bg-surface hover:text-ink"}`}
                 >
                   {t(`admin.catalog.lists.${key}`)}
                 </button>
@@ -112,7 +112,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
         )}
       </div>
       {result.data?.fixed && (
-        <p className="mb-3 rounded-lg bg-gold-subtle p-3 text-sm text-gold-ink">
+        <p className="mb-3 rounded-[4px] bg-gold-subtle p-3 text-sm text-gold-ink">
           {t("admin.catalog.fixed")}
         </p>
       )}
@@ -121,7 +121,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
         <FormMessage tone="error">{t(`admin.errors.${error ?? result.error}`)}</FormMessage>
       )}
       {refreshWarning && (
-        <p role="status" className="mb-3 rounded-lg bg-warn-subtle p-3 text-sm text-warn">
+        <p role="status" className="mb-3 rounded-[4px] bg-warn-subtle p-3 text-sm text-warn">
           {t("admin.catalog.refreshWarning")}
         </p>
       )}
@@ -162,7 +162,7 @@ function CatalogListEditor({ list }: { list: CatalogList }) {
                 item.color ? (
                   <span className="flex items-center gap-2">
                     <span
-                      className="size-4 rounded-full border border-line"
+                      className="size-4 rounded-[2px] border border-line"
                       style={{ backgroundColor: item.color }}
                     />
                     <code dir="ltr">{item.color}</code>
@@ -534,13 +534,13 @@ function EntryPanel({
             )}
           </fieldset>
           <div
-            className="rounded-lg border border-line p-3"
+            className="rounded-[4px] border border-line p-3"
             aria-label={t("admin.catalog.preview")}
           >
             <p className="mb-2 text-sm text-ink-muted">{t("admin.catalog.preview")}</p>
-            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-line px-3 py-1 text-sm">
+            <span className="inline-flex max-w-full items-center gap-2 rounded-[2px] border border-line px-3 py-1 text-sm">
               <span
-                className={`size-3 rounded-full border border-line ${form.color ? "" : "bg-surface"}`}
+                className={`size-3 rounded-[2px] border border-line ${form.color ? "" : "bg-surface"}`}
                 style={
                   form.color && /^#[0-9A-F]{6}$/.test(form.color)
                     ? { backgroundColor: form.color }
@@ -575,7 +575,7 @@ function ItemHistory({ id }: { id: string }) {
       )}
       <ol className="space-y-2">
         {log.data?.history.map((entry) => (
-          <li key={entry.version} className="rounded-lg bg-surface p-2.5 text-sm">
+          <li key={entry.version} className="rounded-[4px] bg-surface p-2.5 text-sm">
             <p className="font-medium text-ink">
               {t("admin.review.version", { version: entry.version })} ·{" "}
               {format.dateTime(entry.createdAt)}

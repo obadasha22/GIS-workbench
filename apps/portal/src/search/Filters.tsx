@@ -78,7 +78,7 @@ function Options({
         return (
           <li key={code}>
             <label
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
                 count === 0 && !checked ? "opacity-50" : ""
               }`}
             >
@@ -208,7 +208,7 @@ export function OfferMethodSection({ query, facets, update }: SectionProps) {
           update({ offerMethod: offerMethod as ListingSearchQuery["offerMethod"] })
         }
       />
-      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 py-1 hover:bg-surface">
+      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-1 py-1 hover:bg-surface">
         <input
           type="checkbox"
           className="size-4 accent-primary"
@@ -345,7 +345,7 @@ export function PriceSection({ query, facets, update }: SectionProps) {
     formatMoney({ amount: Math.max(amount, 1), currency: query.currency }, t, language, true);
   return (
     <Section title={t("filters.price")}>
-      <div className="mb-3 flex gap-1 rounded-lg bg-surface-sunken p-1" role="radiogroup">
+      <div className="mb-3 flex gap-1 rounded-[4px] border border-line bg-surface-sunken p-1" role="radiogroup">
         {(["USD", "SYP"] as const).map((currency) => (
           <button
             key={currency}
@@ -353,9 +353,9 @@ export function PriceSection({ query, facets, update }: SectionProps) {
             role="radio"
             aria-checked={query.currency === currency}
             onClick={() => update({ currency, priceMin: undefined, priceMax: undefined })}
-            className={`min-h-9 flex-1 rounded-md py-1.5 text-sm transition-colors ${
+            className={`min-h-9 flex-1 rounded-[2px] py-1.5 text-sm transition-colors ${
               query.currency === currency
-                ? "bg-surface-elevated font-bold text-ink shadow-sm dark:shadow-none"
+                ? "border border-line bg-surface-elevated font-bold text-primary shadow-sm dark:shadow-none"
                 : "font-medium text-ink-muted hover:text-ink"
             }`}
           >
@@ -370,7 +370,7 @@ export function PriceSection({ query, facets, update }: SectionProps) {
           return (
             <li key={bucket.min}>
               <label
-                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-1.5 py-1 text-sm text-ink-body hover:bg-surface ${
                   bucket.count === 0 && !checked ? "opacity-50" : ""
                 }`}
               >
@@ -441,7 +441,7 @@ export function RoomsSection({ query, facets, update }: SectionProps) {
                       : { roomsMin: Number(bucket), roomsMax: Number(bucket) },
                 )
               }
-              className={`flex min-w-12 flex-col items-center rounded-lg border px-2.5 py-1.5 text-sm transition-colors ${
+              className={`flex min-w-12 flex-col items-center rounded-[4px] border px-2.5 py-1.5 text-sm transition-colors ${
                 checked
                   ? "border-primary bg-primary-subtle font-bold text-primary-strong"
                   : "border-line bg-surface-elevated text-ink hover:border-line-strong"

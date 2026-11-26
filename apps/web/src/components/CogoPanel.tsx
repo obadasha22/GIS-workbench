@@ -60,7 +60,7 @@ export interface CogoPanelProps {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+  "w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-mono text-ink outline-none focus:border-primary";
 
 function parseCoordPairStrings(lonStr: string, latStr: string): CoordPair | null {
   const lon = Number(lonStr.trim());
@@ -429,7 +429,7 @@ export function CogoPanel({
     <aside
       data-testid="cogo-panel"
       aria-label={t("cogo.title")}
-      className="gis-no-print fixed bottom-4 end-4 z-30 flex max-h-[78vh] w-[min(94vw,400px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl dark:shadow-none md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100vh-10rem)]"
+      className="gis-no-print solid-panel fixed bottom-4 end-4 z-30 flex max-h-[78dvh] w-[min(94vw,400px)] flex-col overflow-hidden rounded-[4px] border border-line-strong bg-surface-raised md:top-[8.75rem] md:bottom-auto md:max-h-[calc(100dvh-10rem)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3.5 py-2.5">
@@ -446,7 +446,7 @@ export function CogoPanel({
           }}
           aria-label={t("cogo.close")}
           title={t("cogo.close")}
-          className="rounded-lg p-1 text-ink-muted hover:bg-surface hover:text-ink"
+          className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink"
         >
           <X className="size-4" />
         </button>
@@ -455,7 +455,7 @@ export function CogoPanel({
       {/* Tabs */}
       <div
         role="tablist"
-        className="grid grid-cols-3 border-b border-line bg-surface/60 p-1 gap-1"
+        className="grid grid-cols-3 border-b border-line bg-surface p-1 gap-1"
       >
         {(["traverse", "shapes", "vertices"] as const).map((tabKey) => {
           const active = tab === tabKey;
@@ -470,7 +470,7 @@ export function CogoPanel({
                 setTab(tabKey);
                 setError("");
               }}
-              className={`rounded-lg px-2 py-1.5 text-sm font-bold transition-colors ${
+              className={`rounded-[2px] px-2 py-1.5 text-sm font-bold transition-colors ${
                 active
                   ? "bg-primary text-on-primary"
                   : "text-ink-muted hover:bg-surface-elevated hover:text-ink"
@@ -495,7 +495,7 @@ export function CogoPanel({
           <button
             type="button"
             onClick={onCancelPickPoint}
-            className="rounded-md border border-primary/40 px-2 py-0.5 text-xs font-bold hover:bg-primary/10"
+            className="rounded-[2px] border border-primary/40 px-2 py-0.5 text-sm font-bold hover:bg-primary/10"
           >
             {t("cogo.cancelPick")}
           </button>
@@ -507,7 +507,7 @@ export function CogoPanel({
         <div
           role="alert"
           data-testid="cogo-error"
-          className="mx-3 mt-2.5 rounded-xl border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
+          className="mx-3 mt-2.5 rounded-[4px] border border-danger/30 bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
         >
           {error}
         </div>
@@ -528,7 +528,7 @@ export function CogoPanel({
                       setTravLon(mapCenter[0].toFixed(6));
                       setTravLat(mapCenter[1].toFixed(6));
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-bold text-ink hover:bg-surface"
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-1 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <LocateFixed className="size-3.5 text-primary" aria-hidden="true" />
                     <span>{t("cogo.useMapCenter")}</span>
@@ -537,10 +537,10 @@ export function CogoPanel({
                     type="button"
                     data-testid="cogo-pick-point"
                     onClick={pickingPoint ? onCancelPickPoint : onStartPickPoint}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-1 text-sm font-bold transition-colors ${
                       pickingPoint
                         ? "border-primary bg-primary text-on-primary"
-                        : "border-line bg-surface-elevated text-ink hover:bg-surface"
+                        : "border-line-strong bg-surface-elevated text-ink hover:bg-surface"
                     }`}
                   >
                     <Crosshair className="size-3.5" aria-hidden="true" />
@@ -550,7 +550,7 @@ export function CogoPanel({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.lon")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.lon")}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -561,7 +561,7 @@ export function CogoPanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.lat")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.lat")}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -586,7 +586,7 @@ export function CogoPanel({
                       { id: `leg-${Date.now()}-${prev.length}`, distance: "20", bearing: "180" },
                     ])
                   }
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-bold text-ink hover:bg-surface"
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-1 text-sm font-bold text-ink hover:bg-surface"
                 >
                   <Plus className="size-3.5 text-primary" aria-hidden="true" />
                   <span>{t("cogo.addLeg")}</span>
@@ -600,7 +600,7 @@ export function CogoPanel({
                     data-testid="cogo-leg-row"
                     className="grid grid-cols-[1.5rem_1fr_1fr_auto] items-center gap-1.5"
                   >
-                    <span className="text-xs font-mono font-bold text-ink-muted text-center">
+                    <span className="text-sm font-mono font-bold text-ink-muted text-center">
                       {idx + 1}
                     </span>
                     <input
@@ -639,7 +639,7 @@ export function CogoPanel({
                       onClick={() => setLegs((prev) => prev.filter((row) => row.id !== leg.id))}
                       aria-label={t("cogo.removeLeg")}
                       title={t("cogo.removeLeg")}
-                      className="rounded-lg p-1.5 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
+                      className="rounded-[2px] p-1.5 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -649,7 +649,7 @@ export function CogoPanel({
             </div>
 
             <label className="block space-y-1">
-              <span className="block text-xs font-bold text-ink-muted">{t("cogo.featureName")}</span>
+              <span className="block text-sm font-bold text-ink-muted">{t("cogo.featureName")}</span>
               <input
                 type="text"
                 value={travName}
@@ -660,7 +660,7 @@ export function CogoPanel({
             </label>
 
             {previewMetrics && (
-              <div className="rounded-xl border border-line/70 bg-surface-elevated px-3 py-2 text-xs font-mono font-semibold text-ink-body">
+              <div className="rounded-[4px] border border-line bg-surface-elevated px-3 py-2 text-sm font-mono font-semibold text-ink-body">
                 {t("cogo.previewMetrics", {
                   length: `${formatGisNumber(previewMetrics.length, i18n.language, { maximumFractionDigits: 1 })} m`,
                   area: `${formatGisNumber(previewMetrics.area, i18n.language, { maximumFractionDigits: 1 })} m²`,
@@ -674,7 +674,7 @@ export function CogoPanel({
                 data-testid="cogo-create-line"
                 disabled={!canEdit || busy || parsedTraverseLegs.length < 1 || !traverseStart}
                 onClick={() => void handleFinishTraverse(false)}
-                className="rounded-xl border border-line bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+                className="rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-2 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
               >
                 {t("cogo.finishLine")}
               </button>
@@ -683,7 +683,7 @@ export function CogoPanel({
                 data-testid="cogo-create-polygon"
                 disabled={!canEdit || busy || parsedTraverseLegs.length < 2 || !traverseStart}
                 onClick={() => void handleFinishTraverse(true)}
-                className="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
               >
                 {t("cogo.finishPolygon")}
               </button>
@@ -694,13 +694,13 @@ export function CogoPanel({
         {/* TAB 2: EXACT SHAPES */}
         {tab === "shapes" && (
           <>
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-surface p-1">
+            <div className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-line bg-surface p-1">
               <button
                 type="button"
                 data-testid="cogo-shape-rectangle"
                 aria-pressed={shapeKind === "rectangle"}
                 onClick={() => setShapeKind("rectangle")}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-sm font-bold transition-colors ${
                   shapeKind === "rectangle"
                     ? "bg-primary text-on-primary"
                     : "text-ink-muted hover:text-ink"
@@ -714,7 +714,7 @@ export function CogoPanel({
                 data-testid="cogo-shape-circle"
                 aria-pressed={shapeKind === "circle"}
                 onClick={() => setShapeKind("circle")}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-sm font-bold transition-colors ${
                   shapeKind === "circle"
                     ? "bg-primary text-on-primary"
                     : "text-ink-muted hover:text-ink"
@@ -735,7 +735,7 @@ export function CogoPanel({
                       setShapeLon(mapCenter[0].toFixed(6));
                       setShapeLat(mapCenter[1].toFixed(6));
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-elevated px-2 py-1 text-xs font-bold text-ink hover:bg-surface"
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2 py-1 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <LocateFixed className="size-3.5 text-primary" aria-hidden="true" />
                     <span>{t("cogo.useMapCenter")}</span>
@@ -743,10 +743,10 @@ export function CogoPanel({
                   <button
                     type="button"
                     onClick={pickingPoint ? onCancelPickPoint : onStartPickPoint}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-1 text-sm font-bold transition-colors ${
                       pickingPoint
                         ? "border-primary bg-primary text-on-primary"
-                        : "border-line bg-surface-elevated text-ink hover:bg-surface"
+                        : "border-line-strong bg-surface-elevated text-ink hover:bg-surface"
                     }`}
                   >
                     <Crosshair className="size-3.5" aria-hidden="true" />
@@ -756,7 +756,7 @@ export function CogoPanel({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.lon")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.lon")}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -767,7 +767,7 @@ export function CogoPanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.lat")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.lat")}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -784,7 +784,7 @@ export function CogoPanel({
               <div className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="block text-xs font-bold text-ink-muted">{t("cogo.widthM")}</span>
+                    <span className="block text-sm font-bold text-ink-muted">{t("cogo.widthM")}</span>
                     <input
                       type="text"
                       inputMode="decimal"
@@ -795,7 +795,7 @@ export function CogoPanel({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-xs font-bold text-ink-muted">{t("cogo.heightM")}</span>
+                    <span className="block text-sm font-bold text-ink-muted">{t("cogo.heightM")}</span>
                     <input
                       type="text"
                       inputMode="decimal"
@@ -808,7 +808,7 @@ export function CogoPanel({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="block text-xs font-bold text-ink-muted">{t("cogo.rotationDeg")}</span>
+                    <span className="block text-sm font-bold text-ink-muted">{t("cogo.rotationDeg")}</span>
                     <input
                       type="text"
                       inputMode="decimal"
@@ -819,7 +819,7 @@ export function CogoPanel({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-xs font-bold text-ink-muted">{t("cogo.anchor")}</span>
+                    <span className="block text-sm font-bold text-ink-muted">{t("cogo.anchor")}</span>
                     <select
                       value={rectAnchor}
                       onChange={(e) => setRectAnchor(e.target.value as "center" | "corner")}
@@ -834,7 +834,7 @@ export function CogoPanel({
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.radiusM")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.radiusM")}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -845,7 +845,7 @@ export function CogoPanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">{t("cogo.segments")}</span>
+                  <span className="block text-sm font-bold text-ink-muted">{t("cogo.segments")}</span>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -858,7 +858,7 @@ export function CogoPanel({
             )}
 
             <label className="block space-y-1">
-              <span className="block text-xs font-bold text-ink-muted">{t("cogo.featureName")}</span>
+              <span className="block text-sm font-bold text-ink-muted">{t("cogo.featureName")}</span>
               <input
                 type="text"
                 value={shapeName}
@@ -868,7 +868,7 @@ export function CogoPanel({
             </label>
 
             {previewMetrics && (
-              <div className="rounded-xl border border-line/70 bg-surface-elevated px-3 py-2 text-xs font-mono font-semibold text-ink-body">
+              <div className="rounded-[4px] border border-line bg-surface-elevated px-3 py-2 text-sm font-mono font-semibold text-ink-body">
                 {t("cogo.previewMetrics", {
                   length: `${formatGisNumber(previewMetrics.perimeter || previewMetrics.length, i18n.language, { maximumFractionDigits: 1 })} m`,
                   area: `${formatGisNumber(previewMetrics.area, i18n.language, { maximumFractionDigits: 1 })} m²`,
@@ -881,7 +881,7 @@ export function CogoPanel({
               data-testid="cogo-create-shape"
               disabled={!canEdit || busy || !livePreview}
               onClick={() => void handleCreateShape()}
-              className="w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+              className="w-full rounded-[4px] bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
             >
               {t("cogo.createShape")}
             </button>
@@ -892,11 +892,11 @@ export function CogoPanel({
         {tab === "vertices" && (
           <>
             {!selectedFeature ? (
-              <p className="rounded-xl border border-line bg-surface-elevated p-3 text-sm text-ink-muted">
+              <p className="rounded-[4px] border border-line bg-surface-elevated p-3 text-sm text-ink-muted">
                 {t("cogo.noSelection")}
               </p>
             ) : !featureEditable?.editable ? (
-              <p className="rounded-xl border border-warn/30 bg-warn-subtle p-3 text-sm text-warn">
+              <p className="rounded-[4px] border border-warn/30 bg-warn-subtle p-3 text-sm text-warn">
                 {t("cogo.multiNotSupported")}
               </p>
             ) : (
@@ -909,7 +909,7 @@ export function CogoPanel({
                       data-testid="cogo-vertex-crs"
                       value={vertexCrs}
                       onChange={(e) => handleSwitchVertexCrs(e.target.value as SupportedCrs)}
-                      className="rounded-lg border border-line bg-surface-sunken px-2 py-1 text-sm font-mono text-ink"
+                      className="rounded-[4px] border border-line-strong bg-surface-sunken px-2 py-1 text-base font-mono text-ink md:text-sm"
                     >
                       {COGO_CRS_LIST.map((code) => (
                         <option key={code} value={code}>
@@ -919,7 +919,7 @@ export function CogoPanel({
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[1.5rem_1fr_1fr_auto] gap-1 text-xs font-bold text-ink-muted px-0.5">
+                  <div className="grid grid-cols-[1.5rem_1fr_1fr_auto] gap-1 text-sm font-bold text-ink-muted px-0.5">
                     <span>#</span>
                     <span>{vertexCrs === "EPSG:4326" ? t("cogo.lon") : t("cogo.easting")}</span>
                     <span>{vertexCrs === "EPSG:4326" ? t("cogo.lat") : t("cogo.northing")}</span>
@@ -933,7 +933,7 @@ export function CogoPanel({
                         data-testid="cogo-vertex-row"
                         className="grid grid-cols-[1.5rem_1fr_1fr_auto] items-center gap-1"
                       >
-                        <span className="text-xs font-mono text-ink-muted text-center">
+                        <span className="text-sm font-mono text-ink-muted text-center">
                           {idx + 1}
                         </span>
                         <input
@@ -968,7 +968,7 @@ export function CogoPanel({
                             disabled={!canMutateSelected || idx === 0}
                             onClick={() => handleMoveVertex(idx, -1)}
                             aria-label={t("cogo.moveUp")}
-                            className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
                           >
                             <ArrowUp className="size-3.5" />
                           </button>
@@ -977,7 +977,7 @@ export function CogoPanel({
                             disabled={!canMutateSelected || idx === vertexRows.length - 1}
                             onClick={() => handleMoveVertex(idx, 1)}
                             aria-label={t("cogo.moveDown")}
-                            className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-30"
                           >
                             <ArrowDown className="size-3.5" />
                           </button>
@@ -995,7 +995,7 @@ export function CogoPanel({
                               )
                             }
                             aria-label={t("cogo.deleteVertex")}
-                            className="rounded p-1 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
+                            className="rounded-[2px] p-1 text-ink-muted hover:bg-danger-subtle hover:text-danger disabled:opacity-30"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -1011,7 +1011,7 @@ export function CogoPanel({
                         data-testid="cogo-add-vertex"
                         disabled={!canMutateSelected}
                         onClick={handleAddVertex}
-                        className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-[4px] border border-line-strong bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
                       >
                         <Plus className="size-4 text-primary" aria-hidden="true" />
                         <span>{t("cogo.addVertex")}</span>
@@ -1022,7 +1022,7 @@ export function CogoPanel({
                       data-testid="cogo-apply-vertices"
                       disabled={!canMutateSelected}
                       onClick={() => void handleApplyVertices()}
-                      className="flex-1 rounded-xl bg-primary px-3 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                      className="flex-1 rounded-[4px] bg-primary px-3 py-1.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                     >
                       {t("cogo.applyVertices")}
                     </button>
@@ -1036,7 +1036,7 @@ export function CogoPanel({
 
                     {/* Target area */}
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-bold text-ink-muted">
+                      <span className="block text-sm font-bold text-ink-muted">
                         {t("cogo.targetArea")}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -1053,7 +1053,7 @@ export function CogoPanel({
                           data-testid="cogo-resize-area-unit"
                           value={areaUnit}
                           onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
-                          className="rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-base font-bold text-ink"
+                          className="rounded-[4px] border border-line-strong bg-surface-sunken px-2 py-1.5 text-base font-bold text-ink md:text-sm"
                         >
                           <option value="sqm">{t("cogo.unitSqM")}</option>
                           <option value="dunum">{t("cogo.unitDunum")}</option>
@@ -1064,7 +1064,7 @@ export function CogoPanel({
                         data-testid="cogo-apply-area-resize"
                         disabled={!canMutateSelected}
                         onClick={() => void handleResizeArea()}
-                        className="w-full rounded-xl border border-primary/40 bg-primary-subtle px-3 py-1.5 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
+                        className="w-full rounded-[4px] border border-primary/40 bg-primary-subtle px-3 py-1.5 text-sm font-bold text-primary-strong hover:bg-primary/15 disabled:opacity-40"
                       >
                         {t("cogo.applyAreaResize")}
                       </button>
@@ -1074,7 +1074,7 @@ export function CogoPanel({
                     <div className="space-y-1.5">
                       <div className="grid grid-cols-2 gap-2">
                         <label className="space-y-1">
-                          <span className="block text-xs font-bold text-ink-muted">
+                          <span className="block text-sm font-bold text-ink-muted">
                             {t("cogo.widthM")}
                           </span>
                           <input
@@ -1088,7 +1088,7 @@ export function CogoPanel({
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="block text-xs font-bold text-ink-muted">
+                          <span className="block text-sm font-bold text-ink-muted">
                             {t("cogo.heightM")}
                           </span>
                           <input
@@ -1107,7 +1107,7 @@ export function CogoPanel({
                         data-testid="cogo-apply-dim-resize"
                         disabled={!canMutateSelected}
                         onClick={() => void handleResizeDimensions()}
-                        className="w-full rounded-xl border border-line bg-surface-elevated px-3 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+                        className="w-full rounded-[4px] border border-line-strong bg-surface-elevated px-3 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
                       >
                         {t("cogo.applyDimResize")}
                       </button>

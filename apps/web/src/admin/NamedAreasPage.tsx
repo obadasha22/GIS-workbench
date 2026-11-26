@@ -242,7 +242,7 @@ function NamedAreasEditor() {
               </div>
             )}
             {loaded.data && areas.length === 0 && (
-              <p className="mt-4 rounded-lg bg-surface p-3 text-sm text-ink-muted">
+              <p className="mt-4 rounded-[4px] bg-surface p-3 text-sm text-ink-muted">
                 {t("admin.areas.empty")}
               </p>
             )}
@@ -279,7 +279,7 @@ function NamedAreasEditor() {
                 onClick={close}
                 title={t("admin.back")}
                 aria-label={t("admin.back")}
-                className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+                className="flex size-8 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink"
               >
                 <ArrowLeft className="size-4 gis-icon-rtl" aria-hidden="true" />
               </button>
@@ -290,7 +290,7 @@ function NamedAreasEditor() {
             </div>
 
             {!draft.geometry && (
-              <p className="rounded-lg bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
+              <p className="rounded-[4px] bg-primary-subtle p-3 text-sm font-medium text-primary-strong">
                 {t("admin.areas.drawHint")}
               </p>
             )}
@@ -428,7 +428,7 @@ function NamedAreasEditor() {
 function HiddenBadge() {
   const { t } = useTranslation();
   return (
-    <span className="inline-block shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
+    <span className="inline-block shrink-0 rounded-[2px] bg-surface px-2.5 py-0.5 text-sm font-bold text-ink-muted">
       {t("admin.areas.hiddenBadge")}
     </span>
   );
@@ -447,7 +447,7 @@ function StyleSwatch({ style, muted = false }: { style: NamedAreaStyle; muted?: 
   return (
     <span
       aria-hidden="true"
-      className="inline-block size-4 shrink-0 rounded-[3px]"
+      className="inline-block size-4 shrink-0 rounded-[2px]"
       style={{
         background: `${color}${alpha}`,
         border:
@@ -486,7 +486,7 @@ function StyleEditor({
   const number = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
   return (
     <fieldset
-      className="space-y-3 rounded-xl border border-line p-3"
+      className="space-y-3 rounded-[4px] border border-line p-3"
       disabled={disabled}
       data-testid="area-style"
     >
@@ -534,7 +534,7 @@ function StyleEditor({
                 onClick={() => set({ color })}
                 aria-label={t("admin.areas.style.preset", { color })}
                 aria-pressed={chosen}
-                className={`size-7 rounded-full border-2 ${chosen ? "border-ink" : "border-surface-elevated"} shadow-sm dark:shadow-none disabled:opacity-50`}
+                className={`size-7 rounded-[2px] border-2 ${chosen ? "border-ink" : "border-surface-elevated"} disabled:opacity-50`}
                 style={{ background: color }}
               />
             );

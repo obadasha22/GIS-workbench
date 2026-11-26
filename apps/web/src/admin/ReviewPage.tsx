@@ -49,7 +49,7 @@ function ReviewQueue() {
       <h1 className="text-2xl font-bold text-ink">{t("admin.nav.review")}</h1>
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       {queue && items.length === 0 && (
-        <p className="rounded-xl border border-line bg-surface-elevated p-4 text-base text-ink-muted">
+        <p className="rounded-[4px] border border-line bg-surface-elevated p-4 text-base text-ink-muted">
           {t("admin.review.empty")}
         </p>
       )}
@@ -61,7 +61,7 @@ function ReviewQueue() {
             <h2 className="mb-2 text-base font-bold text-ink-muted">
               {t(`admin.review.${type}s`)} ({group.length})
             </h2>
-            <ul className="divide-y divide-line rounded-xl border border-line bg-surface-elevated">
+            <ul className="divide-y divide-line rounded-[4px] border border-line bg-surface-elevated">
               {group.map((item) => (
                 <li key={item.record.id}>
                   <button
@@ -162,21 +162,21 @@ function ReviewItem({ item, onDone }: { item: Item; onDone: (message: Message | 
           onClick={() => onDone(null)}
           title={t("admin.back")}
           aria-label={t("admin.back")}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+          className="flex size-9 shrink-0 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface hover:text-ink"
         >
           <ArrowLeft className="size-4 gis-icon-rtl" />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold text-ink">{itemTitle(item, t)}</h1>
         <StatusBadge status={record.status} />
       </div>
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-[4px] border border-line-strong bg-surface-elevated p-4">
         <ItemSummary item={item} />
         <Link to={editor} className="shrink-0 text-sm font-bold text-link hover:underline">
           {t("admin.review.openEditor")}
         </Link>
       </div>
       {item.type === "listing" && <ListingEvidence listing={item.record} />}
-      <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-4">
+      <div className="space-y-3 rounded-[4px] border border-line-strong bg-surface-elevated p-4">
         <Field label={t("admin.review.note")}>
           <textarea
             value={note}
@@ -222,12 +222,12 @@ function ListingEvidence({ listing }: { listing: Listing }) {
   ).filter((m) => m.kind === "document");
   const traced = parcel?.source === "agent_trace";
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-surface-elevated p-3">
+    <div className="space-y-3 rounded-[4px] border border-line-strong bg-surface-elevated p-3">
       <h2 className="text-sm font-bold text-ink-muted">{t("admin.review.land")}</h2>
       {!listing.parcelId && <p className="text-sm text-ink-muted">{t("admin.review.noLand")}</p>}
       {parcel && (
         <>
-          <div className="gis-map-plain relative h-64 overflow-hidden rounded-lg border border-line">
+          <div className="gis-map-plain relative h-64 overflow-hidden rounded-[4px] border border-line">
             <MapCanvas
               features={outlineFeatures([{ ...parcel, mine: traced }])}
               layers={[PUBLISHED, MINE]}
@@ -245,7 +245,7 @@ function ListingEvidence({ listing }: { listing: Listing }) {
           {traced && (
             <p
               data-testid="traced-land"
-              className="flex items-start gap-2 rounded-lg bg-gold-subtle px-2 py-1.5 text-sm text-gold-ink"
+              className="flex items-start gap-2 rounded-[4px] bg-gold-subtle px-2 py-1.5 text-sm text-gold-ink"
             >
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>
@@ -365,7 +365,7 @@ function AuthorityDocumentItem({ doc }: { doc: Media }) {
                 download={downloadName}
                 title={name}
                 aria-label={name}
-                className="inline-flex size-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+                className="inline-flex size-7 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface hover:text-ink"
               >
                 <Download className="size-4" aria-hidden="true" />
               </a>
@@ -414,7 +414,7 @@ function HistoryList({ type, id }: { type: Item["type"]; id: string }) {
                   : t("admin.review.version", { version: row.version })}
               </span>
               {row.event?.note && (
-                <span className="mt-0.5 block whitespace-pre-line rounded-lg bg-surface px-2.5 py-1.5 text-sm text-ink-body">
+                <span className="mt-0.5 block whitespace-pre-line rounded-[4px] bg-surface px-2.5 py-1.5 text-sm text-ink-body">
                   {row.event.note}
                 </span>
               )}

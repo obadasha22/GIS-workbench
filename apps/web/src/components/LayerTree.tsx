@@ -333,12 +333,12 @@ export default function LayerTree({
           e.stopPropagation();
           handleDropOnLayer(layer, groupId, indexInGroup);
         }}
-        className={`group rounded-xl border p-2 transition-all space-y-1.5 ${
+        className={`group rounded-[4px] border p-2 transition-colors space-y-1.5 ${
           isDragOver
             ? "border-primary border-dashed bg-primary/10"
             : isSelectedForDraw
-              ? "border-primary/50 bg-primary/5 shadow-xs"
-              : "border-line/60 bg-surface/50 hover:bg-surface-elevated"
+              ? "border-primary/60 bg-primary-subtle/40"
+              : "border-line bg-surface hover:bg-surface-elevated"
         }`}
       >
         <div className="flex items-center justify-between gap-1 min-w-0">
@@ -370,7 +370,7 @@ export default function LayerTree({
 
             {layer.kind === "general" ? (
               <span
-                className="relative size-3.5 shrink-0 rounded-full border border-black/15 shadow-xs"
+                className="relative size-3.5 shrink-0 rounded-[2px] border border-black/20"
                 style={{
                   backgroundColor: displayColor,
                   backgroundImage: hatchPreview,
@@ -408,7 +408,7 @@ export default function LayerTree({
 
             <span
               data-testid="layer-feature-count"
-              className="text-xs text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-full border border-line/40 shrink-0 tabular-nums"
+              className="text-sm text-ink-muted font-mono bg-surface-elevated px-1.5 py-0.5 rounded-[2px] border border-line shrink-0 tabular-nums"
             >
               {count}
             </span>
@@ -416,7 +416,7 @@ export default function LayerTree({
             {hasZoomRange && (
               <span
                 data-testid="layer-zoom-badge"
-                className="shrink-0 rounded bg-surface-elevated px-1 py-0.5 font-mono text-[10px] text-ink-faint border border-line/40 tabular-nums"
+                className="shrink-0 rounded-[2px] bg-surface-elevated px-1 py-0.5 font-mono text-sm text-ink-faint border border-line tabular-nums"
                 title={t("layers.crsZoom")}
               >
                 {`z${layer.minZoom ?? 0}–${layer.maxZoom ?? 22}`}
@@ -542,7 +542,7 @@ export default function LayerTree({
         {optionsOpen && (
           <div className="space-y-1.5 ps-5 pt-0.5">
             {onChangeLayerOpacity && (
-              <label className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+              <label className="flex items-center gap-2 text-sm font-medium text-ink-muted">
                 <span className="shrink-0">{t("map.reference.opacity")}</span>
                 <input
                   type="range"
@@ -560,7 +560,7 @@ export default function LayerTree({
               </label>
             )}
             {canModifyLayer && sortedGroups.length > 0 && (
-              <label className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+              <label className="flex items-center gap-2 text-sm font-medium text-ink-muted">
                 <span className="shrink-0">{t("layers.folders.moveLayerTo")}</span>
                 <select
                   data-testid="layer-folder-select"
@@ -572,7 +572,7 @@ export default function LayerTree({
                     ).length;
                     void onMoveLayer(layer.id, nextGroup, destCount);
                   }}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-2 py-1 text-xs font-medium text-ink focus:outline-none focus:ring-1 focus:ring-primary/40"
+                  className="min-w-0 flex-1 rounded-[4px] border border-line-strong bg-surface-sunken px-2 py-1 text-base font-medium text-ink focus:border-primary focus:outline-none md:text-sm"
                 >
                   <option value="">{t("layers.ungrouped")}</option>
                   {sortedGroups.map((g) => (
@@ -600,7 +600,7 @@ export default function LayerTree({
               data-testid="new-folder-btn"
               disabled={disabled || sortedGroups.length >= 200}
               onClick={() => setNewFolderOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-elevated px-2.5 py-1.5 text-sm font-bold text-ink hover:bg-surface disabled:opacity-40"
             >
               <FolderPlus className="size-4 text-primary" aria-hidden="true" />
               <span>{t("layers.folders.new")}</span>
@@ -609,7 +609,7 @@ export default function LayerTree({
             <form
               data-testid="folder-form"
               onSubmit={(e) => void handleCreateFolderSubmit(e)}
-              className="rounded-xl border border-primary/40 bg-surface-elevated p-2.5 space-y-2"
+              className="rounded-[4px] border border-primary/50 bg-surface-elevated p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold text-ink">
@@ -619,7 +619,7 @@ export default function LayerTree({
                   type="button"
                   onClick={() => setNewFolderOpen(false)}
                   aria-label={t("map.cancel")}
-                  className="rounded p-0.5 text-ink-muted hover:text-ink"
+                  className="rounded-[2px] p-0.5 text-ink-muted hover:text-ink"
                 >
                   <X className="size-4" />
                 </button>
@@ -633,11 +633,11 @@ export default function LayerTree({
                 onChange={(e) => setNewFolderName(e.target.value)}
                 placeholder={t("layers.folders.namePlaceholder")}
                 disabled={disabled}
-                className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink focus:border-primary focus:outline-none md:text-sm"
               />
               {projects.length > 0 && (
                 <label className="block space-y-1">
-                  <span className="block text-xs font-bold text-ink-muted">
+                  <span className="block text-sm font-bold text-ink-muted">
                     {t("layers.folders.project")}
                   </span>
                   <select
@@ -645,7 +645,7 @@ export default function LayerTree({
                     value={newFolderProjectId}
                     onChange={(e) => setNewFolderProjectId(e.target.value)}
                     disabled={disabled}
-                    className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink focus:border-primary focus:outline-none md:text-sm"
                   >
                     <option value="">{t("layers.folders.noProject")}</option>
                     {projects.map((p) => (
@@ -660,7 +660,7 @@ export default function LayerTree({
                 <button
                   type="button"
                   onClick={() => setNewFolderOpen(false)}
-                  className="rounded-lg border border-line px-2.5 py-1 text-sm font-bold text-ink-muted hover:text-ink"
+                  className="rounded-[4px] border border-line-strong px-2.5 py-1 text-sm font-bold text-ink-muted hover:text-ink"
                 >
                   {t("map.cancel")}
                 </button>
@@ -668,7 +668,7 @@ export default function LayerTree({
                   type="submit"
                   data-testid="folder-save-btn"
                   disabled={disabled || !newFolderName.trim()}
-                  className="rounded-lg bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                  className="rounded-[4px] bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                 >
                   {t("map.save")}
                 </button>
@@ -721,10 +721,10 @@ export default function LayerTree({
               e.preventDefault();
               handleDropOnGroup(group.id);
             }}
-            className={`rounded-xl border transition-colors overflow-hidden ${
+            className={`rounded-[4px] border transition-colors overflow-hidden ${
               isDragOver
                 ? "border-primary border-dashed bg-primary-subtle"
-                : "border-line/60 bg-surface/30"
+                : "border-line bg-surface"
             }`}
           >
             {isEditing ? (
@@ -739,14 +739,14 @@ export default function LayerTree({
                   value={editGroupName}
                   onChange={(e) => setEditGroupName(e.target.value)}
                   disabled={disabled}
-                  className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink focus:border-primary focus:outline-none md:text-sm"
                 />
                 {projects.length > 0 && (
                   <select
                     value={editGroupProjectId}
                     onChange={(e) => setEditGroupProjectId(e.target.value)}
                     disabled={disabled}
-                    className="w-full rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-sm font-medium text-ink"
+                    className="w-full rounded-[4px] border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-base font-medium text-ink md:text-sm"
                   >
                     <option value="">{t("layers.folders.noProject")}</option>
                     {projects.map((p) => (
@@ -760,14 +760,14 @@ export default function LayerTree({
                   <button
                     type="button"
                     onClick={() => setEditingGroupId(null)}
-                    className="rounded-lg border border-line px-2.5 py-1 text-sm font-bold text-ink-muted"
+                    className="rounded-[4px] border border-line-strong px-2.5 py-1 text-sm font-bold text-ink-muted"
                   >
                     {t("map.cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={disabled || !editGroupName.trim()}
-                    className="rounded-lg bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                    className="rounded-[4px] bg-primary px-3 py-1 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                   >
                     {t("map.save")}
                   </button>
@@ -821,7 +821,7 @@ export default function LayerTree({
                 <div className="min-w-0 flex-1 overflow-hidden">
                   <div className="flex items-center gap-1 min-w-0">
                     <span className="truncate text-sm font-bold text-ink">{group.name}</span>
-                    <span className="shrink-0 rounded-full bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-ink-muted border border-line/40 tabular-nums">
+                    <span className="shrink-0 rounded-[2px] bg-surface-elevated px-1.5 py-0.5 font-mono text-sm text-ink-muted border border-line tabular-nums">
                       {children.length}
                       {totalGroupFeatures > 0 ? ` · ${totalGroupFeatures}` : ""}
                     </span>
@@ -837,7 +837,7 @@ export default function LayerTree({
                     )}
                   </div>
                   {linkedProject && (
-                    <span className="block truncate text-xs text-primary">
+                    <span className="block truncate text-sm text-primary">
                       {projectLabel(linkedProject)}
                     </span>
                   )}
@@ -939,7 +939,7 @@ export default function LayerTree({
             {!isCollapsed && (
               <div className="space-y-1.5 p-1.5 pt-1">
                 {children.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-ink-faint">{t("layers.folders.empty")}</p>
+                  <p className="px-2 py-1 text-sm text-ink-faint">{t("layers.folders.empty")}</p>
                 ) : (
                   children.map((child, idx) =>
                     renderLayerRow(child, group.id, idx, children.length),
@@ -967,12 +967,12 @@ export default function LayerTree({
             e.preventDefault();
             handleDropOnUngrouped();
           }}
-          className={`space-y-1.5 rounded-xl transition-colors ${
+          className={`space-y-1.5 rounded-[4px] transition-colors ${
             dropTarget === "ungrouped" ? "border border-dashed border-primary bg-primary-subtle p-1.5" : ""
           }`}
         >
           {sortedGroups.length > 0 && (
-            <span className="block px-1 text-xs font-bold text-ink-faint">
+            <span className="block px-1 text-sm font-bold text-ink-faint">
               {t("layers.ungrouped")}
             </span>
           )}

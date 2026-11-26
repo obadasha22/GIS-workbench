@@ -244,7 +244,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
         }}
         aria-label={t("search.label")}
         title={t("search.label")}
-        className={`${expanded ? "hidden" : "flex"} size-9 shrink-0 items-center justify-center rounded-full border border-white/25 text-on-header transition-colors hover:bg-white/12 hover:border-white/45 md:hidden cursor-pointer`}
+        className={`${expanded ? "hidden" : "flex"} size-9 shrink-0 items-center justify-center rounded-[4px] border border-white/25 text-on-header transition-colors hover:bg-white/12 hover:border-white/45 md:hidden cursor-pointer`}
       >
         <Search className="size-4" />
       </button>
@@ -256,7 +256,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
           type="button"
           onClick={collapse}
           aria-label={t("search.close")}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/25 text-on-header hover:bg-white/12 md:hidden"
+          className="flex size-9 shrink-0 items-center justify-center rounded-[4px] border border-white/25 text-on-header hover:bg-white/12 md:hidden"
         >
           <ArrowLeft className="size-4 gis-icon-rtl" />
         </button>
@@ -291,7 +291,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
               if (query) setOpen(true);
             }}
             onKeyDown={onKeyDown}
-            className="w-full rounded-xl border border-white/25 bg-surface-elevated py-1.5 ps-9 pe-9 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/40 md:text-sm"
+            className="w-full rounded-[4px] border border-white/25 bg-surface-elevated py-1.5 ps-9 pe-9 text-base font-medium text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none md:text-sm"
           />
           {query && (
             <button
@@ -300,14 +300,14 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
               aria-label={t("search.clear")}
               title={t("search.clear")}
               /* Phones: a 32px hit area, which the field's pe-9 already reserves. */
-              className="absolute end-1.5 top-1/2 flex size-7 max-md:end-1 max-md:size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+              className="absolute end-1.5 top-1/2 flex size-7 max-md:end-1 max-md:size-8 -translate-y-1/2 items-center justify-center rounded-[2px] text-ink-muted hover:bg-surface hover:text-ink"
             >
               <X className="size-4" />
             </button>
           )}
 
           {panel && (
-            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-surface-raised p-1.5 shadow-xl dark:shadow-none">
+            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-[4px] border border-line-strong bg-surface-raised p-1.5 shadow-sm dark:shadow-none">
               {status === "loading" && options.length === 0 && (
                 <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-muted">
                   <LoaderCircle className="size-4 animate-spin" />
@@ -320,7 +320,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
                   <button
                     type="button"
                     onClick={ensureIndex}
-                    className="rounded-lg px-2.5 py-1 font-bold text-primary hover:bg-primary-subtle"
+                    className="rounded-[2px] px-2.5 py-1 font-bold text-primary hover:bg-primary-subtle"
                   >
                     {t("map.retry")}
                   </button>
@@ -342,7 +342,7 @@ export default function PlaceSearch({ disabled, near, onPlace, onCoordinates, on
                       onMouseDown={(event) => event.preventDefault()}
                       onMouseMove={() => setActive(i)}
                       onClick={() => !disabled && choose(option)}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 ${
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-[2px] px-2.5 py-2 ${
                         i === active ? "bg-primary-subtle" : "hover:bg-surface"
                       }`}
                     >
