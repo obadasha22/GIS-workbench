@@ -54,6 +54,10 @@ On the owner's "push to main", `main` was fast-forwarded to `906f8c5` (records 6
 The owner drew a building on the live preview signed in.
 
 Latest record:
+[Architectural Zero-Squircle UI & Brandkit v1.0 Live Rollout](docs/handoffs/2026-11-26-110-ui-architectural-brandkit.md).
+On branch `obada/ui-architectural-brandkit` (`4ec42ab`, rebased cleanly onto `obada/marota-ground-check` `e5053c4`, ready for owner-approved fast-forward to `SAAE-Syria/GIS` `main`, `obadasha22/GIS-workbench` `main`, and `damascus-gis-preview` deploy). Applies the architectural `0px`/`2px`/`4px` radius hierarchy, opaque solid panels, crisp `border-line-strong` elevation (with `shadow-md dark:shadow-none` on primary modals), and `>= 14px` / `text-base` typography across 72 files in `packages/ui/src`, `apps/portal/src`, and `apps/web/src` (keeping Western digits in `format.ts` and preserving all live FA225 Marota changes). Verified cleanly after rebase with `pnpm typecheck` (5/5), `pnpm -r --workspace-concurrency=1 --if-present test` (692/692 across 104 files), `pnpm run test:basemap` (61/61), `pnpm build`, and `MEDIA_BASE_URL=... pnpm build:preview` (`apps/api/dist/_headers` verified).
+
+Previous record:
 [Marota FA225 road visibility](docs/handoffs/2026-11-25-109-marota-fa225-road.md).
 The local `obada/marota-ground-check` branch now keeps basemap roads visible beneath imported
 Marota parcel outlines. FA225's north-edge track was checked against the compiled basemap and
