@@ -8,7 +8,8 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { isMarotaImport } from "../lib/marota-registration";
-import { getFa225DisplayFill } from "./marota-fa225";
+import { geometryCentroid } from "./importers/geometry-utils";
+import { getFa225DisplayGeometry } from "./marota-fa225";
 import { addRoadAwareLayer } from "./road-layer-order";
 import {
   Map,
@@ -257,8 +258,7 @@ const referenceLayers = ["reference-fill", ...REFERENCE_OUTLINES.map(([o]) => `r
 /** A reference area's card: its name, what it is and its size (Karney WGS84 ellipsoidal). */
 function referenceCard(reference: ReferenceArea, i18n: I18n) {
   const g = reference.geometry;
-  const square =
-    g.type === "Polygon" || g.type === "MultiPolygon" ? measurement(g).area : 0;
+  const square = g.type === "Polygon" || g.type === "MultiPolygon" ? measurement(g).area : 0;
   const format = (value: number) =>
     new Intl.NumberFormat(gisNumberLocale(i18n.language), { maximumFractionDigits: 0 }).format(
       value,
@@ -588,9 +588,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const sketchFrame = useRef(0);
   const cursorFrame = useRef(0);
   const jumpTimer = useRef<number | null>(null);
-  const baseBuildingFilters = useRef(
-    new globalThis.Map<string, FilterSpecification | undefined>(),
-  );
+  const baseBuildingFilters = useRef(new globalThis.Map<string, FilterSpecification | undefined>());
   const registeredHatches = useRef(new Set<string>());
   const [legendCollapsed, setLegendCollapsed] = useState(false);
   const [print, setPrint] = useState<Printed | null>(null);
@@ -800,7 +798,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         const m = map.current;
         if (!m) return;
         const lat = m.getCenter().lat;
-        const targetZoom = Math.min(22, Math.max(m.getMinZoom(), zoomForScaleRatio(lat, denominator)));
+        const targetZoom = Math.min(
+          22,
+          Math.max(m.getMinZoom(), zoomForScaleRatio(lat, denominator)),
+        );
         homed.current = false;
         if (reducedMotion()) m.jumpTo({ zoom: targetZoom });
         else m.easeTo({ zoom: targetZoom, duration: 220 });
@@ -1424,12 +1425,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "areas",
             type: "fill",
             source: sourceId,
-            filter: [
-              "all",
-              ["==", ["geometry-type"], "Polygon"],
-              ["!", ["has", "height"]],
-              ["!=", ["get", "parcelRoadDisplay"], "boundary"],
-            ],
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "height"]]],
             layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
               "fill-color": ["get", "color"],
@@ -1445,7 +1441,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               ["==", ["geometry-type"], "Polygon"],
               ["!", ["has", "height"]],
               ["has", "hatchPattern"],
-              ["!=", ["get", "parcelRoadDisplay"], "boundary"],
             ],
             layout: { "fill-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
@@ -1515,7 +1510,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
-              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               [
                 "any",
@@ -1542,7 +1536,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
-              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               ["!", ["get", "selected"]],
               ["==", ["get", "outlineStyle"], "dashed"],
@@ -1562,7 +1555,6 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             filter: [
               "all",
               ["!=", ["geometry-type"], "Point"],
-              ["!=", ["get", "parcelRoadDisplay"], "fill"],
               ["any", ["!", ["has", "height"]], ["==", ["get", "selected"], true]],
               ["!", ["get", "selected"]],
               ["==", ["get", "outlineStyle"], "dotted"],
@@ -1578,11 +1570,16 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "line-dasharray": [0.2, 2],
             },
           });
+          const ordinaryPoints: FilterSpecification = [
+            "all",
+            ["==", ["geometry-type"], "Point"],
+            ["!", ["has", "fixedAreaLabel"]],
+          ];
           instance.addLayer({
             id: "points",
             type: "circle",
             source: sourceId,
-            filter: ["==", ["geometry-type"], "Point"],
+            filter: ordinaryPoints,
             layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0] },
             paint: {
               "circle-color": ["get", "color"],
@@ -1622,7 +1619,11 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "area-labels",
             type: "symbol",
             source: sourceId,
-            filter: ["==", ["geometry-type"], "Polygon"],
+            filter: [
+              "any",
+              ["all", ["==", ["geometry-type"], "Polygon"], ["!", ["has", "fixedAreaLabel"]]],
+              ["all", ["==", ["geometry-type"], "Point"], ["has", "fixedAreaLabel"]],
+            ],
             layout: featureLabel,
             paint: featureLabelPaint,
           });
@@ -1638,7 +1639,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             id: "point-labels",
             type: "symbol",
             source: sourceId,
-            filter: ["==", ["geometry-type"], "Point"],
+            filter: ordinaryPoints,
             layout: { ...featureLabel, "text-anchor": "top", "text-offset": [0, 0.8] },
             paint: featureLabelPaint,
           });
@@ -2027,12 +2028,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
             source: routePreviewWaypointsSourceId,
             paint: {
               "circle-radius": 10,
-              "circle-color": [
-                "case",
-                ["get", "snapped"],
-                routePrimaryInit,
-                routeWarnInit,
-              ],
+              "circle-color": ["case", ["get", "snapped"], routePrimaryInit, routeWarnInit],
               "circle-stroke-color": labelHaloInit,
               "circle-stroke-width": 2,
             },
@@ -2119,10 +2115,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                     { layers: buildingLayers },
                   );
                   for (const bf of queried) {
-                    if (
-                      bf.geometry.type === "Polygon" ||
-                      bf.geometry.type === "MultiPolygon"
-                    ) {
+                    if (bf.geometry.type === "Polygon" || bf.geometry.type === "MultiPolygon") {
                       candidates.push({
                         id: bf.id !== undefined ? `basemap-${String(bf.id)}` : undefined,
                         source: "basemap",
@@ -2329,8 +2322,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
                         ? (roadHit.geometry as LineString)
                         : {
                             type: "LineString",
-                            coordinates:
-                              (roadHit.geometry as MultiLineString).coordinates[0] ?? [],
+                            coordinates: (roadHit.geometry as MultiLineString).coordinates[0] ?? [],
                           };
                     if (lineGeom.coordinates.length >= 2) {
                       const rProps = (roadHit.properties ?? {}) as Record<string, unknown>;
@@ -2755,21 +2747,22 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         properties.height === undefined &&
         f.properties["النوع"] === "مقسم مخطط" &&
         isMarotaImport(f.properties);
-      const feature = {
-        type: "Feature" as const,
+      const displayGeometry = marotaParcel ? getFa225DisplayGeometry(f) : null;
+      const feature: GeoJSON.Feature = {
+        type: "Feature",
         id: f.id,
-        geometry: f.geometry,
+        geometry: displayGeometry ?? f.geometry,
         properties: marotaParcel ? { ...properties, belowBasemapRoads: true } : properties,
       };
-      const displayFill = marotaParcel ? getFa225DisplayFill(f) : null;
-      if (!displayFill) return [feature];
+      if (!displayGeometry) return [feature];
 
+      // Tile clipping can otherwise create a parcel label on both sides of a tile boundary.
       return [
-        { ...feature, properties: { ...feature.properties, parcelRoadDisplay: "boundary" } },
+        { ...feature, properties: { ...feature.properties, fixedAreaLabel: true } },
         {
           type: "Feature",
-          geometry: displayFill,
-          properties: { ...feature.properties, parcelRoadDisplay: "fill" },
+          geometry: { type: "Point", coordinates: geometryCentroid(displayGeometry) },
+          properties: { name: properties.name, fixedAreaLabel: true },
         },
       ];
     });
@@ -3064,7 +3057,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       sketch ??
       props.cogoPreview ??
       (props.selected
-        ? props.features.find((f) => f.id === props.selected)?.geometry ?? null
+        ? (props.features.find((f) => f.id === props.selected)?.geometry ?? null)
         : null);
     if (!activeGeom) {
       src.setData({ type: "FeatureCollection", features: [] });
@@ -3108,12 +3101,14 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
       const arrowColor = dark ? "#5CC3CB" : "#14305E";
       const wpText = dark ? "#0E1828" : "#FFFFFF";
 
-      if (m.getLayer("gis-snap-ring")) m.setPaintProperty("gis-snap-ring", "circle-stroke-color", snapColor);
+      if (m.getLayer("gis-snap-ring"))
+        m.setPaintProperty("gis-snap-ring", "circle-stroke-color", snapColor);
       if (m.getLayer("gis-snap-dot")) {
         m.setPaintProperty("gis-snap-dot", "circle-color", snapColor);
         m.setPaintProperty("gis-snap-dot", "circle-stroke-color", halo);
       }
-      if (m.getLayer("gis-ortho-line")) m.setPaintProperty("gis-ortho-line", "line-color", orthoColor);
+      if (m.getLayer("gis-ortho-line"))
+        m.setPaintProperty("gis-ortho-line", "line-color", orthoColor);
       if (m.getLayer("gis-edge-length-labels")) {
         m.setPaintProperty("gis-edge-length-labels", "text-color", edgeText);
         m.setPaintProperty("gis-edge-length-labels", "text-halo-color", halo);
@@ -3122,14 +3117,18 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         m.setPaintProperty("gis-edge-angle-labels", "text-color", angleText);
         m.setPaintProperty("gis-edge-angle-labels", "text-halo-color", halo);
       }
-      if (m.getLayer("gis-cogo-preview-fill")) m.setPaintProperty("gis-cogo-preview-fill", "fill-color", snapColor);
-      if (m.getLayer("gis-cogo-preview-line")) m.setPaintProperty("gis-cogo-preview-line", "line-color", snapColor);
+      if (m.getLayer("gis-cogo-preview-fill"))
+        m.setPaintProperty("gis-cogo-preview-fill", "fill-color", snapColor);
+      if (m.getLayer("gis-cogo-preview-line"))
+        m.setPaintProperty("gis-cogo-preview-line", "line-color", snapColor);
       if (m.getLayer("gis-cogo-preview-point")) {
         m.setPaintProperty("gis-cogo-preview-point", "circle-color", snapColor);
         m.setPaintProperty("gis-cogo-preview-point", "circle-stroke-color", halo);
       }
-      if (m.getLayer("gis-cad-preview-fill")) m.setPaintProperty("gis-cad-preview-fill", "fill-color", orthoColor);
-      if (m.getLayer("gis-cad-preview-line")) m.setPaintProperty("gis-cad-preview-line", "line-color", orthoColor);
+      if (m.getLayer("gis-cad-preview-fill"))
+        m.setPaintProperty("gis-cad-preview-fill", "fill-color", orthoColor);
+      if (m.getLayer("gis-cad-preview-line"))
+        m.setPaintProperty("gis-cad-preview-line", "line-color", orthoColor);
       if (m.getLayer("gis-cad-preview-point")) {
         m.setPaintProperty("gis-cad-preview-point", "circle-color", orthoColor);
         m.setPaintProperty("gis-cad-preview-point", "circle-stroke-color", halo);

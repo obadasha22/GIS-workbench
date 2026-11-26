@@ -61,6 +61,7 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
               },
               properties: {
                 name: "FA225",
+                "رقم المقسم": "FA225",
                 المصدر: "المخطط التنظيمي الكامل (DWG)",
                 "حالة المطابقة":
                   "مطابقة تسجيل المخطط التنظيمي 101 (EPSG:22780، غرب 33.5 م، شمال 27.5 م)",
@@ -86,6 +87,7 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
         page.evaluate((id) => {
           const map = window.__gisMap!;
           const roadPoint = map.project([36.26512, 33.498309]);
+          const parcelPoint = map.project([36.26502, 33.4979]);
           const street: [number, number][] = [
             [36.2636, 33.498288],
             [36.26447976, 33.49828183],
@@ -103,8 +105,14 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
           return {
             zoning: map.getLayoutProperty("zoning-mask", "visibility"),
             parcel: map
-              .queryRenderedFeatures(roadPoint, { layers: ["marota-areas"] })
+              .queryRenderedFeatures(parcelPoint, { layers: ["marota-areas"] })
               .some((f) => f.properties.id === id),
+            corridorClear:
+              map
+                .queryRenderedFeatures(roadPoint, {
+                  layers: ["marota-areas", "marota-lines", "areas", "lines"],
+                })
+                .filter((f) => f.properties.id === id).length === 0,
             roadOnTop: street.every((coordinate) => {
               const hits = map.queryRenderedFeatures(map.project(coordinate), {
                 layers: [
@@ -130,7 +138,19 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
         }, featureId),
       { timeout: 30_000 },
     )
-    .toEqual({ zoning: "visible", parcel: true, roadOnTop: true, cover: 0 });
+    .toEqual({ zoning: "visible", parcel: true, corridorClear: true, roadOnTop: true, cover: 0 });
+
+  await page.evaluate(() => window.__gisMap!.jumpTo({ center: [36.26502, 33.4978], zoom: 19 }));
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__gisMap!.queryRenderedFeatures({ layers: ["area-labels", "point-labels"] })
+          .filter((feature) => feature.properties.name === "FA225")
+          .map((feature) => feature.layer.id),
+      ),
+    )
+    .toEqual(["area-labels"]);
 });
 
 async function openAt(page: Page, locale: "en" | "ar", place = SA180) {
