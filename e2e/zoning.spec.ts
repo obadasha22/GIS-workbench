@@ -143,14 +143,20 @@ test("FA225 leaves the existing basemap road visible in the zoning view", async 
   await page.evaluate(() => window.__gisMap!.jumpTo({ center: [36.26502, 33.4978], zoom: 19 }));
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        window
-          .__gisMap!.queryRenderedFeatures({ layers: ["area-labels", "point-labels"] })
-          .filter((feature) => feature.properties.name === "FA225")
-          .map((feature) => feature.layer.id),
-      ),
+      page.evaluate(() => {
+        const map = window.__gisMap!;
+        return {
+          labels: map
+            .queryRenderedFeatures({ layers: ["area-labels", "point-labels"] })
+            .filter((feature) => feature.properties.name === "FA225")
+            .map((feature) => feature.layer.id),
+          hatch: map
+            .queryRenderedFeatures({ layers: ["marota-fa225-linework"] })
+            .some((feature) => feature.properties.color === "#2424ec"),
+        };
+      }),
     )
-    .toEqual(["area-labels"]);
+    .toEqual({ labels: ["area-labels"], hatch: true });
 });
 
 async function openAt(page: Page, locale: "en" | "ar", place = SA180) {

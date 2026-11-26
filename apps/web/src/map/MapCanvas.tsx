@@ -8,8 +8,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { isMarotaImport } from "../lib/marota-registration";
-import { geometryCentroid } from "./importers/geometry-utils";
-import { getFa225DisplayGeometry } from "./marota-fa225";
+import { getFa225Plan } from "./marota-fa225";
 import { addRoadAwareLayer } from "./road-layer-order";
 import {
   Map,
@@ -598,6 +597,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
   const snapToCustomRef = useRef<SnapToCustom | null>(null);
   const inset = props.inset ?? noInset;
   const sourceId = "shared-map-features";
+  const fa225DetailSourceId = "marota-fa225-detail";
   const referenceId = "reference-areas";
   const coordGridSourceId = "coord-grid";
   const jumpTargetSourceId = "coord-jump-target";
@@ -1589,6 +1589,33 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               "circle-stroke-width": 2,
             },
           });
+          instance.addSource(fa225DetailSourceId, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          instance.addLayer({
+            id: "marota-fa225-landscape",
+            type: "fill",
+            source: fa225DetailSourceId,
+            minzoom: 17,
+            filter: ["==", ["geometry-type"], "Polygon"],
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": ["get", "opacity"],
+            },
+          });
+          instance.addLayer({
+            id: "marota-fa225-linework",
+            type: "line",
+            source: fa225DetailSourceId,
+            minzoom: 17,
+            filter: ["==", ["geometry-type"], "LineString"],
+            paint: {
+              "line-color": ["get", "color"],
+              "line-opacity": ["get", "opacity"],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 17, 0.65, 20, 1.1],
+            },
+          });
           // Names of your own features: beside points, along lines, inside areas. Added after the
           // basemap labels, so they are placed first when labels collide.
           const featureLabel: SymbolLayerSpecification["layout"] = {
@@ -1625,7 +1652,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
               ["all", ["==", ["geometry-type"], "Point"], ["has", "fixedAreaLabel"]],
             ],
             layout: featureLabel,
-            paint: featureLabelPaint,
+            paint: {
+              ...featureLabelPaint,
+              "text-color": ["case", ["has", "fixedAreaLabel"], "#da151a", "#1e293b"],
+            },
           });
           instance.addLayer({
             id: "line-labels",
@@ -2675,6 +2705,7 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     const hatchSpecs: HatchPatternSpec[] = [];
     const corridorFeatures: GeoJSON.Feature[] = [];
     const corridorArrowFeatures: GeoJSON.Feature[] = [];
+    const fa225DetailFeatures: GeoJSON.Feature[] = [];
 
     const geoFeatures = rendered.flatMap((f): GeoJSON.Feature[] => {
       const layer = layerById.get(f.layerId);
@@ -2747,21 +2778,49 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
         properties.height === undefined &&
         f.properties["النوع"] === "مقسم مخطط" &&
         isMarotaImport(f.properties);
-      const displayGeometry = marotaParcel ? getFa225DisplayGeometry(f) : null;
+      const plan = marotaParcel ? getFa225Plan(f) : null;
       const feature: GeoJSON.Feature = {
         type: "Feature",
         id: f.id,
-        geometry: displayGeometry ?? f.geometry,
+        geometry: plan?.footprint ?? f.geometry,
         properties: marotaParcel ? { ...properties, belowBasemapRoads: true } : properties,
       };
-      if (!displayGeometry) return [feature];
+      if (!plan) return [feature];
+
+      fa225DetailFeatures.push(
+        {
+          type: "Feature",
+          geometry: plan.divisions,
+          properties: { color: "#4b4b4b", opacity: layerOpacity },
+        },
+        {
+          type: "Feature",
+          geometry: plan.hatch,
+          properties: { color: "#2424ec", opacity: layerOpacity },
+        },
+        {
+          type: "Feature",
+          geometry: plan.landscape,
+          properties: { color: "#25470d", opacity: layerOpacity },
+        },
+      );
 
       // Tile clipping can otherwise create a parcel label on both sides of a tile boundary.
       return [
-        { ...feature, properties: { ...feature.properties, fixedAreaLabel: true } },
+        {
+          ...feature,
+          properties: {
+            ...feature.properties,
+            color: "#ffffff",
+            outlineColor: "#4b4b4b",
+            outlineWidth: 1,
+            fillOpacity: 0.65 * layerOpacity,
+            fixedAreaLabel: true,
+          },
+        },
         {
           type: "Feature",
-          geometry: { type: "Point", coordinates: geometryCentroid(displayGeometry) },
+          geometry: plan.label,
           properties: { name: properties.name, fixedAreaLabel: true },
         },
       ];
@@ -2785,6 +2844,10 @@ export default forwardRef<MapHandle, Props>(function MapCanvas(props, ref) {
     data.setData({
       type: "FeatureCollection",
       features: geoFeatures,
+    });
+    m.getSource<GeoJSONSource>(fa225DetailSourceId)?.setData({
+      type: "FeatureCollection",
+      features: fa225DetailFeatures,
     });
     m.getSource<GeoJSONSource>(savedCorridorsSourceId)?.setData({
       type: "FeatureCollection",
